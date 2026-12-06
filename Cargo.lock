@@ -5194,6 +5194,7 @@ dependencies = [
 name = "taunus-app"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "slint",
  "taunus-core",
  "taunus-devtools",
@@ -5302,6 +5303,7 @@ dependencies = [
  "hex",
  "libc",
  "pbkdf2",
+ "serde",
  "serde_json",
  "sha2",
  "taunus-device",

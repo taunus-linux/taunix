@@ -18,8 +18,11 @@
 //! The app's `build.rs` is `taunus_app_build::compile();` and its Cargo.toml has `[package.metadata.taunus]`
 //! (see `docs/APPS.md`). The window's Slint file imports the design system with
 //! `import { Page, Button } from "@taunus/index.slint";`.
+pub use serde_json::{self, json};
 pub use slint::*;
 pub use taunus_i18n::{t, tn};
+
+pub mod state;
 
 #[doc(hidden)]
 pub use taunus_core as __core;
@@ -84,6 +87,21 @@ pub trait App: Sized + 'static {
     type Window: ComponentHandle + 'static;
 
     fn create(ui: &Self::Window, cx: &Context) -> Self;
+
+    /// What to keep when the shell ends the app (it comes back with it from Recents): saved on SIGTERM and every
+    /// few seconds when it changed, so keep it small and quick. None: nothing to keep.
+    ///
+    /// ```ignore
+    /// fn save_state(&self, ui: &HelloWindow) -> Option<taunus_app::serde_json::Value> {
+    ///     Some(taunus_app::json!({ "page": ui.get_page() }))
+    /// }
+    /// ```
+    fn save_state(&self, _ui: &Self::Window) -> Option<serde_json::Value> {
+        None
+    }
+
+    /// Started again from Recents: what `save_state` gave last (right after `create`).
+    fn restore_state(&mut self, _ui: &Self::Window, _state: serde_json::Value) {}
 }
 
 /// The program: `taunus_app::main!(AppType, WindowType);` at the root of `src/main.rs`.
@@ -100,6 +118,8 @@ macro_rules! main {
 
         fn main() -> ::std::result::Result<(), ::std::boxed::Box<dyn ::std::error::Error>> {
             use $crate::ComponentHandle as _;
+            // before any thread exists: SIGTERM waits for the handler (save the state, exit)
+            $crate::state::__on_terminate();
             let shot = $crate::__Shot::begin();
             let ui = $window::new()?;
             $crate::__theme::follow_language();
@@ -119,7 +139,14 @@ macro_rules! main {
             }
 
             let cx = $crate::Context::new(env!("TAUNUS_APP_ID"));
-            let _app = <$app as $crate::App>::create(&ui, &cx);
+            let app = ::std::rc::Rc::new(::std::cell::RefCell::new(<$app as $crate::App>::create(&ui, &cx)));
+            if $crate::__core::lifecycle::restoring() {
+                if let Some(v) = $crate::__core::lifecycle::load_state(cx.app_id) {
+                    $crate::App::restore_state(&mut *app.borrow_mut(), &ui, v);
+                }
+            }
+            let (weak, kept) = (ui.as_weak(), app.clone());
+            $crate::state::__keep(cx.app_id, move || weak.upgrade().and_then(|ui| $crate::App::save_state(&*kept.borrow(), &ui)));
 
             if shot.active() {
                 ui.show()?;

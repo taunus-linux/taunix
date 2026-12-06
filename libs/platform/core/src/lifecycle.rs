@@ -1,6 +1,7 @@
 //! App lifecycle on Taunus: the shell ends apps that have been in the background for a while
-//! (SIGTERM, SIGKILL a few seconds later) and keeps them in Recents; tapping one there starts it
-//! again with `TAUNUS_RESTORE=1`. Native apps therefore
+//! (SIGTERM, SIGKILL [`GRACE`] later) and keeps them in Recents; tapping one there starts it
+//! again with `TAUNUS_RESTORE=1`. When the voice assistant opens it ends every app and kills what
+//! is left after [`ASSISTANT_GRACE`] (500 ms): saving must be quick. Native apps therefore
 //!
 //! * keep what matters on disk as they go (they can be killed at any time), and
 //! * on SIGTERM save their state and exit ([`on_terminate`]);
@@ -12,6 +13,8 @@ use std::time::Duration;
 pub const RESTORE_ENV: &str = "TAUNUS_RESTORE";
 /// What the shell waits for an app to exit after SIGTERM before it sends SIGKILL.
 pub const GRACE: Duration = Duration::from_secs(3);
+/// The same when the voice assistant opens (it needs the memory for its models at once).
+pub const ASSISTANT_GRACE: Duration = Duration::from_millis(500);
 
 /// Started again from Recents: restore the saved state.
 pub fn restoring() -> bool {
@@ -38,6 +41,19 @@ pub fn save_state(app: &str, v: &serde_json::Value) {
 
 pub fn load_state(app: &str) -> Option<serde_json::Value> {
     serde_json::from_slice(&std::fs::read(state_file(app)).ok()?).ok()
+}
+
+/// The saved state as `T` (a struct with `#[derive(Serialize, Deserialize)]`); None when there is none or it
+/// does not fit any more (after an update).
+pub fn load<T: serde::de::DeserializeOwned>(app: &str) -> Option<T> {
+    serde_json::from_value(load_state(app)?).ok()
+}
+
+pub fn save<T: serde::Serialize>(app: &str, state: &T) {
+    match serde_json::to_value(state) {
+        Ok(v) => save_state(app, &v),
+        Err(e) => eprintln!("{app}: saving state: {e}"),
+    }
 }
 
 /// Block SIGTERM and SIGINT in this thread and every thread it starts later; they wait for [`on_terminate`].
@@ -92,5 +108,12 @@ mod tests {
         super::save_state("t", &serde_json::json!({ "page": 3 }));
         assert_eq!(super::load_state("t").unwrap()["page"], 3);
         assert!(super::state_file("t").starts_with(d.path()));
+        #[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug)]
+        struct S {
+            page: i32,
+        }
+        super::save("typed", &S { page: 4 });
+        assert_eq!(super::load::<S>("typed"), Some(S { page: 4 }));
+        assert_eq!(super::load::<S>("t"), Some(S { page: 3 }));
     }
 }

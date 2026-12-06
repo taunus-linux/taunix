@@ -7,6 +7,7 @@ license = "GPL-3.0-or-later"
 
 [dependencies]
 taunus-i18n = { path = "../../ui/i18n" }
+serde = { version = "1", features = ["derive"] }
 serde_json = { workspace = true }
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 sha2 = "0.10"

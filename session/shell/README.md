@@ -19,7 +19,10 @@ on the custom Slint platform in `../../libs/platform/wl`.
 ## Also its job
 
 - Starts apps through a security-context socket, so they cannot draw layer surfaces, capture the screen or inject input.
-- Ends apps that stay in the background (they remain in Recents and restore when reopened).
+- Ends apps (they remain in Recents and restore when reopened): `SIGTERM` = save your state and exit, then
+  `SIGKILL` for what is left. Out of sight for 10 s (not playing sound): killed after 3 s. The wake word ends
+  every app at once and kills after 500 ms (the assistant needs the memory). Apps: `taunus_app::App::save_state`
+  / `restore_state`, or `taunus_core::lifecycle` by hand (web/docs `developer/apps/lifecycle.md`).
 - Starts and stops `tdtd` with developer mode.
 - Asks `taunus-authd` for everything about the passcode.
 

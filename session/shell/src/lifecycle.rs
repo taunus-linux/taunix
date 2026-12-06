@@ -2,11 +2,12 @@
 //! ended (SIGTERM, then SIGKILL after `lifecycle::GRACE`) unless it plays sound. It stays in Recents
 //! as a [`Ghost`] (name, icon, last thumbnail); tapping it starts the app again with
 //! `TAUNUS_RESTORE=1`, and native apps come back as they were (taunus_core::lifecycle).
-//! The wake word ends every app at once (`end_all`): the voice assistant needs the memory.
+//! The wake word ends every app at once (`end_all`): the voice assistant needs the memory now, so
+//! SIGTERM (save your state) is followed by SIGKILL after `lifecycle::ASSISTANT_GRACE` (500 ms).
 use crate::{with, Shell};
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
-use taunus_core::lifecycle::{GRACE, RESTORE_ENV};
+use taunus_core::lifecycle::{ASSISTANT_GRACE, GRACE, RESTORE_ENV};
 use wayland_client::backend::ObjectId;
 
 pub const BACKGROUND_FOR: Duration = Duration::from_secs(10);
@@ -157,18 +158,19 @@ impl Shell {
                     continue;
                 }
             }
-            self.end_app(&id, "in the background");
+            self.end_app(&id, "in the background", GRACE);
         }
     }
 
     /// The wake word: every app goes (they stay in Recents).
     pub fn end_all(&mut self) {
         for id in self.ordered() {
-            self.end_app(&id, "for the voice assistant");
+            self.end_app(&id, "for the voice assistant", ASSISTANT_GRACE);
         }
     }
 
-    pub fn end_app(&mut self, id: &ObjectId, why: &str) {
+    /// SIGTERM (the app saves its state and exits), SIGKILL for what is left after `grace`.
+    pub fn end_app(&mut self, id: &ObjectId, why: &str, grace: Duration) {
         let Some(t) = self.tops.get(id) else { return };
         if t.app_id == taunus_core::SETUP_APP_ID || self.ending.contains(id) {
             return;
@@ -182,7 +184,7 @@ impl Shell {
         self.ghosts.push(Ghost { key: self.ghost_seq, app_id: app_id.clone(), thumb: self.thumbs.get(id).cloned(), order: t.order });
         match target {
             Some(t) => {
-                std::thread::spawn(move || terminate(t));
+                std::thread::spawn(move || terminate(t, grace));
             }
             None => {
                 // not found among the processes: ask the window to close
@@ -193,7 +195,7 @@ impl Shell {
         // still there after the grace period (closing refused, wrong process): back to normal
         let id = id.clone();
         let t = slint::Timer::default();
-        t.start(slint::TimerMode::SingleShot, GRACE + Duration::from_secs(2), move || {
+        t.start(slint::TimerMode::SingleShot, grace + Duration::from_secs(2), move || {
             with(|sh| {
                 if sh.tops.contains_key(&id) && sh.ending.remove(&id) {
                     let app_id = sh.tops[&id].app_id.clone();
@@ -313,18 +315,21 @@ fn playing_pids() -> Vec<i32> {
 }
 
 /// SIGTERM, and SIGKILL for whatever is left after the grace period.
-fn terminate(pids: Vec<i32>) {
+fn terminate(pids: Vec<i32>, grace: Duration) {
     for &p in &pids {
         unsafe { libc::kill(p, libc::SIGTERM) };
     }
-    let until = Instant::now() + GRACE;
+    let until = Instant::now() + grace;
     while Instant::now() < until {
         if pids.iter().all(|p| !std::path::Path::new(&format!("/proc/{p}")).exists() || zombie(*p)) {
             return;
         }
-        std::thread::sleep(Duration::from_millis(100));
+        std::thread::sleep(Duration::from_millis(20));
     }
     for &p in &pids {
+        if !zombie(p) && std::path::Path::new(&format!("/proc/{p}")).exists() {
+            eprintln!("taunus-shell: {p} did not exit within {} ms: killed", grace.as_millis());
+        }
         unsafe { libc::kill(p, libc::SIGKILL) };
     }
 }
@@ -348,7 +353,20 @@ mod tests {
         assert!(descends(child.id() as i32, me));
         let found = find_processes(&["sleep".into()]);
         assert!(found.contains(&(child.id() as i32)));
-        terminate(vec![child.id() as i32]);
+        terminate(vec![child.id() as i32], GRACE);
         let _ = child.wait();
+    }
+
+    #[test]
+    fn killed_after_the_assistant_grace() {
+        // ignores SIGTERM (as an app that does not save and exit)
+        let mut child = std::process::Command::new("sh").args(["-c", "trap '' TERM; while :; do sleep 0.05; done"]).spawn().unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        let t = Instant::now();
+        terminate(vec![child.id() as i32], ASSISTANT_GRACE);
+        let st = child.wait().unwrap();
+        assert!(t.elapsed() >= ASSISTANT_GRACE && t.elapsed() < ASSISTANT_GRACE + Duration::from_millis(300), "{:?}", t.elapsed());
+        use std::os::unix::process::ExitStatusExt;
+        assert_eq!(st.signal(), Some(libc::SIGKILL));
     }
 }

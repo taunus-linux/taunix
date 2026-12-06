@@ -17,4 +17,13 @@ impl App for HelloApp {
         });
         HelloApp
     }
+
+    // kept when the shell ends the app; back when it is opened again from Recents
+    fn save_state(&self, ui: &HelloWindow) -> Option<taunus_app::serde_json::Value> {
+        Some(taunus_app::json!({ "count": ui.global::<Hello>().get_count() }))
+    }
+
+    fn restore_state(&mut self, ui: &HelloWindow, state: taunus_app::serde_json::Value) {
+        ui.global::<Hello>().set_count(state["count"].as_i64().unwrap_or(0) as i32);
+    }
 }
