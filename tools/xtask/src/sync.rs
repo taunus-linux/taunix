@@ -2,7 +2,7 @@
 use crate::config::Config;
 use crate::device::{self, root_output, root_script, root_shell};
 use crate::run::{self, say, Result};
-use crate::{programs, tests_run};
+use crate::{programs, sdk};
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -45,9 +45,9 @@ pub fn missing(world: &str, wanted: &[String]) -> Vec<String> {
 }
 
 pub fn live(c: &Config, force: bool) -> Result<()> {
-    tests_run::all(c, force)?;
+    sdk::generate(c, force)?;
     programs::tdt(c)?;
-    programs::ui(c)?;
+    programs::ui(c, "sync")?;
     device::need_root()?;
     device::same_device(c)?;
     // the packages (alpine-base vs busybox-suid), ssh and su differ: change the build type with an image

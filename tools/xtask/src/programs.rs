@@ -109,7 +109,8 @@ pub fn tdt(c: &Config) -> Result<()> {
 }
 
 /// The Rust UI workspace (aarch64 linker in .cargo/config.toml, sysroot: image/build-sysroot.sh).
-pub fn ui(c: &Config) -> Result<()> {
+/// `profile`: the cargo profile, "release" for images, "sync" for the live device.
+pub fn ui(c: &Config, profile: &str) -> Result<()> {
     sysroot(c)?;
     say(&format!("ui (shell, apps, daemons, system services, device aarch64 musl, {} build)", c.build_type()));
     let dir = &c.root;
@@ -121,7 +122,7 @@ pub fn ui(c: &Config) -> Result<()> {
     // libtaunus_ui.so: Slint windows for Ruby and C# apps (runtimes.rs)
     crates.push("taunus-ui");
     let mut cargo = run::cargo(dir);
-    cargo.args(["build", "--release", &run::jobs(), "--target", TARGET]);
+    cargo.args(["build", "--profile", profile, &run::jobs(), "--target", TARGET]);
     for p in &crates {
         cargo.args(["-p", p]);
     }
@@ -141,7 +142,7 @@ pub fn ui(c: &Config) -> Result<()> {
     }
     run::run(&mut cargo)?;
 
-    let built = c.base.join("cargo-target/ui").join(TARGET).join("release");
+    let built = c.base.join("cargo-target/ui").join(TARGET).join(profile);
     let mut new = Vec::new();
     for (_, program, to, mode) in PROGRAMS {
         if install(&built.join(program), &c.stage(&format!("usr/local/{to}/{program}")), *mode)? {
@@ -167,7 +168,7 @@ pub fn ui(c: &Config) -> Result<()> {
     if crate::skills::stage(c)? {
         new.push("skills");
     }
-    if flash_program(c)? {
+    if flash_program(c, profile)? {
         new.push("taunus-flash");
     }
     wake_models(c)?;
@@ -182,7 +183,7 @@ pub fn ui(c: &Config) -> Result<()> {
 
 /// taunus-flash runs its second phase while the root filesystem is overwritten: static (crt-static), so it needs no
 /// loader or library from there. Own target dir: other RUSTFLAGS would rebuild the whole workspace.
-fn flash_program(c: &Config) -> Result<bool> {
+fn flash_program(c: &Config, profile: &str) -> Result<bool> {
     let sysroot = c.base.join("sysroot-aarch64");
     let target = c.base.join("cargo-target/ui-static");
     let flags = format!(
@@ -192,8 +193,8 @@ fn flash_program(c: &Config) -> Result<bool> {
     run::run(run::cargo(&c.root)
         .env("CARGO_TARGET_DIR", &target)
         .env("RUSTFLAGS", flags)
-        .args(["build", "--release", &run::jobs(), "-p", "taunus-system", "--bin", "taunus-flash", "--target", TARGET]))?;
-    let f = target.join(TARGET).join("release/taunus-flash");
+        .args(["build", "--profile", profile, &run::jobs(), "-p", "taunus-system", "--bin", "taunus-flash", "--target", TARGET]))?;
+    let f = target.join(TARGET).join(profile).join("taunus-flash");
     if !is_static(&f)? {
         return Err("taunus-flash is not static".into());
     }

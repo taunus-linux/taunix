@@ -36,8 +36,9 @@ cargo xtask <command> [--force]
   sdk             generate the C# and Ruby bindings (sdk/) from the api.toml files; also run by test and rootfs
   ui              build the Rust programs (apps, session, system -> work/stage)
   test [--all]    unit tests of the crates that changed (or depend on a changed one) since they last passed;
-                  also run by rootfs and sync
-  sync            apply image/ + programs to the RUNNING device, no reboot, restart changed programs
+                  also run by rootfs
+  sync            apply image/ + programs to the RUNNING device, no reboot, restart changed programs; built
+                  fast (cargo profile \"sync\": little optimisation), without the tests
   deploy [--boot] [--wipe-data]
                   install the built image (--boot: and out/boot.img) on the running device over USB, reboot, wait for
                   first-boot setup; --wipe-data also erases the user partition and does not wait
@@ -109,7 +110,7 @@ fn execute(a: &Args) -> Result<()> {
         "sdcard" => sdcard::build(&c, a.force, a.no_test),
         "check" => check::image(&c),
         "tdt" => programs::tdt(&c),
-        "ui" => programs::ui(&c),
+        "ui" => programs::ui(&c, "release"),
         "sdk" => sdk::generate(&c, a.force),
         "skill-key" => skills::key(&c),
         "test" => tests_run::all(&c, a.force),

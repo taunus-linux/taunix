@@ -73,7 +73,7 @@ pub fn rootfs(c: &Config, force: bool, no_test: bool) -> Result<()> {
         tests_run::all(c, force)?;
     }
     programs::tdt(c)?;
-    programs::ui(c)?;
+    programs::ui(c, "release")?;
     let (img, gz) = (c.rootfs("img"), c.rootfs("img.gz"));
     let step = format!("rootfs-{}-{}", c.device, c.build_type());
     let stamps = Stamps::new(&c.base);

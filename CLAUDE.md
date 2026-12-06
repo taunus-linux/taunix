@@ -12,7 +12,7 @@ Open work: `docs/TODO.md`. UI design rules: `docs/DESIGN.md`. Layout and per-pro
     cargo xtask ui               # cross-build device programs -> work/stage
     cargo xtask tdt              # tdt (PC, symlinked to ~/.local/bin/tdt) + tdtd (device) -> work/stage
     cargo xtask rootfs           # test + tdt + ui + image -> $BASE/out/rootfs[-debug].img, then `check`
-    cargo xtask sync             # image/rootfs + programs + packages onto the RUNNING device, restarts changed programs
+    cargo xtask sync             # image/rootfs + programs + packages onto the RUNNING device, restarts changed programs; fast `sync` profile, no tests
     cargo xtask deploy [--boot]  # flash the built image on the running device over USB and reboot
     cargo xtask status           # build on the device vs last local build
                                  # from the repo root; unchanged steps are skipped, --force runs them all

@@ -21,5 +21,21 @@ strip = true
 panic = "abort"
 codegen-units = 4
 
+# `cargo xtask sync`: compiles fast, for trying changes on the device (images use `release`). Dependencies stay
+# optimised (built once); our own crates are rebuilt incrementally with little optimisation.
+[profile.sync]
+inherits = "release"
+lto = "off"
+incremental = true
+codegen-units = 256
+opt-level = 1
+
+[profile.sync.package."*"]
+opt-level = 3
+
+# renders the wallpaper pixel by pixel on the device
+[profile.sync.package.taunus-wallpaper]
+opt-level = 3
+
 [profile.dev]
 panic = "abort"
