@@ -1,4 +1,4 @@
-import { Theme, Focus, FocusDir, FormFactor, Icon, PageHeader, ListGroup, ListRow, Trailing, Scroller, FocusGroup, FocusPane } from "@taunus/index.slint";
+import { Theme, Focus, FocusDir, FormFactor, Icon, PageHeader, ListGroup, ListRow, Trailing, Scroller, FocusGroup, FocusPane, Motion } from "@taunus/index.slint";
 import { Backend, NetRow, InfoRow, KeyRow, AccountRow, CalRow, ModelRow, PlaceRow } from "backend.slint";
 import { MapTile } from "@taunus/index.slint";
 import { DisplayPage } from "pages/display.slint";
@@ -17,6 +17,23 @@ import { AccountsPage, AccountPopup, GoogleSheet, WebPage } from "pages/accounts
 
 export { Backend, Theme, Focus, FocusDir, FormFactor, NetRow, InfoRow, KeyRow, AccountRow, CalRow, ModelRow, PlaceRow, MapTile, WebPage }
 
+// A page coming in: from below when its row is below the last one in the sidebar, from above when above.
+component PageSlot inherits Rectangle {
+    in property <int> dir: 1;
+    property <bool> entered;
+    // after the first frame (a change in init is not animated)
+    Timer { interval: 1ms; running: !root.entered; triggered => { root.entered = true; } }
+    Rectangle {
+        y: root.entered ? 0 : root.dir * 48px;
+        width: parent.width;
+        height: parent.height;
+        opacity: root.entered ? 1 : 0;
+        animate y { duration: Motion.page; easing: cubic-bezier(0.2, 0, 0, 1); }
+        animate opacity { duration: Motion.page * 0.6; easing: ease-out; }
+        VerticalLayout { @children }
+    }
+}
+
 // Page numbers (Backend.page): the order of the sidebar rows.
 //  0 Wi-Fi  1 Bluetooth  2 Display  3 Sound  4 Keyboard  5 Security  6 Power  7 About  8 Developer  9 Accounts  10 Casting  11 Location
 export component SettingsWindow inherits Window {
@@ -26,7 +43,10 @@ export component SettingsWindow inherits Window {
     default-font-family: Theme.font;
     background: Theme.background;
 
-    function go(p: int) { Backend.loc-full = false; Backend.confirm = ""; Backend.acc-view = ""; Backend.display-view = ""; Backend.dev-view = ""; Backend.page = p; Backend.page-opened(p); }
+    // each page's place in the sidebar (by page number)
+    property <[int]> row-of: [0, 1, 4, 5, 7, 8, 9, 10, 11, 2, 6, 3];
+    property <int> dir: 1;
+    function go(p: int) { root.dir = root.row-of[p] >= root.row-of[Backend.page] ? 1 : -1; Backend.loc-full = false; Backend.confirm = ""; Backend.acc-view = ""; Backend.display-view = ""; Backend.dev-view = ""; Backend.page = p; Backend.page-opened(p); }
     // OK on a sidebar row: into the page (touch: the page from its start, as before)
     function enter-page(p: int) {
         if Backend.page != p || !Focus.visible { go(p); }
@@ -77,18 +97,18 @@ export component SettingsWindow inherits Window {
         FocusPane {
             horizontal-stretch: 1;
             VerticalLayout {
-                if Backend.page == 2: DisplayPage { }
-                if Backend.page == 3: SoundPage { }
-                if Backend.page == 4: KeyboardPage { }
-                if Backend.page == 6: PowerPage { }
-                if Backend.page == 0: WifiPage { }
-                if Backend.page == 1: BluetoothPage { }
-                if Backend.page == 5: SecurityPage { }
-                if Backend.page == 7: AboutPage { }
-                if Backend.page == 8: DeveloperPage { }
-                if Backend.page == 9: AccountsPage { }
-                if Backend.page == 10: CastingPage { }
-                if Backend.page == 11: LocationPage { }
+                if Backend.page == 2: PageSlot { dir: root.dir; DisplayPage { } }
+                if Backend.page == 3: PageSlot { dir: root.dir; SoundPage { } }
+                if Backend.page == 4: PageSlot { dir: root.dir; KeyboardPage { } }
+                if Backend.page == 6: PageSlot { dir: root.dir; PowerPage { } }
+                if Backend.page == 0: PageSlot { dir: root.dir; WifiPage { } }
+                if Backend.page == 1: PageSlot { dir: root.dir; BluetoothPage { } }
+                if Backend.page == 5: PageSlot { dir: root.dir; SecurityPage { } }
+                if Backend.page == 7: PageSlot { dir: root.dir; AboutPage { } }
+                if Backend.page == 8: PageSlot { dir: root.dir; DeveloperPage { } }
+                if Backend.page == 9: PageSlot { dir: root.dir; AccountsPage { } }
+                if Backend.page == 10: PageSlot { dir: root.dir; CastingPage { } }
+                if Backend.page == 11: PageSlot { dir: root.dir; LocationPage { } }
             }
         }
     }

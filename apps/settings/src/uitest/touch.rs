@@ -155,6 +155,8 @@ fn google_is_greyed_out_in_a_build_without_it() {
     let c = chosen.clone();
     b.on_acc_choose(move |k| c.borrow_mut().push(k.to_string()));
     b.set_acc_google(false);
+    // the page slides in first
+    r.wait(500);
     if let Some(d) = shots() {
         r.png(&format!("{d}/accounts-add-no-google.png"));
     }
