@@ -91,10 +91,10 @@ impl Settings {
             "left"
         }
     }
-    /// The assistant (voice, Chat) asks Claude when a Claude key is set; "local" keeps it on the device
-    /// (Settings › Accounts › Claude).
-    pub fn assistant_claude(&self) -> bool {
-        self.str("assistant_backend") != Some("local")
+    /// The assistant (voice, Chat): "auto" (Claude, else Ollama, else Home Assistant: whichever account there
+    /// is), "claude", "ollama", or "local" (the model on the device). taunus-accountsd decides from it.
+    pub fn assistant_backend(&self) -> &str {
+        self.str("assistant_backend").unwrap_or("auto")
     }
     /// Global transition animations (Settings > Display); on by default.
     pub fn animations(&self) -> bool {

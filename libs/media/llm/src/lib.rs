@@ -292,14 +292,21 @@ impl Server {
     }
 
     /// Send the conversation; `on_text` gets the answer piece by piece. With skills, the model may call their tools
-    /// first (tools.rs). Returns the generation speed (tokens/s) when the server reported it. `stop` ends the
+    /// first (tools.rs); `on_tool` hears of each call (name, input, None) and its result (…, Some(text), "error: …" when it failed). Returns the generation speed (tokens/s) when the server reported it. `stop` ends the
     /// answer early (it closes the connection, which makes the server stop generating).
-    pub fn chat(&self, messages: &[(String, String)], extra: &str, stop: &Arc<AtomicBool>, mut on_text: impl FnMut(&str)) -> Result<Option<f64>, String> {
+    pub fn chat(
+        &self,
+        messages: &[(String, String)],
+        extra: &str,
+        stop: &Arc<AtomicBool>,
+        mut on_text: impl FnMut(&str),
+        mut on_tool: impl FnMut(&str, &serde_json::Value, Option<&str>),
+    ) -> Result<Option<f64>, String> {
         let mut msgs: Vec<serde_json::Value> = messages.iter().map(|(r, c)| serde_json::json!({ "role": r, "content": c })).collect();
         if let Some(m) = msgs.first_mut().filter(|m| m["role"] == "system") {
             m["content"] = tools::system(m["content"].as_str().unwrap_or(""), &self.tools).into();
         }
-        tools::run(self, &mut msgs, extra, stop, &mut on_text)
+        tools::run(self, &mut msgs, extra, stop, &mut on_text, &mut on_tool)
     }
 
     /// One request: the text goes to `on_text`, the tool calls it asked for come back.

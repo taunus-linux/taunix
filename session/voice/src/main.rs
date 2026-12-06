@@ -102,17 +102,21 @@ struct Turn {
     online: bool,
 }
 
-/// An online assistant is set up in Settings › Accounts (Claude or Home Assistant).
+/// taunus-accountsd has an assistant (Claude, Ollama, Home Assistant) that Settings allows; else the model here.
 fn online_assistant() -> bool {
-    // Settings › Accounts › Claude: off keeps questions on the device
-    if !taunus_core::settings::Settings::load().assistant_claude() {
+    use std::io::{BufRead, BufReader, Write};
+    let path = taunus_core::paths::runtime_dir().join("taunus-accountsd.sock");
+    let Ok(mut s) = UnixStream::connect(path) else { return false };
+    s.set_read_timeout(Some(Duration::from_secs(3))).ok();
+    if s.write_all(b"{\"state\":true,\"rid\":5}\n").is_err() {
         return false;
     }
-    let p = taunus_core::paths::config_dir().join("accounts.json");
-    let Some(v) = std::fs::read(p).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()) else { return false };
-    v["accounts"].as_array().into_iter().flatten().any(|a| {
-        matches!(a["kind"].as_str(), Some("claude" | "homeassistant")) && a["secret"].as_str().is_some_and(|s| !s.is_empty())
-    })
+    BufReader::new(s)
+        .lines()
+        .map_while(Result::ok)
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(&l).ok())
+        .find(|v| v["reply"] == 5)
+        .is_some_and(|v| v["assistant"].as_str().is_some_and(|a| !a.is_empty()))
 }
 
 /// Asks taunus-accountsd; blocks until the answer (or an error) is in.
@@ -418,10 +422,16 @@ fn main() {
             std::thread::spawn(move || {
                 let convo = [("system".to_string(), llm::system_prompt()), ("user".to_string(), q)];
                 let mut answer = String::new();
-                let r = s.chat(&convo, extra, &stop, |piece| {
-                    answer.push_str(piece);
-                    let _ = tx.send(Ev::Answer(n, answer.clone()));
-                });
+                let r = s.chat(
+                    &convo,
+                    extra,
+                    &stop,
+                    |piece| {
+                        answer.push_str(piece);
+                        let _ = tx.send(Ev::Answer(n, answer.clone()));
+                    },
+                    |_, _, _| {},
+                );
                 let _ = tx.send(Ev::AnswerDone(n, r.map(|_| ())));
             });
         }

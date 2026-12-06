@@ -9,14 +9,14 @@ export { WebPage }
 export global Kinds {
     public pure function title(k: string) -> string {
         k == "icloud" ? "iCloud" : k == "google" ? "Google" : k == "microsoft" ? "Microsoft" : k == "caldav" ? @tr("accounts.other-server")
-        : k == "ics" ? @tr("accounts.calendar-link") : k == "homeassistant" ? "Home Assistant" : k == "claude" ? "Claude" : k
+        : k == "ics" ? @tr("accounts.calendar-link") : k == "homeassistant" ? "Home Assistant" : k == "claude" ? "Claude" : k == "ollama" ? "Ollama" : k
     }
     public pure function icon(k: string) -> image {
-        k == "homeassistant" ? Icon.home : k == "claude" ? Icon.chat : k == "ics" || k == "google" ? Icon.calendar-month : Icon.cloud
+        k == "homeassistant" ? Icon.home : k == "claude" ? Icon.chat : k == "ollama" ? Icon.computer : k == "ics" || k == "google" ? Icon.calendar-month : Icon.cloud
     }
     public pure function tint(k: string) -> color {
         k == "icloud" ? #6aa7ff : k == "google" ? #6fd49a : k == "microsoft" ? #5ec4f0 : k == "homeassistant" ? #4fc3e8
-        : k == "claude" ? #e8a27c : #a8b0bd
+        : k == "claude" ? #e8a27c : k == "ollama" ? #c3b5f5 : #a8b0bd
     }
     public pure function help(k: string) -> string {
         k == "icloud" ? @tr("accounts.help-icloud")
@@ -25,6 +25,7 @@ export global Kinds {
         : k == "ics" ? @tr("accounts.help-ics")
         : k == "homeassistant" ? @tr("accounts.help-homeassistant")
         : k == "claude" ? @tr("accounts.help-claude")
+        : k == "ollama" ? (Backend.acc-debug ? @tr("accounts.help-ollama-debug") : @tr("accounts.help-ollama"))
         : ""
     }
 }
@@ -95,6 +96,7 @@ component ChooseKind inherits VerticalLayout {
         KindRow { kind: "ics"; hint: @tr("accounts.hint-ics"); }
         KindRow { kind: "homeassistant"; hint: @tr("accounts.hint-homeassistant"); }
         KindRow { kind: "claude"; hint: @tr("accounts.hint-claude"); }
+        KindRow { kind: "ollama"; hint: @tr("accounts.hint-ollama"); }
     }
 }
 
@@ -130,6 +132,12 @@ component FormFields inherits VerticalLayout {
         TextField { placeholder: @tr("accounts.ha-address"); text <=> root.url; init => { self.grab-focus(); } accepted => { ha-token.grab-focus(); } }
         ha-token := TextField { placeholder: @tr("accounts.ha-token"); password: true; multiline: true; text <=> root.secret; accepted => { root.submit(); } }
     }
+    if root.kind == "ollama": TextField {
+        placeholder: Backend.acc-debug ? @tr("accounts.ollama-address-debug") : @tr("accounts.ollama-address");
+        text <=> root.url;
+        init => { self.grab-focus(); }
+        accepted => { root.submit(); }
+    }
     if root.kind == "claude": TextField {
         placeholder: @tr("accounts.api-key");
         password: true;
@@ -151,7 +159,8 @@ export component AccountPopup inherits Popup {
         : k == "caldav" ? v-url != "" && v-user != "" && v-secret != ""
         : k == "ics" ? v-url != ""
         : k == "homeassistant" ? v-url != "" && v-secret != ""
-        : k == "claude" ? v-secret != "" : false;
+        : k == "claude" ? v-secret != ""
+        : k == "ollama" ? v-url != "" || Backend.acc-debug : false;
     function submit() {
         if root.ready && !Backend.acc-busy { Backend.acc-submit(root.v-name, root.v-url, root.v-user, root.v-secret); }
     }
@@ -260,21 +269,51 @@ component AccountDetail inherits VerticalLayout {
         font-size: Theme.body;
         wrap: word-wrap;
     }
-    if Backend.acc-detail.kind == "claude": VerticalLayout {
+    if Backend.acc-detail.kind == "claude" || Backend.acc-detail.kind == "ollama": VerticalLayout {
+        property <string> k: Backend.acc-detail.kind;
+        property <bool> on: Backend.acc-assistant == k;
         spacing: 8px;
         ListGroup {
             ListRow {
-                title: @tr("accounts.use-claude");
-                icon: Icon.chat;
-                icon-color: Kinds.tint("claude");
+                title: k == "claude" ? @tr("accounts.use-claude") : @tr("accounts.use-ollama");
+                icon: Kinds.icon(k);
+                icon-color: Kinds.tint(k);
                 trailing: Trailing.switch;
-                checked: Backend.acc-use-claude;
-                toggled(on) => { Backend.acc-use-claude = on; Backend.acc-set-use-claude(on); }
+                checked: on;
+                toggled(v) => { Backend.acc-set-assistant(v ? k : "local"); }
             }
         }
         Text {
-            text: Backend.acc-use-claude ? @tr("accounts.use-claude-on") : @tr("accounts.use-claude-off");
+            text: !on ? @tr("accounts.use-claude-off") : k == "claude" ? @tr("accounts.use-claude-on") : @tr("accounts.use-ollama-on");
             color: Theme.text-faint;
+            font-size: Theme.caption;
+            wrap: word-wrap;
+        }
+    }
+    if Backend.acc-detail.kind == "ollama": VerticalLayout {
+        spacing: 8px;
+        ListGroup {
+            title: @tr("accounts.ollama-model");
+            for m[i] in Backend.acc-models: ListRow {
+                divider: i > 0;
+                title: m.name;
+                subtitle: m.tools ? "" : @tr("accounts.ollama-no-tools");
+                icon: Icon.computer;
+                icon-color: Kinds.tint("ollama");
+                trailing: Trailing.radio;
+                checked: m.name == Backend.acc-detail-model;
+                clicked => { Backend.acc-set-model(m.name); }
+            }
+            if Backend.acc-models-busy: ListRow {
+                divider: Backend.acc-models.length > 0;
+                title: @tr("accounts.ollama-loading");
+                trailing: Trailing.busy;
+                enabled: false;
+            }
+        }
+        if Backend.acc-models-error != "": Text {
+            text: Backend.acc-models-error;
+            color: Theme.danger;
             font-size: Theme.caption;
             wrap: word-wrap;
         }

@@ -16,10 +16,11 @@ use taunus_theme::Look;
 use taunus_llm as llm;
 use taunus_llm::text;
 use taunus_i18n::t;
-mod claude;
+mod online;
+mod steps;
 mod voice;
 
-/// Questions go to Claude (claude.rs), not the model on the device.
+/// Questions go to Claude or Ollama (online.rs), not the model on the device.
 static ONLINE: AtomicBool = AtomicBool::new(false);
 
 slint::include_modules!();
@@ -68,7 +69,7 @@ fn save_history(h: &[(String, String)]) {
 }
 
 fn bubble(role: &str, text: &str) -> Message {
-    Message { user: role == "user", text: text::display(text).into(), pending: false, note: SharedString::new() }
+    Message { user: role == "user", steps: Default::default(), text: text::display(text).into(), pending: false, note: SharedString::new() }
 }
 
 fn save_state(ui: &ChatWindow) {
@@ -188,15 +189,15 @@ fn set_model_state(ui: &ChatWindow, state: &str, detail: &str) {
     c.set_model_detail(detail.into());
 }
 
-/// Claude when it is set up and allowed, else the model on the device.
+/// Claude or Ollama when set up and allowed, else the model on the device.
 fn start_model(ui: &ChatWindow) {
     let weak = ui.as_weak();
     std::thread::spawn(move || {
-        let online = claude::enabled();
-        ONLINE.store(online, Ordering::Relaxed);
+        let online = online::assistant();
+        ONLINE.store(online.is_some(), Ordering::Relaxed);
         let _ = weak.upgrade_in_event_loop(move |ui| {
-            if online {
-                ui.global::<Chat>().set_model_name("Claude".into());
+            if let Some(name) = online {
+                ui.global::<Chat>().set_model_name(name.into());
                 set_model_state(&ui, "ready", "");
             } else {
                 start_local(&ui);
@@ -270,7 +271,7 @@ fn send(ui: &ChatWindow, text: String) {
     let (convo, stop) = with(|s| {
         s.history.push(("user".into(), text.clone()));
         s.messages.push(bubble("user", &text));
-        s.messages.push(Message { user: false, text: SharedString::new(), pending: true, note: SharedString::new() });
+        s.messages.push(Message { user: false, steps: Default::default(), text: SharedString::new(), pending: true, note: SharedString::new() });
         s.stop.store(false, Ordering::Relaxed);
         let mut convo = vec![("system".to_string(), llm::system_prompt())];
         convo.extend(trimmed(&s.history).iter().cloned());
@@ -281,25 +282,63 @@ fn send(ui: &ChatWindow, text: String) {
     let weak = ui.as_weak();
     std::thread::spawn(move || {
         let answer = Arc::new(Mutex::new(String::new()));
+        let work = Arc::new(Mutex::new(steps::Steps::default()));
         let a = answer.clone();
-        let w = weak.clone();
+        // shows the answer so far and the steps taken
+        let show = {
+            let (a, work, w) = (answer.clone(), work.clone(), weak.clone());
+            move || {
+                let text = text::display(&a.lock().unwrap());
+                let rows = work.lock().unwrap().rows();
+                let _ = w.upgrade_in_event_loop(move |_| {
+                    update_last(&text, true, "");
+                    update_steps(rows);
+                });
+            }
+        };
         let guard = SERVER.lock().unwrap();
         let r = match guard.as_ref() {
-            _ if ONLINE.load(Ordering::Relaxed) => claude::ask(&convo).map(|text| {
-                a.lock().unwrap().push_str(&text);
-                None
-            }),
-            Some(server) => server.chat(&convo, extra, &stop, |piece| {
-                let text = {
-                    let mut a = a.lock().unwrap();
-                    a.push_str(piece);
-                    text::display(&a)
-                };
-                let _ = w.upgrade_in_event_loop(move |_| update_last(&text, true, ""));
-            }),
+            _ if ONLINE.load(Ordering::Relaxed) => {
+                let r = online::ask(&convo, &mut |ev| {
+                    match ev {
+                        online::Event::Text(piece) => {
+                            work.lock().unwrap().settle();
+                            a.lock().unwrap().push_str(piece);
+                        }
+                        online::Event::Thinking(piece) => work.lock().unwrap().thinking(piece),
+                        online::Event::Tool(name, input) => work.lock().unwrap().tool(name, input),
+                        online::Event::ToolDone(text, failed) => work.lock().unwrap().tool_done(text, failed),
+                    }
+                    show();
+                });
+                // the final answer is the one to keep (Claude's comes only there)
+                r.map(|text| {
+                    *a.lock().unwrap() = text;
+                    None
+                })
+            }
+            Some(server) => server.chat(
+                &convo,
+                extra,
+                &stop,
+                |piece| {
+                    work.lock().unwrap().settle();
+                    a.lock().unwrap().push_str(piece);
+                    show();
+                },
+                |name, input, result| {
+                    match result {
+                        None => work.lock().unwrap().tool(name, input),
+                        Some(r) => work.lock().unwrap().tool_done(r, r.starts_with("error")),
+                    }
+                    show();
+                },
+            ),
             None => Err(t!("chat.not-running")),
         };
         drop(guard);
+        work.lock().unwrap().settle();
+        let rows = work.lock().unwrap().rows();
         let answer = answer.lock().unwrap().trim().to_string();
         let stopped = stop.load(Ordering::Relaxed);
         let _ = weak.upgrade_in_event_loop(move |ui| {
@@ -310,6 +349,7 @@ fn send(ui: &ChatWindow, text: String) {
                 _ => String::new(),
             };
             update_last(&text::display(&answer), false, &note);
+            update_steps(rows);
             with(|s| {
                 if answer.is_empty() {
                     // keep the question, but the model saw no answer: let it try again next time
@@ -323,6 +363,17 @@ fn send(ui: &ChatWindow, text: String) {
             });
             ui.global::<Chat>().set_busy(false);
         });
+    });
+}
+
+fn update_steps(rows: Vec<Step>) {
+    with(|s| {
+        let n = s.messages.row_count();
+        if n > 0 {
+            let mut m = s.messages.row_data(n - 1).unwrap();
+            m.steps = ModelRc::new(VecModel::from(rows));
+            s.messages.set_row_data(n - 1, m);
+        }
     });
 }
 

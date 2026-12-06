@@ -305,6 +305,16 @@ fn handshake(stream: &mut TcpStream, out: &Out) -> io::Result<bool> {
     }
 }
 
+/// The computer that connected last (`$XDG_RUNTIME_DIR/tdt-peer`): debug builds of taunus-accountsd look for an
+/// Ollama server there.
+fn note_peer(stream: &TcpStream) {
+    if let (Some(d), Ok(a)) = (std::env::var_os("XDG_RUNTIME_DIR"), stream.peer_addr()) {
+        if !local_address(a.ip()) {
+            let _ = fs::write(PathBuf::from(d).join("tdt-peer"), format!("{}\n", a.ip()));
+        }
+    }
+}
+
 fn serve(mut stream: TcpStream, refuse_local: bool) -> io::Result<()> {
     let out: Out = Arc::new(Mutex::new(stream.try_clone()?));
     if refuse_local && stream.peer_addr().map(|a| local_address(a.ip())).unwrap_or(true) {
@@ -316,6 +326,9 @@ fn serve(mut stream: TcpStream, refuse_local: bool) -> io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(90)))?;
     if !handshake(&mut stream, &out)? {
         return Ok(());
+    }
+    if !root_mode() {
+        note_peer(&stream);
     }
     stream.set_read_timeout(None)?;
     let (kind, req) = read_frame(&mut stream)?;

@@ -169,6 +169,7 @@ Source: the Audit at the end of `docs/DESIGN.md` (item numbers are its own). Dev
 
 - [ ] **Skill marketplace** (docs/SKILLS.md): third-party skills need a per-skill consent record (id, bundle hash, granted subset of the manifest's permissions) shown and confirmed by the user, a store signature next to ours, and revocation; the broker already checks every request
 - [ ] **Skills: Landlock** as an extra layer where the kernel has it (athena's has not), and `home.read`/`home.control` permissions through accountsd; a confirmation step for tools with `effect: act`
+- [ ] **Ollama account** (session/accounts/README.md): address in Settings › Accounts › Ollama; debug builds find Ollama on the computer (start it with `OLLAMA_HOST=0.0.0.0`). Try Chat and voice with it, choosing the model from the list, the "Use Ollama for the assistant" switch, removing "This computer"
 - [ ] **Chat with Claude streams**: answers come in one piece through accountsd `{"ask"}`; stream them like the local model's
 
 ## 7a. TV mode (branch `tv-mode`; rules in DESIGN.md §18)

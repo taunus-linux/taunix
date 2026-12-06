@@ -1,6 +1,6 @@
 //! Accounts: talks to taunus-accountsd (JSON lines on its socket); the page only shows the
 //! service's state and sends requests. Secrets go straight to the service and are never shown.
-use crate::{AccountRow, Backend, CalRow, SettingsWindow, Theme, WebPage};
+use crate::{AccountRow, Backend, CalRow, SettingsWindow};
 use serde_json::{json, Value};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::cell::{Cell, RefCell};
@@ -8,67 +8,21 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 use taunus_i18n::{t, tn};
+use super::accounts_ollama::{load_models, models_arrived, MODELS_FOR, MODELS_RID};
+use super::accounts_web::{start_web, stop_web};
 
 thread_local! {
     static CONN: RefCell<Option<UnixStream>> = const { RefCell::new(None) };
     static STATE: RefCell<Value> = const { RefCell::new(Value::Null) };
     static DETAIL: Cell<i64> = const { Cell::new(-1) };
     static PENDING: Cell<u64> = const { Cell::new(0) };
-    /// Google's sign-in page, while there is one
-    static WEB: RefCell<Option<taunus_browser::WebView>> = const { RefCell::new(None) };
-}
-
-/// Shows `url` in the browser widget (a private session: what is logged in to is forgotten afterwards).
-fn start_web(ui: &SettingsWindow, url: &str) {
-    if WEB.with(|w| w.borrow().is_some()) {
-        return;
-    }
-    match taunus_browser::WebView::new_private(url) {
-        Ok(web) => {
-            web.set_zoom(ui.global::<Theme>().get_text_scale() as f64);
-            taunus_browser::bind!(ui, web);
-            WEB.with(|w| *w.borrow_mut() = Some(web));
-        }
-        Err(e) => {
-            let b = ui.global::<Backend>();
-            b.set_acc_login_stage("error".into());
-            b.set_acc_error(t!("accounts.page-error", e).into());
-        }
-    }
-}
-
-/// Ends the page: the engine goes away with the last handle, and the widget's callbacks hold handles, so they
-/// are replaced by empty ones.
-fn stop_web(ui: &SettingsWindow) {
-    let had = WEB.with(|w| w.borrow_mut().take().is_some());
-    if !had {
-        return;
-    }
-    let p = ui.global::<WebPage>();
-    p.on_load(|_| {});
-    p.on_back(|| {});
-    p.on_forward(|| {});
-    p.on_reload(|| {});
-    p.on_stop(|| {});
-    p.on_pointer(|_, _, _, _| {});
-    p.on_scroll(|_, _, _, _| {});
-    p.on_key(|_, _| {});
-    p.on_text(|_| {});
-    p.on_resized(|_, _| {});
-    p.set_frame(Default::default());
-    p.set_url("".into());
-    p.set_title("".into());
-    p.set_loading(false);
-    p.set_progress(0.0);
-    p.set_editing(false);
-    p.set_error("".into());
 }
 
 fn socket() -> std::path::PathBuf {
     taunus_core::paths::runtime_dir().join("taunus-accountsd.sock")
 }
 
-fn send(v: Value) {
+pub(super) fn send(v: Value) {
     CONN.with(|c| {
         if let Some(s) = c.borrow_mut().as_mut() {
             let _ = s.write_all(format!("{v}\n").as_bytes());
@@ -111,6 +65,7 @@ pub fn kind_title(k: &str) -> String {
         "ics" => t!("accounts.calendar-link"),
         "homeassistant" => "Home Assistant".into(),
         "claude" => "Claude".into(),
+        "ollama" => "Ollama".into(),
         other => other.into(),
     }
 }
@@ -159,6 +114,10 @@ fn show_detail(ui: &SettingsWindow) {
         return;
     };
     b.set_acc_detail(row(&a));
+    b.set_acc_detail_model(a["model"].as_str().unwrap_or("").into());
+    if a["kind"] == "ollama" && MODELS_FOR.get() != id {
+        load_models(&b, id);
+    }
     let status = a["status"].as_str().unwrap_or("");
     let info = if !status.is_empty() {
         status.to_string()
@@ -168,6 +127,11 @@ fn show_detail(ui: &SettingsWindow) {
         match a["kind"].as_str() {
             Some("homeassistant") => t!("accounts.connected-to", a["url"].as_str().unwrap_or("")),
             Some("claude") => t!("accounts.claude-answers"),
+            Some("ollama") => {
+                let url = a["url"].as_str().unwrap_or("");
+                let at = if url == "auto" { t!("accounts.ollama-this-computer") } else { url.to_string() };
+                t!("accounts.ollama-info", at, a["model"].as_str().unwrap_or(""))
+            }
             _ => String::new(),
         }
     };
@@ -187,6 +151,7 @@ fn apply_state(ui: &SettingsWindow, st: Value) {
     b.set_acc_rows(ModelRc::new(VecModel::from(accounts.iter().map(row).collect::<Vec<_>>())));
     b.set_acc_syncing(st["syncing"] == true);
     b.set_acc_ms_ready(st["microsoft_ready"] == true);
+    b.set_acc_assistant(st["assistant"].as_str().unwrap_or("").into());
     let login = &st["login"];
     let view = b.get_acc_view();
     let kind = login["kind"].as_str().unwrap_or("");
@@ -217,6 +182,10 @@ fn message(ui: &SettingsWindow, v: Value) {
     let b = ui.global::<Backend>();
     if v.get("accounts").is_some() {
         apply_state(ui, v);
+        return;
+    }
+    if MODELS_FOR.get() >= 0 && v["reply"].as_u64() == Some(MODELS_RID + MODELS_FOR.get() as u64) {
+        models_arrived(&b, &v);
         return;
     }
     if v["reply"].as_u64() == Some(PENDING.get()) && PENDING.get() != 0 {
@@ -260,6 +229,9 @@ pub fn connect(ui: &SettingsWindow) {
             let b = ui.global::<Backend>();
             b.set_acc_online(false);
             b.set_acc_busy(false);
+            // asked again once the service is back (its state shows the page again)
+            MODELS_FOR.set(-1);
+            b.set_acc_models_busy(false);
         });
         std::thread::sleep(Duration::from_secs(2));
     });
@@ -301,6 +273,8 @@ pub fn connect(ui: &SettingsWindow) {
     b.on_acc_open(move |id| {
         let Some(ui) = weak.upgrade() else { return };
         DETAIL.set(id as i64);
+        // the server's models may have changed since
+        MODELS_FOR.set(-1);
         ui.global::<Backend>().set_acc_view("detail".into());
         show_detail(&ui);
     });
@@ -328,9 +302,23 @@ pub fn connect(ui: &SettingsWindow) {
         }
     });
     b.on_acc_sync(|| send(json!({"sync": true})));
-    b.set_acc_use_claude(taunus_core::settings::Settings::load().assistant_claude());
-    b.on_acc_set_use_claude(|on| {
-        let _ = taunus_core::settings::Settings::save([("assistant_backend".to_string(), json!(if on { "auto" } else { "local" }))]);
+    b.set_acc_debug(taunus_core::DEBUG_BUILD);
+    let weak = ui.as_weak();
+    b.on_acc_set_model(move |m| {
+        // shown at once; the service's next state confirms it
+        if let Some(ui) = weak.upgrade() {
+            ui.global::<Backend>().set_acc_detail_model(m.clone());
+        }
+        send(json!({"set_model": {"account": DETAIL.get(), "model": m.as_str()}}));
+    });
+    let weak = ui.as_weak();
+    b.on_acc_set_assistant(move |kind| {
+        let _ = taunus_core::settings::Settings::save([("assistant_backend".to_string(), json!(kind.as_str()))]);
+        if let Some(ui) = weak.upgrade() {
+            ui.global::<Backend>().set_acc_assistant(if kind == "local" { "".into() } else { kind });
+        }
+        // the service works out the assistant again
+        send(json!({"state": true, "rid": 0}));
     });
     let weak = ui.as_weak();
     b.on_acc_back(move || {

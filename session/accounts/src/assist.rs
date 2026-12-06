@@ -161,7 +161,7 @@ fn fmt_event(e: &crate::Event) -> String {
     s
 }
 
-fn run_tool(ag: &ureq::Agent, t: &mut dyn Tools, name: &str, i: &Value) -> Result<String, String> {
+pub(crate) fn run_tool(ag: &ureq::Agent, t: &mut dyn Tools, name: &str, i: &Value) -> Result<String, String> {
     match name {
         "calendar_events" => {
             use chrono::{Local, NaiveDate, TimeZone};
@@ -215,11 +215,23 @@ fn all_tools(home: bool, skills: &[Value]) -> Value {
 }
 
 /// Skill calls per question: a skill's answer cannot make the model run in circles.
-const MAX_SKILL_CALLS: usize = 6;
+pub(crate) const MAX_SKILL_CALLS: usize = 6;
+
+/// What an assistant is doing while it answers, for showing it (Chat).
+pub enum Step<'a> {
+    /// a piece of the answer
+    Text(&'a str),
+    /// a piece of its reasoning
+    Thinking(&'a str),
+    /// it uses a tool: the name and the input
+    Tool(&'a str, &'a Value),
+    /// the tool's result (or error) as the model gets it
+    ToolDone(&'a str, bool),
+}
 
 /// One question → the answer text. `history` holds earlier turns of this conversation (kept by
 /// the caller for follow-ups) and gets this turn appended.
-pub fn ask(key: &str, model: &str, question: &str, history: &mut Vec<Value>, t: &mut dyn Tools) -> Result<String, String> {
+pub fn ask(key: &str, model: &str, question: &str, history: &mut Vec<Value>, t: &mut dyn Tools, on_step: &mut dyn FnMut(Step)) -> Result<String, String> {
     let ag = crate::agent();
     let home = t.home().is_some();
     let now = chrono::Local::now().format("%A, %Y-%m-%d %H:%M %Z");
@@ -264,6 +276,14 @@ pub fn ask(key: &str, model: &str, question: &str, history: &mut Vec<Value>, t: 
         }
         let content = v["content"].clone();
         history.push(json!({"role":"assistant","content":content}));
+        // what happened on Anthropic's side: reasoning, web searches
+        for b in content.as_array().into_iter().flatten() {
+            match b["type"].as_str() {
+                Some("thinking") => on_step(Step::Thinking(b["thinking"].as_str().unwrap_or(""))),
+                Some("server_tool_use") => on_step(Step::Tool(b["name"].as_str().unwrap_or(""), &b["input"])),
+                _ => {}
+            }
+        }
         match v["stop_reason"].as_str().unwrap_or("") {
             "tool_use" => {
                 let mut results = vec![];
@@ -274,12 +294,14 @@ pub fn ask(key: &str, model: &str, question: &str, history: &mut Vec<Value>, t: 
                     let res = if skill && skill_calls > MAX_SKILL_CALLS {
                         Err("Too many skill calls for one question: answer with what you have.".into())
                     } else {
+                        on_step(Step::Tool(name, &b["input"]));
                         run_tool(&ag, t, name, &b["input"])
                     };
                     let (text, err) = match res {
                         Ok(s) => (s, false),
                         Err(e) => (e, true),
                     };
+                    on_step(Step::ToolDone(&text, err));
                     results.push(json!({"type":"tool_result","tool_use_id":b["id"],"content":text,"is_error":err}));
                 }
                 history.push(json!({"role":"user","content":results}));

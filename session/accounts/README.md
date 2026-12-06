@@ -12,6 +12,15 @@ answers assistant questions.
 | `microsoft` | Outlook / Exchange Online | device code (Microsoft Graph) |
 | `homeassistant` | Home Assistant | URL and long-lived token |
 | `claude` | Claude (Anthropic API) | API key |
+| `ollama` | an Ollama model server | address (debug builds: also found on the computer) |
+
+The assistant (voice, Chat) is the account settings.json `assistant_backend` names (`auto`: Claude, else Ollama, else
+Home Assistant; `local`: the model on the device); the state's `assistant` says which one it is.
+
+Ollama: release builds talk only to the address the user typed. Debug builds also look every 30 s for a server on
+port 11434 of the computer that connected with tdt last (`$XDG_RUNTIME_DIR/tdt-peer`, written by `tdtd`) or of the
+USB network's neighbour, and add it as "This computer" (`url` `auto`, resolved on each question). The computer's
+Ollama must listen on the network: `OLLAMA_HOST=0.0.0.0 ollama serve`.
 
 Accounts are stored in `~/.config/taunus/accounts.json` (mode 600). Secrets never leave the daemon; clients get a
 public view only.
@@ -22,4 +31,4 @@ Google sign-in needs an OAuth client in `build.conf` at build time (see `build.c
 greyed out in Settings.
 
 Source: `lib.rs` (account model) · `dav.rs` · `google.rs` · `graph.rs` · `ics.rs` · `assist.rs` (Home Assistant and
-Claude) · `main.rs` (daemon).
+Claude) · `ollama.rs` · `ask.rs` (which assistant, asking it) · `main.rs` (daemon).

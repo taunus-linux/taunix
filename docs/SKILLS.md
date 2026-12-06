@@ -5,7 +5,9 @@ A skill is a small Ruby program with one or more **tools**: the assistant's mode
 {"place":"Berlin"}` → the forecast → "4 degrees and overcast in Berlin, snow grains tomorrow."
 
 It works the same with Claude (Settings › Accounts › Claude, "Use Claude for the assistant", on by default once a
-key is set) and with the model on the device (Chat's Qwen3 through llama-server; fewer, simpler calls).
+key is set), with an Ollama server on the network (Settings › Accounts › Ollama; debug builds also find one on the
+computer the device is connected to) and with the model on the device (Chat's Qwen3 through llama-server; fewer,
+simpler calls).
 
 ## How it is done elsewhere, and here
 
@@ -98,5 +100,6 @@ gets the message as an error). `host`: `fetch`, `fetch_json`, `calendar_events(f
 - `session/skills` (`taunus-skillsd`): registry (signature, manifest), sandbox, seccomp, MCP client, broker, fetch.
   Socket `$XDG_RUNTIME_DIR/taunus-skillsd.sock`: `{"tools":true}`, `{"call":{"tool","input"}}`.
 - `libs/platform/skills` (`taunus-skills-api`): the bundle format and signature check; the client for the assistants.
-- `session/accounts/src/assist.rs` (Claude), `libs/media/llm/src/tools.rs` (local model), `apps/chat/src/claude.rs`.
+- `session/accounts/src/assist.rs` (Claude), `session/accounts/src/ollama.rs` (Ollama), `libs/media/llm/src/tools.rs`
+  (local model), `apps/chat/src/online.rs`.
 - `sdk/ruby/lib/taunus/skill.rb`, `skills/`, `tools/xtask/src/skills.rs`.

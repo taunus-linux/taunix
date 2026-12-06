@@ -1,10 +1,22 @@
 // Taunus Chat: a conversation with the language model on the device.
-import { Theme, Focus, FocusDir, FormFactor, Icon, Button, ButtonKind, IconButton, TextField, Spinner, Scroller } from "@taunus/index.slint";
+import { Theme, Focus, FocusDir, FormFactor, Icon, Button, ButtonKind, IconButton, TextField, Spinner, Scroller, Tappable } from "@taunus/index.slint";
 
 export { Theme, Focus, FocusDir, FormFactor }
 
+// What the assistant did on the way to an answer: reasoned, used a tool.
+export struct Step {
+    // think | search | calendar | timer | alarm | home | skill
+    kind: string,
+    text: string,
+    done: bool,
+    failed: bool,
+    // shown when the row is opened: the reasoning, or a tool's input and result
+    detail: string,
+}
+
 export struct Message {
     user: bool,
+    steps: [Step],
     text: string,
     // waiting for the first words of the answer
     pending: bool,
@@ -47,6 +59,58 @@ component Typing {
     }
 }
 
+component StepRow inherits Rectangle {
+    in property <Step> s;
+    property <bool> open;
+    min-height: col.min-height;
+    col := VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            if !root.s.done: Spinner { width: 18px; height: 18px; y: (parent.height - self.height) / 2; }
+            if root.s.done: Image {
+                width: 18px;
+                height: 18px;
+                y: (parent.height - self.height) / 2;
+                colorize: root.s.failed ? Theme.danger : Theme.text-faint;
+                source: root.s.failed ? Icon.error : root.s.kind == "search" ? Icon.search : root.s.kind == "calendar" ? Icon.event
+                    : root.s.kind == "timer" ? Icon.timer : root.s.kind == "alarm" ? Icon.alarm
+                    : root.s.kind == "home" ? Icon.home : root.s.kind == "skill" ? Icon.apps : Icon.check;
+            }
+            Text {
+                text: root.s.text;
+                color: Theme.text-dim;
+                font-size: Theme.caption;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            if root.s.detail != "": Image {
+                width: 18px;
+                height: 18px;
+                y: (parent.height - self.height) / 2;
+                colorize: Theme.text-faint;
+                source: root.open ? Icon.keyboard-arrow-up : Icon.keyboard-arrow-down;
+            }
+        }
+        if root.open: Text {
+            text: root.s.detail;
+            color: Theme.text-faint;
+            font-size: Theme.caption;
+            font-italic: root.s.kind == "think";
+            wrap: word-wrap;
+        }
+    }
+    // the details open and close
+    if root.s.detail != "": Tappable {
+        width: 100%;
+        height: 100%;
+        radius: 8px;
+        label: root.s.text;
+        clicked => { root.open = !root.open; }
+    }
+}
+
 component Bubble {
     in property <Message> m;
     in property <length> max-w;
@@ -56,7 +120,8 @@ component Bubble {
             spacing: 4px;
             alignment: start;
             body := Rectangle {
-                width: root.m.pending ? 84px : min(root.max-w, txt.preferred-width + 40px);
+                property <bool> working: root.m.steps.length > 0 && !root.m.steps[root.m.steps.length - 1].done;
+                width: root.m.steps.length > 0 ? min(root.max-w, max(txt.preferred-width, 400px) + 40px) : root.m.pending ? 84px : min(root.max-w, txt.preferred-width + 40px);
                 border-radius: 22px;
                 background: root.m.user ? Theme.accent : Theme.surface;
                 VerticalLayout {
@@ -64,7 +129,9 @@ component Bubble {
                     padding-bottom: 13px;
                     padding-left: 20px;
                     padding-right: 20px;
-                    if root.m.pending: Typing { }
+                    spacing: 10px;
+                    for s in root.m.steps: StepRow { s: s; }
+                    if root.m.pending && !body.working: Typing { }
                     txt := Text {
                         visible: !root.m.pending;
                         text: root.m.text;

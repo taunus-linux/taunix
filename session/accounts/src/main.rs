@@ -10,6 +10,13 @@
 //! `{"events":{"from":ms,"to":ms}}` → `{"events":[...]}`,
 //! `{"login":"microsoft"|"google"|"cancel"}` (Microsoft: device code; Google: the page to show in `login.url`
 //! while `login.stage` is "browser"; progress in the state's `login`),
+//! The state's `assistant` names the account kind that answers questions ("claude", "ollama", "homeassistant",
+//! "" = the model on the device), from the accounts and settings.json `assistant_backend`.
+//! With `"stream":true`, replies before the final one show the work: `{"delta":".."}` (a piece of the answer; Ollama),
+//! `{"thinking":".."}` (of the reasoning), `{"tool":{"name","input"}}` (a tool it uses), `{"tool_result":{"text","error"}}` (what it gave). `"think":true` lets Ollama
+//! models that can reason do so first.
+//! `{"models":id}` (Ollama) → `{"models":[{"name","tools":bool}]}` | `{"error":..}`,
+//! `{"set_model":{"account":id,"model":".."}}`.
 //! `{"ask":"question"}` → `{"answer":".."}` | `{"error":..}`, `{"forget":true}` (new conversation); with
 //! `"conversation":[{role,content}]` (Chat) the question continues that one instead of the shared recent one.
 taunus_i18n::load!();
@@ -22,6 +29,8 @@ use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::time::Duration;
 use taunus_accounts::*;
+
+mod ask;
 
 const SYNC_EVERY_MS: i64 = 15 * 60_000;
 /// a follow-up question within this time continues the conversation
@@ -38,6 +47,10 @@ enum Ev {
     /// (sign-in generation, kind, result)
     LoginDone(u64, &'static str, Result<Account, String>),
     Answer(u64, Value, Result<String, String>, Vec<Value>),
+    /// a reply worked out in a thread
+    Reply(u64, Value, Value),
+    /// debug builds: the Ollama server on the computer (None: none there)
+    Ollama(Option<(String, String)>),
 }
 
 fn cache_file() -> std::path::PathBuf {
@@ -55,6 +68,8 @@ struct Daemon {
     login: Value,
     login_gen: Arc<AtomicU64>,
     history: Vec<Value>,
+    /// which assistant `history` is in the form of
+    history_kind: String,
     asked_ms: i64,
 }
 
@@ -64,32 +79,10 @@ fn send(s: &mut UnixStream, v: &Value) -> bool {
     s.write_all(line.as_bytes()).is_ok()
 }
 
-struct Snapshot {
-    events: Vec<Event>,
-    home: Option<(String, String)>,
-}
-
-impl assist::Tools for Snapshot {
-    fn events(&mut self, from: i64, to: i64) -> Vec<Event> {
-        self.events.iter().filter(|e| e.start_ms < to && e.end_ms > from).cloned().collect()
-    }
-    fn clock(&mut self, req: Value) -> Result<(), String> {
-        let path = taunus_core::paths::runtime_dir().join("taunus-clockd.sock");
-        let mut s = UnixStream::connect(path).map_err(|_| "The clock service is not running.".to_string())?;
-        if send(&mut s, &req) {
-            Ok(())
-        } else {
-            Err("The clock service did not take it.".into())
-        }
-    }
-    fn home(&self) -> Option<(String, String)> {
-        self.home.clone()
-    }
-}
-
 impl Daemon {
     fn state(&self) -> Value {
         json!({
+            "assistant": self.assistant(),
             "accounts": self.store.accounts.iter().map(|a| a.public()).collect::<Vec<_>>(),
             "login": self.login,
             "syncing": self.syncing,
@@ -106,7 +99,7 @@ impl Daemon {
         self.broadcast(&st);
     }
 
-    fn reply(&mut self, cid: u64, req: &Value, mut v: Value) {
+    pub(crate) fn reply(&mut self, cid: u64, req: &Value, mut v: Value) {
         v["reply"] = req.get("rid").cloned().unwrap_or(Value::Null);
         if let Some(s) = self.clients.get_mut(&cid) {
             if !send(s, &v) {
@@ -210,6 +203,17 @@ impl Daemon {
                         let name = assist::ha_check(&agent(), &a.url, &a.secret)?;
                         if a.name.is_empty() {
                             a.name = name;
+                        }
+                    }
+                    "ollama" => {
+                        // debug builds: no address = the computer (found again whenever it changes)
+                        a.url = if taunus_core::DEBUG_BUILD && matches!(a.url.trim(), "" | ollama::AUTO) { ollama::AUTO.into() } else { ollama::clean(&a.url)? };
+                        let (_, pick) = ollama::check(&ollama::resolve(&a.url)?)?;
+                        if a.model.is_empty() {
+                            a.model = pick;
+                        }
+                        if a.name.is_empty() {
+                            a.name = if a.url == ollama::AUTO { "This computer".into() } else { a.url.split("://").nth(1).unwrap_or(&a.url).to_string() };
                         }
                     }
                     "claude" => {
@@ -328,41 +332,6 @@ impl Daemon {
         });
     }
 
-    fn ask(&mut self, cid: u64, req: Value, q: String) {
-        let claude = self.store.of_kind("claude").cloned();
-        let home = self.store.of_kind("homeassistant").map(|a| (a.url.clone(), a.secret.clone()));
-        // Chat brings its own conversation (earlier turns as text); voice shares the recent one kept here
-        let own = req["conversation"].as_array().map(|c| {
-            c.iter()
-                .filter(|m| matches!(m["role"].as_str(), Some("user" | "assistant")) && m["content"].is_string())
-                .map(|m| json!({"role": m["role"], "content": m["content"]}))
-                .collect::<Vec<_>>()
-        });
-        if now_ms() - self.asked_ms > CONVERSATION_MS {
-            self.history.clear();
-        }
-        let mut history = match own {
-            Some(h) => h,
-            None => {
-                self.asked_ms = now_ms();
-                std::mem::take(&mut self.history)
-            }
-        };
-        let events = self.events.clone();
-        let tx = self.tx.clone();
-        std::thread::spawn(move || {
-            let r = match (claude, &home) {
-                (Some(c), _) => {
-                    let mut snap = Snapshot { events, home: home.clone() };
-                    assist::ask(&c.secret, &c.model, &q, &mut history, &mut snap)
-                }
-                (None, Some((url, token))) => assist::ha_conversation(&agent(), url, token, &q, None).map(|(s, _)| s),
-                (None, None) => Err("No assistant account. Add Claude or Home Assistant in Settings › Accounts.".into()),
-            };
-            let _ = tx.send(Ev::Answer(cid, req, r, history));
-        });
-    }
-
     fn handle(&mut self, cid: u64, req: Value) {
         if let Some(a) = req.get("add") {
             match serde_json::from_value::<Account>(json!({"id":0,"kind":a["kind"],"name":a["name"].as_str().unwrap_or(""),
@@ -372,7 +341,14 @@ impl Daemon {
                 Ok(acc) => self.check(cid, req.clone(), acc),
                 Err(e) => self.reply(cid, &req, json!({"error": e.to_string()})),
             }
+        } else if let Some(id) = req.get("models").and_then(|v| v.as_u64()) {
+            self.ollama_models(cid, req.clone(), id);
+        } else if let Some(m) = req.get("set_model") {
+            self.set_model(m["account"].as_u64().unwrap_or(0), m["model"].as_str().unwrap_or(""));
         } else if let Some(id) = req.get("remove").and_then(|v| v.as_u64()) {
+            if self.store.accounts.iter().any(|a| a.id == id && a.kind == "ollama" && a.url == ollama::AUTO) {
+                self.store.ollama_auto_off = true;
+            }
             self.store.accounts.retain(|a| a.id != id);
             self.events.retain(|e| e.account != id);
             self.store.save();
@@ -474,8 +450,12 @@ fn main() {
         login: Value::Null,
         login_gen: Arc::new(AtomicU64::new(0)),
         history: vec![],
+        history_kind: String::new(),
         asked_ms: 0,
     };
+    if taunus_core::DEBUG_BUILD {
+        ask::watch_ollama(tx.clone());
+    }
     let mut next_cid = 0u64;
     loop {
         if now_ms() - d.last_sync >= SYNC_EVERY_MS {
@@ -514,6 +494,10 @@ fn main() {
             Ev::Synced(out) => d.synced(out),
             Ev::Checked(cid, req, r) => match r {
                 Ok(a) => {
+                    if a.kind == "ollama" && a.url == ollama::AUTO {
+                        d.store.accounts.retain(|o| !(o.kind == "ollama" && o.url == ollama::AUTO));
+                        d.store.ollama_auto_off = false;
+                    }
                     let id = d.store.add(a);
                     d.store.save();
                     d.changed();
@@ -555,6 +539,8 @@ fn main() {
                     }
                 }
             }
+            Ev::Ollama(found) => d.ollama_seen(found),
+            Ev::Reply(cid, req, v) => d.reply(cid, &req, v),
             Ev::Answer(cid, req, r, history) => {
                 if req.get("conversation").is_none() {
                     d.history = history;

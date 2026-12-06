@@ -65,7 +65,14 @@ fn cut(s: String) -> String {
 }
 
 /// Requests until the model answers without calling a tool.
-pub(crate) fn run(s: &crate::Server, msgs: &mut Vec<Value>, extra: &str, stop: &Arc<AtomicBool>, on_text: &mut dyn FnMut(&str)) -> Result<Option<f64>, String> {
+pub(crate) fn run(
+    s: &crate::Server,
+    msgs: &mut Vec<Value>,
+    extra: &str,
+    stop: &Arc<AtomicBool>,
+    on_text: &mut dyn FnMut(&str),
+    on_tool: &mut dyn FnMut(&str, &Value, Option<&str>),
+) -> Result<Option<f64>, String> {
     let mut calls = 0;
     loop {
         let turn = s.chat_until(msgs, extra, stop, None, on_text)?;
@@ -90,7 +97,14 @@ pub(crate) fn run(s: &crate::Server, msgs: &mut Vec<Value>, extra: &str, stop: &
                 Err(format!("there is no tool {}", c.name))
             } else {
                 match serde_json::from_str::<Value>(if c.arguments.trim().is_empty() { "{}" } else { &c.arguments }) {
-                    Ok(input) => client::call(&c.name, &input),
+                    Ok(input) => {
+                        on_tool(&c.name, &input, None);
+                        let r = client::call(&c.name, &input);
+                        // errors as the model sees them: "error: …"
+                        let shown = r.as_ref().map_or_else(|e| format!("error: {e}"), |t| t.clone());
+                        on_tool(&c.name, &input, Some(&shown));
+                        r
+                    }
                     Err(_) => Err("the arguments are not JSON".into()),
                 }
             };

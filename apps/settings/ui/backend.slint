@@ -27,6 +27,7 @@ export struct KeyRow { id: string, name: string, fingerprint: string }
 export struct AccountRow { id: int, title: string, subtitle: string, kind: string, error: bool }
 
 export struct CalRow { id: string, name: string, color: color, on: bool }
+export struct ModelRow { name: string, tools: bool }
 export struct LockApp { id: string, name: string, on: bool }
 
 export global Backend {
@@ -230,6 +231,13 @@ export global Backend {
     callback acc-sync();
     callback acc-back();
     // the assistant asks Claude (settings.json assistant_backend), shown on the Claude account
-    in-out property <bool> acc-use-claude: true;
-    callback acc-set-use-claude(bool);
+    // the kind of account the assistant uses ("" = the model on the device), as taunus-accountsd says
+    in-out property <string> acc-assistant;
+    callback acc-set-assistant(string);  // a kind, or "local"
+    in property <[ModelRow]> acc-models;    // the Ollama server's models (detail page)
+    in property <bool> acc-models-busy;
+    in property <string> acc-models-error;
+    in-out property <string> acc-detail-model;
+    callback acc-set-model(string);
+    in property <bool> acc-debug;           // debug build: Ollama on the computer is found without an address
 }

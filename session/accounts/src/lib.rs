@@ -9,6 +9,7 @@
 //! | `microsoft`     | Outlook / Exchange Online    | Microsoft Graph, device code (code on the phone) |
 //! | `homeassistant` | Home Assistant               | URL + long-lived access token             |
 //! | `claude`        | Claude (Anthropic API)       | API key                                   |
+//! | `ollama`        | an Ollama model server       | URL (debug builds also find one: [`ollama`]) |
 //!
 //! Google calendars come through the Google Calendar API ([`google`]). Accounts added before that, with a
 //! calendar's private iCal link in `url` and no sign-in, keep working that way.
@@ -24,8 +25,9 @@ pub mod dav;
 pub mod google;
 pub mod graph;
 pub mod ics;
+pub mod ollama;
 
-pub const KINDS: &[&str] = &["icloud", "google", "microsoft", "caldav", "ics", "homeassistant", "claude"];
+pub const KINDS: &[&str] = &["icloud", "google", "microsoft", "caldav", "ics", "homeassistant", "claude", "ollama"];
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Cal {
@@ -87,7 +89,7 @@ impl Account {
     pub fn services(&self) -> Vec<&'static str> {
         match self.kind.as_str() {
             "homeassistant" => vec!["home"],
-            "claude" => vec!["assistant"],
+            "claude" | "ollama" => vec!["assistant"],
             _ => vec!["calendar"],
         }
     }
@@ -112,6 +114,9 @@ pub struct Store {
     pub microsoft_client_id: String,
     #[serde(default)]
     pub next_id: u64,
+    /// the user removed the Ollama account found on the computer: not added again (debug builds)
+    #[serde(default)]
+    pub ollama_auto_off: bool,
 }
 
 impl Store {
@@ -140,6 +145,13 @@ impl Store {
 
     pub fn get(&mut self, id: u64) -> Option<&mut Account> {
         self.accounts.iter_mut().find(|a| a.id == id)
+    }
+
+    /// The Ollama account to use: one the user typed in before the one found on the computer.
+    pub fn ollama(&self) -> Option<&Account> {
+        let mut o: Vec<&Account> = self.accounts.iter().filter(|a| a.kind == "ollama").collect();
+        o.sort_by_key(|a| a.url == ollama::AUTO);
+        o.first().copied()
     }
 
     pub fn of_kind(&self, kind: &str) -> Option<&Account> {
