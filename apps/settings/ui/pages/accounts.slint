@@ -1,4 +1,4 @@
-import { Theme, Icon, ListGroup, ListRow, Trailing, TextField, Button, ButtonKind, Spinner, Focus, FocusTrap } from "@taunus/index.slint";
+import { Theme, Icon, ListGroup, ListRow, Trailing, TextField, Button, ButtonKind, Spinner, Focus, FocusTrap, IconButton } from "@taunus/index.slint";
 import { Backend, AccountRow } from "../backend.slint";
 import { Page } from "@taunus/index.slint";
 import { Popup } from "@taunus/index.slint";
@@ -240,7 +240,23 @@ export component GoogleSheet inherits FocusTrap {
                 vertical-alignment: center;
                 horizontal-stretch: 1;
             }
+            // left of the arrows: they stay put while pages load
             if WebPage.loading || Backend.acc-login-stage == "starting" || Backend.acc-login-stage == "finishing": Spinner { width: 28px; height: 28px; y: (parent.height - self.height) / 2; }
+            // through the pages of the sign-in; Cancel leaves it
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icon.arrow-back;
+                label: @tr("common.back");
+                color: WebPage.can-back ? Theme.text : Theme.text-faint;
+                clicked => { if WebPage.can-back { WebPage.back(); } }
+            }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icon.arrow-forward;
+                label: @tr("common.forward");
+                color: WebPage.can-forward ? Theme.text : Theme.text-faint;
+                clicked => { if WebPage.can-forward { WebPage.forward(); } }
+            }
         }
         if Backend.acc-login-stage == "error": VerticalLayout {
             vertical-stretch: 1;

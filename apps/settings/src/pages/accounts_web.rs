@@ -50,6 +50,8 @@ pub fn stop_web(ui: &SettingsWindow) {
     p.set_url("".into());
     p.set_title("".into());
     p.set_loading(false);
+    p.set_can_back(false);
+    p.set_can_forward(false);
     p.set_progress(0.0);
     p.set_editing(false);
     p.set_error("".into());
