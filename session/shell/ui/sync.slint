@@ -1,0 +1,40 @@
+// Over everything while `cargo xtask sync` brings the device up to date from a computer (syncscreen.rs).
+import { Theme } from "@taunus/index.slint";
+
+export component SyncWindow inherits Window {
+    in property <float> fill;
+    background: transparent;
+
+    Rectangle {
+        background: Theme.background;
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: 28px;
+        Text {
+            text: @tr("shell.syncing");
+            color: Theme.text;
+            font-family: Theme.font;
+            font-size: Theme.title;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 360px;
+                height: 8px;
+                border-radius: 4px;
+                clip: true;
+                background: Theme.surface-high;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * root.fill;
+                    background: Theme.accent;
+                    // a new sync starts empty at once, not by running back from the last one's end
+                    animate width { duration: root.fill == 0 ? 0ms : 250ms; easing: ease-out; }
+                }
+            }
+        }
+    }
+    TouchArea { }   // nothing reaches what is below while it shows
+}

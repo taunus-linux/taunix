@@ -2,7 +2,7 @@
 use crate::config::Config;
 use crate::device::{self, root_output, root_script, root_shell};
 use crate::run::{say, Result};
-use crate::{programs, sdk, send};
+use crate::{programs, progress, sdk, send};
 use std::collections::BTreeSet;
 
 /// packages gone from packages.txt (doas, Flatpak, portals, macropad's gcompat, weston of old images)
@@ -46,10 +46,13 @@ pub fn live(c: &Config, force: bool) -> Result<()> {
     if c.devdir.join("overlay").is_dir() {
         trees.push(c.devdir.join("overlay"));
     }
-    send::send(&trees, "/", false)?;
+    let screen = progress::Screen::start();
+    let sent = send::send(&trees, "/", false, &mut |share| screen.set(5 + (share * 70.0) as u32))?;
+    let new_shell = sent.iter().any(|p| p == "usr/local/bin/taunus-shell");
+    screen.set(75);
     // the device has exactly these ringtones: removed ones go too
     let ringtones = c.root.join("res/ringtones");
-    send::send(std::slice::from_ref(&ringtones), RINGTONES, true)?;
+    send::send(std::slice::from_ref(&ringtones), RINGTONES, true, &mut |_| {})?;
     for name in root_output(&format!("ls -A {RINGTONES}"))?.lines().filter(|n| !ringtones.join(n).is_file()) {
         root_shell(&format!("rm -rf '{RINGTONES}/{}'", name.replace('\'', "'\\''")))?;
     }
@@ -60,6 +63,7 @@ pub fn live(c: &Config, force: bool) -> Result<()> {
     } else {
         root_script(include_str!("../scripts/sync-release.sh"))?;
     }
+    screen.set(80);
     say("packages");
     // before the new set goes in
     let gone = if c.debug { GONE.to_string() } else { format!("{GONE} {DEBUG_TOOLS}") };
@@ -81,12 +85,16 @@ pub fn live(c: &Config, force: bool) -> Result<()> {
     if !extra.is_empty() {
         println!("installed on the device but not in packages.txt (lost on the next deploy): {}", extra.join(" "));
     }
+    screen.set(90);
     say("reload udev rules + labwc config");
     root_shell("udevadm control --reload; udevadm trigger -s input -c change; pkill -HUP -x labwc || true")?;
     // Programs still running an older binary than the one now installed are stopped: the session's own (shell,
     // daemons) come back by themselves (labwc autostart loops), apps when opened again. Root services need a reboot.
+    screen.set(95);
     say("restart changed programs");
-    root_script(include_str!("../scripts/restart-changed.sh"))
+    root_script(include_str!("../scripts/restart-changed.sh"))?;
+    screen.done(new_shell);
+    Ok(())
 }
 
 #[cfg(test)]

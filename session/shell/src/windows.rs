@@ -16,6 +16,9 @@ pub struct Wins {
     pub catcher: CatcherWindow,
     pub privacy: PrivacyWindow,
     pub ring: RingWindow,
+    /// progress of a sync from a computer (syncscreen.rs)
+    pub sync: SyncWindow,
+    pub sync_timer: slint::Timer,
     /// takes the keys for home (keys.rs)
     pub keys: KeysWindow,
     /// the end of the boot screen, until it has faded (boot.rs)
@@ -74,6 +77,7 @@ pub fn create_windows(boot: Option<BootWindow>) -> Wins {
     let launch = make(layer_spec(LayerKind::Top, all, "taunus-launch"), LaunchWindow::new);
     let catcher = make(layer_spec(LayerKind::Overlay, all, "taunus-privacy-dismiss"), CatcherWindow::new);
     let ring = make(layer_spec(LayerKind::Overlay, all, "taunus-ring"), RingWindow::new);
+    let sync = make(layer_spec(LayerKind::Overlay, all, "taunus-sync"), SyncWindow::new);
     let keys = make(
         LayerSpec { size: (1, 1), ..layer_spec(LayerKind::Top, Anchor::TOP | Anchor::LEFT, "taunus-keys") },
         KeysWindow::new,
@@ -102,11 +106,12 @@ pub fn create_windows(boot: Option<BootWindow>) -> Wins {
     taunus_devtools::register("privacy-dismiss", &catcher);
     taunus_devtools::register("privacy", &privacy);
     taunus_devtools::register("ring", &ring);
+    taunus_devtools::register("sync", &sync);
     if let Some(b) = &boot {
         boot::on_top(b);
         taunus_devtools::register("boot", b);
     }
-    Wins { home, stage, kbd, pill, hud, dialog, lock, blackout, launch, aod, auth, catcher, privacy, ring, keys, boot }
+    Wins { home, stage, kbd, pill, hud, dialog, lock, blackout, launch, aod, auth, catcher, privacy, ring, sync, sync_timer: Default::default(), keys, boot }
 }
 
 /// Colours, wallpaper and text size go into every window (Slint globals are per window).
@@ -125,5 +130,6 @@ macro_rules! each_theme {
         { let $t = w.aod.global::<Theme>(); $body; }
         { let $t = w.launch.global::<Theme>(); $body; }
         { let $t = w.auth.global::<Theme>(); $body; }
+        { let $t = w.sync.global::<Theme>(); $body; }
     }};
 }

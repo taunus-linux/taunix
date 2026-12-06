@@ -66,6 +66,7 @@ impl Shell {
             }
             "lock" => self.lock_now(),
             "screenoff" => self.screen_off(),
+            "sync" => self.sync_screen(arg),
             "ring" => self.ring_show(arg),
             "ring-end" => self.ring_hide(),
             "developer" => match arg {
@@ -263,5 +264,5 @@ pub fn client(cmd: &str) -> ! {
 
 pub const CLI: &[&str] = &[
     "--ring", "--ring-end", "--home", "--recents", "--settings", "--textsize", "--hud", "--media", "--privacy", "--bar", "--screenoff", "--lock", "--developer",
-    "--kbd", "--ktouch", "--kstate", "--open", "--sim", "--state", "--fps", "--wallpaper", "--update", "--ping", "--key", "--back", "--vkey",
+    "--kbd", "--ktouch", "--kstate", "--open", "--sim", "--state", "--fps", "--wallpaper", "--update", "--ping", "--key", "--back", "--vkey", "--sync",
 ];

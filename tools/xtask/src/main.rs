@@ -8,6 +8,7 @@ mod flash;
 mod image;
 mod ldac;
 mod programs;
+mod progress;
 mod run;
 mod runtimes;
 mod sdcard;

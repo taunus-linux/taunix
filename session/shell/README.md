@@ -14,6 +14,7 @@ on the custom Slint platform in `../../libs/platform/wl`.
 | lock, auth | passcode lock (boot, screen off) and per-app lock |
 | dialog | developer mode, USB debugging and rooted debugging questions |
 | blackout, aod | screen off, and the optional always-on clock |
+| sync | progress bar while `cargo xtask sync` updates the device |
 | boot | copy of the boot screen that fades into the lock screen or home |
 
 ## Also its job
@@ -32,6 +33,7 @@ As the session user, through `$XDG_RUNTIME_DIR/taunus-shell.sock` (one text comm
 commands as `taunus-shell --…` and, from the PC, `tdt ui …`:
 
     --home | --recents | --settings [page] | --open <desktop id> | --state | --lock | --screenoff
+    --sync 0-100|done|off
     --kbd show|hide|toggle | --textsize <0-4> | --wallpaper new | --hud test|volume|long
     --privacy toggle|sim mic,camera,location|off | --bar on|off|left|right | --fps on|off
     --developer ask|off|root ask|root off

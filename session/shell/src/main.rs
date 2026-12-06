@@ -16,7 +16,7 @@
 //!
 //! Control a running shell (as the session user), same commands as the socket:
 //!   taunus-shell --home | --recents | --settings [page] | --textsize <0-4> | --kbd show|hide|toggle
-//!                --open <desktop id> | --state | --lock | --screenoff | --hud test|volume|long | --media test|off
+//!                --open <desktop id> | --state | --lock | --screenoff | --sync 0-100|done|off | --hud test|volume|long | --media test|off
 //!                --privacy toggle|sim mic,camera,location|off | --bar on|off|left|right | --fps on|off
 //!                --wallpaper new | --developer ask|off|root ask|root off | --kstate
 //!                --ktouch down|move|up <id> <x> <y> | --sim home|hold|cancel [seconds held]
@@ -34,6 +34,7 @@ mod commands;
 mod developer;
 mod keys;
 mod syskeys;
+mod syncscreen;
 mod remotes;
 mod launch;
 mod lifecycle;

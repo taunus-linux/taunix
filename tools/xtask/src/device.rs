@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-fn tdt() -> Command {
+pub fn tdt() -> Command {
     Command::new("tdt")
 }
 

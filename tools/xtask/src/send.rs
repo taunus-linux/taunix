@@ -1,9 +1,9 @@
 //! Local trees onto the running device, only what differs. Same type, mode, size and modification time = the same
 //! file (rsync's rule; tar carries the time over), so the device only has to `stat`. Links are always sent.
 use crate::device::root;
-use crate::run::{self, Result};
+use crate::run::Result;
 use std::collections::{BTreeMap, HashMap};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -98,8 +98,9 @@ fn ask(to: &str, paths: &[&String]) -> Result<String> {
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned()).ok_or_else(|| "asking the device for its files failed".into())
 }
 
-/// Bring `to` on the device up to date with `trees` (files only added or replaced).
-pub fn send(trees: &[PathBuf], to: &str, plain: bool) -> Result<()> {
+/// Bring `to` on the device up to date with `trees` (files only added or replaced). `progress` gets the share
+/// sent so far (0 to 1). Returns the paths sent.
+pub fn send(trees: &[PathBuf], to: &str, plain: bool, progress: &mut dyn FnMut(f32)) -> Result<Vec<String>> {
     let all = collect(trees, plain)?;
     let there = ask(to, &all.keys().collect::<Vec<_>>())?;
     let new = differing(&all, &there);
@@ -107,7 +108,7 @@ pub fn send(trees: &[PathBuf], to: &str, plain: bool) -> Result<()> {
     let bytes: u64 = files.iter().map(|(_, e)| if let Kind::File { size, .. } = e.kind { size } else { 0 }).sum();
     println!("{to}: {} of {} entries differ, {} KiB of files", new.len(), all.len(), bytes.div_ceil(1024));
     if new.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let mut tar = Command::new("tar");
     tar.args(["--owner=0", "--group=0", "--numeric-owner", "--no-recursion", "-c"]);
@@ -123,11 +124,37 @@ pub fn send(trees: &[PathBuf], to: &str, plain: bool) -> Result<()> {
         tar.arg(format!("./{path}"));
     }
     let mut tar = tar.stdout(Stdio::piped()).spawn().map_err(|e| format!("tar: {e}"))?;
-    let pipe = tar.stdout.take().ok_or("tar: no output")?;
-    let sent = run::run(root().args(["shell", &format!("tar -x -o -C '{to}'")]).stdin(pipe));
+    let mut pipe = tar.stdout.take().ok_or("tar: no output")?;
+    let mut unpack = root().args(["shell", &format!("tar -x -o -C '{to}'")]).stdin(Stdio::piped()).spawn().map_err(|e| format!("tdt: {e}"))?;
+    let sent = unpack.stdin.take().ok_or("tdt: no input".to_string()).and_then(|mut input| copy(&mut pipe, &mut input, bytes, progress));
+    let unpacked = unpack.wait().map_err(|e| format!("tdt: {e}"))?;
+    // a tar left writing ends with the pipe
+    drop(pipe);
     let packed = tar.wait().map_err(|e| format!("tar: {e}"))?;
     sent?;
-    packed.success().then_some(()).ok_or_else(|| "tar failed".into())
+    if !unpacked.success() {
+        return Err("unpacking on the device failed".into());
+    }
+    packed.success().then(|| new.iter().map(|(p, _)| p.to_string()).collect()).ok_or_else(|| "tar failed".into())
+}
+
+/// `total`: roughly what comes (the files; tar adds a little). Reports at most 20 steps, each costs a moment.
+fn copy(from: &mut impl Read, to: &mut impl Write, total: u64, progress: &mut dyn FnMut(f32)) -> Result<()> {
+    let mut buf = vec![0u8; 256 * 1024];
+    let (mut done, mut told) = (0u64, 0u64);
+    loop {
+        let n = from.read(&mut buf).map_err(|e| format!("tar: {e}"))?;
+        if n == 0 {
+            return Ok(());
+        }
+        to.write_all(&buf[..n]).map_err(|e| format!("to the device: {e}"))?;
+        done += n as u64;
+        let step = (done * 20 / total.max(1)).min(20);
+        if step > told {
+            told = step;
+            progress(step as f32 / 20.0);
+        }
+    }
 }
 
 #[cfg(test)]
