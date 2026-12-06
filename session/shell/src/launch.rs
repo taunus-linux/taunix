@@ -70,7 +70,8 @@ impl Shell {
             .find(|h| app.matches(&self.tops[h].app_id))
             .map(Key::Win)
             .or_else(|| self.ghosts.iter().find(|g| app.matches(&g.app_id)).map(|g| Key::Ghost(g.key)));
-        let thumb = key.and_then(|k| self.key_thumb(&k));
+        // a picture from the other orientation (the screen turned since) would be cropped and stretched
+        let thumb = key.and_then(|k| self.key_thumb(&k)).filter(|t| same_shape((t.size().width, t.size().height), self.size));
         let ui = &self.w.launch;
         ui.set_from_x(x);
         ui.set_from_y(y);
@@ -154,5 +155,26 @@ impl Shell {
     fn launch_app_up(&self) -> bool {
         let Some(app) = &self.launch.app else { return false };
         self.nav.state == State::App && self.front().is_some_and(|h| app.matches(&self.tops[&h].app_id))
+    }
+}
+
+/// The picture (pixels) has the screen's (logical size) proportions, within 3 %.
+fn same_shape(px: (u32, u32), screen: (f32, f32)) -> bool {
+    if px.0 == 0 || px.1 == 0 || screen.0 <= 0.0 || screen.1 <= 0.0 {
+        return false;
+    }
+    let (a, b) = (px.0 as f32 / px.1 as f32, screen.0 / screen.1);
+    (a / b - 1.0).abs() < 0.03
+}
+
+#[cfg(test)]
+mod shape_tests {
+    #[test]
+    fn same_shape() {
+        let px = |w, h| (w, h);
+        assert!(super::same_shape(px(1280, 800), (1280.0, 800.0)));
+        assert!(super::same_shape(px(1600, 1000), (1280.0, 800.0)), "scaled");
+        assert!(!super::same_shape(px(800, 1280), (1280.0, 800.0)), "turned");
+        assert!(!super::same_shape(px(0, 0), (1280.0, 800.0)));
     }
 }

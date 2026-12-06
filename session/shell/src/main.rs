@@ -578,7 +578,8 @@ impl Shell {
         }
     }
 
-    // ---- thumbnails for Recents: `grim -T <window>` captures one window without any overlay
+    // ---- thumbnails for Recents: `grim -T <window>` captures one window without any overlay, at the screen's
+    // full resolution (the launch animation grows it to the whole screen: half of it looked blurred)
     pub fn snapshot_front(&mut self) {
         if self.nav.under == State::App {
             if let Some(h) = self.front() {
@@ -595,7 +596,7 @@ impl Shell {
         }
         self.thumb_time.insert(h.clone(), Instant::now());
         std::thread::spawn(move || {
-            let px = grim(&["-T", &ident, "-s", "0.5", "-t", "ppm", "-"]).and_then(|d| {
+            let px = grim(&["-T", &ident, "-t", "ppm", "-"]).and_then(|d| {
                 let (w, hh, px) = parse_ppm(&d)?;
                 Some(slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(px, w as u32, hh as u32))
             });
