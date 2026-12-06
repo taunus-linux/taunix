@@ -58,6 +58,8 @@ model misuse other tools.
      list (`session/skills/src/settings.rs`: Wi-Fi, Bluetooth, casting, display and always-on display), each value
      checked. Passcode, lock and developer settings are not on it. Wi-Fi goes off a few seconds late, so an online
      assistant can still answer.
+   - `"power": true` → `taunus/power.ask {action: restart|power_off}`: the shell asks "Restart the device?" and
+     acts only on the user's tap on Yes (no answer for 60 s is no). The skill gets no answer back.
    - `"storage": true` → `/data`, the skill's own folder (`~/.local/share/taunus/skill-data/<id>/`).
    - `"location": true` → `taunus/location.get`: `{lat, lon, name}` of Settings › Location (settings.json
      `location`), or the error "No location is set…" (pass it on; never guess a place).
@@ -99,7 +101,7 @@ Taunus::Skill.run
 
 `cargo taunus new NAME --kind skill` makes the folder. A tool returns a Hash, Array or String, or raises (the model
 gets the message as an error). `host`: `fetch`, `fetch_json`, `calendar_events(from:, to:)`, `start_timer(seconds)`,
-`location` (nil when none is set), `settings`, `change_setting(name, value)`, `storage`. Our skills live in `skills/<id>/`; `cargo xtask ui` signs them into the image.
+`location` (nil when none is set), `settings`, `change_setting(name, value)`, `ask_power(action)`, `storage`. Our skills live in `skills/<id>/`; `cargo xtask ui` signs them into the image.
 
 ## Where it is
 

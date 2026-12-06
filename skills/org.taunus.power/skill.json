@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "org.taunus.power",
+  "name": "Power",
+  "version": "1",
+  "entry": "main.rb",
+  "tools": [
+    {
+      "name": "restart",
+      "description": "Restart (reboot) the device, only when the user asks. The screen asks them to confirm.",
+      "input_schema": { "type": "object", "properties": {} },
+      "effect": "act"
+    },
+    {
+      "name": "off",
+      "description": "Turn off (shut down) the device, only when the user asks. The screen asks them to confirm. Not for turning off the screen or other things.",
+      "input_schema": { "type": "object", "properties": {} },
+      "effect": "act"
+    }
+  ],
+  "permissions": { "power": true }
+}

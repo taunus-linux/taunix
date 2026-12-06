@@ -75,6 +75,12 @@ module Taunus
         request("taunus/settings.set", { name: name, value: value })
       end
 
+      # power: ask the user, on the screen, to restart (:restart) or turn off (:power_off) the device. Returns once
+      # the question is up; it happens only if they tap Yes.
+      def ask_power(action)
+        request("taunus/power.ask", { action: action.to_s })
+      end
+
       # storage: a folder of the skill's own, kept between runs.
       def storage
         raise HostError, "no storage permission" unless File.directory?("/data")

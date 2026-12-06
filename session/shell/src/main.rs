@@ -42,6 +42,7 @@ mod media;
 mod osk;
 mod overlays;
 mod passcode_state;
+mod power;
 mod privacy;
 mod proto;
 mod rotate;
@@ -1041,7 +1042,7 @@ fn main() {
             later(move |sh| match what.as_str() {
                 "screenoff" => sh.screen_off(),
                 other => {
-                    // they ask taunus-hwd (only root may signal init); the menu tap was the confirmation
+                    // the menu tap was the confirmation
                     let (cmd, arg) = match other {
                         "reboot" => ("reboot", None),
                         // only offered in debug builds; a release shell never acts on it
@@ -1049,11 +1050,7 @@ fn main() {
                         "recovery" => return,
                         _ => ("poweroff", None),
                     };
-                    std::thread::spawn(move || {
-                        let mut c = std::process::Command::new(format!("/usr/local/bin/{cmd}"));
-                        c.args(arg);
-                        let _ = c.status();
-                    });
+                    power::run(cmd, arg);
                 }
             })
         });

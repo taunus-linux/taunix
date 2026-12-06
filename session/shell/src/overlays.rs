@@ -55,6 +55,8 @@ pub enum Ask {
     FactoryReset,
     /// the reset has been started; no buttons, it ends with the restart
     Erasing,
+    /// the assistant wants to restart or turn off the device (power.rs)
+    Power { restart: bool },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -74,6 +76,13 @@ pub struct Dialogs {
     serial: u64,
     /// reads the update's progress while its dialog is up
     progress_timer: Option<slint::Timer>,
+}
+
+impl Dialogs {
+    /// A restart/power off question is up or waiting: one is enough.
+    pub fn has_power(&self) -> bool {
+        self.current.iter().map(|c| &c.0).chain(&self.queue).any(|a| matches!(a, Ask::Power { .. }))
+    }
 }
 
 /// The update's progress, written by taunus-flash while it checks the image: "percent" in /run/taunus-update-progress.
@@ -462,6 +471,14 @@ impl Shell {
                 vec![],
                 None,
             ),
+            // unanswered is no
+            Ask::Power { restart } => (
+                if *restart { t!("dialog.restart-title") } else { t!("dialog.poweroff-title") },
+                t!("dialog.power-body"),
+                vec![btn(&t!("dialog.no"), 0), btn(&t!("dialog.yes"), 1)],
+                vec![None, Some(true)],
+                Some(60),
+            ),
             Ask::TdtAuth { key, peer } => {
                 let fp: Vec<&str> = (0..16).step_by(4).map(|i| &key[i..i + 4]).collect();
                 (
@@ -576,6 +593,11 @@ impl Shell {
                 None => {}
             },
             Ask::RootInfo(_) => {}
+            Ask::Power { restart } => {
+                if v == Some(true) {
+                    crate::power::run(if restart { "reboot" } else { "poweroff" }, None);
+                }
+            }
             Ask::Update { .. } | Ask::Erasing => {}
             // the question first, then the passcode (if there is one): the auth service checks it and erases
             Ask::FactoryReset => {

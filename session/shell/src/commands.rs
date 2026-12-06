@@ -67,6 +67,7 @@ impl Shell {
             "lock" => self.lock_now(),
             "screenoff" => self.screen_off(),
             "sync" => self.sync_screen(arg),
+            "power" => self.power_ask(arg),
             "ring" => self.ring_show(arg),
             "ring-end" => self.ring_hide(),
             "developer" => match arg {

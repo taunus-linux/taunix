@@ -27,6 +27,18 @@ pub fn handle(skill: &Skill, method: &str, p: &Value) -> Result<Value, String> {
             Ok(json!({"started": true}))
         }
         "taunus/location.get" if p_.location => location(&taunus_core::settings::Settings::load()),
+        // only the question: the shell shows it and acts on the user's tap, which a skill cannot give
+        "taunus/power.ask" if p_.power => {
+            let what = match p["action"].as_str() {
+                Some("restart") => "restart",
+                Some("power_off") => "off",
+                _ => return Err("\"action\" must be restart or power_off".into()),
+            };
+            if !taunus_core::control::send(&format!("power {what}")) {
+                return Err("the screen is not available to ask the user".into());
+            }
+            Ok(json!({"asked": true}))
+        }
         "taunus/settings.get" if p_.settings => Ok(crate::settings::get()),
         "taunus/settings.set" if p_.settings => crate::settings::set(p),
         m if m.starts_with("taunus/") => Err(format!("{m}: not permitted for this skill (or unknown)")),
@@ -78,7 +90,7 @@ mod tests {
     #[test]
     fn only_declared_permissions() {
         let none = skill(Perms::default());
-        for m in ["taunus/fetch", "taunus/calendar.events", "taunus/timer.start", "taunus/location.get", "taunus/settings.get", "taunus/settings.set", "taunus/anything", "other"] {
+        for m in ["taunus/fetch", "taunus/calendar.events", "taunus/timer.start", "taunus/location.get", "taunus/settings.get", "taunus/settings.set", "taunus/power.ask", "taunus/anything", "other"] {
             assert!(handle(&none, m, &json!({"url": "https://a.b/", "from_ms": 0, "to_ms": 1, "ms": 5000})).is_err(), "{m}");
         }
         let cal = skill(Perms { calendar: true, ..Default::default() });

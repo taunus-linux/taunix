@@ -27,6 +27,8 @@ pub struct Perms {
     pub location: bool,
     /// read and change the settings in settings.rs
     pub settings: bool,
+    /// ask the user to restart or turn off the device
+    pub power: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -136,6 +138,7 @@ fn perms(p: &Value) -> Result<Perms, String> {
             "storage" if v.is_boolean() => out.storage = v == true,
             "location" if v.is_boolean() => out.location = v == true,
             "settings" if v.is_boolean() => out.settings = v == true,
+            "power" if v.is_boolean() => out.power = v == true,
             _ => return Err(format!("unknown permission: {k} = {v}")),
         }
     }
