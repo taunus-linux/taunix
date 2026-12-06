@@ -10,7 +10,7 @@ CACHE=${CACHE:-/cache}
 if [ "$(id -u)" = 0 ]; then
 	# the libraries of image/build-sysroot.sh, plus what building and the tests need (llvm: llvm-ar, .cargo/config.toml)
 	apk add --no-progress -q build-base clang lld llvm pkgconf rustup bash binutils e2fsprogs \
-		musl-dev fontconfig-dev whisper.cpp-dev whisper.cpp-libs libggml-dev libstdc++ libxkbcommon-dev \
+		musl-dev fontconfig-dev vosk-api vosk-api-dev libstdc++ libxkbcommon-dev \
 		font-dejavu font-noto-emoji
 	# build as a normal user (some tests expect file permissions to hold), the one who owns the cache
 	uid=$(stat -c %u "$CACHE")

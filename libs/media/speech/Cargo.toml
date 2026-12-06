@@ -1,0 +1,16 @@
+[package]
+name = "taunus-speech"
+version = "0.1.0"
+edition = "2021"
+description = "Speech recognition models (Vosk): which languages there are, which are on the device, download and remove"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+serde_json = { workspace = true }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+taunus-core = { path = "../../platform/core" }
+taunus-i18n = { path = "../../ui/i18n" }
+
+[dev-dependencies]
+tempfile = "3"

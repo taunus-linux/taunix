@@ -76,7 +76,7 @@ fn link(target: &Path, at: &Path) -> Result<()> {
 /// The aarch64 sysroot every device program links against (image/build-sysroot.sh), built when it is missing.
 pub fn sysroot(c: &Config) -> Result<()> {
     // the newest package it needs: older sysroots are built again
-    if c.base.join("sysroot-aarch64/usr/include/ldac/ldacBT_abr.h").is_file() {
+    if c.base.join("sysroot-aarch64/usr/include/vosk_api.h").is_file() {
         return Ok(());
     }
     say("sysroot (aarch64 musl, for linking; image/build-sysroot.sh)");

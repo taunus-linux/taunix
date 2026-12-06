@@ -8,6 +8,26 @@ using System.Threading.Tasks;
 
 namespace Taunus.Voice;
 
+/// <summary>A speech recognition language (a Vosk model).</summary>
+public sealed class SpeechModel {
+    [JsonPropertyName("code")] public string Code { get; set; } = "";
+    /// <summary>In the language itself.</summary>
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("mb")] public uint Mb { get; set; }
+    [JsonPropertyName("installed")] public bool Installed { get; set; }
+    /// <summary>In use: every question goes to each language in use, the surest wins.</summary>
+    [JsonPropertyName("active")] public bool Active { get; set; }
+    /// <summary>Downloading: how far; -1 when not.</summary>
+    [JsonPropertyName("percent")] public long Percent { get; set; }
+    [JsonPropertyName("error")] public string Error { get; set; } = "";
+}
+
+public sealed class SpeechState {
+    /// <summary>How many languages may be in use at once.</summary>
+    [JsonPropertyName("max")] public uint Max { get; set; }
+    [JsonPropertyName("models")] public List<SpeechModel> Models { get; set; } = new();
+}
+
 /// <summary>What the assistant is doing.</summary>
 public sealed class VoiceEvent {
     /// <summary>listening, transcribing, thinking, answering, done or idle.</summary>
@@ -28,10 +48,18 @@ public sealed class ErrorEvent {
     [JsonPropertyName("error")] public string Error { get; set; } = "";
 }
 
+/// <summary>The speech recognition languages (to the client that asked, and to all when they change).</summary>
+public sealed class SpeechEvent {
+    [JsonPropertyName("speech")] public SpeechState Speech { get; set; } = new();
+}
+
+[JsonSerializable(typeof(SpeechModel))]
+[JsonSerializable(typeof(SpeechState))]
 [JsonSerializable(typeof(VoiceEvent))]
 [JsonSerializable(typeof(HeardEvent))]
 [JsonSerializable(typeof(AnswerEvent))]
 [JsonSerializable(typeof(ErrorEvent))]
+[JsonSerializable(typeof(SpeechEvent))]
 internal partial class VoiceJson : JsonSerializerContext { }
 
 /// <summary>The voice assistant: what it is doing, what it heard and its answer. Every client gets every event.</summary>
@@ -45,6 +73,8 @@ public sealed class VoiceClient : TaunusClient {
     /// <summary>The answer so far, plain text.</summary>
     public event Action<AnswerEvent>? AnswerReceived;
     public event Action<ErrorEvent>? ErrorReceived;
+    /// <summary>The speech recognition languages (to the client that asked, and to all when they change).</summary>
+    public event Action<SpeechEvent>? SpeechReceived;
 
     protected override void OnLine(string line) {
         using var doc = JsonDocument.Parse(line);
@@ -53,6 +83,7 @@ public sealed class VoiceClient : TaunusClient {
         if (root.TryGetProperty("heard", out _) && JsonSerializer.Deserialize(line, VoiceJson.Default.HeardEvent) is { } heard) { HeardReceived?.Invoke(heard); return; }
         if (root.TryGetProperty("answer", out _) && JsonSerializer.Deserialize(line, VoiceJson.Default.AnswerEvent) is { } answer) { AnswerReceived?.Invoke(answer); return; }
         if (root.TryGetProperty("error", out _) && JsonSerializer.Deserialize(line, VoiceJson.Default.ErrorEvent) is { } error) { ErrorReceived?.Invoke(error); return; }
+        if (root.TryGetProperty("speech", out _) && JsonSerializer.Deserialize(line, VoiceJson.Default.SpeechEvent) is { } speech) { SpeechReceived?.Invoke(speech); return; }
     }
 
     /// <summary>Chat: its language model is loading (the assistant keeps its own out of memory).</summary>
@@ -66,4 +97,17 @@ public sealed class VoiceClient : TaunusClient {
 
     /// <summary>For tests: this audio (16 kHz, signed 16 bit, mono, raw) goes into the pipeline in place of the microphones.</summary>
     public void Feed(string path) => Send(w => { w.WriteStartObject(); w.WriteString("feed", path); w.WriteEndObject(); });
+
+    /// <summary>Send the speech recognition languages.</summary>
+    public void SpeechList() => Send(w => { w.WriteStartObject(); w.WriteString("speech", "list"); w.WriteEndObject(); });
+
+    public void SpeechDownload(string code) => Send(w => { w.WriteStartObject(); w.WriteString("speech_download", code); w.WriteEndObject(); });
+
+    /// <summary>Stop a download.</summary>
+    public void SpeechCancel(string code) => Send(w => { w.WriteStartObject(); w.WriteString("speech_cancel", code); w.WriteEndObject(); });
+
+    public void SpeechRemove(string code) => Send(w => { w.WriteStartObject(); w.WriteString("speech_remove", code); w.WriteEndObject(); });
+
+    /// <summary>Use a language or stop using it (not past the maximum, not the last one).</summary>
+    public void SpeechActive(string code, bool on) => Send(w => { w.WriteStartObject(); w.WriteString("speech_active", code); w.WriteBoolean("on", on); w.WriteEndObject(); });
 }

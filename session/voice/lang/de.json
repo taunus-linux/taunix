@@ -3,5 +3,6 @@
   "voice.assistant-failed": "The assistant failed.",
   "voice.model-not-started": "The language model could not start: {}",
   "voice.no-answer": "No answer from the assistant.",
-  "voice.no-model": "No language model installed yet: open Chat to download it."
+  "voice.no-model": "No language model installed yet: open Chat to download it.",
+  "voice.no-speech-model": "Auf dem Gerät ist keine Sprache für die Spracherkennung. Lade eine unter Einstellungen › Anzeige › Sprache."
 }

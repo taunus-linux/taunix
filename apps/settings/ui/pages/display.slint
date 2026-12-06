@@ -2,6 +2,7 @@ import { Theme, Icon, ListGroup, ListRow, ControlRow, Slider, StepSlider, Traili
 import { Backend } from "../backend.slint";
 import { Page } from "@taunus/index.slint";
 import { LanguageGroup } from "language.slint";
+import { SpeechSettings } from "speech.slint";
 
 global Fmt {
     public pure function hhmm(m: int) -> string {
@@ -59,6 +60,16 @@ component DisplayMain inherits Page {
         }
     }
     LanguageGroup { }
+    ListGroup {
+        ListRow {
+            divider: false;
+            icon: Icon.mic;
+            title: @tr("speech.title");
+            subtitle: Backend.speech-summary;
+            trailing: Trailing.chevron;
+            clicked => { Backend.display-view = "speech"; Backend.speech-open(); }
+        }
+    }
     ListGroup {
         title: @tr("display.wallpaper");
         ListRow {
@@ -296,23 +307,33 @@ export component DisplayPage {
     stack := PushStack {
         width: parent.width;
         height: parent.height;
-        open: Backend.display-view == "aod";
+        open: Backend.display-view != "";
         PushPage {
             t: stack.t;
             width: stack.width;
             height: stack.height;
             main := DisplayMain { aod-icon-opacity: hero.source-opacity; }
         }
+        // the sub-page stays while it slides out (display-view is "" by then)
+        property <string> view: "aod";
+        changed open => { if Backend.display-view != "" { self.view = Backend.display-view; } }
         PushPage {
-            t: stack.t;
+            t: stack.view == "aod" ? stack.t : 0;
             top: true;
             width: stack.width;
             height: stack.height;
             aod := AodSettings { clock-opacity: hero.target-opacity; }
         }
+        PushPage {
+            t: stack.view == "speech" ? stack.t : 0;
+            top: true;
+            width: stack.width;
+            height: stack.height;
+            SpeechSettings { }
+        }
         // the row's clock icon flies to where the clock is on the always-on display (and back)
         hero := Hero {
-            t: stack.t;
+            t: stack.view == "aod" ? stack.t : 0;
             icon: Icon.schedule;
             color: AodLook.tint;
             to-color: #ffffff;

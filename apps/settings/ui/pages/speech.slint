@@ -1,0 +1,61 @@
+// Settings › Display › Speech recognition: the languages the assistant understands (Vosk models, taunus-voice
+// downloads them). Up to `speech-max` are in use at once: every question goes to each, the surest wins.
+import { Theme, Icon, Page, ListGroup, ListRow, Trailing } from "@taunus/index.slint";
+import { Backend } from "../backend.slint";
+
+export component SpeechSettings inherits Page {
+    title: @tr("speech.title");
+    subtitle: @tr("speech.subtitle");
+    back: true;
+    go-back => { Backend.display-view = ""; }
+
+    if Backend.speech-unavailable: ListGroup {
+        ListRow { divider: false; icon: Icon.warning; title: @tr("speech.unavailable"); subtitle: @tr("speech.unavailable-sub"); }
+    }
+    if Backend.speech-on.length > 0: ListGroup {
+        title: @tr("speech.on-device");
+        footer: @tr("speech.on-device-footer", Backend.speech-max);
+        for r[i] in Backend.speech-on: ListRow {
+            divider: i > 0;
+            icon: Icon.mic;
+            title: r.name;
+            subtitle: r.error != "" ? r.error : r.size;
+            subtitle-color: r.error != "" ? Theme.danger : Theme.text-dim;
+            trailing: Trailing.switch;
+            checked: r.active;
+            // the last one stays on; no more than the maximum
+            enabled: r.active ? Backend.speech-in-use > 1 : Backend.speech-in-use < Backend.speech-max;
+            toggled(on) => { Backend.speech-active(r.code, on); }
+        }
+    }
+    if Backend.speech-more.length > 0: ListGroup {
+        title: @tr("speech.download");
+        footer: @tr("speech.download-footer");
+        for r[i] in Backend.speech-more: ListRow {
+            divider: i > 0;
+            icon: Icon.language;
+            title: r.name;
+            subtitle: r.error != "" ? r.error : r.percent >= 0 ? @tr("speech.downloading", r.percent) : "";
+            subtitle-color: r.error != "" ? Theme.danger : Theme.text-dim;
+            trailing: r.percent >= 0 ? Trailing.busy : Trailing.value;
+            value: r.size;
+            clicked => {
+                if r.percent >= 0 { Backend.speech-cancel(r.code); } else { Backend.speech-download(r.code); }
+            }
+        }
+    }
+    // languages in use cannot go (turn one off first)
+    if Backend.speech-spare.length > 0: ListGroup {
+        title: @tr("speech.remove");
+        for r[i] in Backend.speech-spare: ListRow {
+            divider: i > 0;
+            icon: Icon.delete;
+            icon-color: Theme.danger;
+            title: @tr("speech.remove-one", r.name);
+            trailing: Trailing.value;
+            value: r.size;
+            danger: true;
+            clicked => { Backend.speech-remove(r.code); }
+        }
+    }
+}

@@ -1,5 +1,6 @@
 //! Keys and the remote: sidebar, pages, sub-pages, popups and Back, on a tablet with a keyboard and on TV.
 use super::*;
+use slint::{ModelRc, VecModel};
 
 /// A window on the sidebar's selected row, focus shown.
 fn started(tv: bool) -> Rig {
@@ -236,3 +237,42 @@ fn location_results_in_order() {
     r.shot("location-results-keys");
 }
 
+#[test]
+fn speech_languages_by_keys() {
+    let r = started(false);
+    let b = r.ui.global::<Backend>();
+    r.down_to("Display");
+    r.press(Key::RightArrow);
+    let row = |code: &str, name: &str, installed, active, percent| SpeechRow {
+        code: code.into(),
+        name: name.into(),
+        size: "46 MB".into(),
+        installed,
+        active,
+        percent,
+        error: "".into(),
+    };
+    let on = vec![row("de", "Deutsch", true, true, -1), row("en", "English (US)", true, false, -1)];
+    let spare = vec![on[1].clone()];
+    let more = vec![row("fr", "Français", false, false, 37), row("it", "Italiano", false, false, -1)];
+    // no taunus-voice here: the rows come from the test
+    b.on_speech_open(|| {});
+    b.set_speech_in_use(1);
+    b.set_speech_on(ModelRc::new(VecModel::from(on)));
+    b.set_speech_more(ModelRc::new(VecModel::from(more)));
+    b.set_speech_spare(ModelRc::new(VecModel::from(spare)));
+    r.down_to("Speech recognition");
+    r.press(Key::Return);
+    assert_eq!(b.get_display_view(), "speech");
+    r.settle();
+    r.shot("speech");
+    let asked = Rc::new(RefCell::new(String::new()));
+    let a = asked.clone();
+    b.on_speech_active(move |c, on| *a.borrow_mut() = format!("{c} {on}"));
+    r.down_to("English (US)");
+    r.press(Key::Return);
+    assert_eq!(*asked.borrow(), "en true", "OK turns a language on");
+    r.press(Key::Escape);
+    assert_eq!(b.get_display_view(), "", "Back leaves the sub-page");
+    assert_eq!(r.focus(), "Speech recognition", "on the row that opened it");
+}

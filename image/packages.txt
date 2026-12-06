@@ -76,8 +76,8 @@ llama-server
 llama.cpp-cpu
 !llama.cpp-vulkan
 !libggml-vulkan
-# speech recognition (taunus-voice links libwhisper; the whisper.cpp tools would pull in ffmpeg)
-whisper.cpp-libs
+# speech recognition (taunus-voice links libvosk; models per language are downloaded on the device)
+vosk-api
 
 # sound: PipeWire + its PulseAudio/ALSA layers (WebKit and Firefox need a pulse server), WirePlumber links streams;
 # the sound card's routing comes from its ALSA UCM profile (alsa-ucm-conf, or the device overlay)

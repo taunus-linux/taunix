@@ -32,6 +32,8 @@ export struct CalRow { id: string, name: string, color: color, on: bool }
 export struct ModelRow { name: string, tools: bool }
 export struct LockApp { id: string, name: string, on: bool }
 export struct PlaceRow { name: string, lat: float, lon: float }
+// a speech recognition language (taunus-voice); percent -1: not downloading
+export struct SpeechRow { code: string, name: string, size: string, installed: bool, active: bool, percent: int, error: string }
 
 export global Backend {
     // ---- navigation
@@ -100,7 +102,21 @@ export global Backend {
     in property <string> aod-today;
     callback aod-tick();                  // refresh aod-now / aod-today
     callback set-aod(string, int);     // key, value (switches: 0/1)
-    in-out property <string> display-view; // "" Display | "aod" Always-on display
+    in-out property <string> display-view; // "" Display | "aod" Always-on display | "speech" Speech recognition
+    // Display › Speech recognition (taunus-voice: the models, downloads)
+    // on the device / to download / on the device but not in use (may be removed)
+    in property <[SpeechRow]> speech-on;
+    in property <[SpeechRow]> speech-more;
+    in property <[SpeechRow]> speech-spare;
+    in property <int> speech-in-use;
+    in property <int> speech-max: 2;
+    in property <string> speech-summary;
+    in property <bool> speech-unavailable;
+    callback speech-open();
+    callback speech-download(string);
+    callback speech-cancel(string);
+    callback speech-remove(string);
+    callback speech-active(string, bool);
 
     // ---- sound
     in-out property <float> volume: 0.5;

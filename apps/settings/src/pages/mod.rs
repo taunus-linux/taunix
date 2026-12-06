@@ -19,6 +19,7 @@ mod power;
 mod refresh;
 mod security;
 mod sound;
+mod speech;
 mod sysinfo;
 mod update;
 
@@ -28,6 +29,7 @@ pub fn connect(ui: &SettingsWindow) {
     casting::connect(ui);
     keyboard::connect(ui);
     language::connect(ui);
+    speech::connect(ui);
     power::connect(ui);
     security::connect(ui);
     about::connect(ui);
@@ -46,6 +48,7 @@ pub fn connect(ui: &SettingsWindow) {
             2 => {
                 display::refresh(&ui);
                 language::refresh(&ui);
+                speech::summary(&ui);
             }
             3 => sound::refresh(&ui),
             5 => security::refresh(&ui),

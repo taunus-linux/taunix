@@ -17,7 +17,8 @@
 //! `{"answer":"<the answer so far, plain text>"}`, `{"error":"..."}`.
 //! From clients: `{"llm":"loading"|"ready"}` (Chat), `{"cancel":true}` (shell: panel dismissed or
 //! the device is locked), and for tests `{"feed":"/path/16k-s16le-mono.raw"}`: that audio goes into the
-//! pipeline in place of the microphones (`taunus-voice --feed FILE` sends it).
+//! pipeline in place of the microphones (`taunus-voice --feed FILE` sends it). Speech recognition languages
+//! (Settings): see `speech`.
 taunus_i18n::load!();
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -30,18 +31,17 @@ use std::time::{Duration, Instant};
 use taunus_llm as llm;
 
 mod endpoint;
+mod recognize;
+mod speech;
 mod stt;
 mod wake;
 
 use endpoint::{Endpoint, Floor, Verdict};
+use recognize::{spawn_stt, SttCmd};
 
 const WAKE_DIR: &str = "/usr/share/taunus/voice";
 const WAKE_MODEL: &str = "hey_jarvis_v0.1.onnx";
 const THRESHOLD: f32 = 0.5;
-const STT_MODEL: &str = "ggml-base.en-q5_1.bin";
-const STT_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en-q5_1.bin";
-const STT_LANG: &str = "en";
-const STT_THREADS: usize = 4;
 const LITTLE_CORES: &[usize] = &[0, 1, 2, 3];
 const BIG_CORES: &[usize] = &[4, 5, 6, 7];
 
@@ -51,6 +51,7 @@ enum Ev {
     Msg(u64, serde_json::Value),
     Gone(u64),
     SttLoaded(Result<(), String>),
+    Speech(speech::Dl),
     Text(Result<String, String>),
     LlmReady(Result<llm::Server, String>),
     Answer(u64, String),
@@ -59,18 +60,8 @@ enum Ev {
     OnlineFailed(u64, String, String),
 }
 
-enum SttCmd {
-    Load,
-    Unload,
-    Run(Vec<f32>),
-}
-
 pub fn socket_path() -> PathBuf {
     taunus_core::paths::runtime_dir().join("taunus-voice.sock")
-}
-
-fn stt_model() -> PathBuf {
-    taunus_core::paths::data_dir().join("models").join(STT_MODEL)
 }
 
 fn pin(cores: &[usize]) {
@@ -177,6 +168,8 @@ fn main() {
         }
     };
     let stt = spawn_stt(tx.clone());
+    let mut models = speech::Models::default();
+    models.start(&tx);
     spawn_mic(tx.clone());
     spawn_server(tx.clone());
 
@@ -217,11 +210,13 @@ fn main() {
                 let db = endpoint::level(&pcm);
                 if let Some((buf, ep)) = turn.recording.as_mut() {
                     buf.extend_from_slice(&pcm);
+                    let _ = stt.send(SttCmd::Audio(pcm.clone()));
                     match ep.frame(db, floor.0) {
                         Verdict::Continue => {}
                         Verdict::Nothing => {
                             eprintln!("taunus-voice: nothing said");
                             turn.recording = None;
+                            let _ = stt.send(SttCmd::Abort);
                             set_state!("idle");
                             wake.reset();
                         }
@@ -230,7 +225,7 @@ fn main() {
                             eprintln!("taunus-voice: question of {:.1} s", buf.len() as f32 / 16000.0);
                             turn.transcribing = true;
                             set_state!("transcribing");
-                            let _ = stt.send(SttCmd::Run(buf.iter().map(|&s| s as f32 / 32768.0).collect()));
+                            let _ = stt.send(SttCmd::End);
                         }
                     }
                 } else if !turn.transcribing {
@@ -247,6 +242,7 @@ fn main() {
                                 let online = online_assistant();
                                 turn = Turn { n: turns, recording: Some((Vec::new(), Endpoint::default())), online, ..Default::default() };
                                 set_state!("listening");
+                                let _ = stt.send(SttCmd::Begin);
                                 if !online && server.is_none() && llm_loading.is_none() {
                                     if let Some(m) = llm::installed() {
                                         llm_loading = Some(turns);
@@ -288,6 +284,20 @@ fn main() {
                 clients.append(&mut c);
             }
             Ev::Msg(id, v) => {
+                let mut reload = false;
+                match models.request(&v, &tx, &mut reload) {
+                    Some(true) => send(&mut clients, models.state()),
+                    // only this client asked
+                    Some(false) => {
+                        if let Some(c) = clients.iter_mut().find(|c| c.id == id) {
+                            let _ = c.s.write_all(format!("{}\n", models.state()).as_bytes());
+                        }
+                    }
+                    None => {}
+                }
+                if reload && stt_wanted {
+                    let _ = stt.send(SttCmd::Load);
+                }
                 if let Some(l) = v["llm"].as_str() {
                     if let Some(c) = clients.iter_mut().find(|c| c.id == id) {
                         c.llm = l.to_string();
@@ -301,6 +311,9 @@ fn main() {
                 }
                 if v["cancel"].as_bool() == Some(true) && state != "idle" && state != "done" {
                     eprintln!("taunus-voice: cancelled");
+                    if turn.recording.is_some() {
+                        let _ = stt.send(SttCmd::Abort);
+                    }
                     turn.stop.store(true, Ordering::Relaxed);
                     turns += 1;
                     turn = Turn { n: turns, ..Default::default() };
@@ -310,6 +323,12 @@ fn main() {
                 }
             }
             Ev::Gone(id) => clients.retain(|c| c.id != id),
+            Ev::Speech(d) => {
+                if models.on(d) && stt_wanted {
+                    let _ = stt.send(SttCmd::Load);
+                }
+                send(&mut clients, models.state());
+            }
             Ev::SttLoaded(r) => {
                 if let Err(e) = r {
                     eprintln!("taunus-voice: speech recognition: {e}");
@@ -318,7 +337,7 @@ fn main() {
             Ev::Text(r) => {
                 turn.transcribing = false;
                 wake.reset();
-                match r.map(|t| stt::clean(&t)) {
+                match r {
                     Ok(text) if !text.is_empty() => {
                         eprintln!("taunus-voice: heard {text:?}");
                         send(&mut clients, serde_json::json!({ "heard": text }));
@@ -452,59 +471,6 @@ fn main() {
             let _ = stt.send(if want { SttCmd::Load } else { SttCmd::Unload });
         }
     }
-}
-
-/// The speech recognition model lives on its own thread (big cores while it transcribes).
-fn spawn_stt(tx: Sender<Ev>) -> Sender<SttCmd> {
-    let (ctx, crx) = channel::<SttCmd>();
-    std::thread::spawn(move || {
-        let mut model: Option<stt::Stt> = None;
-        let load = |model: &mut Option<stt::Stt>| -> Result<(), String> {
-            if model.is_none() {
-                let path = stt_model();
-                if !path.exists() {
-                    download_stt_model()?;
-                }
-                let t = Instant::now();
-                *model = Some(stt::Stt::load(&path)?);
-                eprintln!("taunus-voice: speech recognition loaded in {} ms", t.elapsed().as_millis());
-            }
-            Ok(())
-        };
-        for cmd in crx {
-            match cmd {
-                SttCmd::Load => {
-                    let r = load(&mut model);
-                    let _ = tx.send(Ev::SttLoaded(r));
-                }
-                SttCmd::Unload => model = None,
-                SttCmd::Run(pcm) => {
-                    let r = load(&mut model).and_then(|()| {
-                        pin(BIG_CORES);
-                        let t = Instant::now();
-                        let r = model.as_mut().unwrap().run(&pcm, STT_THREADS, STT_LANG);
-                        eprintln!("taunus-voice: transcribed {:.1} s of audio in {} ms", pcm.len() as f32 / 16000.0, t.elapsed().as_millis());
-                        pin(LITTLE_CORES);
-                        r
-                    });
-                    let _ = tx.send(Ev::Text(r));
-                }
-            }
-        }
-    });
-    ctx
-}
-
-fn download_stt_model() -> Result<(), String> {
-    let path = stt_model();
-    let _ = std::fs::create_dir_all(path.parent().unwrap());
-    let part = path.with_extension("part");
-    eprintln!("taunus-voice: downloading {STT_MODEL}");
-    let ok = Command::new("wget").args(["-q", "-c", "-O"]).arg(&part).arg(STT_URL).status().map(|s| s.success()).unwrap_or(false);
-    if !ok {
-        return Err("could not download the speech recognition model".into());
-    }
-    std::fs::rename(&part, &path).map_err(|e| e.to_string())
 }
 
 /// 16 kHz mono s16 from PipeWire in 80 ms chunks; pw-record is restarted if it ends.

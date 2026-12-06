@@ -22,6 +22,7 @@ taunus-devtools = { path = "../../libs/platform/devtools" }
 taunus-theme = { path = "../../libs/ui/theme", features = ["winit"] }
 taunus-browser = { path = "../browser" }
 taunus-wallpaper = { path = "../../libs/ui/wallpaper" }
+taunus-speech = { path = "../../libs/media/speech" }
 taunus-map = { path = "../../libs/ui/map" }
 
 [features]

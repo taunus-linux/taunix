@@ -8,7 +8,6 @@ Taunus is GPL-3.0-or-later (`LICENSE`). These parts come from others and keep th
 |---|---|---|
 | Inter font; the boot screen's text bitmaps and wordmark are rendered with it | `libs/ui/theme/slint/fonts/`, `system/splash/assets/` | SIL Open Font License 1.1 (`libs/ui/theme/slint/fonts/OFL.txt`) |
 | Material Symbols Rounded icons | `libs/ui/theme/slint/icons/` | Apache-2.0 (`libs/ui/theme/slint/icons/LICENSE`) |
-| `whisper.h` from whisper.cpp | `session/voice/csrc/` | MIT, applies to that header only (`session/voice/csrc/LICENSE.whisper`) |
 | Wayland protocol descriptions (wayland-protocols, wlr-protocols) | `image/rootfs/usr/local/share/taunus/*.xml` | their authors' permissive licenses, see the notices in the files and the upstream projects |
 
 ## Used by builds, not in this repository
@@ -17,7 +16,9 @@ Taunus is GPL-3.0-or-later (`LICENSE`). These parts come from others and keep th
   under GPL version 3. The other Rust dependencies are listed in the `Cargo.lock` files, each under its own license.
 - **openWakeWord models** (downloaded by `cargo xtask ui`, copied into images): CC BY-NC-SA 4.0. Non-commercial:
   images that contain them must not be sold or used commercially.
-- **Language and speech models** (downloaded on the device), **Alpine Linux packages** and the **Linux kernel**
+- **Vosk** (speech recognition, Alpine's `vosk-api`, linked by taunus-voice): Apache-2.0. Its small models
+  (alphacephei.com, downloaded on the device from Settings › Display › Speech recognition): Apache-2.0.
+- **Language models** (downloaded on the device), **Alpine Linux packages** and the **Linux kernel**
   (built from a TECHO5 checkout): their own licenses.
 
 ## Fetched at run time

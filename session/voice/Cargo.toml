@@ -3,7 +3,7 @@ name = "taunus-voice"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Voice daemon: wake word (openWakeWord models), speech recognition (whisper.cpp), talks to Chat"
+description = "Voice daemon: wake word (openWakeWord models), speech recognition (Vosk, two languages at once), talks to Chat"
 
 [[bin]]
 name = "taunus-voice"
@@ -16,7 +16,7 @@ libc = "0.2"
 serde_json = { workspace = true }
 taunus-core = { path = "../../libs/platform/core" }
 taunus-llm = { path = "../../libs/media/llm" }
+taunus-speech = { path = "../../libs/media/speech" }
 
 [build-dependencies]
 taunus-i18n = { path = "../../libs/ui/i18n" }
-cc = "1"

@@ -2,7 +2,8 @@
 //! reused by Rust-drawn surfaces (the TV keyboard).
 //!
 //! A candidate must lie in the direction. Candidates overlapping the source's beam (its extent across the
-//! direction) win; then the smallest 13·major² + minor²; ties go to the earlier candidate (reading order).
+//! direction) win (going up or down, always over one in another column); then the smallest 13·major² + minor²;
+//! ties go to the earlier candidate (reading order).
 use crate::Dir;
 
 /// A rectangle in window coordinates (logical pixels).
@@ -116,6 +117,10 @@ fn beam_beats(d: Dir, s: &Rect, a: &Rect, b: &Rect) -> bool {
     if !to_direction_of(d, s, b) || matches!(d, Dir::Left | Dir::Right) {
         return true;
     }
+    // up/down: `b` in another column (a sidebar next to a page whose rows start far below its header)
+    if b.r() <= a.l() || b.l() >= a.r() {
+        return true;
+    }
     major(d, s, a) < major_far(d, s, b)
 }
 
@@ -183,6 +188,15 @@ mod tests {
         assert_eq!(pick(g[0], Up, &g), None);
         assert_eq!(pick(g[2], Right, &g), None);
         assert_eq!(pick(g[8], Down, &g), None);
+    }
+
+    #[test]
+    fn down_stays_in_the_column() {
+        // a sub-page's Back button: its first row is far below, the sidebar's rows are near but to the left
+        let back = Rect::new(428.0, 49.0, 48.0, 48.0);
+        let side = Rect::new(24.0, 108.0, 380.0, 56.0);
+        let row = Rect::new(428.0, 222.0, 820.0, 58.0);
+        assert_eq!(pick(back, Down, &[side, row]), Some(1));
     }
 
     #[test]

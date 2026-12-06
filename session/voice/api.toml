@@ -54,3 +54,86 @@ doc = "For tests: this audio (16 kHz, signed 16 bit, mono, raw) goes into the pi
 name = "feed"
 param = "path"
 type = "string"
+
+[[types]]
+name = "SpeechModel"
+doc = "A speech recognition language (a Vosk model)."
+[[types.fields]]
+name = "code"
+type = "string"
+[[types.fields]]
+name = "name"
+type = "string"
+doc = "In the language itself."
+[[types.fields]]
+name = "mb"
+type = "u32"
+[[types.fields]]
+name = "installed"
+type = "bool"
+[[types.fields]]
+name = "active"
+type = "bool"
+doc = "In use: every question goes to each language in use, the surest wins."
+[[types.fields]]
+name = "percent"
+type = "i64"
+doc = "Downloading: how far; -1 when not."
+[[types.fields]]
+name = "error"
+type = "string"
+
+[[types]]
+name = "SpeechState"
+[[types.fields]]
+name = "max"
+type = "u32"
+doc = "How many languages may be in use at once."
+[[types.fields]]
+name = "models"
+type = "[SpeechModel]"
+
+[[events]]
+name = "Speech"
+doc = "The speech recognition languages (to the client that asked, and to all when they change)."
+[[events.fields]]
+name = "speech"
+type = "SpeechState"
+
+[[requests]]
+name = "SpeechList"
+doc = "Send the speech recognition languages."
+const = { speech = "list" }
+
+[[requests]]
+name = "SpeechDownload"
+[[requests.fields]]
+name = "speech_download"
+param = "code"
+type = "string"
+
+[[requests]]
+name = "SpeechCancel"
+doc = "Stop a download."
+[[requests.fields]]
+name = "speech_cancel"
+param = "code"
+type = "string"
+
+[[requests]]
+name = "SpeechRemove"
+[[requests.fields]]
+name = "speech_remove"
+param = "code"
+type = "string"
+
+[[requests]]
+name = "SpeechActive"
+doc = "Use a language or stop using it (not past the maximum, not the last one)."
+[[requests.fields]]
+name = "speech_active"
+param = "code"
+type = "string"
+[[requests.fields]]
+name = "on"
+type = "bool"

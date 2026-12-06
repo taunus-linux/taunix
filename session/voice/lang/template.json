@@ -3,5 +3,6 @@
   "voice.assistant-failed": "voice.assistant-failed",
   "voice.model-not-started": "voice.model-not-started",
   "voice.no-answer": "voice.no-answer",
-  "voice.no-model": "voice.no-model"
+  "voice.no-model": "voice.no-model",
+  "voice.no-speech-model": "voice.no-speech-model"
 }

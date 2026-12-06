@@ -30,6 +30,7 @@ Follow-ups from that work:
 - [ ] **`session/shell/src/overlays.rs` is 696 lines** → split (CLAUDE.md code style)
 - [x] **Skills for the assistant** (docs/SKILLS.md): signed Ruby bundles in `skills/`, `taunus-skillsd` runs them sandboxed (namespaces, seccomp, broker); Claude and the local model call them; Settings › Accounts › Claude switch "Use Claude for the assistant"; first skill: weather. Try "what's the weather in Berlin" in Chat and by voice, with and without Claude
 - [x] **Settings › Location** (page 11): search (Nominatim) and an OpenStreetMap map (`libs/ui/map`, theme `MapView`, also in the gallery); offline → Wi-Fi notice with "Not now"; settings.json `location`. Skills get it with `"location": true`; the weather skill without a place uses it and fails without one. Not in Setup (onboarding is rewritten later). Try: pick a place, drag/zoom the map, ask "what's the weather?"
+- [x] **Speech recognition on Vosk**: a small model per language (`libs/media/speech`), downloaded by taunus-voice from Settings › Display › Speech recognition; up to two in use, each question goes to both while it is spoken and the surer one wins (`session/voice/src/recognize.rs`). Untested on the device
 
 ## Raspberry Pi 4 (rpi4, rpi4-touch; notes: docs/ports/rpi4.md)
 
@@ -150,7 +151,7 @@ Source: the Audit at the end of `docs/DESIGN.md` (item numbers are its own). Dev
 
 - [ ] **Privacy polling**: `pw-dump` every second (the mic is always held by taunus-voice) and a scan of every process's fds, also with the screen off → subscribe once (`pw-mon` / registry listener); scan `/proc` only on a hint (sensor power, inotify on `/dev/video*`); poll slower with the screen off (`session/shell/src/privacy.rs:507-521`, `libs/platform/privacy/src/lib.rs:70-78,98-118`)
 - [ ] **Compositor copies full frames per commit**: new 4 MB buffer plus a `Vec` per surface for the swizzle → reuse buffers; copy damaged rectangles only (`apps/browser/src/compositor.rs:363-386,515-531`)
-- [ ] **Model downloads are not verified**: wget of GGUF/GGML files; whisper has no size check either → pin a SHA-256 per model; verify before the rename (`libs/media/llm/src/lib.rs:408-443`, `session/voice/src/main.rs:471-481`)
+- [ ] **Model downloads are not verified**: wget of GGUF files; the Vosk zips only get a length check → pin a SHA-256 per model; verify before the rename (`libs/media/llm/src/lib.rs:408-443`, `libs/media/speech/src/store.rs`)
 - [ ] **`/tmp/tdt-control.pid` is a fixed path**: written through symlinks, any pad process can fake it, a second session's exit deletes the first's. Pad-to-pad only (root refuses `control`) → use the runtime dir with `O_NOFOLLOW` and `O_EXCL`; count sessions (`tools/tdt/src/control/serve.rs:14,57,79`, `libs/platform/core/src/hw.rs:138`)
 - [ ] **Clippy errors block the run**: `approx_constant` on `6.28` (`libs/ui/wallpaper/src/lib.rs:273,277`); `verbose || true` (`tools/tdt/src/bin/tdt.rs:104`)
 - [ ] **Google button comes from the cargo feature**: builds without a client ID show Google, then fail → expose `google_ready` in the daemon state like `microsoft_ready` (`apps/settings/src/pages/accounts.rs:270`)
