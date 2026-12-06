@@ -22,6 +22,7 @@ taunus-devtools = { path = "../../libs/platform/devtools" }
 taunus-theme = { path = "../../libs/ui/theme", features = ["winit"] }
 taunus-browser = { path = "../browser" }
 taunus-wallpaper = { path = "../../libs/ui/wallpaper" }
+taunus-map = { path = "../../libs/ui/map" }
 
 [features]
 # built without a Google OAuth client (cargo xtask passes this when build.conf has none): Google is greyed out

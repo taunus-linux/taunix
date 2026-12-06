@@ -7,19 +7,19 @@
   "tools": [
     {
       "name": "forecast",
-      "description": "Current weather and the forecast for the next days at a place (from Open-Meteo). Temperatures in °C, wind in km/h, precipitation chance in %.",
+      "description": "Current weather and the forecast for the next days (from Open-Meteo), where the device is or at a named place. Temperatures in °C, wind in km/h, precipitation chance in %.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "place": { "type": "string", "description": "City or place name, e.g. \"Berlin\" or \"Paris, France\"" },
+          "place": { "type": "string", "description": "City or place name, e.g. \"Berlin\" or \"Paris, France\". Leave out for where the device is (the user's location)." },
           "days": { "type": "integer", "minimum": 1, "maximum": 7, "description": "Days of forecast, 1 to 7 (default 3)" }
-        },
-        "required": ["place"]
+        }
       },
       "effect": "read"
     }
   ],
   "permissions": {
-    "net": ["geocoding-api.open-meteo.com", "api.open-meteo.com"]
+    "net": ["geocoding-api.open-meteo.com", "api.open-meteo.com"],
+    "location": true
   }
 }

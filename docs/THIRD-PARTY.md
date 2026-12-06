@@ -19,3 +19,9 @@ Taunus is GPL-3.0-or-later (`LICENSE`). These parts come from others and keep th
   images that contain them must not be sold or used commercially.
 - **Language and speech models** (downloaded on the device), **Alpine Linux packages** and the **Linux kernel**
   (built from a TECHO5 checkout): their own licenses.
+
+## Fetched at run time
+
+- **OpenStreetMap** map tiles (tile.openstreetmap.org) and place search (Nominatim), in the map component
+  (`libs/ui/map`, Settings › Location): data © OpenStreetMap contributors, ODbL; the map shows the credit. Requests
+  follow the OSMF tile and Nominatim usage policies (own User-Agent, disk cache, no search while typing).

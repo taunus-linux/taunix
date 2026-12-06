@@ -213,3 +213,26 @@ fn bluetooth_devices_rows_and_their_options_buttons() {
     assert_eq!(acts.borrow().as_slice(), &[("/a".to_string(), "forget".to_string())]);
     assert_eq!(b.get_bt_forget(), "");
 }
+
+/// Search results come in order: Down from the search field is the first place, then the next, then the map.
+#[test]
+fn location_results_in_order() {
+    let r = started(false);
+    let b = r.ui.global::<Backend>();
+    r.down_to("Location");
+    b.set_loc_state("online".into());
+    r.press(Key::RightArrow);
+    r.down_to("Search for a town or address");
+    b.set_loc_results(Rc::new(slint::VecModel::from(
+        ["One", "Two", "Three", "Four", "Five"].iter().map(|n| PlaceRow { name: (*n).into(), lat: 50.0, lon: 8.0 }).collect::<Vec<_>>(),
+    )).into());
+    r.wait(100);
+    let mut seen = Vec::new();
+    for _ in 0..5 {
+        r.press(Key::DownArrow);
+        seen.push(r.focus());
+    }
+    assert_eq!(seen, ["One", "Two", "Three", "Four", "Five"]);
+    r.shot("location-results-keys");
+}
+

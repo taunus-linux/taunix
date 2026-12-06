@@ -1,0 +1,183 @@
+import { Theme, FocusTrap, Scroller, PageHeader, ListGroup, ListRow, Trailing, TextField, Button, ButtonKind, Spinner, MapView, Icon } from "@taunus/index.slint";
+import { Backend } from "../backend.slint";
+
+// Where the device is (the weather and other skills ask for it): searched or picked on an OpenStreetMap map. The
+// map needs the internet; without it the page says so and lets the user leave it for later. Does not scroll (a
+// scrolling page would take the map's drags): the map takes the room that is left.
+export component LocationPage inherits VerticalLayout {
+    spacing: 16px;
+    padding-right: 8px;
+    padding-bottom: 8px;
+
+    PageHeader { title: @tr("settings.location"); subtitle: @tr("location.subtitle"); }
+
+    ListGroup {
+        ListRow {
+            divider: false;
+            icon: Icon.location-on;
+            title: Backend.loc-name != "" ? Backend.loc-name : @tr("location.none");
+            subtitle: Backend.loc-name != "" ? @tr("location.current") : @tr("location.none-sub");
+        }
+        if Backend.loc-name != "": ListRow {
+            title: @tr("location.remove");
+            danger: true;
+            clicked => { Backend.loc-remove(); }
+        }
+    }
+
+    if Backend.loc-state == "checking": HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Spinner { y: (parent.height - self.height) / 2; }
+        Text { text: @tr("location.checking"); color: Theme.text-dim; font-size: Theme.body; vertical-alignment: center; }
+    }
+
+    if Backend.loc-state == "offline": ListGroup {
+        footer: @tr("location.offline-footer");
+        VerticalLayout {
+            padding: 20px;
+            spacing: 16px;
+            Text { text: @tr("location.offline"); color: Theme.text; font-size: Theme.body; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                Button { text: @tr("location.wifi"); clicked => { Backend.page = 0; Backend.page-opened(0); } }
+                Button { text: @tr("location.not-now"); kind: ButtonKind.text; clicked => { Backend.loc-state = "skipped"; } }
+            }
+        }
+    }
+
+    if Backend.loc-state == "skipped": ListGroup {
+        ListRow {
+            divider: false;
+            title: @tr("location.choose");
+            subtitle: @tr("location.choose-sub");
+            trailing: Trailing.chevron;
+            clicked => { Backend.loc-retry(); }
+        }
+    }
+
+    if Backend.loc-state == "online": HorizontalLayout {
+        spacing: 12px;
+        search := TextField {
+            placeholder: @tr("location.search");
+            accepted(q) => { Backend.loc-search(q); }
+        }
+        if !Backend.loc-searching: Button {
+            icon: Icon.search;
+            kind: ButtonKind.tonal;
+            clicked => { Backend.loc-search(search.text); }
+        }
+        if Backend.loc-searching: Rectangle {
+            width: Theme.touch;
+            Spinner { }
+        }
+    }
+
+    // the search's results take the map's place until one is picked (over the map, its stops got in the way of
+    // the arrows; and a long list ran off the map)
+    property <bool> listing: Backend.loc-results.length > 0 || Backend.loc-error != "";
+    if Backend.loc-state == "online" && root.listing: Scroller {
+        vertical-stretch: 1;
+        min-height: 200px;
+        content-height: results.preferred-height;
+        results := VerticalLayout {
+            width: parent.width;
+            alignment: start;
+            if Backend.loc-error != "": Text {
+                text: Backend.loc-error;
+                color: Theme.danger;
+                font-size: Theme.body;
+                wrap: word-wrap;
+            }
+            if Backend.loc-results.length > 0: ListGroup {
+                for p[i] in Backend.loc-results: ListRow {
+                    divider: i > 0;
+                    icon: Icon.location-on;
+                    title: p.name;
+                    clicked => { Backend.loc-pick(i); }
+                }
+            }
+        }
+    }
+    if Backend.loc-state == "online" && !root.listing: Rectangle {
+        vertical-stretch: 1;
+        min-height: 200px;
+        if !Backend.loc-full: MapView {
+            expandable: true;
+            expand(on) => { Backend.loc-full = on; }
+            tiles: Backend.map-tiles;
+            loading: Backend.map-loading;
+            error: Backend.map-error;
+            pan(dx, dy) => { Backend.map-pan(dx, dy); }
+            zoom(by) => { Backend.map-zoom(by); }
+            resized(w, h) => { Backend.map-resized(w, h); }
+        }
+    }
+
+    // one line of fixed height: a wrapping text here made the map above it twitch between two heights
+    if Backend.loc-state == "online" && !root.listing: HorizontalLayout {
+        spacing: 16px;
+        height: Theme.touch;
+        Text {
+            text: @tr("location.hint");
+            color: Theme.text-dim;
+            font-size: Theme.caption;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        if Backend.loc-saving: Spinner { y: (parent.height - self.height) / 2; }
+        Button {
+            min-width: self.preferred-width;
+            text: @tr("location.use");
+            enabled: !Backend.loc-saving;
+            clicked => { Backend.loc-use(); }
+        }
+    }
+
+    // keeps the content at the top when there is no map
+    if Backend.loc-state != "online": Rectangle { vertical-stretch: 1; }
+}
+
+// The map over the whole window (MapView's expand button); the pin and "Use this location" come along.
+export component LocationMapSheet inherits FocusTrap {
+    key-pressed(e) => {
+        if e.text == Key.Escape { Backend.loc-full = false; return accept; }
+        reject
+    }
+    Rectangle { background: Theme.background; }
+    TouchArea { }   // nothing reaches the page below
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        MapView {
+            vertical-stretch: 1;
+            expanded: true;
+            expand(on) => { Backend.loc-full = on; }
+            tiles: Backend.map-tiles;
+            loading: Backend.map-loading;
+            error: Backend.map-error;
+            pan(dx, dy) => { Backend.map-pan(dx, dy); }
+            zoom(by) => { Backend.map-zoom(by); }
+            resized(w, h) => { Backend.map-resized(w, h); }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            height: Theme.touch;
+            Text {
+                text: Backend.loc-name != "" ? Backend.loc-name : @tr("location.hint");
+                color: Theme.text-dim;
+                font-size: Theme.body;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            if Backend.loc-saving: Spinner { y: (parent.height - self.height) / 2; }
+            Button {
+                min-width: self.preferred-width;
+                text: @tr("location.use");
+                enabled: !Backend.loc-saving;
+                clicked => { Backend.loc-use(); }
+            }
+        }
+    }
+}

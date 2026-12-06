@@ -20,12 +20,18 @@ def place(host, name)
   hit
 end
 
+# Without a place: where the device is (Settings › Location); never a guess.
+def here(host)
+  loc = host.location
+  raise "No location is set. Choose one in Settings › Location, or ask for a named place." unless loc
+
+  { "latitude" => loc["lat"], "longitude" => loc["lon"], "name" => loc["name"] }
+end
+
 Taunus::Skill.tool "forecast" do |args, host|
   name = args["place"].to_s.strip
-  raise ArgumentError, "\"place\" is missing" if name.empty?
-
   days = (args["days"] || 3).to_i.clamp(1, 7)
-  p = place(host, name)
+  p = name.empty? ? here(host) : place(host, name)
   q = URI.encode_www_form(
     latitude: p["latitude"], longitude: p["longitude"], timezone: "auto", forecast_days: days,
     current: "temperature_2m,apparent_temperature,weather_code,wind_speed_10m",

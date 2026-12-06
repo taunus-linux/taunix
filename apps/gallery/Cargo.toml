@@ -14,6 +14,7 @@ taunus-core = { path = "../../libs/platform/core" }
 taunus-wallpaper = { path = "../../libs/ui/wallpaper" }
 taunus-perf = { path = "../../libs/platform/perf" }
 taunus-camera = { path = "../../libs/media/camera" }
+taunus-map = { path = "../../libs/ui/map" }
 taunus-devtools = { path = "../../libs/platform/devtools" }
 taunus-fb = { path = "../../libs/platform/fb" }
 taunus-focus = { path = "../../libs/ui/focus" }

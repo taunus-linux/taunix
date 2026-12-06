@@ -55,6 +55,16 @@ module Taunus
         request("taunus/timer.start", { ms: (seconds * 1000).to_i })
       end
 
+      # location: where the device is, {"lat" => .., "lon" => .., "name" => ..} (Settings › Location); nil when the
+      # user has not chosen one.
+      def location
+        request("taunus/location.get", {})
+      rescue HostError => e
+        raise unless e.message.to_s.start_with?("No location is set")
+
+        nil
+      end
+
       # storage: a folder of the skill's own, kept between runs.
       def storage
         raise HostError, "no storage permission" unless File.directory?("/data")

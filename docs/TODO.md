@@ -29,6 +29,7 @@ Follow-ups from that work:
   (the player shows `ObexPort`; Android: Developer options › Bluetooth AVRCP version 1.6, then reconnect)
 - [ ] **`session/shell/src/overlays.rs` is 696 lines** → split (CLAUDE.md code style)
 - [x] **Skills for the assistant** (docs/SKILLS.md): signed Ruby bundles in `skills/`, `taunus-skillsd` runs them sandboxed (namespaces, seccomp, broker); Claude and the local model call them; Settings › Accounts › Claude switch "Use Claude for the assistant"; first skill: weather. Try "what's the weather in Berlin" in Chat and by voice, with and without Claude
+- [x] **Settings › Location** (page 11): search (Nominatim) and an OpenStreetMap map (`libs/ui/map`, theme `MapView`, also in the gallery); offline → Wi-Fi notice with "Not now"; settings.json `location`. Skills get it with `"location": true`; the weather skill without a place uses it and fails without one. Not in Setup (onboarding is rewritten later). Try: pick a place, drag/zoom the map, ask "what's the weather?"
 
 ## Raspberry Pi 4 (rpi4, rpi4-touch; notes: docs/ports/rpi4.md)
 

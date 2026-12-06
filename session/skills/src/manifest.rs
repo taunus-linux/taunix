@@ -23,6 +23,8 @@ pub struct Perms {
     pub timer: bool,
     /// a folder of its own (/data in the sandbox)
     pub storage: bool,
+    /// where the device is (Settings › Location)
+    pub location: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -130,6 +132,7 @@ fn perms(p: &Value) -> Result<Perms, String> {
             "calendar" if v == "read" => out.calendar = true,
             "clock" if v.as_array().is_some_and(|a| a.iter().all(|x| x == "timer")) => out.timer = !v.as_array().unwrap().is_empty(),
             "storage" if v.is_boolean() => out.storage = v == true,
+            "location" if v.is_boolean() => out.location = v == true,
             _ => return Err(format!("unknown permission: {k} = {v}")),
         }
     }
@@ -176,6 +179,7 @@ mod tests {
         bad(&|m| m["permissions"]["net"] = json!(["*.example.com"]));
         bad(&|m| m["permissions"]["net"] = json!(["https://api.open-meteo.com"]));
         bad(&|m| m["permissions"]["calendar"] = json!("write"));
+        bad(&|m| m["permissions"]["location"] = json!("precise"));
         bad(&|m| m["tools"][0]["name"] = json!("Forecast"));
         bad(&|m| m["tools"][0]["name"] = json!("a__b"));
         bad(&|m| m["tools"][0]["effect"] = json!("delete"));

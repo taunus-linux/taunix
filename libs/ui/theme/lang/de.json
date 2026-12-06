@@ -10,6 +10,12 @@
   "theme.confirm": "Confirm",
   "theme.delete": "Löschen",
   "theme.hours": "Stunden",
+  "theme.map": "Karte",
+  "theme.map-expand": "Karte groß zeigen",
+  "theme.map-keys": "Pfeiltasten bewegen die Karte · OK, wenn fertig",
+  "theme.map-shrink": "Zurück zur Seite",
   "theme.minutes": "Minuten",
-  "theme.seconds": "Sekunden"
+  "theme.seconds": "Sekunden",
+  "theme.zoom-in": "Vergrößern",
+  "theme.zoom-out": "Verkleinern"
 }

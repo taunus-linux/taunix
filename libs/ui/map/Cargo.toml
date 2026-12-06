@@ -1,0 +1,14 @@
+[package]
+name = "taunus-map"
+version = "0.1.0"
+edition = "2021"
+description = "OpenStreetMap for Taunus apps: tiles for the theme's MapView, place search (Nominatim)"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+slint = { workspace = true }
+serde_json = { workspace = true }
+ureq = { version = "3", default-features = false, features = ["rustls", "gzip", "json"] }
+png = "0.17"
+taunus-core = { path = "../../platform/core" }
+taunus-i18n = { path = "../i18n" }

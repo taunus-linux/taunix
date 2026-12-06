@@ -10,6 +10,12 @@
   "theme.confirm": "Confirm",
   "theme.delete": "Delete",
   "theme.hours": "Hours",
+  "theme.map": "Map",
+  "theme.map-expand": "Show the map bigger",
+  "theme.map-keys": "Arrows move the map · OK when done",
+  "theme.map-shrink": "Back to the page",
   "theme.minutes": "Minutes",
-  "theme.seconds": "Seconds"
+  "theme.seconds": "Seconds",
+  "theme.zoom-in": "Zoom in",
+  "theme.zoom-out": "Zoom out"
 }

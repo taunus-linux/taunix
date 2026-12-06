@@ -1,3 +1,5 @@
+import { MapTile } from "@taunus/index.slint";
+
 // Everything the pages show or ask for. Rust (src/pages/*.rs) fills the properties and answers the
 // callbacks; the .slint pages never talk to the system themselves.
 export struct NetRow {
@@ -29,6 +31,7 @@ export struct AccountRow { id: int, title: string, subtitle: string, kind: strin
 export struct CalRow { id: string, name: string, color: color, on: bool }
 export struct ModelRow { name: string, tools: bool }
 export struct LockApp { id: string, name: string, on: bool }
+export struct PlaceRow { name: string, lat: float, lon: float }
 
 export global Backend {
     // ---- navigation
@@ -240,4 +243,25 @@ export global Backend {
     in-out property <string> acc-detail-model;
     callback acc-set-model(string);
     in property <bool> acc-debug;           // debug build: Ollama on the computer is found without an address
+
+    // ---- Location (pages/location.rs): where the device is, chosen on a map
+    in property <string> loc-name;          // the saved location ("" none)
+    // "checking" (can the map be reached?) | "online" | "offline" | "skipped" (offline, Not now)
+    in-out property <string> loc-state;
+    in property <[PlaceRow]> loc-results;
+    in property <bool> loc-searching;
+    in property <string> loc-error;         // search or save failed
+    in property <bool> loc-saving;
+    in-out property <bool> loc-full;        // the map over the whole window
+    in property <[MapTile]> map-tiles;
+    in property <bool> map-loading;
+    in property <string> map-error;
+    callback loc-search(string);
+    callback loc-pick(int);
+    callback loc-use();
+    callback loc-remove();
+    callback loc-retry();
+    callback map-pan(length, length);
+    callback map-zoom(int);
+    callback map-resized(length, length);
 }

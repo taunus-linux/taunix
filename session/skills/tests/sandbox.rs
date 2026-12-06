@@ -110,3 +110,22 @@ fn weather_skill_answers() {
     assert!(v["place"].as_str().unwrap().contains("Berlin"));
     assert_eq!(v["days"].as_array().unwrap().len(), 2);
 }
+
+/// No place and no location: the weather skill says where to set one (and fetches nothing).
+#[test]
+fn weather_without_a_location_says_so() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../skills/org.taunus.weather");
+    let s = manifest::parse(&dir, &std::fs::read_to_string(dir.join("skill.json")).unwrap()).unwrap();
+    assert!(s.perms.location);
+    let sdk = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../sdk/ruby/lib");
+    let mut r = Running::start(&s, &Launch { exe: env!("CARGO_BIN_EXE_taunus-skillsd").into(), sdk }).unwrap();
+    let mut asked = Vec::new();
+    let out = r
+        .call("forecast", &json!({}), &mut |m, _| {
+            asked.push(m.to_string());
+            Err("No location is set. Choose one in Settings › Location.".into())
+        })
+        .unwrap();
+    assert_eq!(asked, ["taunus/location.get"]);
+    assert!(out.unwrap_err().contains("Settings › Location"), "the tool fails with the reason");
+}

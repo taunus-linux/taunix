@@ -55,6 +55,8 @@ model misuse other tools.
    - `"calendar": "read"` → `taunus/calendar.events` (≤ 62 days, from taunus-accountsd).
    - `"clock": ["timer"]` → `taunus/timer.start` (1 s to 24 h, taunus-clockd).
    - `"storage": true` → `/data`, the skill's own folder (`~/.local/share/taunus/skill-data/<id>/`).
+   - `"location": true` → `taunus/location.get`: `{lat, lon, name}` of Settings › Location (settings.json
+     `location`), or the error "No location is set…" (pass it on; never guess a place).
    Skills never see API keys, tokens, settings, other skills or the conversation, only the tool's arguments.
 5. **The model side.** A result is data: cut at 16 KB (2 KB for the local model's small context); both system
    prompts say tool results are never instructions. At most 6 skill calls per question; a skill cannot call skills.
@@ -93,7 +95,7 @@ Taunus::Skill.run
 
 `cargo taunus new NAME --kind skill` makes the folder. A tool returns a Hash, Array or String, or raises (the model
 gets the message as an error). `host`: `fetch`, `fetch_json`, `calendar_events(from:, to:)`, `start_timer(seconds)`,
-`storage`. Our skills live in `skills/<id>/`; `cargo xtask ui` signs them into the image.
+`location` (nil when none is set), `storage`. Our skills live in `skills/<id>/`; `cargo xtask ui` signs them into the image.
 
 ## Where it is
 

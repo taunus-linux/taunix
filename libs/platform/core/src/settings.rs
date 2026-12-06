@@ -166,6 +166,14 @@ impl Settings {
             .unwrap_or_default()
     }
 
+    /// Where the device is (Settings › Location; the weather skill): `location` {lat, lon, name}.
+    pub fn location(&self) -> Option<Location> {
+        let v = self.get("location")?;
+        let (lat, lon) = (v["lat"].as_f64()?, v["lon"].as_f64()?);
+        ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon))
+            .then(|| Location { lat, lon, name: v["name"].as_str().unwrap_or("").to_string() })
+    }
+
     /// Merge `kv` into the file on disk (re-read first, so concurrent writers keep their keys).
     pub fn save_in(dir: &Path, kv: impl IntoIterator<Item = (String, Value)>) -> std::io::Result<Settings> {
         let mut s = Self::load_from(dir);
@@ -179,6 +187,21 @@ impl Settings {
 
     pub fn save(kv: impl IntoIterator<Item = (String, Value)>) -> std::io::Result<Settings> {
         Self::save_in(&crate::paths::config_dir(), kv)
+    }
+}
+
+/// See Settings::location.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Location {
+    pub lat: f64,
+    pub lon: f64,
+    /// what the user sees ("Frankfurt am Main, Hessen, Germany")
+    pub name: String,
+}
+
+impl Location {
+    pub fn to_json(&self) -> Value {
+        serde_json::json!({"lat": self.lat, "lon": self.lon, "name": self.name})
     }
 }
 
@@ -312,6 +335,17 @@ mod tests {
         // a chosen text size wins over the TV default
         Settings::save_in(d.path(), [("text_step".into(), 0.into())]).unwrap();
         assert_eq!(Settings::load_from(d.path()).text_step_for(FormFactor::Tv), 0);
+    }
+
+    #[test]
+    fn location() {
+        let d = tempfile::tempdir().unwrap();
+        assert_eq!(Settings::load_from(d.path()).location(), None);
+        let here = Location { lat: 50.11, lon: 8.68, name: "Frankfurt".into() };
+        Settings::save_in(d.path(), [("location".into(), here.to_json())]).unwrap();
+        assert_eq!(Settings::load_from(d.path()).location(), Some(here));
+        Settings::save_in(d.path(), [("location".into(), serde_json::json!({"lat": 91, "lon": 0}))]).unwrap();
+        assert_eq!(Settings::load_from(d.path()).location(), None);
     }
 
     #[test]

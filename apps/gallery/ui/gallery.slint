@@ -2,7 +2,7 @@
 import {
     Theme, Icon, Button, ButtonKind, IconButton, Switch, Slider, StepSlider, Segmented, TextField, Spinner, Chip,
     ListGroup, ListRow, ControlRow, PageHeader, Trailing, Glass, Wallpaper, Dialog, Hud, Toast, NavPill, AppIcon,
-    PasscodePrompt, FpsOverlay, Scroller, CameraView, CameraState, TimeStepper, TimePicker, Focus, FocusDir, FormFactor
+    PasscodePrompt, FpsOverlay, Scroller, CameraView, CameraState, MapView, MapTile, TimeStepper, TimePicker, Focus, FocusDir, FormFactor
 } from "@taunus/index.slint";
 export { Theme, CameraState, Focus, FocusDir, FormFactor }
 export { FocusGrid, FocusPanes, FocusModal, FocusRows, FocusText, FocusTime } from "focus-test.slint";
@@ -256,6 +256,32 @@ component CameraPage {
     }
 }
 
+// an OpenStreetMap map (taunus-map): drag, double tap, + and −
+component MapPage {
+    in property <[MapTile]> tiles;
+    in property <bool> loading;
+    in property <string> error;
+    in property <string> where;
+    callback pan(length, length);
+    callback zoom(int);
+    callback resized(length, length);
+    Wallpaper { blurred: true; dim: 0.15; }
+    VerticalLayout {
+        padding: 32px;
+        padding-top: 88px;
+        spacing: 12px;
+        MapView {
+            tiles: root.tiles;
+            loading: root.loading;
+            error: root.error;
+            pan(dx, dy) => { root.pan(dx, dy); }
+            zoom(by) => { root.zoom(by); }
+            resized(w, h) => { root.resized(w, h); }
+        }
+        Text { text: root.where; color: Theme.text-dim; font-size: Theme.caption; }
+    }
+}
+
 component OverlaysPage {
     in-out property <bool> over-wallpaper: false;
     property <bool> dialog: true;
@@ -328,6 +354,13 @@ export component Gallery inherits Window {
     in property <image> camera-frame;
     in property <CameraState> camera-state;
     in property <string> camera-message;
+    in property <[MapTile]> map-tiles;
+    in property <bool> map-loading;
+    in property <string> map-error;
+    in property <string> map-where;
+    callback map-pan(length, length);
+    callback map-zoom(int);
+    callback map-resized(length, length);
     callback new-wallpaper();
     callback page-changed(int);
     changed page => { root.page-changed(root.page); }
@@ -364,13 +397,24 @@ export component Gallery inherits Window {
             state: root.camera-state;
             message: root.camera-message;
         }
+        if root.page == 6: MapPage {
+            width: 100%;
+            height: 100%;
+            tiles: root.map-tiles;
+            loading: root.map-loading;
+            error: root.map-error;
+            where: root.map-where;
+            pan(dx, dy) => { root.map-pan(dx, dy); }
+            zoom(by) => { root.map-zoom(by); }
+            resized(w, h) => { root.map-resized(w, h); }
+        }
     }
 
     // review toolbar (not part of the design; always the tablet look)
     Glass {
         x: parent.width - self.width - 16px;
         y: 12px;
-        width: 1110px;
+        width: 1180px;
         height: 60px;
         radius: 30px;
         HorizontalLayout {
@@ -385,9 +429,9 @@ export component Gallery inherits Window {
                 selected <=> root.form;
             }
             Segmented {
-                width: 580px;
+                width: 650px;
                 form-factor: FormFactor.tab;
-                options: [@tr("gallery.home"), @tr("gallery.settings"), @tr("gallery.lock"), @tr("gallery.controls"), @tr("gallery.overlays"), @tr("gallery.camera")];
+                options: [@tr("gallery.home"), @tr("gallery.settings"), @tr("gallery.lock"), @tr("gallery.controls"), @tr("gallery.overlays"), @tr("gallery.camera"), @tr("gallery.map")];
                 selected <=> root.page;
             }
             IconButton {

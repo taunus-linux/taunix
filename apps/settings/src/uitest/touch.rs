@@ -165,3 +165,69 @@ fn google_is_greyed_out_in_a_build_without_it() {
     r.tap(840.0, 213.0);
     assert_eq!(chosen.borrow().as_slice(), &["google".to_string()]);
 }
+
+/// A map of grey squares (the real tiles need the internet).
+fn fake_tiles() -> slint::ModelRc<MapTile> {
+    let mut px = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(256, 256);
+    for (i, p) in px.make_mut_slice().iter_mut().enumerate() {
+        let edge = i % 256 == 0 || i / 256 == 0;
+        *p = if edge { slint::Rgb8Pixel::new(180, 180, 180) } else { slint::Rgb8Pixel::new(236, 232, 224) };
+    }
+    let img = slint::Image::from_rgb8(px);
+    let tiles: Vec<MapTile> = (0..16).map(|i| MapTile { img: img.clone(), x: (i % 4) as f32 * 256.0, y: (i / 4) as f32 * 256.0 - 60.0, size: 256.0 }).collect();
+    Rc::new(slint::VecModel::from(tiles)).into()
+}
+
+#[test]
+fn location_map_drags_without_scrolling_the_page() {
+    let r = rig();
+    let b = r.ui.global::<Backend>();
+    b.set_page(11);
+    b.set_loc_state("online".into());
+    b.set_loc_name("Frankfurt am Main, Hessen, Deutschland".into());
+    b.set_map_tiles(fake_tiles());
+    let moved: Rc<Cell<(f32, f32)>> = Rc::default();
+    let m = moved.clone();
+    b.on_map_pan(move |dx, dy| m.set((m.get().0 + dx, m.get().1 + dy)));
+    let sizes: Rc<RefCell<Vec<(f32, f32)>>> = Rc::default();
+    let sz = sizes.clone();
+    b.on_map_resized(move |w, h| sz.borrow_mut().push((w, h)));
+    r.settle();
+    r.wait(300);
+    let n = sizes.borrow().len();
+    r.wait(300);
+    assert_eq!(sizes.borrow().len(), n, "the map keeps its size: {:?}", sizes.borrow());
+    r.shot("location");
+    // drag up and left across the map
+    let at = |x: f32, y: f32| slint::LogicalPosition::new(x, y);
+    r.win.dispatch_event(WindowEvent::PointerMoved { position: at(700.0, 560.0) });
+    r.win.dispatch_event(WindowEvent::PointerPressed { position: at(700.0, 560.0), button: PointerEventButton::Left });
+    for i in 1..=10 {
+        r.win.dispatch_event(WindowEvent::PointerMoved { position: at(700.0 - i as f32 * 10.0, 560.0 - i as f32 * 10.0) });
+        r.wait(16);
+    }
+    r.win.dispatch_event(WindowEvent::PointerReleased { position: at(600.0, 460.0), button: PointerEventButton::Left });
+    r.settle();
+    assert_eq!(moved.get(), (-100.0, -100.0), "the whole drag moves the map: {:?}", moved.get());
+    if let Some(d) = shots() {
+        b.set_loc_results(Rc::new(slint::VecModel::from(vec![
+            PlaceRow { name: "Frankfurt am Main, Hessen, Deutschland".into(), lat: 50.11, lon: 8.68 },
+            PlaceRow { name: "Frankfurt (Oder), Brandenburg, Deutschland".into(), lat: 52.34, lon: 14.55 },
+        ])).into());
+        r.png(&format!("{d}/location-results.png"));
+        r.ui.global::<Theme>().set_text_scale(1.4);
+        r.png(&format!("{d}/location-results-large.png"));
+        b.set_loc_results(slint::ModelRc::default());
+        r.png(&format!("{d}/location-large.png"));
+        r.ui.global::<Theme>().set_text_scale(1.2);
+        b.set_loc_results(slint::ModelRc::default());
+        b.set_loc_name("".into());
+        b.set_loc_state("offline".into());
+        r.png(&format!("{d}/location-offline.png"));
+        b.set_loc_state("skipped".into());
+        r.png(&format!("{d}/location-skipped.png"));
+        b.set_loc_state("online".into());
+        b.set_loc_full(true);
+        r.png(&format!("{d}/location-full.png"));
+    }
+}

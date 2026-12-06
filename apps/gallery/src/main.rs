@@ -75,7 +75,7 @@ fn shots(dir: &std::path::Path, seed: u64, step: usize, tv: bool) -> Result<(), 
     ui.show()?;
     std::fs::create_dir_all(dir)?;
     ui.set_camera_state(CameraState::Missing);
-    for (i, name) in ["home", "settings", "lock", "controls", "overlays", "camera"].iter().enumerate() {
+    for (i, name) in ["home", "settings", "lock", "controls", "overlays", "camera", "map"].iter().enumerate() {
         ui.set_page(i as i32);
         for _ in 0..12 {
             slint::platform::update_timers_and_animations();
@@ -144,6 +144,25 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         });
     }
+    let weak = ui.as_weak();
+    let map = taunus_map::Map::new(move |m| {
+        let Some(ui) = weak.upgrade() else { return };
+        ui.set_map_tiles(taunus_map::tiles!(MapTile, m));
+        ui.set_map_loading(m.loading());
+        ui.set_map_error(m.error().into());
+        let (lat, lon, z) = m.center();
+        ui.set_map_where(format!("{lat:.4}, {lon:.4} · zoom {z}").into());
+    });
+    map.set_center(50.1109, 8.6821, 11);
+    ui.on_map_pan({
+        let m = map.clone();
+        move |dx, dy| m.pan(dx, dy)
+    });
+    ui.on_map_zoom({
+        let m = map.clone();
+        move |by| m.zoom_by(by)
+    });
+    ui.on_map_resized(move |w, h| map.resize(w, h));
     // the camera runs only while its page is shown
     let camera = std::cell::RefCell::new(None::<taunus_camera::Viewfinder>);
     {

@@ -1,0 +1,201 @@
+// An OpenStreetMap map: tiles from taunus-map (libs/ui/map), a pin in the middle (the chosen point is the centre).
+// Drag moves it, two fingers pinch, a double tap or + zooms in, − zooms out. Keys: OK takes the arrows for moving
+// the map (OK or Back gives them back), + and − zoom. With `expandable`, a button asks to show it over everything
+// (`expand(true)`; the app draws a second MapView there with `expanded: true`, Back or the button leaves).
+//   .slint: MapView { tiles: Backend.map-tiles; pan(dx, dy) => {..} zoom(by) => {..} resized(w, h) => {..} }
+//   Rust:   taunus_map::Map (libs/ui/map): its update closure sets tiles (taunus_map::tiles!(MapTile, m)), loading, error
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { IconButton } from "buttons.slint";
+import { Spinner, Gesture } from "controls.slint";
+import { Focus, FocusRing } from "focus.slint";
+
+export struct MapTile { img: image, x: length, y: length, size: length }
+
+export component MapView inherits FocusScope {
+    in property <[MapTile]> tiles;
+    in property <bool> loading;
+    // shown over the map: tiles could not be loaded
+    in property <string> error;
+    in property <length> radius: Theme.radius-card;
+    in property <bool> pin: true;
+    in property <bool> expandable;
+    in property <bool> expanded;
+    callback expand(bool);
+    // the map moved by (dx, dy) pixels: the centre goes the other way
+    callback pan(length, length);
+    callback zoom(int);
+    callback resized(length, length);
+    // keys move the map (after OK)
+    property <bool> grabbed;
+    property <length> step: 96px;
+    property <bool> tv: Theme.tv;
+    accessible-role: none;
+    accessible-label: @tr("theme.map");
+    changed width => { root.resized(self.width, self.height); }
+    changed height => { root.resized(self.width, self.height); }
+    init => { root.resized(self.width, self.height); }
+    focus-lost(_) => { root.grabbed = false; }
+    key-pressed(e) => {
+        if e.text == "+" || e.text == "=" { root.zoom(1); return accept; }
+        if e.text == "-" { root.zoom(-1); return accept; }
+        if e.text == Key.Return || e.text == Key.Space {
+            if !e.repeat { root.grabbed = !root.grabbed; }
+            return accept;
+        }
+        if e.text == Key.Escape && !root.grabbed && root.expanded { root.expand(false); return accept; }
+        if root.grabbed {
+            if e.text == Key.Escape { root.grabbed = false; return accept; }
+            if e.text == Key.LeftArrow { root.pan(root.step, 0); return accept; }
+            if e.text == Key.RightArrow { root.pan(-root.step, 0); return accept; }
+            if e.text == Key.UpArrow { root.pan(0, root.step); return accept; }
+            if e.text == Key.DownArrow { root.pan(0, -root.step); return accept; }
+        }
+        reject
+    }
+
+    Rectangle {
+        border-radius: root.radius;
+        clip: true;
+        // the sea's colour while tiles load
+        background: #aad3df;
+        // while two fingers pinch, the tiles are scaled around the pin; on release the map zooms by whole steps
+        Rectangle {
+            transform-origin: { x: self.width / 2, y: self.height / 2 };
+            transform-scale: pinch.active ? pinch.scale : 1;
+            for t in root.tiles: Image {
+                x: t.x;
+                y: t.y;
+                width: t.size;
+                height: t.size;
+                source: t.img;
+                image-rendering: smooth;
+            }
+        }
+        pinch := ScaleRotateGestureHandler {
+            property <float> last: 1;
+            started => { Gesture.held = true; }
+            updated => { self.last = self.scale; }
+            ended => {
+                Gesture.held = false;
+                // each doubling is a zoom step
+                if self.last >= 1.41 || self.last <= 0.71 { root.zoom(round(log(self.last, 2))); }
+                self.last = 1;
+            }
+            cancelled => { Gesture.held = false; self.last = 1; }
+            // drag moves, a double tap zooms in (one TouchArea: an overlay would take the drags)
+            TouchArea {
+                property <length> last-x;
+                property <length> last-y;
+                property <length> travel;
+                property <bool> waiting;
+                property <length> first-x;
+                property <length> first-y;
+                pointer-event(e) => {
+                    // a scrolling page around the map keeps still while it is dragged
+                    if e.kind == PointerEventKind.down {
+                        self.last-x = self.mouse-x;
+                        self.last-y = self.mouse-y;
+                        self.travel = 0;
+                        Gesture.held = true;
+                    }
+                    if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel { Gesture.held = false; }
+                }
+                moved => {
+                    if self.pressed && !pinch.active {
+                        self.travel += abs(self.mouse-x - self.last-x) + abs(self.mouse-y - self.last-y);
+                        root.pan(self.mouse-x - self.last-x, self.mouse-y - self.last-y);
+                        self.last-x = self.mouse-x;
+                        self.last-y = self.mouse-y;
+                    }
+                }
+                clicked => {
+                    if self.travel > 24px { return; }
+                    if self.waiting && abs(self.mouse-x - self.first-x) < 80px && abs(self.mouse-y - self.first-y) < 80px {
+                        self.waiting = false;
+                        root.zoom(1);
+                    } else {
+                        self.waiting = true;
+                        self.first-x = self.mouse-x;
+                        self.first-y = self.mouse-y;
+                        gap.running = false;
+                        gap.running = true;
+                    }
+                }
+                gap := Timer {
+                    interval: 450ms;
+                    running: false;
+                    triggered => { self.running = false; parent.waiting = false; }
+                }
+                scroll-event(e) => {
+                    if e.delta-y > 0 { root.zoom(1); } else if e.delta-y < 0 { root.zoom(-1); }
+                    accept
+                }
+            }
+        }
+        if root.pin: Image {
+            x: (parent.width - self.width) / 2;
+            // the point of the pin is the centre
+            y: parent.height / 2 - self.height + 4px;
+            width: 44px;
+            height: 44px;
+            source: Icon.location-on;
+            colorize: #d93a3a;
+        }
+        if root.loading: Spinner { x: 16px; y: 16px; width: 24px; height: 24px; }
+        if root.error != "": Rectangle {
+            x: 16px;
+            y: 16px;
+            width: parent.width - 32px;
+            height: err.preferred-height + 20px;
+            border-radius: 12px;
+            background: Theme.surface.with-alpha(0.92);
+            err := Text {
+                x: 12px;
+                width: parent.width - 24px;
+                text: root.error;
+                color: Theme.text;
+                font-size: Theme.caption;
+                wrap: word-wrap;
+            }
+        }
+        // the tiles' licence wants the credit visible
+        Rectangle {
+            x: parent.width - self.width;
+            y: parent.height - self.height;
+            width: credit.preferred-width + 12px;
+            height: credit.preferred-height + 4px;
+            background: #ffffff.with-alpha(0.75);
+            credit := Text {
+                text: "© OpenStreetMap contributors";
+                color: #333333;
+                font-size: 11px;
+            }
+        }
+        if root.grabbed: Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: 12px;
+            width: hint.preferred-width + 24px;
+            height: hint.preferred-height + 12px;
+            border-radius: self.height / 2;
+            background: Theme.surface.with-alpha(0.92);
+            hint := Text { text: @tr("theme.map-keys"); color: Theme.text; font-size: Theme.caption; }
+        }
+    }
+    VerticalLayout {
+        x: parent.width - self.width - 12px;
+        y: 12px;
+        width: Theme.touch;
+        height: self.preferred-height;
+        spacing: 8px;
+        IconButton { icon: Icon.add; filled: true; label: @tr("theme.zoom-in"); clicked => { root.zoom(1); } }
+        IconButton { icon: Icon.remove; filled: true; label: @tr("theme.zoom-out"); clicked => { root.zoom(-1); } }
+        if root.expandable || root.expanded: IconButton {
+            icon: root.expanded ? Icon.fullscreen-exit : Icon.fullscreen;
+            filled: true;
+            label: root.expanded ? @tr("theme.map-shrink") : @tr("theme.map-expand");
+            clicked => { root.expand(!root.expanded); }
+        }
+    }
+    FocusRing { show: root.has-focus && Focus.visible; tv: root.tv; radius: root.radius; }
+}

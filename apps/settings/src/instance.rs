@@ -7,7 +7,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 
 use taunus_core::settings_ipc::socket;
 
-const PAGES: [&str; 11] = ["wifi", "bt", "display", "sound", "keyboard", "security", "power", "about", "developer", "accounts", "casting"];
+const PAGES: [&str; 12] = ["wifi", "bt", "display", "sound", "keyboard", "security", "power", "about", "developer", "accounts", "casting", "location"];
 
 /// Pages by the names the shell and the command line use.
 pub fn page_number(name: &str) -> Option<i32> {

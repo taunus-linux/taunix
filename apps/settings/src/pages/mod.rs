@@ -12,6 +12,7 @@ mod developer;
 mod display;
 mod keyboard;
 mod language;
+mod location;
 mod network;
 mod passcode_flow;
 mod power;
@@ -33,6 +34,7 @@ pub fn connect(ui: &SettingsWindow) {
     update::connect(ui);
     developer::connect(ui);
     accounts::connect(ui);
+    let loc = location::connect(ui);
     let net = network::connect(ui);
 
     // opening a page refreshes what other programs may have changed since
@@ -54,6 +56,7 @@ pub fn connect(ui: &SettingsWindow) {
             8 => developer::refresh(&ui),
             9 => accounts::opened(&ui),
             10 => casting::refresh(&ui),
+            11 => location::opened(&ui, &loc),
             _ => {}
         }
     });

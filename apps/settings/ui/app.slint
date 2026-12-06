@@ -1,5 +1,6 @@
 import { Theme, Focus, FocusDir, FormFactor, Icon, PageHeader, ListGroup, ListRow, Trailing, Scroller, FocusGroup, FocusPane } from "@taunus/index.slint";
-import { Backend, NetRow, InfoRow, KeyRow, AccountRow, CalRow, ModelRow } from "backend.slint";
+import { Backend, NetRow, InfoRow, KeyRow, AccountRow, CalRow, ModelRow, PlaceRow } from "backend.slint";
+import { MapTile } from "@taunus/index.slint";
 import { DisplayPage } from "pages/display.slint";
 import { SoundPage } from "pages/sound.slint";
 import { KeyboardPage } from "pages/keyboard.slint";
@@ -11,12 +12,13 @@ import { SecurityPage, PasscodeEntry } from "pages/security.slint";
 import { AboutPage } from "pages/about.slint";
 import { DeveloperPage } from "pages/developer.slint";
 import { CastingPage } from "pages/casting.slint";
+import { LocationPage, LocationMapSheet } from "pages/location.slint";
 import { AccountsPage, AccountPopup, GoogleSheet, WebPage } from "pages/accounts.slint";
 
-export { Backend, Theme, Focus, FocusDir, FormFactor, NetRow, InfoRow, KeyRow, AccountRow, CalRow, ModelRow, WebPage }
+export { Backend, Theme, Focus, FocusDir, FormFactor, NetRow, InfoRow, KeyRow, AccountRow, CalRow, ModelRow, PlaceRow, MapTile, WebPage }
 
 // Page numbers (Backend.page): the order of the sidebar rows.
-//  0 Wi-Fi  1 Bluetooth  2 Display  3 Sound  4 Keyboard  5 Security  6 Power  7 About  8 Developer  9 Accounts  10 Casting
+//  0 Wi-Fi  1 Bluetooth  2 Display  3 Sound  4 Keyboard  5 Security  6 Power  7 About  8 Developer  9 Accounts  10 Casting  11 Location
 export component SettingsWindow inherits Window {
     title: Backend.setup ? @tr("settings.setup") : @tr("settings.title");
     preferred-width: 1280px;
@@ -24,7 +26,7 @@ export component SettingsWindow inherits Window {
     default-font-family: Theme.font;
     background: Theme.background;
 
-    function go(p: int) { Backend.confirm = ""; Backend.acc-view = ""; Backend.display-view = ""; Backend.dev-view = ""; Backend.page = p; Backend.page-opened(p); }
+    function go(p: int) { Backend.loc-full = false; Backend.confirm = ""; Backend.acc-view = ""; Backend.display-view = ""; Backend.dev-view = ""; Backend.page = p; Backend.page-opened(p); }
     // OK on a sidebar row: into the page (touch: the page from its start, as before)
     function enter-page(p: int) {
         if Backend.page != p || !Focus.visible { go(p); }
@@ -54,6 +56,7 @@ export component SettingsWindow inherits Window {
                     }
                     ListGroup {
                         ListRow { divider: false; title: @tr("settings.accounts");icon: Icon.account-circle; icon-color: #e8a27c; trailing: Trailing.chevron; selected: Backend.page == 9; preview-on-focus: true; previewed => { go(9); } clicked => { enter-page(9); } }
+                        ListRow { title: @tr("settings.location");icon: Icon.location-on; icon-color: #6fd49a; trailing: Trailing.chevron; selected: Backend.page == 11; preview-on-focus: true; previewed => { go(11); } clicked => { enter-page(11); } }
                     }
                     ListGroup {
                         ListRow { divider: false; title: @tr("settings.display");icon: Icon.light-mode; icon-color: #ffb35c; trailing: Trailing.chevron; selected: Backend.page == 2; preview-on-focus: true; previewed => { go(2); } clicked => { enter-page(2); } }
@@ -85,6 +88,7 @@ export component SettingsWindow inherits Window {
                 if Backend.page == 8: DeveloperPage { }
                 if Backend.page == 9: AccountsPage { }
                 if Backend.page == 10: CastingPage { }
+                if Backend.page == 11: LocationPage { }
             }
         }
     }
@@ -92,6 +96,8 @@ export component SettingsWindow inherits Window {
     // adding an account: a popup over the list, or Google's sign-in page over everything
     if !Backend.setup && Backend.page == 9 && (Backend.acc-view == "form" || Backend.acc-view == "microsoft"): AccountPopup { width: parent.width; height: parent.height; }
     if !Backend.setup && Backend.page == 9 && Backend.acc-view == "google": GoogleSheet { width: parent.width; height: parent.height; }
+
+    if !Backend.setup && Backend.page == 11 && Backend.loc-full && Backend.loc-state == "online": LocationMapSheet { width: parent.width; height: parent.height; }
 
     if !Backend.setup && Backend.bt-forget != "": ForgetDialog { width: parent.width; height: parent.height; }
     if !Backend.setup && Backend.pair-name != "": PairPopup { width: parent.width; height: parent.height; }

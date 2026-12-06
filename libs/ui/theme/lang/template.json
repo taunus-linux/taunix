@@ -10,6 +10,12 @@
   "theme.confirm": "theme.confirm",
   "theme.delete": "theme.delete",
   "theme.hours": "theme.hours",
+  "theme.map": "theme.map",
+  "theme.map-expand": "theme.map-expand",
+  "theme.map-keys": "theme.map-keys",
+  "theme.map-shrink": "theme.map-shrink",
   "theme.minutes": "theme.minutes",
-  "theme.seconds": "theme.seconds"
+  "theme.seconds": "theme.seconds",
+  "theme.zoom-in": "theme.zoom-in",
+  "theme.zoom-out": "theme.zoom-out"
 }
