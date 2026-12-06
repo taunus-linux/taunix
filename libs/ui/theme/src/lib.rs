@@ -35,7 +35,7 @@ pub use taunus_focus as __focus;
 #[doc(hidden)]
 pub use taunus_wallpaper as __wp;
 
-/// Colour tokens and the text size of a [`Look`] into a `Theme` global:
+/// Colour tokens, text size, animations and font of a [`Look`] into a `Theme` global:
 /// `taunus_theme::apply!(ui.global::<Theme>(), &look)`. The wallpaper images are set too when the
 /// look has them. Needs the UI thread (it creates Slint images).
 #[macro_export]
@@ -45,6 +45,7 @@ macro_rules! apply {
         $crate::apply_colours!(t, &look.scheme);
         t.set_text_scale(look.text_scale);
         t.set_animations(look.animations);
+        t.set_font(look.font.into());
         if let Some((sharp, blur)) = look.images() {
             t.set_wallpaper(sharp);
             t.set_wallpaper_blur(blur);
@@ -99,6 +100,14 @@ macro_rules! watch_keyboard {
 macro_rules! apply_text_scale {
     ($theme:expr, $scale:expr) => {
         $theme.set_text_scale($scale)
+    };
+}
+
+/// Only the UI font family (Settings > Display changes it live).
+#[macro_export]
+macro_rules! apply_font {
+    ($theme:expr, $font:expr) => {
+        $theme.set_font(::std::convert::Into::into($font))
     };
 }
 

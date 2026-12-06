@@ -23,7 +23,7 @@ export component LockWindow inherits Window {
     callback digit(string);
     callback back();
     background: root.veiled ? transparent : Theme.background;
-    default-font-family: "Inter";
+    default-font-family: Theme.font;
 
     Wallpaper {
         blurred: true;
@@ -76,7 +76,7 @@ export component DialogWindow inherits Window {
     in property <string> progress-text;
     callback answer(int);
     background: transparent;
-    default-font-family: "Inter";
+    default-font-family: Theme.font;
 
     Rectangle { background: #000000.with-alpha(0.62); }
     card := Glass {
@@ -134,7 +134,7 @@ export component RingWindow inherits Window {
     callback snooze();
     callback stop();
     background: Theme.background;
-    default-font-family: "Inter";
+    default-font-family: Theme.font;
 
     Wallpaper { blurred: true; dim: 0.4; }
     VerticalLayout {
@@ -222,7 +222,7 @@ export component AodWindow inherits Window {
     background: transparent;
     property <float> lit: root.dark ? 0 : 1;
     animate lit { duration: 900ms; easing: ease-in-out; }
-    default-font-family: "Inter";
+    default-font-family: Theme.font;
 
     property <float> q: clamp(root.p, 0, 1);
     property <float> e: root.q * root.q * (3 - 2 * root.q);   // smoothstep
@@ -291,7 +291,7 @@ export component AuthWindow inherits Window {
     callback back();
     callback cancel();
     background: Theme.background;
-    default-font-family: "Inter";
+    default-font-family: Theme.font;
 
     Wallpaper { blurred: true; dim: 0.45; }
     TouchArea { }   // nothing reaches what is below

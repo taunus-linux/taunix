@@ -10,7 +10,7 @@ export component HudWindow inherits Window {
     in property <float> level: -1;     // < 0: no bar
     in property <float> p;             // slide-in 0..1
     background: transparent;
-    default-font-family: "Inter";
+    default-font-family: Theme.font;
 
     property <length> bw: min(root.width - 40px, max(330px, lay.preferred-width));
     card := Rectangle {
@@ -115,7 +115,7 @@ export component PrivacyWindow inherits Window {
     in property <[Mark]> rows;
     out property <length> label-w: max(m1.preferred-width, max(m2.preferred-width, m3.preferred-width));
     background: transparent;
-    default-font-family: "Inter";
+    default-font-family: Theme.font;
 
     m1 := Text { visible: false; text: @tr("shell.privacy-microphone"); font-size: 15px; }
     m2 := Text { visible: false; text: @tr("shell.developer-mode"); font-size: 15px; }

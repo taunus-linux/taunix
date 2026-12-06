@@ -641,6 +641,14 @@ impl Shell {
         each_theme!(self.w, |t| taunus_theme::apply_text_scale!(t, scale));
     }
 
+    /// The font chosen in settings.json (Settings > Display), here and in the GTK/foot files.
+    fn apply_font(&mut self) {
+        let s = Settings::load();
+        let font = s.font();
+        let _ = taunus_core::settings::write_text_files(s.text_step());
+        each_theme!(self.w, |t| taunus_theme::apply_font!(t, font));
+    }
+
     fn apply_animations(&mut self, on: bool) {
         self.animations = on;
         each_theme!(self.w, |t| taunus_theme::apply_animations!(t, on));
@@ -651,10 +659,12 @@ impl Shell {
         self.boot.look.get_or_insert_with(Instant::now);
         let scale = look.text_scale;
         let anims = look.animations;
+        let font = look.font;
         self.animations = anims;
         each_theme!(self.w, |t| {
             taunus_theme::apply_text_scale!(t, scale);
             taunus_theme::apply_animations!(t, anims);
+            taunus_theme::apply_font!(t, font);
         });
         taunus_theme::fade::fade_scheme(look.scheme.clone(), |s| {
             let s = s.clone();
@@ -1004,9 +1014,11 @@ fn main() {
     with(|sh| {
         let scale = s.text_scale();
         let anims = s.animations();
+        let font = s.font();
         each_theme!(sh.w, |t| {
             taunus_theme::apply_text_scale!(t, scale);
             taunus_theme::apply_animations!(t, anims);
+            taunus_theme::apply_font!(t, font);
         });
         let _ = taunus_core::settings::write_text_files(s.text_step());
         sh.w.home.set_show_fps(s.bool("show_fps") || std::env::var_os("TAUNUS_FPS").is_some());

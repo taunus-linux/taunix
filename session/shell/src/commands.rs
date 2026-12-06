@@ -54,6 +54,7 @@ impl Shell {
             },
             "media" => self.media_test(arg),
             "animations" => self.apply_animations(arg != "off"),
+            "font" => self.apply_font(),
             "nav" => self.set_nav_home_button(arg == "home"),
             "privacy" => {
                 if arg == "toggle" {

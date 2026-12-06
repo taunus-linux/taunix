@@ -64,6 +64,10 @@ export global Backend {
     in property <[string]> text-step-names: [@tr("display.size-small"), @tr("display.size-default"), @tr("display.size-large"), @tr("display.size-larger"), @tr("display.size-largest")];
     callback preview-text-step(int);
     callback set-text-step(int);
+    // UI font: index into font-names (settings::FONTS; the first is the default)
+    in property <[string]> font-names: ["Poppins", "Inter"];
+    in-out property <int> font: 0;
+    callback set-font(int);
     in property <[string]> language-names;
     in-out property <int> language;
     callback set-language(int);

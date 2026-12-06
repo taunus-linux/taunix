@@ -51,7 +51,7 @@ export component StageWindow inherits Window {
     // keys: 1 "Clear all" or 2 the screenshot button has the focus
     in property <int> focus-row;
     background: transparent;
-    default-font-family: "Inter";
+    default-font-family: Theme.font;
 
     if root.dim > 0.003: Rectangle {
         opacity: root.dim;
@@ -170,7 +170,7 @@ export component LaunchWindow inherits Window {
     in property <image> thumb;
     in property <bool> has-thumb;
     background: transparent;
-    default-font-family: "Inter";
+    default-font-family: Theme.font;
 
     property <float> e: clamp(root.p, 0, 1);
     // the tile's corners round off as it fills the screen

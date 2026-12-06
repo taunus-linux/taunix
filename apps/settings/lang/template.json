@@ -184,6 +184,8 @@
   "display.aod-clock-off": "display.aod-clock-off",
   "display.brightness": "display.brightness",
   "display.clock-size": "display.clock-size",
+  "display.font": "display.font",
+  "display.font-default": "display.font-default",
   "display.from": "display.from",
   "display.info-banner": "display.info-banner",
   "display.light-bright": "display.light-bright",

@@ -184,6 +184,8 @@
   "display.aod-clock-off": "Show useful information when the screen is off",
   "display.brightness": "Brightness",
   "display.clock-size": "Clock size",
+  "display.font": "Font",
+  "display.font-default": "Default",
   "display.from": "From",
   "display.info-banner": "Info banner",
   "display.light-bright": "Bright",

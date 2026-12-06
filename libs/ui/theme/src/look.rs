@@ -2,7 +2,7 @@
 use taunus_core::settings::Settings;
 use taunus_wallpaper as wp;
 
-/// Colours, wallpaper and text size. Plain data (Send): compute it on a worker thread, then
+/// Colours, wallpaper, text size and font. Plain data (Send): compute it on a worker thread, then
 /// [`apply!`](crate::apply) it on the UI thread.
 pub struct Look {
     pub scheme: wp::Scheme,
@@ -10,6 +10,8 @@ pub struct Look {
     pub text_scale: f32,
     /// global transition animations
     pub animations: bool,
+    /// UI font family (`settings::FONTS`)
+    pub font: &'static str,
     /// sharp and blurred wallpaper, when they were rendered
     pub wallpaper: Option<(wp::Image, wp::Image)>,
 }
@@ -19,13 +21,13 @@ impl Look {
     pub fn for_seed(seed: u64, size: (usize, usize)) -> std::io::Result<Look> {
         let (w, sharp, blur) = wp::images(seed, size.0, size.1)?;
         let s = Settings::load();
-        Ok(Look { scheme: w.scheme, text_scale: s.text_scale(), animations: s.animations(), wallpaper: Some((sharp, blur)) })
+        Ok(Look { scheme: w.scheme, text_scale: s.text_scale(), animations: s.animations(), font: s.font(), wallpaper: Some((sharp, blur)) })
     }
 
     /// Only the colours of `seed` (no rendering, instant), text size from settings.json.
     pub fn colours(seed: u64) -> Look {
         let s = Settings::load();
-        Look { scheme: wp::scheme_of(seed), text_scale: s.text_scale(), animations: s.animations(), wallpaper: None }
+        Look { scheme: wp::scheme_of(seed), text_scale: s.text_scale(), animations: s.animations(), font: s.font(), wallpaper: None }
     }
 
     /// The wallpaper in use now (`wp::current_seed()`).

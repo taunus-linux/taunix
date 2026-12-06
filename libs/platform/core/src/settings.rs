@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 /// Text size steps (Settings > Display): name and scale factor.
 pub const TEXT_STEPS: [(&str, f32); 5] = [("Small", 1.0), ("Default", 1.2), ("Large", 1.4), ("Larger", 1.65), ("Largest", 1.9)];
 pub const DEFAULT_TEXT_STEP: usize = 1;
+/// UI fonts (Settings > Display), all bundled with the theme: family name; the first is the default.
+pub const FONTS: [&str; 2] = ["Poppins", "Inter"];
 /// Large: a TV is seen from afar.
 pub const TV_TEXT_STEP: usize = 2;
 /// Seconds the info banner (HUD) stays.
@@ -76,6 +78,10 @@ impl Settings {
     }
     pub fn text_scale(&self) -> f32 {
         TEXT_STEPS[self.text_step()].1
+    }
+    /// The UI font family (one of `FONTS`).
+    pub fn font(&self) -> &'static str {
+        self.str("font").and_then(|f| FONTS.iter().find(|&&n| n == f)).copied().unwrap_or(FONTS[0])
     }
     pub fn hud_seconds(&self) -> u32 {
         match self.int("hud_seconds") {
@@ -268,11 +274,11 @@ pub fn scaled(px: f32, scale: f32) -> f32 {
 pub fn write_text_files(step: usize) -> std::io::Result<()> {
     let step = step.min(TEXT_STEPS.len() - 1);
     let scale = TEXT_STEPS[step].1;
-    Settings::save([("text_step".to_string(), Value::from(step)), ("text_scale".to_string(), Value::from(scale as f64))])?;
+    let font = Settings::save([("text_step".to_string(), Value::from(step)), ("text_scale".to_string(), Value::from(scale as f64))])?.font();
     let size = (14.0 * scale).round() as i32;
     let cfg = crate::paths::config_dir();
     crate::paths::write_atomic(&cfg.join("foot-font.ini"), format!("font=DejaVu Sans Mono:size={size}\n").as_bytes(), None)?;
-    let gtk = format!("[Settings]\ngtk-font-name=Inter {size}\ngtk-decoration-layout=\n");
+    let gtk = format!("[Settings]\ngtk-font-name={font} {size}\ngtk-decoration-layout=\n");
     let xdg = crate::paths::xdg_config();
     crate::paths::write_atomic(&xdg.join("gtk-3.0/settings.ini"), gtk.as_bytes(), None)?;
     crate::paths::write_atomic(&xdg.join("gtk-4.0/settings.ini"), gtk.as_bytes(), None)

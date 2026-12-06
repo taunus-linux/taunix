@@ -184,6 +184,8 @@
   "display.aod-clock-off": "Nützliche Informationen anzeigen, wenn der Bildschirm aus ist",
   "display.brightness": "Helligkeit",
   "display.clock-size": "Größe der Uhr",
+  "display.font": "Schriftart",
+  "display.font-default": "Standard",
   "display.from": "Von",
   "display.info-banner": "Infobanner",
   "display.light-bright": "Hell",

@@ -6,7 +6,8 @@ Taunus is GPL-3.0-or-later (`LICENSE`). These parts come from others and keep th
 
 | What | Where | License |
 |---|---|---|
-| Inter font; the boot screen's text bitmaps and wordmark are rendered with it | `libs/ui/theme/slint/fonts/`, `system/splash/assets/` | SIL Open Font License 1.1 (`libs/ui/theme/slint/fonts/OFL.txt`) |
+| Inter font; the boot screen's text bitmaps and wordmark are rendered with it | `libs/ui/theme/slint/fonts/`, `system/splash/assets/` | SIL Open Font License 1.1 (`libs/ui/theme/slint/fonts/OFL-Inter.txt`) |
+| Poppins font (the default UI font) | `libs/ui/theme/slint/fonts/` | SIL Open Font License 1.1 (`libs/ui/theme/slint/fonts/OFL-Poppins.txt`) |
 | Material Symbols Rounded icons | `libs/ui/theme/slint/icons/` | Apache-2.0 (`libs/ui/theme/slint/icons/LICENSE`) |
 | Wayland protocol descriptions (wayland-protocols, wlr-protocols) | `image/rootfs/usr/local/share/taunus/*.xml` | their authors' permissive licenses, see the notices in the files and the upstream projects |
 

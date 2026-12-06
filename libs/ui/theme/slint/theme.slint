@@ -2,6 +2,12 @@
 // Rust; everything else derives from them. Sizes follow an 8 px grid; text follows the text-size
 // step (Settings > Display) the same way the Python UI did: small text scales fully, large text half.
 import "fonts/InterVariable.ttf";
+import "fonts/Poppins-Light.ttf";
+import "fonts/Poppins-Regular.ttf";
+import "fonts/Poppins-Italic.ttf";
+import "fonts/Poppins-Medium.ttf";
+import "fonts/Poppins-SemiBold.ttf";
+import "fonts/Poppins-Bold.ttf";
 
 // Where the UI runs: a touch screen held close (tab) or a TV with a remote (tv). `auto` follows the window.
 export enum FormFactor { auto, tab, tv }
@@ -76,9 +82,10 @@ export global Theme {
     in-out property <length> keyboard-w: 0px;
     in-out property <length> keyboard-h: 0px;
 
-    // ---- type: Inter; base sizes are the "Small" step, default step is 1.2
+    // ---- type: the font from Settings > Display (Poppins or Inter); base sizes are the "Small" step,
+    // default step is 1.2
     in-out property <float> text-scale: 1.2;
-    out property <string> font: "Inter";
+    in-out property <string> font: "Poppins";
     out property <length> caption: 12px * text-scale;
     out property <length> body: 15px * text-scale;
     out property <length> headline: 18px * text-scale;

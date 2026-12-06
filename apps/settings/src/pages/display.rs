@@ -1,8 +1,8 @@
-//! Display: brightness, text size, info banner, wallpaper (and the experimental system bar switches
+//! Display: brightness, text size, font, info banner, wallpaper (and the experimental system bar switches
 //! shown on the Developer page).
 use crate::{worker, Backend, SettingsWindow, Theme};
 use slint::ComponentHandle;
-use taunus_core::settings::{write_text_files, Settings, HUD_STEPS};
+use taunus_core::settings::{write_text_files, Settings, FONTS, HUD_STEPS};
 use taunus_core::{control::send, hw::Backlight};
 
 /// Values that other programs (the volume buttons, the shell) can change.
@@ -17,6 +17,7 @@ pub fn connect(ui: &SettingsWindow) {
     refresh(ui);
     b.set_has_backlight(backlight.present());
     b.set_text_step(s.text_step() as i32);
+    b.set_font(FONTS.iter().position(|&f| f == s.font()).unwrap_or(0) as i32);
     b.set_hud_step(HUD_STEPS.iter().position(|&v| v == s.hud_seconds()).unwrap_or(2) as i32);
     b.set_bar_right(s.bar_side() == "right");
     b.set_sys_bar(s.system_bar());
@@ -77,6 +78,19 @@ pub fn connect(ui: &SettingsWindow) {
         worker::spawn(move || {
             let _ = write_text_files(step as usize);
             send(&format!("textsize {step}"));
+        });
+    });
+
+    // this window follows at once; the shell rewrites the GTK file and follows too, apps when they start
+    let weak = ui.as_weak();
+    b.on_set_font(move |i| {
+        let Some(&font) = FONTS.get(i as usize) else { return };
+        if let Some(ui) = weak.upgrade() {
+            taunus_theme::apply_font!(ui.global::<Theme>(), font);
+        }
+        worker::spawn(move || {
+            let _ = Settings::save([("font".to_string(), font.into())]);
+            send("font");
         });
     });
 

@@ -95,7 +95,7 @@ fn watch_keyboard(ui: &ComponentInstance) {
     Box::leak(Box::new(timer));
 }
 
-/// `taunus_theme::apply!`: the wallpaper's colours, text size, animations, wallpaper images.
+/// `taunus_theme::apply!`: the wallpaper's colours, text size, animations, font, wallpaper images.
 pub fn apply(ui: &ComponentInstance, look: &Look) {
     let s = &look.scheme;
     for (p, c) in [("accent", s.accent), ("on-accent", s.on_accent), ("background", s.background), ("surface", s.surface), ("surface-high", s.surface_high)] {
@@ -103,6 +103,7 @@ pub fn apply(ui: &ComponentInstance, look: &Look) {
     }
     set(ui, "Theme", "text-scale", Value::Number(look.text_scale as f64));
     set(ui, "Theme", "animations", Value::Bool(look.animations));
+    set(ui, "Theme", "font", Value::String(look.font.into()));
     if let Some((sharp, blur)) = look.images() {
         set(ui, "Theme", "wallpaper", Value::Image(sharp));
         set(ui, "Theme", "wallpaper-blur", Value::Image(blur));

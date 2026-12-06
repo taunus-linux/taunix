@@ -59,6 +59,17 @@ component DisplayMain inherits Page {
             }
         }
     }
+    ListGroup {
+        title: @tr("display.font");
+        for name[i] in Backend.font-names: ListRow {
+            divider: i > 0;
+            title: name;
+            subtitle: i == 0 ? @tr("display.font-default") : "";
+            trailing: Trailing.radio;
+            checked: i == Backend.font;
+            clicked => { Backend.font = i; Backend.set-font(i); }
+        }
+    }
     LanguageGroup { }
     ListGroup {
         ListRow {

@@ -60,7 +60,7 @@ as a token. Suggestion: add `Theme.inset: 20px`.
 
 ## 3. Type scale
 
-Font: Inter (`Theme.font`). Sizes scale with Settings > Display > Text size (`Theme.text-scale`: Small 1.0,
+Font: `Theme.font`, Poppins by default or Inter (Settings > Display > Font; never name a family in a screen). Sizes scale with Settings > Display > Text size (`Theme.text-scale`: Small 1.0,
 Default 1.2, Large 1.4, Larger 1.65, Largest 1.9). Small text scales fully. `title` and `display` scale
 half as much.
 
