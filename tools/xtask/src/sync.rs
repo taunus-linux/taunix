@@ -1,35 +1,16 @@
 //! image/rootfs, the built programs and packages.txt onto the running device, without a reboot (fast path for programs, config, packages).
 use crate::config::Config;
 use crate::device::{self, root_output, root_script, root_shell};
-use crate::run::{self, say, Result};
-use crate::{programs, sdk};
+use crate::run::{say, Result};
+use crate::{programs, sdk, send};
 use std::collections::BTreeSet;
-use std::path::Path;
-use std::process::{Command, Stdio};
 
 /// packages gone from packages.txt (doas, Flatpak, portals, macropad's gcompat, weston of old images)
 const GONE: &str = "doas flatpak bazaar xdg-desktop-portal xdg-desktop-portal-gtk gcompat weston weston-backend-drm weston-shell-desktop weston-terminal";
 const DEBUG_TOOLS: &str = "libinput-tools evtest wayland-utils fastfetch wlr-randr firefox spotifyd spotifyd-openrc";
+const RINGTONES: &str = "/usr/share/taunus/ringtones";
 /// installed by Alpine itself
 const BASE_PACKAGES: &[&str] = &["alpine-baselayout", "alpine-keys", "alpine-release", "apk-tools", "busybox", "musl-utils"];
-
-/// A directory's content into a directory of the device (files only added or replaced).
-fn copy(dir: &Path, to: &str, tar_args: &[&str]) -> Result<()> {
-    let mut tar = Command::new("tar")
-        .args(["--owner=0", "--group=0", "--numeric-owner", "--exclude=__pycache__"])
-        .args(tar_args)
-        .arg("-C")
-        .arg(dir)
-        .args(["-c", "."])
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("tar: {e}"))?;
-    let pipe = tar.stdout.take().ok_or("tar: no output")?;
-    let sent = run::run(Command::new("tdt").args(["--root", "shell", &format!("tar -x -o -C {to}")]).stdin(pipe));
-    let packed = tar.wait().map_err(|e| format!("tar: {e}"))?;
-    sent?;
-    packed.success().then_some(()).ok_or_else(|| format!("tar {} failed", dir.display()))
-}
 
 /// Installed by hand: in the device's world, not in packages.txt.
 pub fn extra(world: &str, wanted: &[String]) -> Vec<String> {
@@ -59,15 +40,19 @@ pub fn live(c: &Config, force: bool) -> Result<()> {
     if running.ends_with("-debug") != c.debug {
         return Err(format!("the device runs build '{running}', this is a {} build: deploy a {0} image first (cargo xtask rootfs, then cargo xtask deploy)", c.build_type()));
     }
-    say(&format!("rootfs files + programs + {} overlay + profile + ringtones -> device (no deletes but ringtones)", c.device));
-    copy(&c.root.join("image/rootfs"), "/", &[])?;
-    copy(&c.stage(""), "/", &[])?;
+    say(&format!("rootfs files + programs + {} overlay + profile + ringtones -> device (changed files; no deletes but ringtones)", c.device));
+    // one pass, so the overlay's files do not alternate with those it replaces
+    let mut trees = vec![c.root.join("image/rootfs"), c.stage("")];
     if c.devdir.join("overlay").is_dir() {
-        copy(&c.devdir.join("overlay"), "/", &[])?;
+        trees.push(c.devdir.join("overlay"));
     }
+    send::send(&trees, "/", false)?;
     // the device has exactly these ringtones: removed ones go too
-    root_shell("rm -rf /usr/share/taunus/ringtones && mkdir -p /usr/share/taunus/ringtones")?;
-    copy(&c.root.join("res/ringtones"), "/usr/share/taunus/ringtones", &["--exclude=.gitignore", "--mode=u=rwX,go=rX"])?;
+    let ringtones = c.root.join("res/ringtones");
+    send::send(std::slice::from_ref(&ringtones), RINGTONES, true)?;
+    for name in root_output(&format!("ls -A {RINGTONES}"))?.lines().filter(|n| !ringtones.join(n).is_file()) {
+        root_shell(&format!("rm -rf '{RINGTONES}/{}'", name.replace('\'', "'\\''")))?;
+    }
     device::push(&[&c.devdir.join("device.toml")], "/usr/share/taunus/device.toml")?;
     root_script(include_str!("../scripts/sync-cleanup.sh"))?;
     if c.debug {

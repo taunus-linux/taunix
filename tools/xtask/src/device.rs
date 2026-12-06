@@ -10,7 +10,7 @@ fn tdt() -> Command {
     Command::new("tdt")
 }
 
-fn root() -> Command {
+pub fn root() -> Command {
     let mut c = Command::new("tdt");
     c.arg("--root");
     c

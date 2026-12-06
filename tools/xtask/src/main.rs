@@ -12,6 +12,7 @@ mod run;
 mod runtimes;
 mod sdcard;
 mod sdk;
+mod send;
 mod skills;
 mod stamp;
 mod sync;
