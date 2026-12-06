@@ -1,0 +1,5 @@
+# Restart iwd if it dies: without it wlan0 is gone and the Wi-Fi switch in Settings cannot turn Wi-Fi
+# back on.
+supervisor="supervise-daemon"
+respawn_delay=2
+respawn_max=0

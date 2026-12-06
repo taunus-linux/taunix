@@ -81,6 +81,7 @@ Open:
 
 ## 4. Bugs
 
+- [ ] **iwd crash on Wi-Fi off** (athena, seen once 2026-12-06): iwd died when Settings switched Wi-Fi off, cause unknown. It is now restarted (`image/rootfs/etc/conf.d/iwd`), which turns Wi-Fi back on; the signal is in `/var/log/messages` (supervise-daemon). While iwd is down, `libs/platform/net` retries D-Bus activation about once a second.
 Done, not yet tested on the device (see D26-D28):
 
 - [x] **Non-ASCII panics in accountsd**: `urldecode` works on bytes; `color()` uses `get(..7)`.
