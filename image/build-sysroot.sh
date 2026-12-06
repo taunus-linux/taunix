@@ -25,7 +25,7 @@ printf "%s\n" "$MIRROR/$ALPINE_BRANCH/main" "$MIRROR/$ALPINE_BRANCH/community" >
 apk() { "$DL/apk.static" --root "$R" --arch aarch64 --keys-dir "$R/etc/apk/keys" \
 	--repositories-file "$R/etc/apk/repositories" --no-progress "$@"; }
 apk update
-apk add --no-scripts musl-dev gcc libgcc fontconfig-dev vosk-api vosk-api-dev libstdc++ libxkbcommon-dev \
+apk add --no-scripts musl-dev gcc libgcc fontconfig-dev vosk-api vosk-api-dev espeak-ng-dev libstdc++ libxkbcommon-dev \
 	bluez-dev libldac-dev
 echo "sysroot: $R"
 '

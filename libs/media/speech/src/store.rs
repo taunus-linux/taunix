@@ -64,7 +64,7 @@ pub fn download(dir: &Path, m: &Model, progress: Progress) -> Result<(), String>
     r
 }
 
-fn fetch(url: &str, to: &Path, progress: Progress) -> Result<(), String> {
+pub(crate) fn fetch(url: &str, to: &Path, progress: Progress) -> Result<(), String> {
     let ag: ureq::Agent = ureq::Agent::config_builder().timeout_connect(Some(std::time::Duration::from_secs(15))).build().into();
     let mut r = ag.get(url).call().map_err(|e| match e {
         ureq::Error::StatusCode(c) => format!("the server answered {c}"),

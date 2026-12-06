@@ -56,16 +56,20 @@ module Voice
   class SpeechState
     # How many languages may be in use at once.
     attr_accessor :max
+    # Answers are read out (settings.json speak_answers).
+    attr_accessor :speak
     attr_accessor :models
 
-    def initialize(max: 0, models: [])
+    def initialize(max: 0, speak: false, models: [])
       @max = max
+      @speak = speak
       @models = models
     end
 
     def self.from_h(h)
       new(
         max: h["max"].nil? ? 0 : h["max"],
+        speak: h["speak"].nil? ? false : h["speak"],
         models: h["models"].nil? ? [] : h["models"].map { |x| SpeechModel.from_h(x) }
       )
     end
@@ -73,6 +77,7 @@ module Voice
     def to_h
       {
         "max" => @max,
+        "speak" => @speak,
         "models" => @models.map { |x| x.to_h }
       }
     end
@@ -80,7 +85,7 @@ module Voice
 
   # What the assistant is doing.
   class VoiceEvent
-    # listening, transcribing, thinking, answering, done or idle.
+    # listening, transcribing, thinking, answering, speaking (the answer is read out), done or idle.
     attr_accessor :voice
 
     def initialize(voice: "")
@@ -240,6 +245,11 @@ module Voice
       send_json({ "cancel" => true })
     end
 
+    # Stop reading the answer out (the answer stays; the state goes to done).
+    def quiet
+      send_json({ "quiet" => true })
+    end
+
     # For tests: this audio (16 kHz, signed 16 bit, mono, raw) goes into the pipeline in place of the microphones.
     def feed(path)
       send_json({ "feed" => path })
@@ -266,6 +276,11 @@ module Voice
     # Use a language or stop using it (not past the maximum, not the last one).
     def speech_active(code, on)
       send_json({ "speech_active" => code, "on" => on })
+    end
+
+    # Read answers out or not; on: the voices of the languages in use are downloaded.
+    def speak_answers(on)
+      send_json({ "speak_answers" => on })
     end
   end
 end

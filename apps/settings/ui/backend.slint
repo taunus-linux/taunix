@@ -117,6 +117,9 @@ export global Backend {
     callback speech-cancel(string);
     callback speech-remove(string);
     callback speech-active(string, bool);
+    // the assistant reads its answers out (settings.json speak_answers, through taunus-voice)
+    in property <bool> speech-speak: true;
+    callback speech-speak-set(bool);
 
     // ---- sound
     in-out property <float> volume: 0.5;

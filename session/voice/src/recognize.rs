@@ -121,7 +121,7 @@ pub fn spawn_stt(tx: Sender<Ev>) -> Sender<SttCmd> {
                     }
                     let r = pick(results);
                     eprintln!("taunus-voice: recognised in {} ms after the end ({} ms in all)", t.elapsed().as_millis(), began.elapsed().as_millis());
-                    let _ = tx.send(Ev::Text(r.map(|(_, h)| h.text)));
+                    let _ = tx.send(Ev::Text(r.map(|(c, h)| (c, h.text))));
                 }
             }
         }

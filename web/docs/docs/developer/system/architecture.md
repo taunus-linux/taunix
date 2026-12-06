@@ -45,4 +45,5 @@ apps.
 
 Everything on screen and every Taunus service is Rust. The UI is Slint; the browser engine is WebKitGTK in its own
 process; the wake word uses openWakeWord models, speech recognition Vosk (a small model per language, up to two
-listening at once) and the language model llama.cpp, all on the device.
+listening at once), spoken answers Piper voices (espeak-ng phonemes, ONNX Runtime) and the language model
+llama.cpp, all on the device.

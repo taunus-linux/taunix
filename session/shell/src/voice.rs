@@ -26,6 +26,7 @@ fn socket() -> std::path::PathBuf {
 impl Shell {
     pub fn setup_voice(&mut self) {
         self.w.home.on_voice_dismiss(|| later(|sh| sh.voice_dismiss()));
+        self.w.home.on_voice_quiet(|| later(|sh| sh.voice_send(serde_json::json!({ "quiet": true }))));
         let conn = self.voice.conn.clone();
         std::thread::Builder::new()
             .name("taunus-voice-client".into())
@@ -63,6 +64,7 @@ impl Shell {
                 self.privacy.voice_mic = rec;
                 self.privacy_apply();
             }
+            home.set_voice_speaking(state == "speaking");
             match state {
                 "listening" => {
                     if self.lock.locked {
@@ -82,6 +84,8 @@ impl Shell {
                 "transcribing" if self.voice.shown => home.set_voice_status(t!("voice.listening").into()),
                 "thinking" if self.voice.shown => home.set_voice_status(t!("voice.thinking").into()),
                 "answering" if self.voice.shown => home.set_voice_status("".into()),
+                // the panel stays while the answer is read out; it goes a while after "done"
+                "speaking" if self.voice.shown => self.voice.hide = None,
                 "done" if self.voice.shown => self.voice_linger(),
                 "idle" if self.voice.shown => {
                     // nothing was said, or cancelled

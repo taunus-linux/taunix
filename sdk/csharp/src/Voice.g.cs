@@ -25,12 +25,14 @@ public sealed class SpeechModel {
 public sealed class SpeechState {
     /// <summary>How many languages may be in use at once.</summary>
     [JsonPropertyName("max")] public uint Max { get; set; }
+    /// <summary>Answers are read out (settings.json speak_answers).</summary>
+    [JsonPropertyName("speak")] public bool Speak { get; set; }
     [JsonPropertyName("models")] public List<SpeechModel> Models { get; set; } = new();
 }
 
 /// <summary>What the assistant is doing.</summary>
 public sealed class VoiceEvent {
-    /// <summary>listening, transcribing, thinking, answering, done or idle.</summary>
+    /// <summary>listening, transcribing, thinking, answering, speaking (the answer is read out), done or idle.</summary>
     [JsonPropertyName("voice")] public string Voice { get; set; } = "";
 }
 
@@ -95,6 +97,9 @@ public sealed class VoiceClient : TaunusClient {
     /// <summary>Drop the question in progress (the shell: panel dismissed, or the device locked).</summary>
     public void Cancel() => Send(w => { w.WriteStartObject(); w.WriteBoolean("cancel", true); w.WriteEndObject(); });
 
+    /// <summary>Stop reading the answer out (the answer stays; the state goes to done).</summary>
+    public void Quiet() => Send(w => { w.WriteStartObject(); w.WriteBoolean("quiet", true); w.WriteEndObject(); });
+
     /// <summary>For tests: this audio (16 kHz, signed 16 bit, mono, raw) goes into the pipeline in place of the microphones.</summary>
     public void Feed(string path) => Send(w => { w.WriteStartObject(); w.WriteString("feed", path); w.WriteEndObject(); });
 
@@ -110,4 +115,7 @@ public sealed class VoiceClient : TaunusClient {
 
     /// <summary>Use a language or stop using it (not past the maximum, not the last one).</summary>
     public void SpeechActive(string code, bool on) => Send(w => { w.WriteStartObject(); w.WriteString("speech_active", code); w.WriteBoolean("on", on); w.WriteEndObject(); });
+
+    /// <summary>Read answers out or not; on: the voices of the languages in use are downloaded.</summary>
+    public void SpeakAnswers(bool on) => Send(w => { w.WriteStartObject(); w.WriteBoolean("speak_answers", on); w.WriteEndObject(); });
 }

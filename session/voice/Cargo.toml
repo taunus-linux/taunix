@@ -12,6 +12,8 @@ path = "src/main.rs"
 [dependencies]
 taunus-i18n = { path = "../../libs/ui/i18n" }
 tract-onnx = "0.21"
+# onnxruntime (Alpine onnxruntime), opened at run time: Piper voices (tract cannot run their graph)
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic", "std"] }
 libc = "0.2"
 serde_json = { workspace = true }
 taunus-core = { path = "../../libs/platform/core" }

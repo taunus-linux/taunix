@@ -78,6 +78,9 @@ llama.cpp-cpu
 !libggml-vulkan
 # speech recognition (taunus-voice links libvosk; models per language are downloaded on the device)
 vosk-api
+# spoken answers (taunus-voice: espeak-ng phonemes, Piper voices run by onnxruntime; voices are downloaded)
+espeak-ng
+onnxruntime
 
 # sound: PipeWire + its PulseAudio/ALSA layers (WebKit and Firefox need a pulse server), WirePlumber links streams;
 # the sound card's routing comes from its ALSA UCM profile (alsa-ucm-conf, or the device overlay)

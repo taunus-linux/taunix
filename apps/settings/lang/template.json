@@ -346,6 +346,8 @@
   "speech.on-device-footer": "speech.on-device-footer",
   "speech.remove": "speech.remove",
   "speech.remove-one": "speech.remove-one",
+  "speech.speak": "speech.speak",
+  "speech.speak-footer": "speech.speak-footer",
   "speech.subtitle": "speech.subtitle",
   "speech.title": "speech.title",
   "speech.unavailable": "speech.unavailable",

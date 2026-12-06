@@ -91,5 +91,7 @@
   "shell.stop": "shell.stop",
   "shell.time-up": "shell.time-up",
   "voice.listening": "voice.listening",
+  "voice.speaking": "voice.speaking",
+  "voice.stop-speaking": "voice.stop-speaking",
   "voice.thinking": "voice.thinking"
 }

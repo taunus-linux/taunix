@@ -32,6 +32,8 @@ pub fn connect(ui: &SettingsWindow) {
     b.on_speech_remove(move |c| send(&weak, json!({ "speech_remove": c.as_str() })));
     let weak = ui.as_weak();
     b.on_speech_active(move |c, on| send(&weak, json!({ "speech_active": c.as_str(), "on": on })));
+    let weak = ui.as_weak();
+    b.on_speech_speak_set(move |on| send(&weak, json!({ "speak_answers": on })));
 }
 
 fn send(weak: &slint::Weak<SettingsWindow>, msg: Value) {
@@ -102,6 +104,7 @@ fn show(ui: &SettingsWindow, state: &Value) {
     let (on, more, spare, in_use) = rows(state);
     let b = ui.global::<Backend>();
     b.set_speech_unavailable(false);
+    b.set_speech_speak(state["speak"].as_bool().unwrap_or(true));
     b.set_speech_max(state["max"].as_i64().unwrap_or(sp::MAX_ACTIVE as i64) as i32);
     b.set_speech_in_use(in_use);
     b.set_speech_summary(names(on.iter().filter(|r| r.active).map(|r| r.name.to_string())).into());
@@ -114,7 +117,9 @@ fn show(ui: &SettingsWindow, state: &Value) {
 pub fn summary(ui: &SettingsWindow) {
     let active = sp::active(&sp::dir(), &sp::chosen(&Settings::load()), &taunus_i18n::current());
     let s = names(active.iter().filter_map(|c| sp::find(c)).map(|m| m.name.to_string()));
-    ui.global::<Backend>().set_speech_summary(s.into());
+    let b = ui.global::<Backend>();
+    b.set_speech_summary(s.into());
+    b.set_speech_speak(sp::speak_answers(&Settings::load()));
 }
 
 fn names(n: impl Iterator<Item = String>) -> String {

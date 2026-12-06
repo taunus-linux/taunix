@@ -1,11 +1,13 @@
 //! Speech recognition languages on the device (taunus-speech): which are there and in use, download and remove.
 //! Downloads run here, not in Settings, so they go on when it closes. A model that arrives is in use at once if
-//! fewer than two are.
+//! fewer than two are. A language's voice for spoken answers (taunus-speech `voices`) comes with its model and goes
+//! with it; languages already on the device get theirs at start.
 //!
 //! Socket: `{"speech":"list"}` → that client gets `{"speech":{"max":2,"models":[{code, name, mb, installed,
 //! active, percent (-1: not downloading), error}]}}`, every client again whenever it changes.
 //! `{"speech_download":code}`, `{"speech_cancel":code}`, `{"speech_remove":code}`,
-//! `{"speech_active":code,"on":bool}` (settings.json `speech_languages`).
+//! `{"speech_active":code,"on":bool}` (settings.json `speech_languages`), `{"speak_answers":bool}` (settings.json
+//! `speak_answers`; on: the voices of the languages in use come). The state has `"speak":bool` too.
 use crate::Ev;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -38,6 +40,19 @@ impl Models {
             let code = sp::find(&lang).map_or("en", |m| m.code);
             self.download(code, tx);
         }
+        // models from before spoken answers: their voices
+        if sp::speak_answers(&Settings::load()) {
+            self.voices(tx);
+        }
+    }
+
+    /// The voices of the languages in use that are not on the device.
+    fn voices(&mut self, tx: &Sender<Ev>) {
+        for (c, _) in sp::in_use() {
+            if needs_voice(c) {
+                self.download(c, tx);
+            }
+        }
     }
 
     /// A socket request. Some(true): the state changed (send `state()`); Some(false): only asked for it.
@@ -57,10 +72,21 @@ impl Models {
             if let Err(e) = sp::remove(&sp::dir(), c) {
                 self.errors.insert(c, e);
             }
+            sp::remove_voice(&sp::voice_dir(), c);
             *reload = true;
+        } else if let Some(on) = v["speak_answers"].as_bool() {
+            let _ = Settings::save([("speak_answers".to_string(), on.into())]);
+            if on {
+                self.voices(tx);
+            }
         } else if let Some(c) = code("speech_active") {
             match sp::set_active(c, v["on"].as_bool().unwrap_or(true)) {
-                Ok(_) => *reload = true,
+                Ok(_) => {
+                    *reload = true;
+                    if sp::speak_answers(&Settings::load()) {
+                        self.voices(tx);
+                    }
+                }
                 Err(e) => drop(self.errors.insert(c, e)),
             }
         } else {
@@ -79,16 +105,32 @@ impl Models {
         self.running.insert(code, (0, stop.clone()));
         let tx = tx.clone();
         std::thread::spawn(move || {
-            eprintln!("taunus-voice: downloading the speech model {}", m.file);
+            // the model (if it is not there yet), then the voice: one bar, shared by their sizes
+            let model = !sp::installed(&sp::dir()).contains(&code);
+            let voice = needs_voice(code).then(|| sp::voice(code)).flatten();
+            let (a, b) = (if model { m.mb as u64 } else { 0 }, voice.map_or(0, |v| v.mb as u64));
             let mut last = 0u8;
-            let r = sp::download(&sp::dir(), m, &mut |got, total| {
-                let p = if total > 0 { (got * 100 / total).min(99) as u8 } else { 0 };
+            let mut bar = |base: u64, part: u64, got: u64, total: u64| {
+                let done = base * 100 + if total > 0 { got * 100 * part / total } else { 0 };
+                let p = (done / (a + b).max(1)).min(99) as u8;
                 if p != last {
                     last = p;
                     let _ = tx.send(Ev::Speech(Dl::Progress(code, p)));
                 }
                 !stop.load(Ordering::Relaxed)
-            });
+            };
+            let mut r = Ok(());
+            if model {
+                eprintln!("taunus-voice: downloading the speech model {}", m.file);
+                r = sp::download(&sp::dir(), m, &mut |g, t| bar(0, a, g, t));
+            }
+            if let (Ok(()), Some(v)) = (&r, voice) {
+                eprintln!("taunus-voice: downloading the voice {}", v.path);
+                // no voice is no reason to fail the language: it is only not read out
+                if let Err(e) = sp::download_voice(&sp::voice_dir(), v, &mut |g, t| bar(a, b, g, t)) {
+                    eprintln!("taunus-voice: voice {code}: {e}");
+                }
+            }
             let _ = tx.send(Ev::Speech(Dl::Done(code, r)));
         });
     }
@@ -128,7 +170,7 @@ impl Models {
             .iter()
             .map(|m| {
                 json!({
-                    "code": m.code, "name": m.name, "mb": m.mb,
+                    "code": m.code, "name": m.name, "mb": m.mb + sp::voice(m.code).map_or(0, |v| v.mb),
                     "installed": have.contains(&m.code),
                     "active": active.contains(&m.code),
                     "percent": self.running.get(m.code).map_or(-1, |r| r.0 as i64),
@@ -136,6 +178,12 @@ impl Models {
                 })
             })
             .collect();
-        json!({ "speech": { "max": sp::MAX_ACTIVE, "models": models } })
+        let speak = sp::speak_answers(&Settings::load());
+        json!({ "speech": { "max": sp::MAX_ACTIVE, "speak": speak, "models": models } })
     }
+}
+
+/// The language has a voice to download that is not on the device yet.
+fn needs_voice(code: &str) -> bool {
+    sp::voice(code).is_some() && sp::voice_files(&sp::voice_dir(), code).is_none()
 }

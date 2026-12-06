@@ -11,6 +11,22 @@ export struct AppEntry {
     has-icon: bool,
 }
 
+// Three bars that rise and fall while the answer is read out.
+component SpeakingBars inherits HorizontalLayout {
+    spacing: 4px;
+    width: 3 * 5px + 2 * 4px;
+    height: 20px;
+    alignment: center;
+    property <duration> t: animation-tick();
+    for i in 3: Rectangle {
+        width: 5px;
+        height: 6px + 14px * (0.5 + 0.5 * sin((root.t / 1ms) * 0.012rad + i * 1.9rad));
+        y: (parent.height - self.height) / 2;
+        border-radius: 2.5px;
+        background: Theme.accent;
+    }
+}
+
 export component HomeWindow inherits Window {
     in property <bool> in-app;
     in property <string> time;
@@ -39,6 +55,9 @@ export component HomeWindow inherits Window {
     in property <string> voice-heard;
     in property <string> voice-answer;
     callback voice-dismiss();
+    // the answer is being read out; voice-quiet stops it (the panel stays)
+    in property <bool> voice-speaking;
+    callback voice-quiet();
     // Now Playing: a phone plays here over Bluetooth (media.rs)
     in property <bool> np-phone;
     // where the view is going, and where it is (0 = the chip, 1 = full screen; a spring in media.rs)
@@ -269,6 +288,10 @@ export component HomeWindow inherits Window {
                     root.voice-dismiss();
                     return accept;
                 }
+                if root.voice-speaking && (e.text == Key.Return || e.text == " ") {
+                    root.voice-quiet();
+                    return accept;
+                }
                 reject
             }
         }
@@ -283,11 +306,25 @@ export component HomeWindow inherits Window {
                 width: parent.width - 64px;
                 spacing: 12px;
                 alignment: start;
-                Text {
-                    text: root.voice-status;
-                    color: Theme.text-dim;
-                    font-size: Theme.body;
-                    font-weight: 600;
+                HorizontalLayout {
+                    spacing: 12px;
+                    height: root.voice-speaking ? Theme.touch : self.preferred-height;
+                    Text {
+                        text: root.voice-speaking ? @tr("voice.speaking") : root.voice-status;
+                        color: Theme.text-dim;
+                        font-size: Theme.body;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        horizontal-stretch: 0;
+                    }
+                    if root.voice-speaking: SpeakingBars { y: (parent.height - self.height) / 2; }
+                    Rectangle { horizontal-stretch: 1; }
+                    if root.voice-speaking: IconButton {
+                        icon: Icon.stop;
+                        filled: true;
+                        label: @tr("voice.stop-speaking");
+                        clicked => { root.voice-quiet(); }
+                    }
                 }
                 if root.voice-heard != "": Text {
                     text: root.voice-heard;

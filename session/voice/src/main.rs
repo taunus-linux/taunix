@@ -13,17 +13,16 @@
 //! A question that is being recorded or transcribed keeps speech recognition until it is through.
 //!
 //! Socket $XDG_RUNTIME_DIR/taunus-voice.sock, one JSON object per line, sent to every client:
-//! `{"voice":"listening"|"transcribing"|"thinking"|"answering"|"done"|"idle"}`, `{"heard":"..."}`,
+//! `{"voice":"listening"|"transcribing"|"thinking"|"answering"|"speaking"|"done"|"idle"}`, `{"heard":"..."}`,
 //! `{"answer":"<the answer so far, plain text>"}`, `{"error":"..."}`.
 //! From clients: `{"llm":"loading"|"ready"}` (Chat), `{"cancel":true}` (shell: panel dismissed or
-//! the device is locked), and for tests `{"feed":"/path/16k-s16le-mono.raw"}`: that audio goes into the
+//! the device is locked), `{"quiet":true}` (stop reading the answer out; see `tts`), and for tests `{"feed":"/path/16k-s16le-mono.raw"}`: that audio goes into the
 //! pipeline in place of the microphones (`taunus-voice --feed FILE` sends it). Speech recognition languages
 //! (Settings): see `speech`.
 taunus_i18n::load!();
-use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::net::{UnixListener, UnixStream};
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::Arc;
@@ -31,12 +30,17 @@ use std::time::{Duration, Instant};
 use taunus_llm as llm;
 
 mod endpoint;
+mod io;
+mod online;
 mod recognize;
 mod speech;
 mod stt;
+mod tts;
 mod wake;
 
 use endpoint::{Endpoint, Floor, Verdict};
+use io::{spawn_mic, spawn_server};
+use online::{ask_online, online_assistant};
 use recognize::{spawn_stt, SttCmd};
 
 const WAKE_DIR: &str = "/usr/share/taunus/voice";
@@ -52,12 +56,15 @@ enum Ev {
     Gone(u64),
     SttLoaded(Result<(), String>),
     Speech(speech::Dl),
-    Text(Result<String, String>),
+    /// the question's words and the language they were heard in
+    Text(Result<(&'static str, String), String>),
     LlmReady(Result<llm::Server, String>),
     Answer(u64, String),
     AnswerDone(u64, Result<(), String>),
     /// the online assistant could not answer (offline, refused key): (turn, question, why)
     OnlineFailed(u64, String, String),
+    /// that turn's answer has been read out (or was stopped)
+    Spoken(u64),
 }
 
 pub fn socket_path() -> PathBuf {
@@ -91,44 +98,9 @@ struct Turn {
     stop: Arc<AtomicBool>,
     /// answered by the online assistant (Claude / Home Assistant through taunus-accountsd)
     online: bool,
-}
-
-/// taunus-accountsd has an assistant (Claude, Ollama, Home Assistant) that Settings allows; else the model here.
-fn online_assistant() -> bool {
-    use std::io::{BufRead, BufReader, Write};
-    let path = taunus_core::paths::runtime_dir().join("taunus-accountsd.sock");
-    let Ok(mut s) = UnixStream::connect(path) else { return false };
-    s.set_read_timeout(Some(Duration::from_secs(3))).ok();
-    if s.write_all(b"{\"state\":true,\"rid\":5}\n").is_err() {
-        return false;
-    }
-    BufReader::new(s)
-        .lines()
-        .map_while(Result::ok)
-        .filter_map(|l| serde_json::from_str::<serde_json::Value>(&l).ok())
-        .find(|v| v["reply"] == 5)
-        .is_some_and(|v| v["assistant"].as_str().is_some_and(|a| !a.is_empty()))
-}
-
-/// Asks taunus-accountsd; blocks until the answer (or an error) is in.
-fn ask_online(q: &str) -> Result<String, String> {
-    use std::io::{BufRead, BufReader, Write};
-    let path = taunus_core::paths::runtime_dir().join("taunus-accountsd.sock");
-    let mut s = UnixStream::connect(path).map_err(|_| taunus_i18n::t!("voice.accounts-not-running"))?;
-    s.set_read_timeout(Some(Duration::from_secs(150))).ok();
-    s.write_all(format!("{}\n", serde_json::json!({"ask": q, "rid": 7})).as_bytes()).map_err(|e| e.to_string())?;
-    for line in BufReader::new(s).lines() {
-        let line = line.map_err(|_| taunus_i18n::t!("voice.no-answer"))?;
-        let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
-        if v["reply"] != 7 {
-            continue;
-        }
-        if let Some(a) = v["answer"].as_str() {
-            return Ok(a.to_string());
-        }
-        return Err(v["error"].as_str().map_or_else(|| taunus_i18n::t!("voice.assistant-failed"), str::to_string));
-    }
-    Err(taunus_i18n::t!("voice.no-answer"))
+    /// the question's language (the answer is read out in it) and the answer so far
+    lang: &'static str,
+    answer: String,
 }
 
 fn main() {
@@ -168,6 +140,7 @@ fn main() {
         }
     };
     let stt = spawn_stt(tx.clone());
+    let speaker = tts::spawn(tx.clone());
     let mut models = speech::Models::default();
     models.start(&tx);
     spawn_mic(tx.clone());
@@ -236,8 +209,9 @@ fn main() {
                             if score >= THRESHOLD {
                                 eprintln!("taunus-voice: wake word ({score:.2}), floor {:.0} dB", floor.0);
                                 wake.reset();
-                                // a new question replaces one still being answered
+                                // a new question replaces one still being answered (or read out)
                                 turn.stop.store(true, Ordering::Relaxed);
+                                let _ = speaker.send(tts::Say::Stop);
                                 turns += 1;
                                 let online = online_assistant();
                                 turn = Turn { n: turns, recording: Some((Vec::new(), Endpoint::default())), online, ..Default::default() };
@@ -309,12 +283,17 @@ fn main() {
                         Err(e) => eprintln!("taunus-voice: feed {f}: {e}"),
                     }
                 }
+                if v["quiet"].as_bool() == Some(true) && state == "speaking" {
+                    let _ = speaker.send(tts::Say::Stop);
+                    set_state!("done");
+                }
                 if v["cancel"].as_bool() == Some(true) && state != "idle" && state != "done" {
                     eprintln!("taunus-voice: cancelled");
                     if turn.recording.is_some() {
                         let _ = stt.send(SttCmd::Abort);
                     }
                     turn.stop.store(true, Ordering::Relaxed);
+                    let _ = speaker.send(tts::Say::Stop);
                     turns += 1;
                     turn = Turn { n: turns, ..Default::default() };
                     server = None;
@@ -323,6 +302,11 @@ fn main() {
                 }
             }
             Ev::Gone(id) => clients.retain(|c| c.id != id),
+            Ev::Spoken(n) => {
+                if n == turn.n && state == "speaking" {
+                    set_state!("done");
+                }
+            }
             Ev::Speech(d) => {
                 if models.on(d) && stt_wanted {
                     let _ = stt.send(SttCmd::Load);
@@ -338,8 +322,9 @@ fn main() {
                 turn.transcribing = false;
                 wake.reset();
                 match r {
-                    Ok(text) if !text.is_empty() => {
-                        eprintln!("taunus-voice: heard {text:?}");
+                    Ok((lang, text)) if !text.is_empty() => {
+                        eprintln!("taunus-voice: heard {text:?} ({lang})");
+                        turn.lang = lang;
                         send(&mut clients, serde_json::json!({ "heard": text }));
                         if !turn.online && server.is_none() && llm_loading.is_none() && llm::installed().is_none() {
                             send(&mut clients, serde_json::json!({ "error": taunus_i18n::t!("voice.no-model") }));
@@ -376,7 +361,8 @@ fn main() {
             }
             Ev::Answer(n, text) => {
                 if n == turn.n {
-                    send(&mut clients, serde_json::json!({ "answer": llm::text::display(&text) }));
+                    turn.answer = llm::text::display(&text);
+                    send(&mut clients, serde_json::json!({ "answer": turn.answer }));
                 }
             }
             Ev::OnlineFailed(n, q, e) => {
@@ -406,11 +392,14 @@ fn main() {
             Ev::AnswerDone(n, r) => {
                 if n == turn.n {
                     turn.answering = false;
-                    if let Err(e) = r {
-                        send(&mut clients, serde_json::json!({ "error": e }));
-                    }
-                    // TODO: speech output; the model goes once the answer has been spoken
-                    set_state!("done");
+                    let spoken = match r {
+                        Err(e) => {
+                            send(&mut clients, serde_json::json!({ "error": e }));
+                            false
+                        }
+                        Ok(()) => speak(&speaker, &turn),
+                    };
+                    set_state!(if spoken { "speaking" } else { "done" });
                 }
             }
         }
@@ -473,53 +462,11 @@ fn main() {
     }
 }
 
-/// 16 kHz mono s16 from PipeWire in 80 ms chunks; pw-record is restarted if it ends.
-fn spawn_mic(tx: Sender<Ev>) {
-    std::thread::spawn(move || loop {
-        let child = Command::new("pw-record")
-            .args(["--rate", "16000", "--channels", "1", "--format", "s16", "--raw", "-"])
-            .env("PIPEWIRE_PROPS", "{ media.role = Communication node.name = taunus-voice }")
-            .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn();
-        match child {
-            Ok(mut c) => {
-                let mut out = c.stdout.take().unwrap();
-                let mut buf = vec![0u8; wake::STEP * 2];
-                while out.read_exact(&mut buf).is_ok() {
-                    let pcm = buf.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
-                    if tx.send(Ev::Audio(pcm)).is_err() {
-                        let _ = c.kill();
-                        return;
-                    }
-                }
-                let _ = c.kill();
-                let _ = c.wait();
-                eprintln!("taunus-voice: microphone stream ended, restarting");
-            }
-            Err(e) => eprintln!("taunus-voice: pw-record: {e}"),
-        }
-        std::thread::sleep(Duration::from_secs(2));
-    });
-}
-
-fn spawn_server(tx: Sender<Ev>) {
-    let path = socket_path();
-    let _ = std::fs::remove_file(&path);
-    let l = match UnixListener::bind(&path) {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("taunus-voice: {}: {e}", path.display());
-            std::process::exit(1);
-        }
-    };
-    std::thread::spawn(move || {
-        for s in l.incoming().flatten() {
-            // a client that stops reading is dropped (its write fails) instead of stopping us
-            let _ = s.set_write_timeout(Some(std::time::Duration::from_millis(500)));
-            if tx.send(Ev::Client(s)).is_err() {
-                break;
-            }
-        }
-    });
+/// Reads the turn's answer out, if Settings wants that and its language has a voice.
+fn speak(speaker: &Sender<tts::Say>, turn: &Turn) -> bool {
+    let on = taunus_speech::speak_answers(&taunus_core::settings::Settings::load());
+    if !on || turn.answer.trim().is_empty() || !tts::can_speak(turn.lang) {
+        return false;
+    }
+    speaker.send(tts::Say::Speak(turn.n, turn.lang, turn.answer.clone())).is_ok()
 }

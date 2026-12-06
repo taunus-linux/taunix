@@ -17,7 +17,11 @@ Taunus is GPL-3.0-or-later (`LICENSE`). These parts come from others and keep th
 - **openWakeWord models** (downloaded by `cargo xtask ui`, copied into images): CC BY-NC-SA 4.0. Non-commercial:
   images that contain them must not be sold or used commercially.
 - **Vosk** (speech recognition, Alpine's `vosk-api`, linked by taunus-voice): Apache-2.0. Its small models
-  (alphacephei.com, downloaded on the device from Settings › Display › Speech recognition): Apache-2.0.
+  (alphacephei.com, downloaded on the device from Settings › Display › Speech): Apache-2.0.
+- **espeak-ng** (phonemes for spoken answers, Alpine's `espeak-ng`, linked by taunus-voice): GPL-3.0-or-later.
+  **ONNX Runtime** (Alpine's `onnxruntime`, opened at run time through the `ort` crate, MIT/Apache-2.0): MIT.
+  **Piper voices** (huggingface.co/rhasspy/piper-voices, one per language, downloaded on the device with its
+  speech model): the license in each voice's MODEL_CARD (mostly MIT, CC0 or CC BY 4.0).
 - **Language models** (downloaded on the device), **Alpine Linux packages** and the **Linux kernel**
   (built from a TECHO5 checkout): their own licenses.
 

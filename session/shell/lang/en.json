@@ -91,5 +91,7 @@
   "shell.stop": "Stop",
   "shell.time-up": "Time is up",
   "voice.listening": "Listening…",
+  "voice.speaking": "Speaking",
+  "voice.stop-speaking": "Stop reading aloud",
   "voice.thinking": "Thinking…"
 }

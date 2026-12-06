@@ -10,7 +10,7 @@ doc = "What the assistant is doing."
 [[events.fields]]
 name = "voice"
 type = "string"
-doc = "listening, transcribing, thinking, answering, done or idle."
+doc = "listening, transcribing, thinking, answering, speaking (the answer is read out), done or idle."
 
 [[events]]
 name = "Heard"
@@ -46,6 +46,11 @@ const = { llm = "ready" }
 name = "Cancel"
 doc = "Drop the question in progress (the shell: panel dismissed, or the device locked)."
 const = { cancel = true }
+
+[[requests]]
+name = "Quiet"
+doc = "Stop reading the answer out (the answer stays; the state goes to done)."
+const = { quiet = true }
 
 [[requests]]
 name = "Feed"
@@ -89,6 +94,10 @@ name = "SpeechState"
 name = "max"
 type = "u32"
 doc = "How many languages may be in use at once."
+[[types.fields]]
+name = "speak"
+type = "bool"
+doc = "Answers are read out (settings.json speak_answers)."
 [[types.fields]]
 name = "models"
 type = "[SpeechModel]"
@@ -136,4 +145,12 @@ param = "code"
 type = "string"
 [[requests.fields]]
 name = "on"
+type = "bool"
+
+[[requests]]
+name = "SpeakAnswers"
+doc = "Read answers out or not; on: the voices of the languages in use are downloaded."
+[[requests.fields]]
+name = "speak_answers"
+param = "on"
 type = "bool"
