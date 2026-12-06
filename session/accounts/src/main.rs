@@ -13,8 +13,8 @@
 //! The state's `assistant` names the account kind that answers questions ("claude", "ollama", "homeassistant",
 //! "" = the model on the device), from the accounts and settings.json `assistant_backend`.
 //! With `"stream":true`, replies before the final one show the work: `{"delta":".."}` (a piece of the answer; Ollama),
-//! `{"thinking":".."}` (of the reasoning), `{"tool":{"name","input"}}` (a tool it uses), `{"tool_result":{"text","error"}}` (what it gave). `"think":true` lets Ollama
-//! models that can reason do so first.
+//! `{"thinking":".."}` (of the reasoning), `{"tool":{"name","input"}}` (a tool it uses), `{"tool_result":{"text","error"}}` (what it gave). Ollama is asked
+//! not to think.
 //! `{"models":id}` (Ollama) → `{"models":[{"name","tools":bool}]}` | `{"error":..}`,
 //! `{"set_model":{"account":id,"model":".."}}`.
 //! `{"ask":"question"}` → `{"answer":".."}` | `{"error":..}`, `{"forget":true}` (new conversation); with

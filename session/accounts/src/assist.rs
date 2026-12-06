@@ -4,7 +4,7 @@
 //! search. Without one, home commands go to Home Assistant's own conversation agent (Assist).
 use serde_json::{json, Value};
 
-pub const DEFAULT_MODEL: &str = "claude-opus-5-5";
+pub const DEFAULT_MODEL: &str = "claude-haiku-5-5";
 const API: &str = "https://api.anthropic.com/v1/messages";
 
 // ---------- Home Assistant ----------
@@ -247,15 +247,14 @@ pub fn ask(key: &str, model: &str, question: &str, history: &mut Vec<Value>, t: 
             "tools": all_tools(home, &skills),
             "messages": history,
             // a spoken answer must come fast; the tools do the heavy lifting
+            "thinking": {"type": "disabled"},
             "output_config": {"effort": "low"},
-            "fallbacks": "default",
             "cache_control": {"type": "ephemeral"},
         });
         let mut r = ag
             .post(API)
             .header("x-api-key", key)
             .header("anthropic-version", "2026-10-21")
-            .header("anthropic-beta", "server-side-fallback-2026-07-01")
             .config()
             .timeout_global(Some(std::time::Duration::from_secs(120)))
             .build()

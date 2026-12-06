@@ -99,9 +99,8 @@ fn tools(home: bool, skills: &[Value]) -> Vec<Value> {
 }
 
 /// One question → the answer, like `assist::ask`, through Ollama's own chat API (streamed: `on_step` gets the
-/// answer and its reasoning as they come, and the tools it uses). `history` is in that API's form. `think`: let a
-/// model that can reason first do so (slower: Chat, not voice).
-pub fn ask(url: &str, model: &str, question: &str, history: &mut Vec<Value>, t: &mut dyn Tools, think: bool, on_step: &mut dyn FnMut(Step)) -> Result<String, String> {
+/// answer as it comes, and the tools it uses). `history` is in that API's form. Thinking is off.
+pub fn ask(url: &str, model: &str, question: &str, history: &mut Vec<Value>, t: &mut dyn Tools, on_step: &mut dyn FnMut(Step)) -> Result<String, String> {
     let url = resolve(url)?;
     // no overall limit: a long answer streams for a while; a model being loaded takes up to a minute or two
     let ag: ureq::Agent = ureq::Agent::config_builder()
@@ -117,17 +116,14 @@ pub fn ask(url: &str, model: &str, question: &str, history: &mut Vec<Value>, t: 
     let tools = tools(home, &taunus_skills_api::client::tools());
     let mut skill_calls = 0;
     let mut with_tools = true;
-    let mut think = think;
     let mut said = String::new();
     for _ in 0..8 {
         let mut msgs = vec![json!({"role": "system", "content": assist::system_prompt(home)})];
         msgs.extend(history.iter().cloned());
-        let mut body = json!({"model": model, "messages": msgs, "stream": true});
+        // models that can reason do so unless told not to
+        let mut body = json!({"model": model, "messages": msgs, "stream": true, "think": false});
         if with_tools {
             body["tools"] = json!(tools);
-        }
-        if think {
-            body["think"] = json!(true);
         }
         let mut r = ag.post(format!("{url}/api/chat")).send_json(&body).map_err(|e| {
             history.pop();
@@ -140,10 +136,6 @@ pub fn ask(url: &str, model: &str, question: &str, history: &mut Vec<Value>, t: 
             // a model that cannot use tools still answers
             if code == 400 && with_tools && msg.contains("does not support tools") {
                 with_tools = false;
-                continue;
-            }
-            if code == 400 && think && msg.contains("does not support thinking") {
-                think = false;
                 continue;
             }
             history.pop();
@@ -288,7 +280,7 @@ mod tests {
         eprintln!("models {models:?}, using {pick}");
         let mut h = vec![];
         let mut streamed = String::new();
-        let a = ask(&url, &pick, "Set a timer for 3 minutes, then tell me in one short sentence.", &mut h, &mut NoTools, true, &mut |p| {
+        let a = ask(&url, &pick, "Set a timer for 3 minutes, then tell me in one short sentence.", &mut h, &mut NoTools, &mut |p| {
             if let Step::Text(p) = p {
                 streamed.push_str(p)
             }

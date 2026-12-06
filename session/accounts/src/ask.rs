@@ -114,7 +114,7 @@ impl Daemon {
             };
             let r = match (kind, claude, ollama, &home) {
                 ("claude", Some(c), _, _) => assist::ask(&c.secret, &c.model, &q, &mut history, &mut snap, &mut on_step),
-                ("ollama", _, Some(o), _) => ollama::ask(&o.url, &o.model, &q, &mut history, &mut snap, req["think"] == true, &mut on_step),
+                ("ollama", _, Some(o), _) => ollama::ask(&o.url, &o.model, &q, &mut history, &mut snap, &mut on_step),
                 ("homeassistant", _, _, Some((url, token))) => assist::ha_conversation(&agent(), url, token, &q, None).map(|(s, _)| s),
                 _ => Err("No assistant account. Add Claude, Ollama or Home Assistant in Settings › Accounts.".into()),
             };

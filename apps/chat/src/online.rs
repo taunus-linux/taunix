@@ -58,7 +58,7 @@ pub fn ask(convo: &[(String, String)], on_event: &mut dyn FnMut(Event)) -> Resul
     let (q, earlier) = convo.split_last().ok_or("nothing to ask")?;
     let earlier: Vec<Value> = earlier.iter().filter(|(r, _)| r != "system").map(|(r, c)| json!({"role": r, "content": c})).collect();
     // the wait is between pieces
-    let v = request_streamed(json!({"ask": q.1, "conversation": earlier, "stream": true, "think": true}), Duration::from_secs(180), &mut |v| {
+    let v = request_streamed(json!({"ask": q.1, "conversation": earlier, "stream": true}), Duration::from_secs(180), &mut |v| {
         if let Some(d) = v["delta"].as_str() {
             on_event(Event::Text(d));
         } else if let Some(t) = v["thinking"].as_str() {
