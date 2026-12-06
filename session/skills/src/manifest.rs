@@ -25,6 +25,8 @@ pub struct Perms {
     pub storage: bool,
     /// where the device is (Settings › Location)
     pub location: bool,
+    /// read and change the settings in settings.rs
+    pub settings: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -133,6 +135,7 @@ fn perms(p: &Value) -> Result<Perms, String> {
             "clock" if v.as_array().is_some_and(|a| a.iter().all(|x| x == "timer")) => out.timer = !v.as_array().unwrap().is_empty(),
             "storage" if v.is_boolean() => out.storage = v == true,
             "location" if v.is_boolean() => out.location = v == true,
+            "settings" if v.is_boolean() => out.settings = v == true,
             _ => return Err(format!("unknown permission: {k} = {v}")),
         }
     }

@@ -65,6 +65,16 @@ module Taunus
         nil
       end
 
+      # settings: the current values, {"wifi" => true, "text_size" => "default", ...}.
+      def settings
+        request("taunus/settings.get", {})
+      end
+
+      # settings: change one of them. {"in_seconds" => n} when it takes effect later.
+      def change_setting(name, value)
+        request("taunus/settings.set", { name: name, value: value })
+      end
+
       # storage: a folder of the skill's own, kept between runs.
       def storage
         raise HostError, "no storage permission" unless File.directory?("/data")

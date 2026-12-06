@@ -7,3 +7,4 @@ pub mod registry;
 pub mod rpc;
 pub mod sandbox;
 mod seccomp;
+mod settings;

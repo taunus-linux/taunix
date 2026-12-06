@@ -27,6 +27,8 @@ pub fn handle(skill: &Skill, method: &str, p: &Value) -> Result<Value, String> {
             Ok(json!({"started": true}))
         }
         "taunus/location.get" if p_.location => location(&taunus_core::settings::Settings::load()),
+        "taunus/settings.get" if p_.settings => Ok(crate::settings::get()),
+        "taunus/settings.set" if p_.settings => crate::settings::set(p),
         m if m.starts_with("taunus/") => Err(format!("{m}: not permitted for this skill (or unknown)")),
         m => Err(format!("{m}: unknown")),
     }
@@ -76,7 +78,7 @@ mod tests {
     #[test]
     fn only_declared_permissions() {
         let none = skill(Perms::default());
-        for m in ["taunus/fetch", "taunus/calendar.events", "taunus/timer.start", "taunus/location.get", "taunus/anything", "other"] {
+        for m in ["taunus/fetch", "taunus/calendar.events", "taunus/timer.start", "taunus/location.get", "taunus/settings.get", "taunus/settings.set", "taunus/anything", "other"] {
             assert!(handle(&none, m, &json!({"url": "https://a.b/", "from_ms": 0, "to_ms": 1, "ms": 5000})).is_err(), "{m}");
         }
         let cal = skill(Perms { calendar: true, ..Default::default() });

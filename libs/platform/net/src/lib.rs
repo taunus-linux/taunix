@@ -15,6 +15,7 @@ use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 mod attempt;
 pub mod autopair;
 mod pairing;
+pub mod radio;
 pub use attempt::{Attempts, Status};
 pub use pairing::PairRequest;
 

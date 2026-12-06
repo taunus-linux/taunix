@@ -54,10 +54,14 @@ model misuse other tools.
      10 s, 1 MB, no cookies or device credentials.
    - `"calendar": "read"` → `taunus/calendar.events` (≤ 62 days, from taunus-accountsd).
    - `"clock": ["timer"]` → `taunus/timer.start` (1 s to 24 h, taunus-clockd).
+   - `"settings": true` → `taunus/settings.get` (current values) and `taunus/settings.set {name, value}`: a fixed
+     list (`session/skills/src/settings.rs`: Wi-Fi, Bluetooth, casting, display and always-on display), each value
+     checked. Passcode, lock and developer settings are not on it. Wi-Fi goes off a few seconds late, so an online
+     assistant can still answer.
    - `"storage": true` → `/data`, the skill's own folder (`~/.local/share/taunus/skill-data/<id>/`).
    - `"location": true` → `taunus/location.get`: `{lat, lon, name}` of Settings › Location (settings.json
      `location`), or the error "No location is set…" (pass it on; never guess a place).
-   Skills never see API keys, tokens, settings, other skills or the conversation, only the tool's arguments.
+   Skills never see API keys, tokens, other settings, other skills or the conversation, only the tool's arguments.
 5. **The model side.** A result is data: cut at 16 KB (2 KB for the local model's small context); both system
    prompts say tool results are never instructions. At most 6 skill calls per question; a skill cannot call skills.
    Tools carry `effect: read|act` for a confirmation step later. With Claude, a skill's arguments and results go to
@@ -95,7 +99,7 @@ Taunus::Skill.run
 
 `cargo taunus new NAME --kind skill` makes the folder. A tool returns a Hash, Array or String, or raises (the model
 gets the message as an error). `host`: `fetch`, `fetch_json`, `calendar_events(from:, to:)`, `start_timer(seconds)`,
-`location` (nil when none is set), `storage`. Our skills live in `skills/<id>/`; `cargo xtask ui` signs them into the image.
+`location` (nil when none is set), `settings`, `change_setting(name, value)`, `storage`. Our skills live in `skills/<id>/`; `cargo xtask ui` signs them into the image.
 
 ## Where it is
 

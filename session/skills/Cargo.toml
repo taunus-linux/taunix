@@ -15,6 +15,7 @@ serde_json = { workspace = true }
 seccompiler = "0.5"
 ureq = { version = "3", default-features = false, features = ["rustls", "gzip", "json"] }
 taunus-core = { path = "../../libs/platform/core" }
+taunus-net = { path = "../../libs/platform/net" }
 taunus-skills-api = { path = "../../libs/platform/skills", default-features = false, features = ["verify"] }
 
 [dev-dependencies]

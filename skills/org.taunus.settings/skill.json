@@ -1,0 +1,129 @@
+{
+  "format": 1,
+  "id": "org.taunus.settings",
+  "name": "Settings",
+  "version": "1",
+  "entry": "main.rb",
+  "tools": [
+    {
+      "name": "get",
+      "description": "The device's current settings: Wi-Fi, Bluetooth, casting, brightness, text, animations, info banner and always-on display. Use it for questions about them, and before changing one relative to its current value (\"bigger text\").",
+      "input_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "effect": "read"
+    },
+    {
+      "name": "set",
+      "description": "Change device settings, only the ones the user asked for. Pass just those.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "wifi": {
+            "type": "boolean",
+            "description": "Wi-Fi on or off"
+          },
+          "bluetooth": {
+            "type": "boolean",
+            "description": "Bluetooth on or off"
+          },
+          "casting_bluetooth": {
+            "type": "boolean",
+            "description": "Phones can play on the device over Bluetooth"
+          },
+          "casting_airplay": {
+            "type": "boolean",
+            "description": "AirPlay speaker"
+          },
+          "casting_spotify": {
+            "type": "boolean",
+            "description": "Spotify speaker"
+          },
+          "adaptive_brightness": {
+            "type": "boolean",
+            "description": "Adaptive screen brightness"
+          },
+          "text_size": {
+            "type": "string",
+            "enum": [
+              "small",
+              "default",
+              "large",
+              "larger",
+              "largest"
+            ]
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "Poppins",
+              "Inter"
+            ]
+          },
+          "animations": {
+            "type": "boolean",
+            "description": "Transition animations"
+          },
+          "banner_seconds": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              5,
+              8,
+              10
+            ],
+            "description": "How long the info banner stays"
+          },
+          "aod": {
+            "type": "boolean",
+            "description": "Always-on display: a clock while the screen is off"
+          },
+          "aod_clock": {
+            "type": "string",
+            "enum": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "description": "Its clock size"
+          },
+          "aod_brightness": {
+            "type": "string",
+            "enum": [
+              "dim",
+              "medium",
+              "bright"
+            ]
+          },
+          "aod_date": {
+            "type": "boolean",
+            "description": "Show the date on it"
+          },
+          "aod_wallpaper": {
+            "type": "boolean",
+            "description": "Show the wallpaper on it"
+          },
+          "aod_schedule": {
+            "type": "boolean",
+            "description": "Always-on display only between aod_from and aod_until"
+          },
+          "aod_from": {
+            "type": "string",
+            "description": "24-hour time, e.g. \"07:00\""
+          },
+          "aod_until": {
+            "type": "string",
+            "description": "24-hour time, e.g. \"23:00\""
+          }
+        }
+      },
+      "effect": "act"
+    }
+  ],
+  "permissions": {
+    "settings": true
+  }
+}
