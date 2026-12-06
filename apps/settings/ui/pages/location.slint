@@ -9,15 +9,14 @@ export component LocationPage inherits VerticalLayout {
     padding-right: 8px;
     padding-bottom: 8px;
 
-    PageHeader { title: @tr("settings.location"); subtitle: @tr("location.subtitle"); }
+    PageHeader { title: @tr("settings.location"); }
 
     ListGroup {
         ListRow {
             divider: false;
             icon: Icon.location-on;
             title: Backend.loc-name != "" ? Backend.loc-name : @tr("location.none");
-            subtitle: Backend.loc-name != "" ? @tr("location.current") : @tr("location.none-sub");
-        }
+                    }
         if Backend.loc-name != "": ListRow {
             title: @tr("location.remove");
             danger: true;
@@ -33,7 +32,6 @@ export component LocationPage inherits VerticalLayout {
     }
 
     if Backend.loc-state == "offline": ListGroup {
-        footer: @tr("location.offline-footer");
         VerticalLayout {
             padding: 20px;
             spacing: 16px;
@@ -51,7 +49,6 @@ export component LocationPage inherits VerticalLayout {
         ListRow {
             divider: false;
             title: @tr("location.choose");
-            subtitle: @tr("location.choose-sub");
             trailing: Trailing.chevron;
             clicked => { Backend.loc-retry(); }
         }
@@ -119,13 +116,7 @@ export component LocationPage inherits VerticalLayout {
     if Backend.loc-state == "online" && !root.listing: HorizontalLayout {
         spacing: 16px;
         height: Theme.touch;
-        Text {
-            text: @tr("location.hint");
-            color: Theme.text-dim;
-            font-size: Theme.caption;
-            overflow: elide;
-            vertical-alignment: center;
-        }
+        Rectangle { horizontal-stretch: 1; }
         if Backend.loc-saving: Spinner { y: (parent.height - self.height) / 2; }
         Button {
             min-width: self.preferred-width;
@@ -165,7 +156,7 @@ export component LocationMapSheet inherits FocusTrap {
             spacing: 16px;
             height: Theme.touch;
             Text {
-                text: Backend.loc-name != "" ? Backend.loc-name : @tr("location.hint");
+                text: Backend.loc-name;
                 color: Theme.text-dim;
                 font-size: Theme.body;
                 overflow: elide;

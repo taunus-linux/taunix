@@ -1,4 +1,4 @@
-//! Display › Speech recognition: the languages taunus-voice understands. It has the models and does the downloads
+//! Assistant: the languages taunus-voice understands. It has the models and does the downloads
 //! (they go on when Settings closes); this page talks to it over its socket while open and shows what it says.
 use crate::{Backend, SettingsWindow, SpeechRow};
 use serde_json::{json, Value};
@@ -7,7 +7,6 @@ use std::cell::RefCell;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use taunus_core::settings::Settings;
-use taunus_i18n::t;
 use taunus_speech as sp;
 
 thread_local! {
@@ -16,8 +15,8 @@ thread_local! {
 }
 
 pub fn connect(ui: &SettingsWindow) {
-    summary(ui);
     let b = ui.global::<Backend>();
+    b.set_speech_speak(sp::speak_answers(&Settings::load()));
     let weak = ui.as_weak();
     b.on_speech_open(move || {
         if let Some(ui) = weak.upgrade() {
@@ -107,28 +106,9 @@ fn show(ui: &SettingsWindow, state: &Value) {
     b.set_speech_speak(state["speak"].as_bool().unwrap_or(true));
     b.set_speech_max(state["max"].as_i64().unwrap_or(sp::MAX_ACTIVE as i64) as i32);
     b.set_speech_in_use(in_use);
-    b.set_speech_summary(names(on.iter().filter(|r| r.active).map(|r| r.name.to_string())).into());
     b.set_speech_on(ModelRc::new(VecModel::from(on)));
     b.set_speech_more(ModelRc::new(VecModel::from(more)));
     b.set_speech_spare(ModelRc::new(VecModel::from(spare)));
-}
-
-/// The Display page's row: the languages in use (from the files, without asking taunus-voice).
-pub fn summary(ui: &SettingsWindow) {
-    let active = sp::active(&sp::dir(), &sp::chosen(&Settings::load()), &taunus_i18n::current());
-    let s = names(active.iter().filter_map(|c| sp::find(c)).map(|m| m.name.to_string()));
-    let b = ui.global::<Backend>();
-    b.set_speech_summary(s.into());
-    b.set_speech_speak(sp::speak_answers(&Settings::load()));
-}
-
-fn names(n: impl Iterator<Item = String>) -> String {
-    let v: Vec<String> = n.collect();
-    if v.is_empty() {
-        t!("speech.none")
-    } else {
-        v.join(", ")
-    }
 }
 
 #[cfg(test)]

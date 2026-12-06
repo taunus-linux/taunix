@@ -26,12 +26,9 @@ component DeveloperMain inherits Page {
         ListRow { title: @tr("developer.tdt"); value: @tr("developer.usb-address"); trailing: Trailing.value; }
     }
     ListGroup {
-        title: @tr("developer.launcher");
-        footer: @tr("developer.launcher-footer");
         ListRow {
             divider: false;
             title: @tr("developer.launcher-apps");
-            subtitle: @tr("developer.launcher-apps-sub");
             icon: Icon.grid-view;
             trailing: Trailing.chevron;
             clicked => { Backend.dev-view = "launcher"; }
@@ -39,7 +36,6 @@ component DeveloperMain inherits Page {
     }
     ListGroup {
         title: @tr("developer.debugging");
-        footer: @tr("developer.debugging-footer");
         ListRow {
             divider: false;
             title: @tr("developer.layout-bounds");
@@ -51,7 +47,6 @@ component DeveloperMain inherits Page {
     }
     ListGroup {
         title: @tr("developer.form-factor");
-        footer: @tr("developer.form-footer");
         ControlRow {
             divider: false;
             Segmented {
@@ -69,7 +64,6 @@ component DeveloperMain inherits Page {
     }
     ListGroup {
         title: @tr("developer.experimental");
-        footer: @tr("developer.system-bar-footer");
         ListRow {
             divider: false;
             title: @tr("developer.system-bar");
@@ -84,12 +78,7 @@ component DeveloperMain inherits Page {
             checked: Backend.bar-right;
             toggled(on) => { Backend.bar-right = on; Backend.set-bar-right(on); }
         }
-    }
-    ListGroup {
-        title: @tr("developer.bluetooth");
-        footer: @tr("developer.ldac-footer");
         ListRow {
-            divider: false;
             title: @tr("developer.ldac");
             icon: Icon.bluetooth;
             trailing: Trailing.switch;
@@ -98,9 +87,7 @@ component DeveloperMain inherits Page {
         }
     }
     ListGroup {
-        footer: Backend.dev-refresh-supported
-            ? @tr("developer.refresh-footer")
-            : @tr("developer.refresh-unsupported");
+        footer: Backend.dev-refresh-supported ? @tr("developer.refresh-footer") : "";
         ControlRow {
             divider: false;
             opacity: Backend.dev-refresh-supported ? 1 : 0.4;
@@ -133,11 +120,9 @@ component DeveloperMain inherits Page {
 
 component LauncherApps inherits Page {
     title: @tr("developer.launcher-apps");
-    subtitle: @tr("developer.launcher-not-taunus");
     back: true;
     go-back => { Backend.dev-view = ""; }
     ListGroup {
-        footer: Backend.launcher-apps.length == 0 ? "" : @tr("developer.turned-on-footer");
         if Backend.launcher-apps.length == 0: ListRow { divider: false; title: @tr("developer.no-other-apps"); }
         for a[i] in Backend.launcher-apps: ListRow {
             divider: i > 0;

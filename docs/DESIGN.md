@@ -567,7 +567,6 @@ Ranked by impact: how often you would hit it × how bad it is when you do.
 | 33 | Settings copy | "Restart the Echo Show?" (elsewhere "the device"). Long footers (always-on display × security: 3 lines; system bar: 4 lines). "Skip passcode after always-on display" is long for a row. | Inconsistent naming. Long text isn't read at a distance. | `power.slint:23` → "Restart the device?". Shorten footers to one sentence (`security.slint` ~65-67, `developer.slint` ~52, in flux). |
 | 34 | Microsoft popup / one-button popups | The only button is "Cancel" although nothing was started. | Wrong word. | If kept: "Close". Better to disable the row (#8). |
 | 35 | Home power menu | Radius 24 (menu) and 16 (rows) are off-token. The menu glass over a bright blob gets busy (`50-power-menu.png`). | Small inconsistency. | D13: radius 28 / 20. Use `tint: 1.4` on the menu's `Glass` for a calmer background. |
-| 36 | Settings › Display | "Turn screen off" appears in both Display and Power. | Duplicate. Each extra row makes the page longer at large text. | D15: remove it from `display.slint:86-91`. |
 | 37 | Text field lift | When a field must float above the keyboard, it animates with a one-off 260 ms and a drop shadow, detached from its page. | It works, but it is a fallback that looks unlike the rest. | `theme/slint/controls.slint:317`: use `Theme.normal`. In pages, scroll the focused field into view (`Scroller` viewport) before falling back to the lift. |
 
 ## Not audited

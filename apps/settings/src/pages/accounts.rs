@@ -126,8 +126,7 @@ fn show_detail(ui: &SettingsWindow) {
     } else {
         match a["kind"].as_str() {
             Some("homeassistant") => t!("accounts.connected-to", a["url"].as_str().unwrap_or("")),
-            Some("claude") => t!("accounts.claude-answers"),
-            Some("ollama") => {
+                        Some("ollama") => {
                 let url = a["url"].as_str().unwrap_or("");
                 let at = if url == "auto" { t!("accounts.ollama-this-computer") } else { url.to_string() };
                 t!("accounts.ollama-info", at, a["model"].as_str().unwrap_or(""))

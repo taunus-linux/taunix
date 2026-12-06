@@ -20,11 +20,6 @@ export global Kinds {
     }
     public pure function help(k: string) -> string {
         k == "icloud" ? @tr("accounts.help-icloud")
-        : k == "google" ? @tr("accounts.help-google")
-        : k == "caldav" ? @tr("accounts.help-caldav")
-        : k == "ics" ? @tr("accounts.help-ics")
-        : k == "homeassistant" ? @tr("accounts.help-homeassistant")
-        : k == "claude" ? @tr("accounts.help-claude")
         : k == "ollama" ? (Backend.acc-debug ? @tr("accounts.help-ollama-debug") : @tr("accounts.help-ollama"))
         : ""
     }
@@ -52,10 +47,9 @@ component AccountList inherits VerticalLayout {
             clicked => { Backend.acc-view = "add"; }
         }
     }
-    Text {
-        text: !Backend.acc-online ? @tr("accounts.service-down")
-            : @tr("accounts.stay-on-device");
-        color: !Backend.acc-online ? Theme.danger : Theme.text-faint;
+    if !Backend.acc-online: Text {
+        text: @tr("accounts.service-down");
+        color: Theme.danger;
         font-size: Theme.caption;
         wrap: word-wrap;
     }
@@ -88,15 +82,15 @@ component ChooseKind inherits VerticalLayout {
             kind: "google";
             init => { if Focus.visible { self.focus(); } }
             enabled: Backend.acc-google;
-            hint: Backend.acc-google ? @tr("accounts.hint-google") : @tr("accounts.hint-unavailable");
+            hint: Backend.acc-google ? "" : @tr("accounts.hint-unavailable");
         }
-        KindRow { kind: "microsoft"; hint: @tr("accounts.hint-microsoft"); }
-        KindRow { kind: "icloud"; hint: @tr("accounts.hint-icloud"); }
-        KindRow { kind: "caldav"; hint: @tr("accounts.hint-caldav"); }
-        KindRow { kind: "ics"; hint: @tr("accounts.hint-ics"); }
-        KindRow { kind: "homeassistant"; hint: @tr("accounts.hint-homeassistant"); }
-        KindRow { kind: "claude"; hint: @tr("accounts.hint-claude"); }
-        KindRow { kind: "ollama"; hint: @tr("accounts.hint-ollama"); }
+        KindRow { kind: "microsoft"; }
+        KindRow { kind: "icloud"; }
+        KindRow { kind: "caldav"; }
+        KindRow { kind: "ics"; }
+        KindRow { kind: "homeassistant"; }
+        KindRow { kind: "claude"; }
+        KindRow { kind: "ollama"; }
     }
 }
 

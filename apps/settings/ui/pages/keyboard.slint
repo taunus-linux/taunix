@@ -1,11 +1,13 @@
 import { Icon, ListGroup, ListRow, ControlRow, TextField, Theme } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
+import { LanguageGroup } from "language.slint";
 import { Page } from "@taunus/index.slint";
 
 export component KeyboardPage inherits Page {
-    title: @tr("keyboard.title");
-    subtitle: @tr("keyboard.subtitle");
+    title: @tr("keyboard.page");
+    LanguageGroup { }
     ListGroup {
+        title: @tr("keyboard.title");
         ListRow {
             divider: false;
             title: @tr("keyboard.toggle");

@@ -5,13 +5,10 @@ import { Page } from "@taunus/index.slint";
 // What may play here (taunus-castd follows these settings).
 export component CastingPage inherits Page {
     title: @tr("settings.casting");
-    subtitle: @tr("casting.subtitle");
     ListGroup {
-        footer: @tr("casting.bluetooth-footer");
         ListRow {
             divider: false;
             title: @tr("casting.bluetooth");
-            subtitle: @tr("casting.bluetooth-sub");
             trailing: Trailing.switch;
             checked: Backend.cast-bluetooth;
             toggled(on) => { Backend.cast-bluetooth = on; Backend.set-cast("cast_bluetooth", on); }
@@ -23,7 +20,7 @@ export component CastingPage inherits Page {
         ListRow {
             divider: false;
             title: @tr("casting.airplay");
-            subtitle: Backend.cast-airplay-available ? @tr("casting.airplay-sub") : @tr("casting.missing");
+            subtitle: Backend.cast-airplay-available ? "" : @tr("casting.missing");
             trailing: Trailing.switch;
             enabled: Backend.cast-airplay-available;
             checked: Backend.cast-airplay;
@@ -31,7 +28,6 @@ export component CastingPage inherits Page {
         }
         if Backend.cast-spotify-available: ListRow {
             title: @tr("casting.spotify");
-            subtitle: @tr("casting.spotify-sub");
             trailing: Trailing.switch;
             checked: Backend.cast-spotify;
             toggled(on) => { Backend.cast-spotify = on; Backend.set-cast("spotify_speaker", on); }

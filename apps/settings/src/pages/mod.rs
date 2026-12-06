@@ -45,12 +45,9 @@ pub fn connect(ui: &SettingsWindow) {
         network::opened(&net, page);
         let Some(ui) = weak.upgrade() else { return };
         match page {
-            2 => {
-                display::refresh(&ui);
-                language::refresh(&ui);
-                speech::summary(&ui);
-            }
+            2 => display::refresh(&ui),
             3 => sound::refresh(&ui),
+            4 => language::refresh(&ui),
             5 => security::refresh(&ui),
             7 => {
                 about::refresh(&ui);
@@ -60,6 +57,7 @@ pub fn connect(ui: &SettingsWindow) {
             9 => accounts::opened(&ui),
             10 => casting::refresh(&ui),
             11 => location::opened(&ui, &loc),
+            12 => ui.global::<Backend>().invoke_speech_open(),
             _ => {}
         }
     });

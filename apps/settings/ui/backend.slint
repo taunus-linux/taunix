@@ -106,7 +106,7 @@ export global Backend {
     in property <string> aod-today;
     callback aod-tick();                  // refresh aod-now / aod-today
     callback set-aod(string, int);     // key, value (switches: 0/1)
-    in-out property <string> display-view; // "" Display | "aod" Always-on display | "speech" Speech recognition
+    in-out property <string> display-view; // "" Display | "aod" Always-on display
     // Display › Speech recognition (taunus-voice: the models, downloads)
     // on the device / to download / on the device but not in use (may be removed)
     in property <[SpeechRow]> speech-on;
@@ -114,7 +114,6 @@ export global Backend {
     in property <[SpeechRow]> speech-spare;
     in property <int> speech-in-use;
     in property <int> speech-max: 2;
-    in property <string> speech-summary;
     in property <bool> speech-unavailable;
     callback speech-open();
     callback speech-download(string);

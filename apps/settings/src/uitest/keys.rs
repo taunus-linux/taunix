@@ -241,7 +241,7 @@ fn location_results_in_order() {
 fn speech_languages_by_keys() {
     let r = started(false);
     let b = r.ui.global::<Backend>();
-    r.down_to("Display");
+    r.down_to("Assistant");
     r.press(Key::RightArrow);
     let row = |code: &str, name: &str, installed, active, percent| SpeechRow {
         code: code.into(),
@@ -261,9 +261,6 @@ fn speech_languages_by_keys() {
     b.set_speech_on(ModelRc::new(VecModel::from(on)));
     b.set_speech_more(ModelRc::new(VecModel::from(more)));
     b.set_speech_spare(ModelRc::new(VecModel::from(spare)));
-    r.down_to("Speech recognition");
-    r.press(Key::Return);
-    assert_eq!(b.get_display_view(), "speech");
     r.settle();
     r.shot("speech");
     let asked = Rc::new(RefCell::new(String::new()));
@@ -273,6 +270,5 @@ fn speech_languages_by_keys() {
     r.press(Key::Return);
     assert_eq!(*asked.borrow(), "en true", "OK turns a language on");
     r.press(Key::Escape);
-    assert_eq!(b.get_display_view(), "", "Back leaves the sub-page");
-    assert_eq!(r.focus(), "Speech recognition", "on the row that opened it");
+    assert_eq!(r.focus(), "Assistant", "Back in the page: its sidebar row");
 }

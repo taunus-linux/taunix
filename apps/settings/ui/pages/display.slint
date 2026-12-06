@@ -1,8 +1,6 @@
 import { Theme, Icon, ListGroup, ListRow, ControlRow, Slider, StepSlider, Trailing, PushStack, PushPage, Hero, TimeStepper, Wallpaper } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 import { Page } from "@taunus/index.slint";
-import { LanguageGroup } from "language.slint";
-import { SpeechSettings } from "speech.slint";
 
 global Fmt {
     public pure function hhmm(m: int) -> string {
@@ -24,7 +22,6 @@ component DisplayMain inherits Page {
     out property <length> aod-icon-x: aod-row.icon-x;
     out property <length> aod-icon-y: aod-row.icon-y;
     title: @tr("settings.display");
-    subtitle: @tr("display.subtitle");
     if Backend.has-backlight: ListGroup {
         title: @tr("display.brightness");
         ControlRow {
@@ -38,15 +35,23 @@ component DisplayMain inherits Page {
         }
         ListRow {
             title: @tr("display.adaptive");
-            subtitle: @tr("display.adaptive-sub");
             trailing: Trailing.switch;
             checked: Backend.adaptive-brightness;
             toggled(on) => { Backend.adaptive-brightness = on; Backend.set-setting("adaptive_brightness", on ? 1 : 0); }
         }
     }
     ListGroup {
+        title: @tr("display.wallpaper");
+        ListRow {
+            divider: false;
+            title: @tr("display.new-wallpaper");
+            icon: Icon.wallpaper;
+            trailing: Backend.wallpaper-busy ? Trailing.busy : Trailing.chevron;
+            clicked => { Backend.new-wallpaper(); }
+        }
+    }
+    ListGroup {
         title: @tr("display.text");
-        footer: @tr("display.text-footer");
         ControlRow {
             divider: false;
             title: @tr("display.text-size");
@@ -64,32 +69,9 @@ component DisplayMain inherits Page {
         for name[i] in Backend.font-names: ListRow {
             divider: i > 0;
             title: name;
-            subtitle: i == 0 ? @tr("display.font-default") : "";
             trailing: Trailing.radio;
             checked: i == Backend.font;
             clicked => { Backend.font = i; Backend.set-font(i); }
-        }
-    }
-    LanguageGroup { }
-    ListGroup {
-        ListRow {
-            divider: false;
-            icon: Icon.mic;
-            title: @tr("speech.title");
-            subtitle: Backend.speech-summary;
-            trailing: Trailing.chevron;
-            clicked => { Backend.display-view = "speech"; Backend.speech-open(); }
-        }
-    }
-    ListGroup {
-        title: @tr("display.wallpaper");
-        ListRow {
-            divider: false;
-            title: @tr("display.new-wallpaper");
-            subtitle: @tr("display.wallpaper-sub");
-            icon: Icon.wallpaper;
-            trailing: Backend.wallpaper-busy ? Trailing.busy : Trailing.chevron;
-            clicked => { Backend.new-wallpaper(); }
         }
     }
     ListGroup {
@@ -97,9 +79,7 @@ component DisplayMain inherits Page {
         aod-row := ListRow {
             divider: false;
             title: @tr("display.aod");
-            subtitle: !Backend.aod-on ? @tr("display.aod-clock-off")
-                : Backend.aod-sched ? @tr("display.schedule-range", Fmt.hhmm(Backend.aod-from), Fmt.hhmm(Backend.aod-until))
-                : @tr("display.aod-clock-off");
+            subtitle: Backend.aod-on && Backend.aod-sched ? @tr("display.schedule-range", Fmt.hhmm(Backend.aod-from), Fmt.hhmm(Backend.aod-until)) : "";
             value: Backend.aod-on ? @tr("common.on") : @tr("common.off");
             icon: Icon.schedule;
             icon-color: AodLook.tint;
@@ -107,40 +87,29 @@ component DisplayMain inherits Page {
             trailing: Trailing.chevron;
             clicked => { Backend.aod-tick(); Backend.display-view = "aod"; }
         }
-        ListRow {
-            title: @tr("display.turn-screen-off");
-            icon: Icon.power-settings-new;
-            icon-color: #6fd49a;
-            clicked => { Backend.screen-off(); }
-        }
     }
     // a TV has no bars to swipe or tap
     if !Theme.tv: ListGroup {
         title: @tr("display.nav");
-        footer: @tr("display.nav-footer");
         ListRow {
             divider: false;
             title: @tr("display.nav-bar");
-            subtitle: @tr("display.nav-bar-sub");
-            trailing: Trailing.switch;
+            trailing: Trailing.radio;
             checked: !Backend.nav-home-button;
-            toggled(on) => { Backend.nav-home-button = !on; Backend.set-nav-home-button(!on); }
+            clicked => { Backend.nav-home-button = false; Backend.set-nav-home-button(false); }
         }
         ListRow {
             title: @tr("display.nav-home");
-            subtitle: @tr("display.nav-home-sub");
-            trailing: Trailing.switch;
+            trailing: Trailing.radio;
             checked: Backend.nav-home-button;
-            toggled(on) => { Backend.nav-home-button = on; Backend.set-nav-home-button(on); }
+            clicked => { Backend.nav-home-button = true; Backend.set-nav-home-button(true); }
         }
     }
     ListGroup {
-        title: @tr("display.system");
-        footer: @tr("display.system-footer");
+        title: @tr("display.interface");
         ListRow {
             divider: false;
             title: @tr("display.animations");
-            subtitle: @tr("display.animations-sub");
             trailing: Trailing.switch;
             checked: Backend.animations;
             toggled(on) => { Backend.animations = on; Backend.set-animations(on); }
@@ -233,7 +202,6 @@ component AodSettings inherits Page {
         preview := AodPreview { clock-opacity: root.clock-opacity; }
     }
     ListGroup {
-        footer: Theme.tv ? @tr("display.tap-wake.tv") : @tr("display.tap-wake");
         ListRow {
             divider: false;
             title: @tr("display.aod");
@@ -271,7 +239,6 @@ component AodSettings inherits Page {
         }
         ListRow {
             title: @tr("display.show-wallpaper");
-            subtitle: @tr("display.wallpaper-dimmed");
             trailing: Trailing.switch;
             checked: Backend.aod-wallpaper;
             toggled(on) => { Backend.aod-wallpaper = on; Backend.set-aod("aod_wallpaper", on ? 1 : 0); }
@@ -279,9 +246,6 @@ component AodSettings inherits Page {
     }
     ListGroup {
         title: @tr("display.schedule");
-        footer: Backend.aod-sched
-            ? @tr("display.schedule-footer-on")
-            : @tr("display.schedule-footer-off");
         ListRow {
             divider: false;
             title: @tr("display.on-schedule");
@@ -303,8 +267,7 @@ component AodSettings inherits Page {
     ListGroup {
         ListRow {
             divider: false;
-            title: @tr("display.try");
-            subtitle: @tr("display.try-sub");
+            title: @tr("display.turn-screen-off");
             enabled: Backend.aod-on;
             trailing: Trailing.chevron;
             clicked => { Backend.screen-off(); }
@@ -325,26 +288,16 @@ export component DisplayPage {
             height: stack.height;
             main := DisplayMain { aod-icon-opacity: hero.source-opacity; }
         }
-        // the sub-page stays while it slides out (display-view is "" by then)
-        property <string> view: "aod";
-        changed open => { if Backend.display-view != "" { self.view = Backend.display-view; } }
         PushPage {
-            t: stack.view == "aod" ? stack.t : 0;
+            t: stack.t;
             top: true;
             width: stack.width;
             height: stack.height;
             aod := AodSettings { clock-opacity: hero.target-opacity; }
         }
-        PushPage {
-            t: stack.view == "speech" ? stack.t : 0;
-            top: true;
-            width: stack.width;
-            height: stack.height;
-            SpeechSettings { }
-        }
         // the row's clock icon flies to where the clock is on the always-on display (and back)
         hero := Hero {
-            t: stack.view == "aod" ? stack.t : 0;
+            t: stack.t;
             icon: Icon.schedule;
             color: AodLook.tint;
             to-color: #ffffff;

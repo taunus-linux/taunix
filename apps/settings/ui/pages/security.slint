@@ -29,7 +29,6 @@ export component SecurityPage inherits Page {
     VerticalLayout {
         spacing: 24px;
         ListGroup {
-            footer: @tr("security.passcode-footer");
             ListRow {
                 divider: false;
                 title: @tr("security.passcode");
@@ -61,9 +60,7 @@ export component SecurityPage inherits Page {
         }
         ListGroup {
             title: @tr("security.app-lock");
-            footer: Backend.pc-enabled
-                ? @tr("security.app-lock-footer")
-                : @tr("security.app-lock-off");
+            footer: Backend.pc-enabled ? "" : @tr("security.app-lock-off");
             for app[i] in Backend.lock-apps: ListRow {
                 divider: i < Backend.lock-apps.length - 1;
                 title: app.name;

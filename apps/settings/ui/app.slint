@@ -4,6 +4,7 @@ import { MapTile } from "@taunus/index.slint";
 import { DisplayPage } from "pages/display.slint";
 import { SoundPage } from "pages/sound.slint";
 import { KeyboardPage } from "pages/keyboard.slint";
+import { AssistantPage } from "pages/speech.slint";
 import { PowerPage } from "pages/power.slint";
 import { SetupFlow } from "setup.slint";
 import { WifiPage } from "pages/wifi.slint";
@@ -35,7 +36,7 @@ component PageSlot inherits Rectangle {
 }
 
 // Page numbers (Backend.page): the order of the sidebar rows.
-//  0 Wi-Fi  1 Bluetooth  2 Display  3 Sound  4 Keyboard  5 Security  6 Power  7 About  8 Developer  9 Accounts  10 Casting  11 Location
+//  0 Wi-Fi  1 Bluetooth  2 Display  3 Sound  4 Keyboard  5 Security  6 Power  7 About  8 Developer  9 Accounts  10 Casting  11 Location  12 Assistant
 export component SettingsWindow inherits Window {
     title: Backend.setup ? @tr("settings.setup") : @tr("settings.title");
     preferred-width: 1280px;
@@ -44,7 +45,7 @@ export component SettingsWindow inherits Window {
     background: Theme.background;
 
     // each page's place in the sidebar (by page number)
-    property <[int]> row-of: [0, 1, 4, 5, 7, 8, 9, 10, 11, 2, 6, 3];
+    property <[int]> row-of: [0, 1, 5, 6, 7, 9, 10, 11, 12, 3, 2, 8, 4];
     property <int> dir: 1;
     function go(p: int) { root.dir = root.row-of[p] >= root.row-of[Backend.page] ? 1 : -1; Backend.loc-full = false; Backend.confirm = ""; Backend.acc-view = ""; Backend.display-view = ""; Backend.dev-view = ""; Backend.page = p; Backend.page-opened(p); }
     // OK on a sidebar row: into the page (touch: the page from its start, as before)
@@ -73,16 +74,17 @@ export component SettingsWindow inherits Window {
                     ListGroup {
                         ListRow { divider: false; title: @tr("settings.wifi");icon: Icon.wifi; icon-color: #6aa7ff; trailing: Trailing.chevron; selected: Backend.page == 0; preview-on-focus: true; previewed => { go(0); } clicked => { enter-page(0); } }
                         ListRow { title: @tr("settings.bluetooth");icon: Icon.bluetooth; icon-color: #6aa7ff; trailing: Trailing.chevron; selected: Backend.page == 1; preview-on-focus: true; previewed => { go(1); } clicked => { enter-page(1); } }
+                        ListRow { title: @tr("settings.casting");icon: Icon.cast; icon-color: #c39bff; trailing: Trailing.chevron; selected: Backend.page == 10; preview-on-focus: true; previewed => { go(10); } clicked => { enter-page(10); } }
                     }
                     ListGroup {
                         ListRow { divider: false; title: @tr("settings.accounts");icon: Icon.account-circle; icon-color: #e8a27c; trailing: Trailing.chevron; selected: Backend.page == 9; preview-on-focus: true; previewed => { go(9); } clicked => { enter-page(9); } }
-                        ListRow { title: @tr("settings.location");icon: Icon.location-on; icon-color: #6fd49a; trailing: Trailing.chevron; selected: Backend.page == 11; preview-on-focus: true; previewed => { go(11); } clicked => { enter-page(11); } }
+                        ListRow { title: @tr("settings.assistant");icon: Icon.mic; icon-color: #ffb35c; trailing: Trailing.chevron; selected: Backend.page == 12; preview-on-focus: true; previewed => { go(12); } clicked => { enter-page(12); } }
                     }
                     ListGroup {
                         ListRow { divider: false; title: @tr("settings.display");icon: Icon.light-mode; icon-color: #ffb35c; trailing: Trailing.chevron; selected: Backend.page == 2; preview-on-focus: true; previewed => { go(2); } clicked => { enter-page(2); } }
                         ListRow { title: @tr("settings.sound");icon: Icon.volume-up; icon-color: #ff7a8a; trailing: Trailing.chevron; selected: Backend.page == 3; preview-on-focus: true; previewed => { go(3); } clicked => { enter-page(3); } }
-                        ListRow { title: @tr("settings.casting");icon: Icon.cast; icon-color: #c39bff; trailing: Trailing.chevron; selected: Backend.page == 10; preview-on-focus: true; previewed => { go(10); } clicked => { enter-page(10); } }
-                        ListRow { title: @tr("settings.keyboard");icon: Icon.keyboard; icon-color: #a8b0bd; trailing: Trailing.chevron; selected: Backend.page == 4; preview-on-focus: true; previewed => { go(4); } clicked => { enter-page(4); } }
+                        ListRow { title: @tr("keyboard.page");icon: Icon.keyboard; icon-color: #a8b0bd; trailing: Trailing.chevron; selected: Backend.page == 4; preview-on-focus: true; previewed => { go(4); } clicked => { enter-page(4); } }
+                        ListRow { title: @tr("settings.location");icon: Icon.location-on; icon-color: #6fd49a; trailing: Trailing.chevron; selected: Backend.page == 11; preview-on-focus: true; previewed => { go(11); } clicked => { enter-page(11); } }
                     }
                     ListGroup {
                         ListRow { divider: false; title: @tr("settings.security");icon: Icon.lock; icon-color: #6aa7ff; trailing: Trailing.chevron; selected: Backend.page == 5; preview-on-focus: true; previewed => { go(5); } clicked => { enter-page(5); } }
@@ -109,6 +111,7 @@ export component SettingsWindow inherits Window {
                 if Backend.page == 9: PageSlot { dir: root.dir; AccountsPage { } }
                 if Backend.page == 10: PageSlot { dir: root.dir; CastingPage { } }
                 if Backend.page == 11: PageSlot { dir: root.dir; LocationPage { } }
+                if Backend.page == 12: PageSlot { dir: root.dir; AssistantPage { } }
             }
         }
     }

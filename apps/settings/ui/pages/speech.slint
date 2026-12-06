@@ -1,20 +1,16 @@
-// Settings › Display › Speech recognition: the languages the assistant understands (Vosk models, taunus-voice
+// Settings › Assistant: the languages the assistant understands (Vosk models, taunus-voice
 // downloads them). Up to `speech-max` are in use at once: every question goes to each, the surest wins. Spoken
 // answers: each language's voice comes with it.
 import { Theme, Icon, Page, ListGroup, ListRow, Trailing } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 
-export component SpeechSettings inherits Page {
-    title: @tr("speech.title");
-    subtitle: @tr("speech.subtitle");
-    back: true;
-    go-back => { Backend.display-view = ""; }
+export component AssistantPage inherits Page {
+    title: @tr("settings.assistant");
 
     if Backend.speech-unavailable: ListGroup {
-        ListRow { divider: false; icon: Icon.warning; title: @tr("speech.unavailable"); subtitle: @tr("speech.unavailable-sub"); }
+        ListRow { divider: false; icon: Icon.warning; title: @tr("speech.unavailable"); }
     }
     ListGroup {
-        footer: @tr("speech.speak-footer");
         ListRow {
             divider: false;
             icon: Icon.volume-up;
@@ -43,7 +39,6 @@ export component SpeechSettings inherits Page {
     }
     if Backend.speech-more.length > 0: ListGroup {
         title: @tr("speech.download");
-        footer: @tr("speech.download-footer");
         for r[i] in Backend.speech-more: ListRow {
             divider: i > 0;
             icon: Icon.language;

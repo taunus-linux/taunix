@@ -19,11 +19,10 @@ export component BluetoothPage inherits Page {
         }
     }
     if Backend.bt-on: ListGroup {
-        footer: @tr("bluetooth.visible-footer");
         ListRow {
             divider: false;
             title: @tr("bluetooth.visible");
-            subtitle: Backend.bt-visible ? @tr("bluetooth.visible-as", Backend.bt-name) : @tr("bluetooth.visible-sub");
+            subtitle: Backend.bt-visible ? @tr("bluetooth.visible-as", Backend.bt-name) : "";
             trailing: Trailing.switch;
             checked: Backend.bt-visible;
             toggled(on) => { Backend.set-bt-visible(on); }
