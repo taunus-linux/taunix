@@ -2,7 +2,7 @@
 //! backend) in the Taunus design; the `.slint` files only describe the look and talk to this file
 //! through the `Chat` global.
 //!
-//! The conversation is kept in ~/.local/share/taunus/chat.json and comes back when Chat is opened again;
+//! The conversations are kept (`chats`) and the open one comes back when Chat is opened again;
 //! the unsent text of the input field is kept in the lifecycle state file (`taunus_core::lifecycle`), so
 //! Chat can be ended in the background at any time.
 taunus_i18n::load!();
@@ -16,6 +16,7 @@ use taunus_theme::Look;
 use taunus_llm as llm;
 use taunus_llm::text;
 use taunus_i18n::t;
+mod chats;
 mod model;
 mod online;
 mod steps;
@@ -31,7 +32,7 @@ pub const APP_ID: &str = "org.taunus.Chat";
 
 /// What the UI thread keeps: the conversation (role, text) as the model sees it.
 struct State {
-    history: Vec<(String, String)>,
+    chats: chats::Chats,
     turns: Rc<VecModel<Turn>>,
     stop: Arc<AtomicBool>,
 }
@@ -52,22 +53,30 @@ thread_local! {
     static STOP_UI: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
 }
 
-fn history_file() -> std::path::PathBuf {
-    taunus_core::paths::data_dir().join("chat.json")
+fn save(s: &State) {
+    s.chats.save(&taunus_core::paths::data_dir());
 }
 
-fn load_history() -> Vec<(String, String)> {
-    std::fs::read(history_file())
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Vec<(String, String)>>(&b).ok())
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|(r, _)| r == "user" || r == "assistant")
-        .collect()
+/// The list of chats and the open one's name.
+fn show_list(ui: &ChatWindow, s: &State) {
+    let c = ui.global::<Chat>();
+    let titles: Vec<slint::SharedString> = s.chats.titles().into_iter().map(Into::into).collect();
+    c.set_chats(ModelRc::new(VecModel::from(titles)));
+    c.set_current(s.chats.current.map_or(-1, |i| i as i32));
+    c.set_chat_title(chats::title(s.chats.history()).into());
 }
 
-fn save_history(h: &[(String, String)]) {
-    let _ = taunus_core::paths::write_atomic(&history_file(), serde_json::to_string(h).unwrap_or_default().as_bytes(), Some(0o600));
+/// Another chat (or a changed list): save it and show the open one.
+fn switch(ui: &ChatWindow, change: impl FnOnce(&mut chats::Chats)) {
+    if ui.global::<Chat>().get_busy() {
+        return;
+    }
+    with(|s| {
+        change(&mut s.chats);
+        s.turns.set_vec(turns::from_history(s.chats.history()));
+        save(s);
+        show_list(ui, s);
+    });
 }
 
 fn save_state(ui: &ChatWindow) {
@@ -79,7 +88,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ended by the shell (in the background, or for the wake word): save and go
     taunus_core::lifecycle::on_terminate(|| {
         let _ = slint::invoke_from_event_loop(|| {
-            with(|s| save_history(&s.history));
+            with(|s| save(s));
             STOP_UI.with(|f| f.borrow().as_ref().map(|f| f()));
             SERVER.lock().unwrap().take();
             taunus_core::lifecycle::exit();
@@ -99,12 +108,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     taunus_theme::follow_language();
     slint::set_xdg_app_id(APP_ID)?;
     taunus_theme::attach!(ui);
-    let history = load_history();
-    let turns = Rc::new(VecModel::from(turns::from_history(&history)));
+    let chats = chats::Chats::load(&taunus_core::paths::data_dir());
+    let turns = Rc::new(VecModel::from(turns::from_history(chats.history())));
     let c = ui.global::<Chat>();
     c.set_turns(ModelRc::from(turns.clone()));
     c.set_developer(taunus_core::settings::Settings::load().developer());
-    STATE.with(|s| *s.borrow_mut() = Some(State { history, turns, stop: Arc::new(AtomicBool::new(false)) }));
+    STATE.with(|s| *s.borrow_mut() = Some(State { chats, turns, stop: Arc::new(AtomicBool::new(false)) }));
+    with(|s| show_list(&ui, s));
 
     let weak = ui.as_weak();
     c.on_send(move |text| {
@@ -117,15 +127,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let weak = ui.as_weak();
     c.on_clear(move || {
-        let Some(ui) = weak.upgrade() else { return };
-        if ui.global::<Chat>().get_busy() {
-            return;
+        if let Some(ui) = weak.upgrade() {
+            switch(&ui, |c| c.start_new());
         }
-        with(|s| {
-            s.history.clear();
-            s.turns.set_vec(Vec::new());
-            save_history(&s.history);
-        });
+    });
+    let weak = ui.as_weak();
+    c.on_open(move |i| {
+        if let Some(ui) = weak.upgrade() {
+            switch(&ui, |c| c.open(i as usize));
+        }
+    });
+    let weak = ui.as_weak();
+    c.on_delete(move || {
+        if let Some(ui) = weak.upgrade() {
+            switch(&ui, |c| c.delete());
+        }
     });
     let weak = ui.as_weak();
     c.on_download(move || {
@@ -190,11 +206,13 @@ fn send(ui: &ChatWindow, text: String) {
     c.set_busy(true);
     let extra = llm::installed().map(|m| m.extra).unwrap_or("");
     let (convo, stop) = with(|s| {
-        s.history.push(("user".into(), text.clone()));
+        s.chats.ask(text.clone());
+        save(s);
+        show_list(ui, s);
         s.turns.push(turns::asked(&text));
         s.stop.store(false, Ordering::Relaxed);
         let mut convo = vec![("system".to_string(), llm::system_prompt())];
-        convo.extend(trimmed(&s.history).iter().cloned());
+        convo.extend(trimmed(s.chats.history()).iter().cloned());
         (convo, s.stop.clone())
     })
     .unwrap();
@@ -272,12 +290,13 @@ fn send(ui: &ChatWindow, text: String) {
                 if answer.is_empty() {
                     // keep the question, but the model saw no answer: let it try again next time
                     if r.is_err() {
-                        s.history.pop();
+                        s.chats.pop();
                     }
                 } else {
-                    s.history.push(("assistant".into(), answer));
+                    s.chats.push("assistant", answer);
                 }
-                save_history(&s.history);
+                save(s);
+                show_list(&ui, s);
             });
             ui.global::<Chat>().set_busy(false);
         });

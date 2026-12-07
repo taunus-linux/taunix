@@ -1,39 +1,58 @@
-// One question and its answer, set as open text so it reads from across the room.
+// One question and its answer: the question in a bubble on the right, the answer as open text.
 import { Theme } from "@taunus/index.slint";
 import { Turn } from "data.slint";
-import { Spread } from "spread.slint";
 import { StepRow } from "steps.slint";
 
 // Three dots that pulse one after the other until the first words arrive.
 component Waiting {
-    height: Theme.headline * 1.4;
+    height: Theme.body * 1.6;
     for i in 3: Rectangle {
-        x: i * 18px;
+        x: i * 16px;
         y: (parent.height - self.height) / 2;
-        width: 10px;
-        height: 10px;
-        border-radius: 5px;
+        width: 9px;
+        height: 9px;
+        border-radius: 4.5px;
         background: Theme.text-dim;
         opacity: 0.25 + 0.75 * max(0, sin((animation-tick() / 1ms - i * 160) * 0.36deg));
     }
 }
 
-export component TurnView inherits Spread {
+export component TurnView inherits VerticalLayout {
     in property <Turn> t;
-    asked: t.question;
-    live: t.answering;
-    for s in root.t.steps: StepRow { s: s; }
-    if root.t.pending && (root.t.steps.length == 0 || root.t.steps[root.t.steps.length - 1].done): Waiting { }
-    if root.t.answer != "": Text {
+    in property <length> column;
+    alignment: start;
+    spacing: 16px;
+    if t.question != "": HorizontalLayout {
+        alignment: end;
+        Rectangle {
+            width: min(root.column * 0.75, asked.preferred-width + 40px);
+            border-radius: Theme.radius-group;
+            background: Theme.surface-high;
+            VerticalLayout {
+                padding: 20px;
+                padding-top: 12px;
+                padding-bottom: 12px;
+                asked := Text {
+                    text: root.t.question;
+                    color: Theme.text;
+                    font-size: Theme.body;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+    for s in t.steps: StepRow { s: s; }
+    if t.pending && (t.steps.length == 0 || t.steps[t.steps.length - 1].done): Waiting { }
+    if t.answer != "": Text {
         text: root.t.answer;
         color: Theme.text;
-        font-size: Theme.headline;
+        font-size: Theme.body;
         wrap: word-wrap;
     }
-    if root.t.note != "": Text {
+    if t.note != "": Text {
         text: root.t.note;
         color: root.t.failed ? Theme.danger : Theme.text-dim;
-        font-size: Theme.body;
+        font-size: Theme.caption;
         wrap: word-wrap;
     }
 }

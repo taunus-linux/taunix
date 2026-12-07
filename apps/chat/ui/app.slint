@@ -1,9 +1,10 @@
-// Taunus Chat: a conversation with the assistant, read like a page: questions in the margin, answers beside them.
-import { Theme, Focus, FocusDir, FormFactor, Scroller } from "@taunus/index.slint";
-import { Chat, Grid, Turn, Step } from "data.slint";
+// Taunus Chat: conversations with the assistant; the saved ones are in a drawer on the left.
+import { Theme, Focus, FocusDir, FormFactor, Scroller, Icon, IconButton, Button, ButtonKind, Dialog, Spinner } from "@taunus/index.slint";
+import { Chat, Turn, Step } from "data.slint";
 import { TurnView } from "turn.slint";
 import { Welcome, ModelSetup } from "states.slint";
 import { Composer } from "composer.slint";
+import { Drawer } from "drawer.slint";
 
 export { Theme, Focus, FocusDir, FormFactor, Chat, Turn, Step }
 
@@ -17,13 +18,14 @@ export component ChatWindow inherits Window {
     property <bool> keyboard: Theme.keyboard-h > 0;
     // everything stays above the on-screen keyboard
     property <length> usable: keyboard ? min(root.height, Theme.keyboard-y) : root.height;
-    property <length> pad: Theme.window-pad-x;
-    property <length> column: min(root.width - 2 * pad, 1160px);
+    property <length> column: min(root.width - 2 * Theme.window-pad-x, 880px);
     property <length> left: (root.width - column) / 2;
+    property <length> header: keyboard ? 64px : Theme.window-pad-top + 56px;
     // stay at the end of the conversation while it grows (until the user scrolls up)
     property <bool> follow: true;
-
-    init => { Grid.asked = min(320px, root.width * 0.26); }
+    property <bool> setup: Chat.model-state == "missing" || Chat.model-state == "downloading" || Chat.model-state == "error";
+    in-out property <bool> drawer;
+    in-out property <bool> confirm-delete;
 
     function ask(text: string) {
         if Chat.model-state == "ready" && !Chat.busy && text != "" {
@@ -32,13 +34,38 @@ export component ChatWindow inherits Window {
         }
     }
 
-    property <bool> setup: Chat.model-state == "missing" || Chat.model-state == "downloading" || Chat.model-state == "error";
+    // ---- header (the top right corner stays free for the privacy indicator)
+    HorizontalLayout {
+        x: Theme.window-pad-x;
+        y: root.header - 56px;
+        width: min(root.width - 2 * Theme.window-pad-x, 900px);
+        height: 48px;
+        spacing: 8px;
+        IconButton { icon: Icon.menu; label: @tr("chat.chats"); clicked => { root.drawer = true; } }
+        IconButton {
+            icon: Icon.add;
+            label: @tr("chat.new-chat");
+            enabled: !Chat.busy && Chat.turns.length > 0;
+            color: self.enabled ? Theme.text : Theme.text-faint;
+            clicked => { Chat.clear(); }
+        }
+        Text {
+            text: Chat.chat-title == "" ? @tr("chat.title") : Chat.chat-title;
+            color: Theme.text;
+            font-size: Theme.headline;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if Chat.model-state == "loading": Spinner { y: 12px; height: 24px; }
+    }
 
     flick := Scroller {
         x: 0;
-        y: 0;
+        y: root.header;
         width: root.width;
-        height: composer.y - 12px;
+        height: max(0px, composer.y - 12px - self.y);
         content-height: max(self.height, page.preferred-height);
         function settle() {
             if root.follow {
@@ -56,14 +83,15 @@ export component ChatWindow inherits Window {
             width: root.column;
             // a conversation grows up from the field, the other states sit in the middle
             alignment: Chat.turns.length > 0 && !root.setup ? end : center;
-            padding-top: root.keyboard ? 16px : Theme.window-pad-top;
+            padding-top: 12px;
             padding-bottom: 12px;
-            spacing: 40px;
+            spacing: 32px;
             if root.setup: ModelSetup { }
             if !root.setup && Chat.turns.length == 0: Welcome { ask(text) => { root.ask(text); } }
             if !root.setup: VerticalLayout {
-                spacing: 40px;
-                for t in Chat.turns: TurnView { t: t; }
+                alignment: start;
+                spacing: 32px;
+                for t in Chat.turns: TurnView { t: t; column: root.column; }
             }
         }
     }
@@ -78,6 +106,32 @@ export component ChatWindow inherits Window {
             if Chat.model-state == "ready" && !Chat.busy && Chat.draft != "" {
                 root.ask(Chat.draft);
                 Chat.draft = "";
+            }
+        }
+    }
+
+    if root.drawer: Drawer {
+        width: root.width;
+        height: root.height;
+        closed => { root.drawer = false; }
+        delete-asked => {
+            root.drawer = false;
+            root.confirm-delete = true;
+        }
+    }
+    if root.confirm-delete: Dialog {
+        width: root.width;
+        height: root.height;
+        title: @tr("chat.delete-question");
+        text: Chat.chat-title;
+        dismissed => { root.confirm-delete = false; }
+        Button { text: @tr("chat.cancel"); kind: ButtonKind.text; clicked => { root.confirm-delete = false; } }
+        Button {
+            text: @tr("chat.delete-confirm");
+            kind: ButtonKind.danger;
+            clicked => {
+                root.confirm-delete = false;
+                Chat.delete();
             }
         }
     }

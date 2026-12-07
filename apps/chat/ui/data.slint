@@ -27,6 +27,13 @@ export struct Turn {
 }
 
 export global Chat {
+    // the saved chats, newest first
+    in property <[string]> chats;
+    // which of them is open; -1: a new one nothing was asked in yet
+    in property <int> current: -1;
+    in property <string> chat-title;
+    callback open(int);
+    callback delete();
     in property <[Turn]> turns;
     // an answer is being written
     in property <bool> busy;
@@ -46,12 +53,4 @@ export global Chat {
     callback clear();
     callback download();
     callback retry();
-}
-
-// Every row of the window uses the same two columns: what is asked on the left, what answers it on the right,
-// a line between them.
-export global Grid {
-    in-out property <length> asked: 320px;
-    out property <length> line: 3px;
-    out property <length> gap: 24px;
 }
