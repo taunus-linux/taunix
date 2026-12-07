@@ -1,0 +1,42 @@
+import { Icon, ListGroup, ListRow, Trailing } from "@taunus/index.slint";
+import { Backend } from "../backend.slint";
+
+// What the wallpaper is: a rendered shape, a plain colour, or the pictures in Pictures › Backgrounds.
+export component WallpaperGroup inherits ListGroup {
+    title: @tr("display.wallpaper");
+    footer: Backend.wallpaper-mode == 2 && Backend.picture-count == 0 ? @tr("display.pictures-empty") : "";
+    ListRow {
+        divider: false;
+        title: @tr("setup.random-shape");
+        subtitle: @tr("setup.random-shape-sub");
+        icon: Icon.wallpaper;
+        icon-color: #6aa7ff;
+        trailing: Trailing.radio;
+        checked: Backend.wallpaper-mode == 1;
+        clicked => { Backend.wallpaper-mode = 1; Backend.set-setting("wallpaper_mode", 1); }
+    }
+    ListRow {
+        title: @tr("setup.solid");
+        subtitle: @tr("setup.solid-sub");
+        icon: Icon.palette;
+        icon-color: #ffb35c;
+        trailing: Trailing.radio;
+        checked: Backend.wallpaper-mode == 0;
+        clicked => { Backend.wallpaper-mode = 0; Backend.set-setting("wallpaper_mode", 0); }
+    }
+    ListRow {
+        title: @tr("setup.pictures");
+        subtitle: @tr("setup.pictures-sub");
+        icon: Icon.grid-view;
+        icon-color: #6fd49a;
+        trailing: Trailing.radio;
+        checked: Backend.wallpaper-mode == 2;
+        clicked => { Backend.wallpaper-mode = 2; Backend.set-setting("wallpaper_mode", 2); }
+    }
+    if Backend.wallpaper-mode != 2 || Backend.picture-count > 1: ListRow {
+        title: Backend.wallpaper-mode == 2 ? @tr("display.next-picture") : @tr("display.new-wallpaper");
+        subtitle: @tr("display.wallpaper-sub");
+        trailing: Backend.wallpaper-busy ? Trailing.busy : Trailing.chevron;
+        clicked => { Backend.new-wallpaper(); }
+    }
+}

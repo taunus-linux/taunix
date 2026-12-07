@@ -65,57 +65,117 @@ fn palette_json(p: &Palette, s: &Scheme) -> serde_json::Value {
     })
 }
 
+/// The palette of a picture: only its hue says anything (the colours of the system come from it).
+fn hued(hue: f32) -> Palette {
+    let c = hsv(hue, 0.45, 0.8);
+    Palette { hue, bg: hsv(hue, 0.30, 0.075), trio: [c; 3], weights: [1; 3] }
+}
+
+/// The image of `seed` (see `source`) and its palette.
+fn make(seed: u64, w: usize, h: usize) -> (Image, Palette) {
+    if seed & PICTURE != 0 {
+        match picture_of(seed).ok_or_else(|| std::io::Error::other("picture is gone")).and_then(|p| load_picture(&p, w, h)) {
+            Ok(img) => {
+                let p = hued(dominant_hue(&img));
+                return (img, p);
+            }
+            // a broken file must not leave the screen without a wallpaper
+            Err(e) => eprintln!("wallpaper: {e}"),
+        }
+    }
+    if seed & SOLID != 0 {
+        let p = palette(&mut Rng::new(seed & !SOLID));
+        let rgb = scheme(&p).surface.map(|v| (v * 255.0).round() as u8);
+        return (Image { w, h, rgb: rgb.repeat(w * h) }, p);
+    }
+    render(seed, w, h)
+}
+
+/// The palette of a cached wallpaper of `seed` (any size) in `dir`.
+fn cached_palette(dir: &Path, seed: u64) -> Option<Palette> {
+    let prefix = format!("{seed}-");
+    let meta = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .find(|e| e.file_name().to_str().is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".json")))?;
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(meta.path()).ok()?).ok()?;
+    Some(hued(v["hue"].as_f64()? as f32))
+}
+
+fn palette_of(dir: &Path, seed: u64) -> Palette {
+    if seed & PICTURE == 0 {
+        return palette(&mut Rng::new(seed & !SOLID));
+    }
+    // not rendered yet: a small copy is enough for the colour
+    cached_palette(dir, seed).unwrap_or_else(|| make(seed, 160, 100).1)
+}
+
+struct Files {
+    sharp: PathBuf,
+    blur: PathBuf,
+    meta: PathBuf,
+}
+
+impl Files {
+    fn of(dir: &Path, seed: u64, w: usize, h: usize) -> Files {
+        let stem = format!("{seed}-{w}x{h}");
+        Files { sharp: dir.join(format!("{stem}.png")), blur: dir.join(format!("{stem}-blur.png")), meta: dir.join(format!("{stem}.json")) }
+    }
+
+    fn exist(&self) -> bool {
+        self.sharp.exists() && self.blur.exists() && self.meta.exists()
+    }
+
+    /// The palette json last, so [`rendered`] only sees complete sets.
+    fn write(&self, img: &Image, blur: &Image, p: &Palette) -> std::io::Result<()> {
+        if let Some(dir) = self.sharp.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let (a, b) = rayon::join(|| write_png(img, &self.sharp), || write_png(blur, &self.blur));
+        a.and(b)?;
+        taunus_core::paths::write_atomic(&self.meta, palette_json(p, &scheme(p)).to_string().as_bytes(), None)
+    }
+
+    fn wallpaper(&self, seed: u64, palette: Palette) -> Wallpaper {
+        Wallpaper { seed, sharp: self.sharp.clone(), blur: self.blur.clone(), scheme: scheme(&palette), palette }
+    }
+}
+
 /// Render (or reuse) the wallpaper for `seed` at w×h in `dir`.
 pub fn ensure_in(dir: &Path, seed: u64, w: usize, h: usize) -> std::io::Result<Wallpaper> {
-    let stem = format!("{seed}-{w}x{h}");
-    let (sharp, blur, meta) = (dir.join(format!("{stem}.png")), dir.join(format!("{stem}-blur.png")), dir.join(format!("{stem}.json")));
-    let palette = palette(&mut Rng::new(seed));
-    let scheme = scheme(&palette);
-    if !(sharp.exists() && blur.exists() && meta.exists()) {
-        std::fs::create_dir_all(dir)?;
-        let (img, _) = render(seed, w, h);
-        let b = blurred(&img, BLUR_SIGMA);
-        let (a, c) = rayon::join(|| write_png(&img, &sharp), || write_png(&b, &blur));
-        a.and(c)?;
-        taunus_core::paths::write_atomic(&meta, palette_json(&palette, &scheme).to_string().as_bytes(), None)?;
+    let files = Files::of(dir, seed, w, h);
+    if files.exist() {
+        return Ok(files.wallpaper(seed, palette_of(dir, seed)));
     }
-    Ok(Wallpaper { seed, sharp, blur, palette, scheme })
+    let (img, p) = make(seed, w, h);
+    files.write(&img, &blurred(&img, BLUR_SIGMA), &p)?;
+    Ok(files.wallpaper(seed, p))
 }
 
 pub fn ensure(seed: u64, w: usize, h: usize) -> std::io::Result<Wallpaper> {
     ensure_in(&cache_dir(), seed, w, h)
 }
 
-/// The colours of `seed` without rendering anything (microseconds): UI colours can change before
-/// the image is there.
+/// The colours of `seed` without rendering it (a picture not yet cached is read, scaled small).
 pub fn scheme_of(seed: u64) -> Scheme {
-    scheme(&palette(&mut Rng::new(seed)))
+    scheme(&palette_of(&cache_dir(), seed))
 }
 
-/// Sharp and blurred image of `seed`: from the cache, or rendered and returned straight away while a
-/// thread writes the cache files (the palette json last, so [`rendered`] only sees complete sets).
+/// Sharp and blurred image of `seed`: from the cache, or made and returned straight away while a
+/// thread writes the cache files.
 pub fn images(seed: u64, w: usize, h: usize) -> std::io::Result<(Wallpaper, Image, Image)> {
     let dir = cache_dir();
-    let stem = format!("{seed}-{w}x{h}");
-    let (sharp, blur, meta) = (dir.join(format!("{stem}.png")), dir.join(format!("{stem}-blur.png")), dir.join(format!("{stem}.json")));
-    let palette = palette(&mut Rng::new(seed));
-    let scheme = scheme(&palette);
-    let wp = Wallpaper { seed, sharp: sharp.clone(), blur: blur.clone(), palette: palette.clone(), scheme: scheme.clone() };
-    if sharp.exists() && blur.exists() && meta.exists() {
-        let (a, b) = rayon::join(|| read_png(&sharp), || read_png(&blur));
-        return Ok((wp, a?, b?));
+    let files = Files::of(&dir, seed, w, h);
+    if files.exist() {
+        let (a, b) = rayon::join(|| read_png(&files.sharp), || read_png(&files.blur));
+        return Ok((files.wallpaper(seed, palette_of(&dir, seed)), a?, b?));
     }
-    let (img, _) = render(seed, w, h);
+    let (img, p) = make(seed, w, h);
     let b = blurred(&img, BLUR_SIGMA);
+    let wp = files.wallpaper(seed, p.clone());
     let (ic, bc) = (img.clone(), b.clone());
     std::thread::spawn(move || {
-        let write = || -> std::io::Result<()> {
-            std::fs::create_dir_all(&dir)?;
-            let (a, c) = rayon::join(|| write_png(&ic, &sharp), || write_png(&bc, &blur));
-            a.and(c)?;
-            taunus_core::paths::write_atomic(&meta, palette_json(&palette, &scheme).to_string().as_bytes(), None)
-        };
-        if let Err(e) = write() {
+        if let Err(e) = files.write(&ic, &bc, &p) {
             eprintln!("wallpaper {seed}: cache: {e}");
         }
     });
@@ -128,27 +188,6 @@ pub fn rendered(seed: u64) -> bool {
     std::fs::read_dir(cache_dir())
         .map(|rd| rd.flatten().any(|e| e.file_name().to_str().is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".json"))))
         .unwrap_or(false)
-}
-
-/// The wallpaper seed chosen in Settings (settings.json "wallpaper_seed"); picks and saves a new
-/// one if none is set.
-pub fn current_seed() -> u64 {
-    let s = taunus_core::settings::Settings::load();
-    match s.get("wallpaper_seed").and_then(|v| v.as_u64()) {
-        Some(v) => v,
-        None => new_seed(),
-    }
-}
-
-/// Pick a fresh random seed and store it ("New wallpaper").
-pub fn new_seed() -> u64 {
-    let mut b = [0u8; 4];
-    let seed = std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut b))
-        .map(|_| u32::from_le_bytes(b) as u64 % 1_000_000)
-        .unwrap_or_else(|_| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_micros() as u64 % 1_000_000));
-    let _ = taunus_core::settings::Settings::save([("wallpaper_seed".to_string(), serde_json::Value::from(seed))]);
-    seed
 }
 
 /// [`prune`] once the cache files of `keep` are written (they are written after [`images`] returns).

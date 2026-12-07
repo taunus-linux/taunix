@@ -26,11 +26,25 @@ pub fn connect(ui: &SettingsWindow) {
     b.set_adaptive_brightness(s.bool("adaptive_brightness"));
     b.set_high_contrast(s.bool("high_contrast"));
     b.set_wallpaper_mode(s.int("wallpaper_mode").unwrap_or(1).clamp(0, 2) as i32);
-    b.on_set_setting(|key, v| {
+    b.set_picture_count(taunus_wallpaper::pictures().len() as i32);
+    let weak = ui.as_weak();
+    b.on_set_setting(move |key, v| {
         let key = key.to_string();
-        let value = if key == "wallpaper_mode" { serde_json::Value::from(v) } else { serde_json::Value::from(v != 0) };
+        let wallpaper = key == "wallpaper_mode";
+        let value = if wallpaper { serde_json::Value::from(v) } else { serde_json::Value::from(v != 0) };
+        if wallpaper {
+            if let Some(ui) = weak.upgrade() {
+                ui.global::<Backend>().set_picture_count(taunus_wallpaper::pictures().len() as i32);
+            }
+        }
+        let weak = weak.clone();
         worker::spawn(move || {
             let _ = Settings::save([(key, value)]);
+            if wallpaper {
+                send("wallpaper reload");
+                let scheme = taunus_wallpaper::scheme_of(taunus_wallpaper::current_seed());
+                let _ = weak.upgrade_in_event_loop(move |ui| crate::fade_colours(&ui, scheme));
+            }
         });
     });
     let aod = s.aod();
@@ -155,7 +169,8 @@ pub fn connect(ui: &SettingsWindow) {
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
             let w = weak.clone();
-            let _ = w.upgrade_in_event_loop(move |ui| crate::fade_colours(&ui, seed));
+            let scheme = taunus_wallpaper::scheme_of(seed);
+            let _ = w.upgrade_in_event_loop(move |ui| crate::fade_colours(&ui, scheme));
             for _ in 0..150 {
                 if seed == before || taunus_wallpaper::rendered(seed) {
                     break;

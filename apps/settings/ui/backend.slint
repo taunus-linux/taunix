@@ -84,9 +84,10 @@ export global Backend {
     callback set-nav-home-button(bool);
     in property <bool> wallpaper-busy: false;
     callback new-wallpaper();
-    // not active yet (stored only): brightness that follows the light, wallpaper source, high contrast
+    // not active yet (stored only): brightness that follows the light, high contrast
     in-out property <bool> adaptive-brightness;
     in-out property <int> wallpaper-mode: 1;   // 0 solid colour | 1 random shape | 2 pictures from the Backgrounds folder
+    in property <int> picture-count;           // pictures in that folder
     in-out property <bool> high-contrast;
     callback set-setting(string, int);          // key, value (switches 0/1)
     callback screen-off();

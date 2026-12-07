@@ -123,6 +123,8 @@ impl Shell {
             }
             "fps" => self.w.home.set_show_fps(arg == "on"),
             "wallpaper" if arg == "new" => load_wallpaper(true),
+            // Settings changed what the wallpaper is
+            "wallpaper" if arg == "reload" => load_wallpaper(false),
             "open" => {
                 self.note_opener();
                 self.open_app_id(arg)

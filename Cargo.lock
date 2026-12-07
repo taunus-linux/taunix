@@ -5895,6 +5895,7 @@ dependencies = [
 name = "taunus-wallpaper"
 version = "0.1.0"
 dependencies = [
+ "image",
  "png 0.17.16",
  "rayon",
  "serde_json",

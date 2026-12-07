@@ -1,3 +1,4 @@
+import { WallpaperGroup } from "wallpaper.slint";
 import { Theme, Icon, ListGroup, ListRow, ControlRow, Slider, StepSlider, Trailing, PushStack, PushPage, Hero, TimeStepper, Wallpaper } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 import { Page } from "@taunus/index.slint";
@@ -40,16 +41,7 @@ component DisplayMain inherits Page {
             toggled(on) => { Backend.adaptive-brightness = on; Backend.set-setting("adaptive_brightness", on ? 1 : 0); }
         }
     }
-    ListGroup {
-        title: @tr("display.wallpaper");
-        ListRow {
-            divider: false;
-            title: @tr("display.new-wallpaper");
-            icon: Icon.wallpaper;
-            trailing: Backend.wallpaper-busy ? Trailing.busy : Trailing.chevron;
-            clicked => { Backend.new-wallpaper(); }
-        }
-    }
+    WallpaperGroup { }
     ListGroup {
         title: @tr("display.text");
         ControlRow {

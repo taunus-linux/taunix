@@ -203,6 +203,7 @@ fn clock_tick() {
         sh.w.aod.set_date(d.clone().into());
         sh.aod_minute();
         sh.aod_schedule();
+        follow_backgrounds();
         sh.w.lock.set_time(t.into());
         sh.w.lock.set_date(d.into());
     });
@@ -881,13 +882,22 @@ fn load_apps() {
     });
 }
 
+/// the wallpaper asked for last: a render overtaken by a newer one is dropped
+static LATEST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
+
+/// Pictures added to or taken from the Backgrounds folder show without being asked for (checked once a minute).
+fn follow_backgrounds() {
+    let shown = LATEST.load(std::sync::atomic::Ordering::SeqCst);
+    if shown != u64::MAX && wp::current_seed() != shown {
+        load_wallpaper(false);
+    }
+}
+
 /// Render (or take from the cache) the wallpaper off the UI thread, then recolour everything.
 /// A new one: its colours are known at once (they come from the seed), so the UI recolours first and
 /// the image fades in when it is rendered.
 fn load_wallpaper(new: bool) {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    // the wallpaper asked for last: a render overtaken by a newer "New wallpaper" is dropped
-    static LATEST: AtomicU64 = AtomicU64::new(u64::MAX);
+    use std::sync::atomic::Ordering;
     let (w, h) = taunus_wl::screen_size().unwrap_or((1280, 800));
     std::thread::spawn(move || {
         let seed = if new { wp::new_seed() } else { wp::current_seed() };

@@ -1,3 +1,4 @@
+import { WallpaperGroup } from "pages/wallpaper.slint";
 import { Theme, Icon, Button, ButtonKind, Glass, Wallpaper, ListGroup, ListRow, ControlRow, Slider, StepSlider, Trailing, Focus, FocusTrap } from "@taunus/index.slint";
 import { Backend } from "backend.slint";
 import { WifiPage, PasswordPopup } from "pages/wifi.slint";
@@ -29,43 +30,7 @@ component SetupDisplay inherits Page {
             toggled(on) => { Backend.adaptive-brightness = on; Backend.set-setting("adaptive_brightness", on ? 1 : 0); }
         }
     }
-    ListGroup {
-        title: @tr("display.wallpaper");
-        ListRow {
-            divider: false;
-            title: @tr("setup.random-shape");
-            subtitle: @tr("setup.random-shape-sub");
-            icon: Icon.wallpaper;
-            icon-color: #6aa7ff;
-            trailing: Trailing.radio;
-            checked: Backend.wallpaper-mode == 1;
-            clicked => { Backend.wallpaper-mode = 1; Backend.set-setting("wallpaper_mode", 1); }
-        }
-        ListRow {
-            title: @tr("setup.solid");
-            subtitle: @tr("setup.solid-sub");
-            icon: Icon.palette;
-            icon-color: #ffb35c;
-            trailing: Trailing.radio;
-            checked: Backend.wallpaper-mode == 0;
-            clicked => { Backend.wallpaper-mode = 0; Backend.set-setting("wallpaper_mode", 0); }
-        }
-        ListRow {
-            title: @tr("setup.pictures");
-            subtitle: @tr("setup.pictures-sub");
-            icon: Icon.grid-view;
-            icon-color: #6fd49a;
-            trailing: Trailing.radio;
-            checked: Backend.wallpaper-mode == 2;
-            clicked => { Backend.wallpaper-mode = 2; Backend.set-setting("wallpaper_mode", 2); }
-        }
-        if Backend.wallpaper-mode == 1: ListRow {
-            title: @tr("display.new-wallpaper");
-            subtitle: @tr("display.wallpaper-sub");
-            trailing: Backend.wallpaper-busy ? Trailing.busy : Trailing.chevron;
-            clicked => { Backend.new-wallpaper(); }
-        }
-    }
+    WallpaperGroup { }
 }
 
 // The passcode is not optional: it has to be set to go on.

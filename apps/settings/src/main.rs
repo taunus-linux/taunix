@@ -147,10 +147,10 @@ fn open_page(ui: &SettingsWindow, name: &str) {
 }
 
 /// Colours, wallpaper and text size of the system into this window's Theme (rendering happens off-thread).
-/// Blend the colours to those of wallpaper `seed` (no rendering needed).
-pub fn fade_colours(ui: &SettingsWindow, seed: u64) {
+/// Blend the colours to a wallpaper's (`taunus_wallpaper::scheme_of`, off the UI thread).
+pub fn fade_colours(ui: &SettingsWindow, scheme: taunus_wallpaper::Scheme) {
     let weak = ui.as_weak();
-    taunus_theme::fade::fade_scheme(taunus_wallpaper::scheme_of(seed), move |s| {
+    taunus_theme::fade::fade_scheme(scheme, move |s| {
         if let Some(ui) = weak.upgrade() {
             taunus_theme::apply_colours!(ui.global::<Theme>(), s);
         }

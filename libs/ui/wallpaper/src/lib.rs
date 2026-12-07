@@ -4,6 +4,8 @@
 //! tint and blur what is behind them (bright rims, sheen, soft shadow). Three colours per frame
 //! that belong together, on a deep background in the main hue. Deterministic per seed.
 //!
+//! Settings may choose a plain colour or a picture from ~/Pictures/Backgrounds instead (`source`).
+//!
 //! `ensure(seed, w, h)` renders once and caches `<seed>-<w>x<h>.png`, `...-blur.png` (half size)
 //! and `...json` (palette) in ~/.cache/taunus/wallpaper.
 
@@ -15,3 +17,11 @@ pub use render::*;
 mod cache;
 #[cfg(feature = "device")]
 pub use cache::*;
+#[cfg(feature = "device")]
+mod picture;
+#[cfg(feature = "device")]
+pub use picture::*;
+#[cfg(feature = "device")]
+mod source;
+#[cfg(feature = "device")]
+pub use source::*;
