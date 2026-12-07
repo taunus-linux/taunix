@@ -7,8 +7,8 @@ secrets**: only a cron trigger (`*/10 * * * *`) starts it.
 
 Layout: `<device>/releases/<version>/<asset>` (immutable, never deleted), `<device>/stable/latest.json[.sig]`
 (60 s cache; switched last, only to a greater `build`; a release without manifest leaves them alone).
-Idempotent: objects with the right size are skipped, a failed run is retried by the next cron. Images go
-GitHub -> R2 as 32 MB multipart parts; the sha256 is checked against the `.sha256` asset (mismatch deletes the copy).
+Idempotent: objects with the right size are skipped, a failed run is retried by the next cron. Files are piped
+GitHub -> R2 without passing through JavaScript (CPU limit); R2 refuses an image that does not match its `.sha256` asset.
 
 ## Setup (once; this is what was done, mostly through the API)
 

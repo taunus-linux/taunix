@@ -1,7 +1,6 @@
 // Mirrors the newest GitHub release of taunus-linux/taunix into R2 (docs/OTA.md section 2).
 // Copies bytes only; never signs. Cron only (follows releases/latest); no fetch handler, no secrets.
 const REPO = "taunus-linux/taunix";
-const PART = 32 * 1024 * 1024; // multipart part size (memory: one part buffered)
 const ASSET = /^taunus-([a-z0-9]+(?:-[a-z0-9]+)*?)-(rootfs|sdcard|update)\.(.+)$/;
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const PTR_CACHE = "public, max-age=60";
@@ -29,50 +28,27 @@ async function latestRelease() {
   return { tag: decodeURIComponent(tag), assets };
 }
 
-// Copy one asset GitHub -> R2 unless already there with the right size. Returns the sha256 of the bytes.
-async function copyAsset(env, key, a) {
+// Copy one asset GitHub -> R2 unless already there with the right size. The bytes must not pass through JavaScript
+// (a release is gigabytes, CPU time is limited): the body is piped into R2, which checks the sha256 itself.
+async function copyAsset(env, key, a, sha256) {
   const have = await env.BUCKET.head(key);
-  if (have && have.size === a.size) return null;
+  if (have && have.size === a.size) return false;
   const r = await fetch(a.url, { headers: UA });
   if (!r.ok) throw new Error(`${a.name}: GitHub ${r.status}`);
   const opts = { httpMetadata: { cacheControl: IMMUTABLE, contentType: "application/octet-stream" } };
-  const dig = new crypto.DigestStream("SHA-256");
-  const w = dig.getWriter();
-  let total = 0;
-  if (a.size <= PART) {
-    const buf = await r.arrayBuffer();
-    if (buf.byteLength !== a.size) throw new Error(`${a.name}: size ${buf.byteLength} != ${a.size}`);
-    w.write(new Uint8Array(buf));
-    w.close();
-    await env.BUCKET.put(key, buf, opts);
-    total = buf.byteLength;
-  } else {
-    const up = await env.BUCKET.createMultipartUpload(key, opts);
-    try {
-      const parts = [];
-      let chunk = new Uint8Array(PART), fill = 0, n = 1;
-      const flush = async (last) => {
-        const body = chunk.slice(0, fill);
-        w.write(body);
-        parts.push(await up.uploadPart(n++, body));
-        total += fill; fill = 0;
-      };
-      for await (const piece of r.body) {
-        let off = 0;
-        while (off < piece.length) {
-          const take = Math.min(PART - fill, piece.length - off);
-          chunk.set(piece.subarray(off, off + take), fill);
-          fill += take; off += take;
-          if (fill === PART) await flush();
-        }
-      }
-      if (fill) await flush();
-      w.close();
-      if (total !== a.size) throw new Error(`${a.name}: size ${total} != ${a.size}`);
-      await up.complete(parts);
-    } catch (e) { await up.abort().catch(() => {}); throw e; }
-  }
-  const hex = [...new Uint8Array(await dig.digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (sha256) opts.sha256 = sha256;
+  // fails if the body is shorter or longer than the release says
+  await env.BUCKET.put(key, r.body.pipeThrough(new FixedLengthStream(a.size)), opts);
+  return true;
+}
+
+// The checksum released next to an image.
+async function checksum(assets, a) {
+  const s = assets.find((x) => x.name === a.name + ".sha256");
+  if (!a.name.endsWith(".img.gz") || !s) return null;
+  const r = await fetch(s.url, { headers: UA });
+  const hex = r.ok ? (await r.text()).trim().split(/\s+/)[0] : "";
+  if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error(`${s.name}: no checksum`);
   return hex;
 }
 
@@ -96,16 +72,8 @@ async function sync(env) {
     assets.sort((x, y) => rank(x.name) - rank(y.name));
     for (const a of assets) {
       const key = `${dev}/releases/${rel.tag}/${a.name}`;
-      const sum = await copyAsset(env, key, a);
-      log.push(`${key} ${sum ? "copied" : "present"}`);
-      if (sum && a.name.endsWith(".img.gz")) {
-        // compare with the .sha256 asset, delete the copy on mismatch
-        const s = assets.find((x) => x.name === a.name + ".sha256");
-        if (s) {
-          const want = (await (await fetch(s.url, { headers: UA })).text()).trim().split(/\s+/)[0];
-          if (want !== sum) { await env.BUCKET.delete(key); throw new Error(`${key}: sha256 mismatch`); }
-        }
-      }
+      const copied = await copyAsset(env, key, a, await checksum(assets, a));
+      log.push(`${key} ${copied ? "copied" : "present"}`);
     }
     const man = assets.find((x) => x.name === `taunus-${dev}-update.json`);
     const sig = assets.find((x) => x.name === `taunus-${dev}-update.json.sig`);
@@ -127,7 +95,12 @@ async function sync(env) {
 
 export default {
   // cron only: no HTTP entry point, no secrets
-  async scheduled(_ev, env, ctx) {
-    ctx.waitUntil(sync(env).then((l) => console.log(l.join("\n"))).catch((e) => { console.error(String(e)); throw e; }));
+  async scheduled(_ev, env) {
+    try {
+      console.log((await sync(env)).join("\n"));
+    } catch (e) {
+      console.error(String(e));
+      throw e;
+    }
   },
 };
