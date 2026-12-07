@@ -13,6 +13,7 @@ Line numbers are from the review and may have moved. "(unconfirmed)" means the r
 - [x] **Device profile** (`devices/<id>/`, crate `libs/platform/device`), **sbin scripts in Rust** (`system/services`: usb, datamount, firstboot, flash (static), resolvconf, hwd, poweroff/reboot), **audio via ALSA UCM**.
 - [x] **Debug-only packages** (`@debug`: libinput-tools, evtest, wayland-utils, fastfetch, wlr-randr, firefox).
 - [x] **Release tdtd refuses everything but `info` while locked** (user daemon). Root daemon: see P1.
+- [x] **`taunus-flash` "verify failed" on the system partition**: processes still ran from the old root during the write (init logged `pad` in again), and ext4 stamped its errors into the new superblock. Now init is paused and every process stopped first (`system/services/src/quiesce.rs`). Verified on athena 2026-12-07 (`ok=1`, no ext4 errors, filesystem grown); not yet through an over-the-air update.
 
 Follow-ups from that work:
 
@@ -189,7 +190,6 @@ keyboard, remote auto-pairing, browser arrow (the last two not yet tried by hand
 - [ ] **Privacy panel by keys** (shell; touch only today)
 - [ ] **Browser arrow, top of page**: "can't scroll further up" is guessed from no new frame for 250 ms, so on a page with video or animation at the top Up keeps scrolling instead of reaching the toolbar → ask the engine for the scroll position (`apps/browser/src/cursor.rs`)
 - [ ] **Auto-pairing accepts any advertising input device** while no remote or keyboard is connected (`libs/platform/net/src/autopair.rs`) → consider a confirm step (OK on the new remote) or a short window after boot
-- [ ] **`taunus-flash` phase 2 logs "verify failed" for the system partition** (mmcblk0p21) twice, yet the system boots → find out what it compares
 - [ ] **Bluetooth pairings move to `/data` on the first boot of the new image**: a device updated from an older image needs one plain reboot before the next image install, or it loses its pairings once
 
 ## 7b. Found while writing the docs (marked `//2bi` on docs.taunus-linux.org)

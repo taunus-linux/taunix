@@ -8,8 +8,8 @@
 //!
 //! The root filesystem can't be overwritten while it is in use, so:
 //!   1. verify everything, write boot (not mounted) and check it
-//!   2. copy this program (static: it needs nothing from the root filesystem) to /run (RAM), stop the services,
-//!      remount / read-only
+//!   2. copy this program (static: it needs nothing from the root filesystem) to /run (RAM), stop every other
+//!      process (init paused, so nothing comes back), remount / read-only
 //!   3. from RAM (`--phase2`): write the image onto the system partition, verify, reboot
 //! /data (Wi-Fi, homes, ssh keys) is a separate partition and is not touched; the new image does its first-boot
 //! setup again and reuses it. A file <dir>/wipe-data (`cargo xtask deploy --wipe-data`) is not handled here: the new
@@ -23,6 +23,7 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use taunus_system::flash::{self, IO_FILE, PROGRESS_FILE};
+use taunus_system::quiesce;
 
 const LOG: &str = "/var/log/taunus-flash.log";
 const R: &str = "/run/taunus-flash";
@@ -155,9 +156,15 @@ fn main() {
     };
 
     println!("stopping services");
+    // first: or init logs "pad" in again as soon as the session is gone
+    quiesce::pause_init();
     let _ = Command::new("pkill").args(["-u", taunus_system::SESSION_USER]).status();
     for s in ["avahi-daemon", "iwd", "chronyd", "seatd", "dbus", "udev", "syslog"] {
         let _ = Command::new("rc-service").args(["-q", s, "stop"]).stderr(Stdio::null()).status();
+    }
+    let left = quiesce::stop_all();
+    if !left.is_empty() {
+        println!("still running: {left:?}");
     }
     unsafe { libc::sync() };
     if let Err(e) = taunus_system::mount(None, "/", None, libc::MS_REMOUNT | libc::MS_RDONLY, None) {
@@ -185,7 +192,9 @@ fn main() {
     }
     // 3. from RAM only
     let e = Command::new(&me_r).arg("--phase2").arg(&sys).arg(&gz).arg(size.to_string()).arg(&want).exec();
-    die(&format!("{}: {e}", me_r.display()));
+    // nothing written, but nothing is running any more either: start the old system again
+    println!("{}: {e}", me_r.display());
+    reboot(&format!("{R}/log"))
 }
 
 fn write_exec(p: &Path, data: &[u8]) {

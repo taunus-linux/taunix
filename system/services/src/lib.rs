@@ -6,6 +6,7 @@ pub mod datamount;
 pub mod flash;
 pub mod hwd;
 pub mod power;
+pub mod quiesce;
 pub mod refresh;
 pub mod rename;
 pub mod resolv;

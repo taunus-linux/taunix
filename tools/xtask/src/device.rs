@@ -181,6 +181,10 @@ pub fn deploy(c: &Config, boot: bool, wipe: bool) -> Result<()> {
     eprintln!();
     run::run(tdt().args(["shell", "tail -5 /var/log/taunus-flash.log; grep -E \"failed\" /var/log/firstboot.log | head; true"]))?;
     status(c)?;
+    let verdict = run::output(tdt().args(["shell", "awk '/^=== /{v=\"\"} /phase2: done/{v=$0} END{print v}' /var/log/taunus-flash.log"]))?;
+    if !verdict.contains("ok=1") {
+        return Err(format!("the system partition did not verify (/var/log/taunus-flash.log): {}", verdict.trim()));
+    }
     eprintln!(
         "rooted debugging is off again{}",
         if c.debug { " until you press Keep on the device" } else { ": turn it on in Settings > Developer (this computer, the passcode)" }
