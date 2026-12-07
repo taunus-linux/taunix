@@ -71,7 +71,13 @@ export component PicturesPage inherits Page {
     back: true;
     go-back => { Backend.display-view = ""; }
 
-    ListGroup {
+    if Backend.pictures.length == 0: Text {
+        text: @tr("display.pictures-empty");
+        color: Theme.text-dim;
+        font-size: Theme.body;
+        wrap: word-wrap;
+    }
+    if Backend.pictures.length > 1: ListGroup {
         title: @tr("display.change-every");
         footer: @tr("display.change-never");
         HorizontalLayout {
@@ -104,6 +110,6 @@ export component PicturesPage inherits Page {
             }
         }
     }
-    Text { text: @tr("display.pictures-hint"); color: Theme.text-dim; font-size: Theme.caption; wrap: word-wrap; }
+    if Backend.pictures.length > 0: Text { text: @tr("display.pictures-hint"); color: Theme.text-dim; font-size: Theme.caption; wrap: word-wrap; }
     Grid { }
 }

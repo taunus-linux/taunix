@@ -6,7 +6,7 @@ export component WallpaperGroup inherits ListGroup {
     // offer the page that picks the pictures (Settings; Setup has no pages)
     in property <bool> choose;
     title: @tr("display.wallpaper");
-    footer: Backend.wallpaper-mode == 2 && Backend.picture-count == 0 ? @tr("display.pictures-empty") : "";
+    footer: !root.choose && Backend.wallpaper-mode == 2 && Backend.picture-count == 0 ? @tr("display.pictures-empty") : "";
     ListRow {
         divider: false;
         title: @tr("setup.random-shape");
@@ -35,9 +35,10 @@ export component WallpaperGroup inherits ListGroup {
         checked: Backend.wallpaper-mode == 2;
         clicked => { Backend.wallpaper-mode = 2; Backend.set-setting("wallpaper_mode", 2); }
     }
-    if root.choose && Backend.wallpaper-mode == 2 && Backend.picture-count > 0: ListRow {
+    if root.choose && Backend.wallpaper-mode == 2: ListRow {
         title: @tr("display.choose-pictures");
-        value: Backend.pictures-marked == 0 ? @tr("display.pictures-all") : @tr("display.pictures-marked", Backend.pictures-marked);
+        value: Backend.picture-count == 0 ? @tr("display.pictures-none")
+            : Backend.pictures-marked == 0 ? @tr("display.pictures-all") : @tr("display.pictures-marked", Backend.pictures-marked);
         trailing: Trailing.chevron;
         clicked => { Backend.pictures-opened(); Backend.display-view = "pictures"; }
     }

@@ -185,6 +185,7 @@
   "display.pictures-empty": "Add pictures to Pictures › Backgrounds.",
   "display.pictures-hint": "Tap pictures to use only those. With none marked, all take turns.",
   "display.pictures-marked": "{} chosen",
+  "display.pictures-none": "None yet",
   "display.schedule": "Zeitplan",
   "display.schedule-range": "Von {} bis {}",
   "display.screen-off": "Bildschirm aus",
