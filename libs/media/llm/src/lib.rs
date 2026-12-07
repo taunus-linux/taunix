@@ -302,7 +302,7 @@ impl Server {
         mut on_text: impl FnMut(&str),
         mut on_tool: impl FnMut(&str, &serde_json::Value, Option<&str>),
     ) -> Result<Option<f64>, String> {
-        let mut msgs: Vec<serde_json::Value> = messages.iter().map(|(r, c)| serde_json::json!({ "role": r, "content": c })).collect();
+        let mut msgs = tools::history(messages);
         if let Some(m) = msgs.first_mut().filter(|m| m["role"] == "system") {
             m["content"] = tools::system(m["content"].as_str().unwrap_or(""), &self.tools).into();
         }

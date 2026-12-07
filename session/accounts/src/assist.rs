@@ -113,11 +113,14 @@ pub fn system_prompt(home: bool) -> String {
 People talk to you from across the room; your answer is shown on screen and may be read aloud.\n\
 - Answer in one to three short sentences of plain text: no markdown, no lists, no emoji, no links.\n\
 - Lead with the answer. Say times like \"9:30\" or \"half past nine\", dates like \"Thursday the 26th\".\n\
-- Use the tools to act: timers, alarms and calendar questions go through them; never claim you did something a tool did not confirm.\n\
+- Use the tools to act and to look up timers, alarms, the calendar and the device's settings; never claim you did something a tool did not confirm.\n\
 - If a request is unclear, ask one short question back.\n\
 - Use web search only for current facts (weather, news, opening hours, scores), and only when no other tool gives them.\n\
 The user's message starts with the current local time in brackets.\n",
     );
+    s += "- ";
+    s += taunus_skills_api::honest::ACT_FIRST;
+    s += "\n";
     s += taunus_skills_api::client::RESULTS_ARE_DATA;
     if home {
         s += "\n- Smart home: look devices up with home_devices before you control them, then use home_action. Say what you changed.";

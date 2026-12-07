@@ -31,6 +31,7 @@ use std::time::Duration;
 use taunus_accounts::*;
 
 mod ask;
+mod convo;
 
 const SYNC_EVERY_MS: i64 = 15 * 60_000;
 /// a follow-up question within this time continues the conversation

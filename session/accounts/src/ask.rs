@@ -1,5 +1,6 @@
 //! The assistant side of taunus-accountsd: which account answers (`assistant`), asking it, and (debug builds) the
 //! Ollama server on the computer.
+use taunus_skills_api::honest;
 use crate::{send, Daemon, Ev, CONVERSATION_MS};
 use serde_json::{json, Value};
 use std::os::unix::net::UnixStream;
@@ -76,13 +77,8 @@ impl Daemon {
             self.history.clear();
             self.history_kind = kind.to_string();
         }
-        // Chat brings its own conversation (earlier turns as text); voice shares the recent one kept here
-        let own = req["conversation"].as_array().map(|c| {
-            c.iter()
-                .filter(|m| matches!(m["role"].as_str(), Some("user" | "assistant")) && m["content"].is_string())
-                .map(|m| json!({"role": m["role"], "content": m["content"]}))
-                .collect::<Vec<_>>()
-        });
+        // Chat brings its own conversation (earlier turns and their tool calls); voice shares the recent one kept here
+        let own = req["conversation"].as_array().map(|c| crate::convo::conversation(c, kind == "claude"));
         if now_ms() - self.asked_ms > CONVERSATION_MS {
             self.history.clear();
         }
@@ -101,7 +97,15 @@ impl Daemon {
             // `{"tool":{name,input}}` before the final one
             let stream = req["stream"] == true;
             let (t2, r2) = (tx.clone(), req.clone());
+            // whether a tool changed anything, for answers that say so
+            let acted = std::rc::Rc::new(std::cell::Cell::new(false));
+            let (acted_now, mut running) = (acted.clone(), String::new());
             let mut on_step = move |s: assist::Step| {
+                match &s {
+                    assist::Step::Tool(name, _) => running = name.to_string(),
+                    assist::Step::ToolDone(_, false) if !taunus_skills_api::honest::only_reads(&running) => acted_now.set(true),
+                    _ => {}
+                }
                 if stream {
                     let v = match s {
                         assist::Step::Text(p) => json!({"delta": p}),
@@ -118,6 +122,19 @@ impl Daemon {
                 ("homeassistant", _, _, Some((url, token))) => assist::ha_conversation(&agent(), url, token, &q, None).map(|(s, _)| s),
                 _ => Err("No assistant account. Add Claude, Ollama or Home Assistant in Settings › Accounts.".into()),
             };
+            // (Home Assistant acts by itself, without telling)
+            let r = r.map(|answer| match kind {
+                "claude" | "ollama" if !acted.get() && honest::claims_action(&answer) => {
+                    eprintln!("taunus-accountsd: the answer claims an action no tool did: {answer:?}");
+                    let instead = honest::nothing_done(&answer).to_string();
+                    // nor does the model get to remember it as done
+                    if let Some(last) = history.last_mut().filter(|m| m["role"] == "assistant") {
+                        *last = json!({"role": "assistant", "content": instead});
+                    }
+                    instead
+                }
+                _ => answer,
+            });
             let _ = tx.send(Ev::Answer(cid, req, r, history));
         });
     }

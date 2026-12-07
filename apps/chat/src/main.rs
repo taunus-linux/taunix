@@ -212,7 +212,8 @@ fn send(ui: &ChatWindow, text: String) {
         s.turns.push(turns::asked(&text));
         s.stop.store(false, Ordering::Relaxed);
         let mut convo = vec![("system".to_string(), llm::system_prompt())];
-        convo.extend(trimmed(s.chats.history()).iter().filter(|(r, _)| r != "tool").cloned());
+        // earlier tool calls go along (the model on the device gets them too, see llm)
+        convo.extend(trimmed(s.chats.history()).iter().cloned());
         (convo, s.stop.clone())
     })
     .unwrap();
@@ -313,10 +314,8 @@ fn trimmed(h: &[(String, String)]) -> &[(String, String)] {
     let budget = (llm::CONTEXT - 700) * 4; // room for the system prompt and the answer
     let mut used = 0;
     let mut start = h.len();
-    // tool records are not part of what the model is told
-    let size = |m: &(String, String)| if m.0 == "tool" { 0 } else { m.1.len() };
-    while start > 0 && used + size(&h[start - 1]) <= budget {
-        used += size(&h[start - 1]);
+    while start > 0 && used + h[start - 1].1.len() <= budget {
+        used += h[start - 1].1.len();
         start -= 1;
     }
     while start < h.len() && h[start].0 != "user" {

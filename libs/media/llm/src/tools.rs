@@ -5,7 +5,7 @@
 use serde_json::{json, Value};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use taunus_skills_api::client;
+use taunus_skills_api::{client, honest};
 
 /// Tool calls per question.
 const MAX_CALLS: usize = 6;
@@ -29,8 +29,25 @@ pub fn system(base: &str, tools: &[Value]) -> String {
     if tools.is_empty() {
         base.to_string()
     } else {
-        format!("{base} Use a tool when it can answer. {}", client::RESULTS_ARE_DATA)
+        format!("{base} Use a tool when it can answer. {} {}", taunus_skills_api::honest::ACT_FIRST, client::RESULTS_ARE_DATA)
     }
+}
+
+/// The conversation for llama-server. A `tool` message is a kept call (JSON `{name, input, result}`): earlier
+/// calls stay visible, or the model learns that saying "done" is enough.
+pub fn history(messages: &[(String, String)]) -> Vec<Value> {
+    let mut out = Vec::new();
+    for (i, (role, content)) in messages.iter().enumerate() {
+        if role != "tool" {
+            out.push(json!({"role": role, "content": content}));
+            continue;
+        }
+        let Ok(r) = serde_json::from_str::<Value>(content) else { continue };
+        let id = format!("kept{i}");
+        out.push(json!({"role": "assistant", "content": "", "tool_calls": [{"id": id, "type": "function", "function": {"name": r["name"], "arguments": r["input"].to_string()}}]}));
+        out.push(json!({"role": "tool", "tool_call_id": id, "content": cut(r["result"].as_str().unwrap_or("").to_string())}));
+    }
+    out
 }
 
 /// Adds a stream's `delta.tool_calls` pieces: the first piece of a call has its id and name, the arguments come in parts.
@@ -74,9 +91,17 @@ pub(crate) fn run(
     on_tool: &mut dyn FnMut(&str, &Value, Option<&str>),
 ) -> Result<Option<f64>, String> {
     let mut calls = 0;
+    let (mut said, mut acted) = (String::new(), false);
     loop {
-        let turn = s.chat_until(msgs, extra, stop, None, on_text)?;
+        let turn = s.chat_until(msgs, extra, stop, None, &mut |piece| {
+            said.push_str(piece);
+            on_text(piece);
+        })?;
         if turn.calls.is_empty() || stop.load(std::sync::atomic::Ordering::Relaxed) {
+            // already on the screen as it came: set right after it
+            if !acted && honest::claims_action(&said) {
+                on_text(&format!("\n{}", honest::nothing_done(&said)));
+            }
             return Ok(turn.speed);
         }
         let asked: Vec<Value> = turn
@@ -100,6 +125,7 @@ pub(crate) fn run(
                     Ok(input) => {
                         on_tool(&c.name, &input, None);
                         let r = client::call(&c.name, &input);
+                        acted |= r.is_ok() && !honest::only_reads(&c.name);
                         // errors as the model sees them: "error: …"
                         let shown = r.as_ref().map_or_else(|e| format!("error: {e}"), |t| t.clone());
                         on_tool(&c.name, &input, Some(&shown));
