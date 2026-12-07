@@ -1,6 +1,6 @@
 #!/bin/sh
 # What GitHub Actions runs (.github/workflows/build.yml), in an Alpine container of the device's branch on arm64:
-# every device program in both build types and all tests (not tdt). Fails on any warning (compiler, Slint, build scripts, linker).
+# every device program type-checked in both build types, and all tests (not tdt). Fails on any warning (compiler, Slint, build scripts, linker).
 # On an arm64 machine:  docker run --rm -v "$PWD:/src" -v taunus-ci:/cache -w /src alpine:3.24 tools/ci/check.sh
 # The repository is only read; everything built goes to /cache.
 set -eu
@@ -50,14 +50,16 @@ strict() {
 # ---- device programs and their tests (the root workspace)
 export CARGO_TARGET_DIR="$CACHE/target/ui"
 shot=taunus-settings/shot,taunus-browser/shot,taunus-calendar/shot
+# The two build types are only type-checked (compile errors and warnings show without code generation, and early);
+# the tests build and link every program once. Profile `ci`: Cargo.toml.
 # release (Google sign-in left out, as without a client in build.conf)
-strict cargo build --release --locked --workspace --features taunus-settings/no-google
+strict cargo check --profile ci --locked --workspace --features taunus-settings/no-google
 # debug, with Google sign-in compiled in (a stand-in client: CI has no secrets)
 strict env TAUNUS_GOOGLE_CLIENT_ID=ci TAUNUS_GOOGLE_CLIENT_SECRET=ci \
-	cargo build --release --locked --workspace --features taunus-core/debug-build
-strict cargo test --release --locked --workspace --features "$shot" --no-run
+	cargo check --profile ci --locked --workspace --features taunus-core/debug-build
+strict cargo test --profile ci --locked --workspace --features "$shot" --no-run
 echo "== tests"
-cargo test --release --locked --workspace --features "$shot"
+cargo test --profile ci --locked --workspace --features "$shot"
 
 # tdt is not built here: its .cargo/config.toml cross-links from a PC with bare rust-lld
 

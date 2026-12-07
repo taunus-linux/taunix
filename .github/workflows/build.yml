@@ -19,13 +19,20 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: cache
         with:
           path: ${{ runner.temp }}/cache
-          key: build-${{ hashFiles('Cargo.lock', 'tools/*/Cargo.lock', 'tools/ci/check.sh') }}
-          restore-keys: build-
+          key: ci-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'tools/*/Cargo.lock', 'tools/ci/check.sh') }}
+          restore-keys: ci-
       - name: Build and test in Alpine, warnings are errors
         run: |
           branch=$(sed -n 's/^ALPINE_BRANCH=v//p' image/build-rootfs.sh)
           mkdir -p "$RUNNER_TEMP/cache"
           docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP/cache:/cache" -w /src "alpine:$branch" tools/ci/check.sh
+      # also after a failed test: the next run need not build the dependencies again
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
+        with:
+          path: ${{ runner.temp }}/cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}

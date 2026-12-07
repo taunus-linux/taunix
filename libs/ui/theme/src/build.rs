@@ -45,7 +45,25 @@ fn translations(libs: &[(&str, &str)]) -> Option<PathBuf> {
     let out = PathBuf::from(std::env::var_os("OUT_DIR")?).join("lang-po");
     let domain = std::env::var("CARGO_PKG_NAME").ok()?;
     taunus_i18n::generate::po(&dirs, &domain, &out).unwrap_or_else(|e| panic!("{e}"));
+    backdate(&out).unwrap_or_else(|e| panic!("{}: {e}", out.display()));
     Some(out)
+}
+
+/// Date a file or folder a build script generated like the crate's Cargo.toml. Slint has cargo watch these, and
+/// anything written during the build script looks changed on the next run: the program would rebuild every time.
+pub fn backdate(path: &Path) -> std::io::Result<()> {
+    let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
+    let date = std::fs::metadata(manifest.join("Cargo.toml"))?.modified()?;
+    set_dates(path, date)
+}
+
+fn set_dates(path: &Path, date: std::time::SystemTime) -> std::io::Result<()> {
+    if path.is_dir() {
+        for entry in std::fs::read_dir(path)? {
+            set_dates(&entry?.path(), date)?;
+        }
+    }
+    std::fs::File::open(path)?.set_modified(date)
 }
 
 pub fn compile(ui: &str) -> Result<(), slint_build::CompileError> {

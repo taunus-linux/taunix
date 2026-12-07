@@ -32,6 +32,8 @@ fn try_compile() -> Result<(), String> {
         "export * from \"{}\";\nimport {{ Theme, Focus, FocusDir, FormFactor }} from \"@taunus/index.slint\";\nexport {{ Theme, Focus, FocusDir, FormFactor }}\n",
         ui.display()
     );
-    std::fs::write(&entry, text).map_err(|e| format!("{}: {e}", entry.display()))?;
+    std::fs::write(&entry, text)
+        .and_then(|()| taunus_theme::build::backdate(&entry))
+        .map_err(|e| format!("{}: {e}", entry.display()))?;
     taunus_theme::build::compile(entry.to_str().ok_or("path is not UTF-8")?).map_err(|e| e.to_string())
 }

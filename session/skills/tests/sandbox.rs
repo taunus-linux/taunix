@@ -114,6 +114,10 @@ fn weather_skill_answers() {
 /// No place and no location: the weather skill says where to set one (and fetches nothing).
 #[test]
 fn weather_without_a_location_says_so() {
+    if !ruby() {
+        eprintln!("SKIPPED: no ruby");
+        return;
+    }
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../skills/org.taunus.weather");
     let s = manifest::parse(&dir, &std::fs::read_to_string(dir.join("skill.json")).unwrap()).unwrap();
     assert!(s.perms.location);
