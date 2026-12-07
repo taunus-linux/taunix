@@ -18,6 +18,7 @@ use std::rc::Rc;
 /// The `ui` directory with `webview.slint`, for an embedding app's build.rs:
 /// `taunus_theme::build::compile_with("ui/app.slint", &[("browser", taunus_browser::SLINT_DIR)])`
 mod cursor;
+mod upload;
 pub use cursor::Cursor;
 
 pub const SLINT_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/ui");
@@ -200,6 +201,10 @@ impl WebView {
             for line in BufReader::new(stdout).lines() {
                 let Ok(line) = line else { break };
                 let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+                if v["choose"].is_object() {
+                    upload::ask(id, v["choose"]["multiple"] == true);
+                    continue;
+                }
                 post_from_thread(id, move || if let Some(u) = v["url"].as_str() {
                     Event::Url(u.into())
                 } else if let Some(t) = v["title"].as_str() {

@@ -30,6 +30,25 @@ pub fn pictures_dir() -> PathBuf {
     home().join("Pictures")
 }
 
+/// ~/Pictures/Screenshots (the shell saves them there)
+pub fn screenshots_dir() -> PathBuf {
+    pictures_dir().join("Screenshots")
+}
+
+/// ~/Pictures/Backgrounds (the user's own background pictures)
+pub fn backgrounds_dir() -> PathBuf {
+    pictures_dir().join("Backgrounds")
+}
+
+/// The picture folders, there from the first start so Files and the file chooser show them.
+pub fn create_picture_dirs() {
+    for dir in [screenshots_dir(), backgrounds_dir()] {
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            eprintln!("{}: {e}", dir.display());
+        }
+    }
+}
+
 /// $XDG_RUNTIME_DIR (or /tmp)
 pub fn runtime_dir() -> PathBuf {
     std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"))

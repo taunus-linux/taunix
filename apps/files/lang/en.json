@@ -1,0 +1,77 @@
+{
+  "files.bad-name": "This name cannot be used. Names must not be empty, contain “/” or start with a dot.",
+  "files.cancel": "Cancel",
+  "files.cant-play": "This file can't be played.",
+  "files.cant-show": "This picture can't be shown.",
+  "files.choose-folder": "Choose this folder",
+  "files.clash": [
+    "{n} name exists already here: {}",
+    "{n} names exist already here, for example: {}"
+  ],
+  "files.close": "Close",
+  "files.copy": "Copy",
+  "files.copying": "Copying…",
+  "files.create": "Create",
+  "files.delete": "Delete",
+  "files.delete-n": [
+    "Delete {n} item?",
+    "Delete {n} items?"
+  ],
+  "files.delete-one": "Delete “{}”?",
+  "files.delete-text": "This cannot be undone.",
+  "files.deleting": "Deleting…",
+  "files.done": "Done",
+  "files.empty": "This folder is empty",
+  "files.exists-title": "Already there",
+  "files.failed": "That did not work",
+  "files.folder": "Folder",
+  "files.home": "Home",
+  "files.into-itself": "A folder cannot be put into itself.",
+  "files.keep-both": "Keep both",
+  "files.link": "Link",
+  "files.move": "Move",
+  "files.moving": "Moving…",
+  "files.name": "Name",
+  "files.new-folder": "New folder",
+  "files.next": "Next",
+  "files.ok": "OK",
+  "files.open": "Open",
+  "files.open-n": [
+    "Open {n} file",
+    "Open {n} files"
+  ],
+  "files.outside": "That is outside your home folder.",
+  "files.paste-copy": "Copy here",
+  "files.paste-move": "Move here",
+  "files.pause": "Pause",
+  "files.pick-folder": "Choose a folder",
+  "files.pick-open": "Open a file",
+  "files.pick-open-many": "Open files",
+  "files.pick-save": "Save as",
+  "files.picture-of": "{} of {}",
+  "files.play": "Play",
+  "files.position": "Position",
+  "files.previous": "Previous",
+  "files.rename": "Rename",
+  "files.replace": "Replace",
+  "files.replace-text": "“{}” exists already. Replace it?",
+  "files.save": "Save",
+  "files.select": "Select",
+  "files.select-all": "Select all",
+  "files.selected": [
+    "{n} selected",
+    "{n} selected"
+  ],
+  "files.show-more": "Show more",
+  "files.skip": "Skip",
+  "files.special": "“{}” is not a normal file.",
+  "files.taken": "“{}” exists already.",
+  "files.to-copy": [
+    "{n} item to copy: open the destination",
+    "{n} items to copy: open the destination"
+  ],
+  "files.to-move": [
+    "{n} item to move: open the destination",
+    "{n} items to move: open the destination"
+  ]
+}

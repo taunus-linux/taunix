@@ -24,6 +24,9 @@ use std::sync::{Mutex, OnceLock};
 type P = *mut c_void;
 type GCallback = *const c_void;
 
+#[path = "../webview_chooser.rs"]
+mod chooser;
+
 macro_rules! api {
     ($($lib:ident { $($name:ident: fn($($a:ty),*) $(-> $r:ty)?;)* })*) => {
         #[allow(non_snake_case)]
@@ -80,6 +83,8 @@ api! {
         soup_cookie_set_same_site_policy: fn(P, c_int);
     }
     gobject {
+        g_object_ref: fn(P) -> P;
+        g_object_unref: fn(P);
         g_signal_connect_data: fn(P, *const c_char, GCallback, P, P, c_int) -> c_ulong;
         g_object_new_with_properties: fn(usize, c_uint, *const *const c_char, *const GValue) -> P;
         g_value_init: fn(*mut GValue, usize) -> *mut GValue;
@@ -113,6 +118,9 @@ api! {
         webkit_settings_set_hardware_acceleration_policy: fn(P, c_int);
         webkit_settings_set_enable_smooth_scrolling: fn(P, c_int);
         webkit_navigation_action_get_request: fn(P) -> P;
+        webkit_file_chooser_request_get_select_multiple: fn(P) -> c_int;
+        webkit_file_chooser_request_select_files: fn(P, *const *const c_char);
+        webkit_file_chooser_request_cancel: fn(P);
         webkit_uri_request_get_uri: fn(P) -> *const c_char;
         webkit_network_session_get_cookie_manager: fn(P) -> P;
         webkit_cookie_manager_add_cookie: fn(P, P, P, GCallback, P);
@@ -256,6 +264,8 @@ unsafe extern "C" fn drain(_: P) -> c_int {
             (a.webkit_web_view_stop_loading)(v);
         } else if let Some(z) = m["zoom"].as_f64() {
             (a.webkit_web_view_set_zoom_level)(v, z);
+        } else if let Some(files) = m["chosen"].as_array() {
+            chooser::answer(files);
         }
     }
     0 // G_SOURCE_REMOVE
@@ -331,6 +341,7 @@ fn main() {
         connect(v, "load-changed", on_load_changed as GCallback);
         connect(v, "load-failed", on_load_failed as GCallback);
         connect(v, "create", on_create as GCallback);
+        connect(v, "run-file-chooser", chooser::on_run as GCallback);
         connect(v, "web-process-terminated", on_crashed as GCallback);
         (a.gtk_window_set_child)(win, v);
         (a.gtk_window_fullscreen)(win);

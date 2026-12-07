@@ -1,5 +1,6 @@
 // Lock, system dialogs, alarm ringing, screen off (blackout, always-on display) and the app-lock passcode.
 import { Theme, Icon, Wallpaper, Glass, PasscodePrompt, Button, ButtonKind, Tappable } from "@taunus/index.slint";
+import { ShareCard, ShareInfo } from "share.slint";
 
 // ------------------------------------------------------------------ lock screen
 
@@ -74,12 +75,22 @@ export component DialogWindow inherits Window {
     // a progress bar under the text (0..1) when >= 0, with a line saying what is going on
     in property <float> progress: -1;
     in property <string> progress-text;
+    // Quick Share has a card of its own; its answers are numbers into `buttons`
+    in property <bool> sharing;
+    in property <ShareInfo> share;
     callback answer(int);
     background: transparent;
     default-font-family: Theme.font;
 
     Rectangle { background: #000000.with-alpha(0.62); }
-    card := Glass {
+    if root.sharing: ShareCard {
+        width: min(820px, root.width - 64px);
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        info: root.share;
+        answer(i) => { root.answer(i); }
+    }
+    if !root.sharing: Glass {
         opaque: true;
         width: min(560px, root.width - 64px);
         height: col.preferred-height;

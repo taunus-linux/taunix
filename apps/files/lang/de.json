@@ -1,0 +1,77 @@
+{
+  "files.bad-name": "Dieser Name geht nicht. Namen dürfen nicht leer sein, kein „/“ enthalten und nicht mit einem Punkt beginnen.",
+  "files.cancel": "Abbrechen",
+  "files.cant-play": "Diese Datei kann nicht abgespielt werden.",
+  "files.cant-show": "Dieses Bild kann nicht angezeigt werden.",
+  "files.choose-folder": "Diesen Ordner wählen",
+  "files.clash": [
+    "{n} Name ist hier schon vorhanden: {}",
+    "{n} Namen sind hier schon vorhanden, zum Beispiel: {}"
+  ],
+  "files.close": "Schließen",
+  "files.copy": "Kopieren",
+  "files.copying": "Wird kopiert …",
+  "files.create": "Anlegen",
+  "files.delete": "Löschen",
+  "files.delete-n": [
+    "{n} Objekt löschen?",
+    "{n} Objekte löschen?"
+  ],
+  "files.delete-one": "„{}“ löschen?",
+  "files.delete-text": "Das lässt sich nicht rückgängig machen.",
+  "files.deleting": "Wird gelöscht …",
+  "files.done": "Fertig",
+  "files.empty": "Dieser Ordner ist leer",
+  "files.exists-title": "Schon vorhanden",
+  "files.failed": "Das hat nicht geklappt",
+  "files.folder": "Ordner",
+  "files.home": "Persönlicher Ordner",
+  "files.into-itself": "Ein Ordner kann nicht in sich selbst abgelegt werden.",
+  "files.keep-both": "Beide behalten",
+  "files.link": "Verknüpfung",
+  "files.move": "Verschieben",
+  "files.moving": "Wird verschoben …",
+  "files.name": "Name",
+  "files.new-folder": "Neuer Ordner",
+  "files.next": "Weiter",
+  "files.ok": "OK",
+  "files.open": "Öffnen",
+  "files.open-n": [
+    "{n} Datei öffnen",
+    "{n} Dateien öffnen"
+  ],
+  "files.outside": "Das liegt außerhalb des persönlichen Ordners.",
+  "files.paste-copy": "Hierher kopieren",
+  "files.paste-move": "Hierher verschieben",
+  "files.pause": "Pause",
+  "files.pick-folder": "Ordner wählen",
+  "files.pick-open": "Datei öffnen",
+  "files.pick-open-many": "Dateien öffnen",
+  "files.pick-save": "Speichern unter",
+  "files.picture-of": "{} von {}",
+  "files.play": "Abspielen",
+  "files.position": "Position",
+  "files.previous": "Zurück",
+  "files.rename": "Umbenennen",
+  "files.replace": "Ersetzen",
+  "files.replace-text": "„{}“ ist schon vorhanden. Ersetzen?",
+  "files.save": "Speichern",
+  "files.select": "Auswählen",
+  "files.select-all": "Alle auswählen",
+  "files.selected": [
+    "{n} ausgewählt",
+    "{n} ausgewählt"
+  ],
+  "files.show-more": "Mehr anzeigen",
+  "files.skip": "Überspringen",
+  "files.special": "„{}“ ist keine normale Datei.",
+  "files.taken": "„{}“ ist schon vorhanden.",
+  "files.to-copy": [
+    "{n} Objekt kopieren: Ziel öffnen",
+    "{n} Objekte kopieren: Ziel öffnen"
+  ],
+  "files.to-move": [
+    "{n} Objekt verschieben: Ziel öffnen",
+    "{n} Objekte verschieben: Ziel öffnen"
+  ]
+}

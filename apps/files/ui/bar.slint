@@ -1,0 +1,47 @@
+// The actions below the list: for the selection, for what waits to be pasted, or the chooser's.
+import { Theme, Button, ButtonKind, TextField, FocusGroup } from "@taunus/index.slint";
+import { Files, Kind } from "model.slint";
+
+component Note inherits Text {
+    color: Theme.text-dim;
+    font-size: Theme.body;
+    vertical-alignment: center;
+    horizontal-stretch: 1;
+    overflow: elide;
+}
+
+export component ManageBar inherits FocusGroup {
+    VerticalLayout {
+        if Files.selecting: HorizontalLayout {
+            spacing: 8px;
+            Note { text: Files.selected-text; }
+            Button { text: @tr("files.select-all"); kind: ButtonKind.text; clicked => { Files.select-all(); } }
+            Button { text: @tr("files.copy"); kind: ButtonKind.tonal; enabled: Files.selected > 0; clicked => { Files.copy(); } }
+            Button { text: @tr("files.move"); kind: ButtonKind.tonal; enabled: Files.selected > 0; clicked => { Files.move(); } }
+            Button { text: @tr("files.rename"); kind: ButtonKind.tonal; enabled: Files.selected == 1; clicked => { Files.rename(); } }
+            Button { text: @tr("files.delete"); kind: ButtonKind.danger; enabled: Files.selected > 0; clicked => { Files.delete(); } }
+        }
+        if !Files.selecting && Files.paste-text != "": HorizontalLayout {
+            spacing: 8px;
+            Note { text: Files.paste-text; }
+            Button { text: @tr("files.cancel"); kind: ButtonKind.text; clicked => { Files.drop-paste(); } }
+            Button { text: Files.paste-moves ? @tr("files.paste-move") : @tr("files.paste-copy"); clicked => { Files.paste(); } }
+        }
+    }
+}
+
+export component ChooserBar inherits FocusGroup {
+    HorizontalLayout {
+        spacing: 8px;
+        if Files.kind == Kind.save: TextField {
+            placeholder: @tr("files.name");
+            text <=> Files.name;
+            accepted => { Files.accept(); }
+        }
+        if Files.kind != Kind.save: Rectangle { horizontal-stretch: 1; }
+        Button { text: @tr("files.cancel"); kind: ButtonKind.text; clicked => { Files.cancel(); } }
+        if Files.kind == Kind.save: Button { text: @tr("files.save"); enabled: Files.name != ""; clicked => { Files.accept(); } }
+        if Files.kind == Kind.folder: Button { text: @tr("files.choose-folder"); clicked => { Files.accept(); } }
+        if Files.kind == Kind.open-many: Button { text: Files.selected-text; enabled: Files.selected > 0; clicked => { Files.accept(); } }
+    }
+}

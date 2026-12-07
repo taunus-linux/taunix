@@ -45,6 +45,7 @@ mod passcode_state;
 mod power;
 mod privacy;
 mod proto;
+mod quickshare;
 mod rotate;
 mod stage;
 mod voice;
@@ -934,6 +935,7 @@ fn main() {
     // non-dumpable, before the first request to the auth service (the lock at start): other programs cannot read
     // this process's memory or trace it, and taunus-authd answers only a shell that is
     unsafe { libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) };
+    taunus_core::paths::create_picture_dirs();
     // the device's rotation first: the surfaces start at the size the user sees
     rotate::apply();
     if let Err(e) = taunus_wl::init() {
@@ -1056,6 +1058,8 @@ fn main() {
         });
         sh.setup_keys();
         remotes::start();
+        quickshare::start();
+        taunus_quickshare::keep();
         sh.setup_stage();
         sh.setup_kbd();
         sh.setup_overlays();

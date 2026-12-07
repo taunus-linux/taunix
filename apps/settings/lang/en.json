@@ -96,6 +96,18 @@
   "casting.missing": "Not installed",
   "casting.network": "Over Wi-Fi",
   "casting.network-footer": "While on, anyone on the same network can play to this device.",
+  "casting.qs-always": "Always",
+  "casting.qs-always-note": "Anyone nearby can ask to send. Nothing arrives until you accept. Bluetooth shows an odd name meanwhile.",
+  "casting.qs-hidden": "Phones don't see this device.",
+  "casting.qs-minutes": [
+    "Visible for {} more minute.",
+    "Visible for {} more minutes."
+  ],
+  "casting.qs-missing": "Quick Share is not running.",
+  "casting.qs-off": "Off",
+  "casting.qs-ten": "10 minutes",
+  "casting.qs-visible": "Visible to nearby phones",
+  "casting.quickshare": "Quick Share",
   "casting.spotify": "Spotify",
   "common.back": "Back",
   "common.cancel": "Cancel",

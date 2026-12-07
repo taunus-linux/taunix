@@ -5,6 +5,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use taunus_core::motion::Spring;
 use taunus_core::{rootdebug, settings::Settings, tdt};
+use crate::quickshare::Phase;
 use taunus_i18n::t;
 use taunus_nav::State;
 use taunus_wl::Touch;
@@ -57,6 +58,8 @@ pub enum Ask {
     Erasing,
     /// the assistant wants to restart or turn off the device (power.rs)
     Power { restart: bool },
+    /// something a phone sends (quickshare/): asked, followed, reported
+    Share(zbus::zvariant::OwnedObjectPath),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -72,6 +75,7 @@ pub enum RootInfo {
 #[derive(Default)]
 pub struct Dialogs {
     queue: Vec<Ask>,
+    pub shares: Vec<crate::quickshare::Share>,
     current: Option<(Ask, Vec<Option<bool>>, u64)>,
     serial: u64,
     /// reads the update's progress while its dialog is up
@@ -227,7 +231,7 @@ impl Shell {
         } else {
             None
         };
-        let dir = taunus_core::paths::pictures_dir().join("Screenshots");
+        let dir = taunus_core::paths::screenshots_dir();
         std::thread::spawn(move || {
             let _ = std::fs::create_dir_all(&dir);
             let stem = taunus_core::time::strftime("%Y-%m-%d_%H%M%S");
@@ -489,9 +493,29 @@ impl Shell {
                     Some(60),
                 )
             }
+            // a card of its own (share.slint), whose buttons these number
+            Ask::Share(transfer) => {
+                let (buttons, values) = match self.share(transfer).map(|s| &s.phase) {
+                    // Decline, another folder, Accept
+                    Some(Phase::Asking) => (vec![btn("", 0), btn("", 0), btn("", 1)], vec![None, Some(false), Some(true)]),
+                    // Hide, Cancel
+                    Some(Phase::Receiving { .. }) => (vec![btn("", 0), btn("", 0)], vec![Some(true), Some(false)]),
+                    // Close, Open folder
+                    Some(Phase::Saved) => (vec![btn("", 0), btn("", 1)], vec![None, Some(true)]),
+                    // Close
+                    _ => (vec![btn("", 0)], vec![None]),
+                };
+                (String::new(), String::new(), buttons, values, None)
+            }
         };
         self.dialogs.serial += 1;
         let serial = self.dialogs.serial;
+        let ui = &self.w.dialog;
+        ui.set_sharing(matches!(a, Ask::Share(_)));
+        if let Ask::Share(transfer) = &a {
+            let transfer = transfer.clone();
+            self.share_redraw(&transfer);
+        }
         let ui = &self.w.dialog;
         ui.set_dtitle(title.into());
         ui.set_body(body.into());
@@ -532,6 +556,31 @@ impl Shell {
                     }
                 });
             });
+        }
+    }
+
+    pub fn dialog_shows(&self, is: impl Fn(&Ask) -> bool) -> bool {
+        self.dialogs.current.as_ref().is_some_and(|c| is(&c.0))
+    }
+
+    pub fn dialog_queued(&self, is: impl Fn(&Ask) -> bool) -> bool {
+        self.dialogs.queue.iter().any(is)
+    }
+
+    /// What the dialog on screen shows has changed.
+    pub fn dialog_redraw(&mut self) {
+        if let Some((ask, ..)) = self.dialogs.current.take() {
+            self.dialogs.queue.insert(0, ask);
+            self.dialog_next();
+        }
+    }
+
+    /// Take back questions that no longer need an answer.
+    pub fn drop_dialogs(&mut self, gone: impl Fn(&Ask) -> bool) {
+        self.dialogs.queue.retain(|a| !gone(a));
+        if self.dialogs.current.as_ref().is_some_and(|c| gone(&c.0)) {
+            self.dialogs.current = None;
+            self.dialog_next();
         }
     }
 
@@ -610,6 +659,7 @@ impl Shell {
                     }
                 }
             }
+            Ask::Share(transfer) => self.share_answered(transfer, v),
             Ask::TdtAuth { key, peer } => {
                 if v == Some(true) {
                     let mut keys: Vec<(String, String)> = tdt::keys().into_iter().filter(|(k, _)| *k != key).collect();

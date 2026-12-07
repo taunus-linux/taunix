@@ -96,6 +96,18 @@
   "casting.missing": "casting.missing",
   "casting.network": "casting.network",
   "casting.network-footer": "casting.network-footer",
+  "casting.qs-always": "casting.qs-always",
+  "casting.qs-always-note": "casting.qs-always-note",
+  "casting.qs-hidden": "casting.qs-hidden",
+  "casting.qs-minutes": [
+    "casting.qs-minutes",
+    "casting.qs-minutes"
+  ],
+  "casting.qs-missing": "casting.qs-missing",
+  "casting.qs-off": "casting.qs-off",
+  "casting.qs-ten": "casting.qs-ten",
+  "casting.qs-visible": "casting.qs-visible",
+  "casting.quickshare": "casting.quickshare",
   "casting.spotify": "casting.spotify",
   "common.back": "common.back",
   "common.cancel": "common.cancel",

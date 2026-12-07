@@ -1,0 +1,92 @@
+// What the window shows; filled and answered by src/.
+export enum Kind { manage, open, open-many, folder, save }
+export enum Ask { none, new-folder, rename, delete, clash, replace, busy, error }
+
+export struct FileRow {
+    name: string,
+    detail: string,
+    dir: bool,
+    checked: bool,
+    enabled: bool,
+}
+
+// The picture viewer (viewer.slint) and the music bar (music.slint).
+export global Media {
+    in property <bool> picture-open;
+    in property <image> picture;
+    in property <string> picture-name;
+    // "3 of 12"
+    in property <string> picture-count;
+    in property <bool> picture-first;
+    in property <bool> picture-last;
+    in property <string> picture-error;
+    in property <bool> song-open;
+    in property <string> song-title;
+    in property <string> song-artist;
+    in property <string> song-error;
+    in property <string> song-time;
+    in property <string> song-length;
+    in property <bool> playing;
+    // 0..1; while a finger is on the slider it is the finger's
+    in-out property <float> progress;
+    in-out property <bool> seeking;
+
+    callback close-picture();
+    // by: 1 the next, -1 the one before
+    callback step-picture(int);
+    callback step-song(int);
+    callback toggle();
+    callback stop();
+    callback seek(float);
+}
+
+export global Files {
+    in property <Kind> kind;
+    in property <string> title;
+    in property <string> path;
+    in property <bool> can-up;
+    in property <[FileRow]> rows;
+    // rows not shown yet
+    in property <int> more;
+    in property <bool> selecting;
+    in property <int> selected;
+    in property <string> selected-text;
+    // "" when nothing waits to be pasted
+    in property <string> paste-text;
+    in property <bool> paste-moves;
+    // save: the file name
+    in-out property <string> name;
+
+    in property <Ask> ask;
+    in property <string> ask-title;
+    in property <string> ask-text;
+    in property <bool> replaceable;
+    in property <float> progress;
+    in property <bool> cancellable;
+    in-out property <string> input;
+
+    callback open(int);
+    callback hold(int);
+    callback up();
+    callback back() -> bool;
+    callback show-more();
+    callback toggle-select();
+    callback select-all();
+    callback copy();
+    callback move();
+    callback rename();
+    callback delete();
+    callback paste();
+    callback drop-paste();
+    callback new-folder();
+    // chooser
+    callback accept();
+    callback cancel();
+    // dialogs; clash: 0 skip, 1 keep both, 2 replace
+    callback confirm();
+    callback clash(int);
+    callback dismiss();
+    callback job-done();
+    // another program asks to see this folder
+    callback goto(string);
+}

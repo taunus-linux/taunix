@@ -1,0 +1,139 @@
+//! Copy and move. Everything is checked before the first byte; a copy is written beside its target under a hidden
+//! name and renamed when it is complete, so a failed or cancelled one leaves nothing behind.
+mod copy;
+#[cfg(test)]
+mod tests;
+
+use crate::ops::{remove, rename_new};
+use crate::root::Root;
+use crate::{Error, Result};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum OnClash {
+    /// stop with `Error::Exists`
+    Fail,
+    Skip,
+    /// "name (2)"
+    KeepBoth,
+    /// files only; a folder on either side is `Error::Exists`
+    Replace,
+}
+
+/// A name that is taken in the destination.
+#[derive(Debug, PartialEq)]
+pub struct Clash {
+    pub name: String,
+    /// `OnClash::Replace` may be offered
+    pub replaceable: bool,
+}
+
+pub struct Progress<'a> {
+    pub done: u64,
+    pub total: u64,
+    pub name: &'a str,
+}
+
+fn is_dir(p: &Path) -> bool {
+    p.symlink_metadata().is_ok_and(|m| m.is_dir())
+}
+
+/// The checked sources and destination.
+fn check(root: &Root, sources: &[PathBuf], dest: &Path) -> Result<(Vec<PathBuf>, PathBuf)> {
+    let dest = root.dir(dest)?;
+    let sources: Vec<PathBuf> = sources.iter().map(|s| root.item(s)).collect::<Result<_>>()?;
+    if sources.iter().any(|s| is_dir(s) && dest.starts_with(s)) {
+        return Err(Error::IntoItself);
+    }
+    Ok((sources, dest))
+}
+
+/// What the user has to be asked about before `transfer`.
+pub fn clashes(root: &Root, sources: &[PathBuf], dest: &Path) -> Result<Vec<Clash>> {
+    let (sources, dest) = check(root, sources, dest)?;
+    Ok(sources
+        .iter()
+        .filter_map(|s| {
+            let target = dest.join(s.file_name()?);
+            // onto itself is no clash: a move does nothing, a copy gets a new name
+            (target != *s && target.symlink_metadata().is_ok()).then(|| Clash {
+                name: s.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+                replaceable: !is_dir(s) && !is_dir(&target),
+            })
+        })
+        .collect())
+}
+
+/// The first of "name (2).ext", "name (3).ext", ... that is free.
+fn free_name(dest: &Path, source: &Path) -> Result<PathBuf> {
+    let name = source.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 && !is_dir(source) => name.split_at(i),
+        _ => (name.as_str(), ""),
+    };
+    (2..10_000)
+        .map(|n| dest.join(format!("{stem} ({n}){ext}")))
+        .find(|p| p.symlink_metadata().is_err())
+        .ok_or_else(|| Error::Exists(name.clone()))
+}
+
+fn part_name(dest: &Path) -> PathBuf {
+    static N: AtomicU64 = AtomicU64::new(0);
+    dest.join(format!(".taunus-part-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)))
+}
+
+/// Copy (or with `mv` move) `sources` into the folder `dest`.
+pub fn transfer(
+    root: &Root,
+    sources: &[PathBuf],
+    dest: &Path,
+    mv: bool,
+    on_clash: OnClash,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(Progress),
+) -> Result<()> {
+    let (sources, dest) = check(root, sources, dest)?;
+    let total = if mv { 0 } else { sources.iter().map(|s| copy::size(s)).sum() };
+    let mut job = copy::Job { cancel, progress, done: 0, total };
+    for source in &sources {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Error::Cancelled);
+        }
+        let Some(name) = source.file_name() else { continue };
+        let mut target = dest.join(name);
+        let mut replace = false;
+        if target == *source {
+            if mv {
+                continue;
+            }
+            target = free_name(&dest, source)?;
+        } else if target.symlink_metadata().is_ok() {
+            match on_clash {
+                OnClash::Skip => continue,
+                OnClash::KeepBoth => target = free_name(&dest, source)?,
+                OnClash::Replace if !is_dir(source) && !is_dir(&target) => replace = true,
+                OnClash::Replace | OnClash::Fail => return Err(Error::Exists(name.to_string_lossy().into_owned())),
+            }
+        }
+        let publish = |from: &Path| if replace { std::fs::rename(from, &target) } else { rename_new(from, &target) };
+        if mv {
+            match publish(source) {
+                Ok(()) => continue,
+                // another file system: copy, then remove the source
+                Err(e) if e.raw_os_error() == Some(libc::EXDEV) => job.total += copy::size(source),
+                Err(e) => return Err(Error::io(&target, e)),
+            }
+        }
+        let part = part_name(&dest);
+        let copied = job.copy(source, &part).and_then(|()| publish(&part).map_err(|e| Error::io(&target, e)));
+        if let Err(e) = copied {
+            let _ = remove(&part);
+            return Err(e);
+        }
+        if mv {
+            remove(source).map_err(|e| Error::io(source, e))?;
+        }
+    }
+    Ok(())
+}

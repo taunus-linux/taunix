@@ -1,0 +1,11 @@
+[package]
+name = "taunus-quickshare"
+version = "0.1.0"
+edition = "2021"
+description = "Whether the device is visible over Quick Share (ldropd), and keeping it so"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+taunus-core = { path = "../core" }
+serde_json = { workspace = true }
+zbus = { workspace = true }

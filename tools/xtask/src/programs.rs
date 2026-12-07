@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
-const TARGET: &str = "aarch64-unknown-linux-musl";
+pub const TARGET: &str = "aarch64-unknown-linux-musl";
 
 /// (crate, program, directory in the image, mode)
 const PROGRAMS: &[(&str, &str, &str, u32)] = &[
@@ -14,6 +14,8 @@ const PROGRAMS: &[(&str, &str, &str, u32)] = &[
     ("taunus-chat", "taunus-chat", "bin", 0o755),
     ("taunus-voice", "taunus-voice", "bin", 0o755),
     ("taunus-alarm", "taunus-alarm", "bin", 0o755),
+    ("taunus-files", "taunus-files", "bin", 0o755),
+    ("taunus-files", "taunus-filechooser", "bin", 0o755),
     ("taunus-clockd", "taunus-clockd", "bin", 0o755),
     ("taunus-accounts", "taunus-accountsd", "bin", 0o755),
     ("taunus-calendar", "taunus-calendar", "bin", 0o755),
@@ -165,6 +167,7 @@ pub fn ui(c: &Config, profile: &str) -> Result<()> {
         }
     }
     new.extend(crate::runtimes::stage(c, &built)?);
+    new.extend(crate::ldrop::build(c)?);
     if crate::skills::stage(c)? {
         new.push("skills");
     }

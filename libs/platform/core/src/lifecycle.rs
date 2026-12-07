@@ -94,6 +94,36 @@ pub fn on_terminate(f: impl FnOnce() + Send + 'static) {
 struct SigSet(libc::sigset_t);
 unsafe impl Send for SigSet {}
 
+fn busy_dir() -> PathBuf {
+    crate::paths::runtime_dir().join("taunus-busy")
+}
+
+/// While held, the shell does not end this app (or the one that started this process) for being out of sight:
+/// for work that must not be cut off, and for a window another app waits for. Not for ordinary background use.
+pub struct Busy(PathBuf);
+
+pub fn busy() -> Busy {
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let p = busy_dir().join(format!("{}-{n}", std::process::id()));
+    if let Err(e) = std::fs::create_dir_all(busy_dir()).and_then(|()| std::fs::write(&p, "")) {
+        eprintln!("busy: {e}");
+    }
+    Busy(p)
+}
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// The processes holding a [`Busy`] (some may be gone already).
+pub fn busy_pids() -> Vec<i32> {
+    let Ok(d) = std::fs::read_dir(busy_dir()) else { return Vec::new() };
+    d.flatten().filter_map(|e| e.file_name().to_str()?.split('-').next()?.parse().ok()).collect()
+}
+
 /// Exit right away (children with PR_SET_PDEATHSIG go along).
 pub fn exit() -> ! {
     std::process::exit(0)

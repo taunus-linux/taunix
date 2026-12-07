@@ -22,7 +22,8 @@ How to install on each: [Devices](https://docs.taunus-linux.org/devices).
 ## Building
 
 You need a Linux PC with Rust and the `aarch64-unknown-linux-musl` target, and about 30 GB of disk for build output,
-kept outside the repository behind the link `work`:
+kept outside the repository behind the link `work`. You also need `protoc`. Clone with
+`git clone --recurse-submodules` to get `third_party/ldrop` (Quick Share); `cargo xtask` fetches it if it is missing.
 
     ln -sfn /path/to/big/disk work        # where builds go
     cp build.conf.example build.conf      # choose DEVICE and BUILD_TYPE (release or debug)
@@ -39,13 +40,14 @@ kept outside the repository behind the link `work`:
 
 | Directory | What |
 |---|---|
-| `apps/` | apps: settings, chat, calendar, alarm, browser |
+| `apps/` | apps: settings, chat, calendar, alarm, browser, files (and the file chooser, docs/FILES.md) |
 | `session/` | the shell and the services of the logged-in user (`services`: `taunus-servicesd` runs the services of apps; `skills`: `taunus-skillsd` runs the assistant's skills, [docs/SKILLS.md](docs/SKILLS.md)) |
 | `skills/` | the assistant's skills (Ruby, signed into the image) |
 | `system/` | services that run as root |
 | `libs/` | shared crates, in groups: `platform`, `ui`, `media`, `framework` |
 | `devices/<id>/` | one device: profile, overlay, kernel |
 | `image/` | the root filesystem: packages, files, build scripts |
+| `third_party/ldrop` | git submodule: receiving files over Quick Share, [docs/QUICKSHARE.md](docs/QUICKSHARE.md) |
 | `tools/` | `xtask` (build), `tdt` (debug tool), `apigen` and `cargo-taunus` |
 | `sdk/` | generated bindings (C#, Ruby) for the platform's services; Ruby windows (`Taunus::UI`) on `libtaunus_ui` |
 | `docs/`, `web/` | design rules and open work; the website and documentation site |

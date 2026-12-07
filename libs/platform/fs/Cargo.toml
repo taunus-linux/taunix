@@ -1,0 +1,13 @@
+[package]
+name = "taunus-fs"
+version = "0.1.0"
+edition = "2021"
+description = "File operations confined to the home folder, and the file chooser's client"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+libc = "0.2"
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"

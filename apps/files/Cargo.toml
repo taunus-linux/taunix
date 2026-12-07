@@ -1,0 +1,39 @@
+[package]
+name = "taunus-files"
+version = "0.1.0"
+edition = "2021"
+description = "Files: the file manager, and the file chooser other programs open"
+license = "GPL-3.0-or-later"
+
+[package.metadata.taunus]
+app-id = "org.taunus.Files"
+name = "Files"
+
+[[bin]]
+name = "taunus-files"
+path = "src/main.rs"
+
+# the same program under its own name, so the shell can tell the two apart
+[[bin]]
+name = "taunus-filechooser"
+path = "src/bin/taunus-filechooser.rs"
+test = false
+
+[dependencies]
+taunus-app = { path = "../../libs/framework/app" }
+taunus-core = { path = "../../libs/platform/core" }
+taunus-fs = { path = "../../libs/platform/fs" }
+taunus-player = { path = "../../libs/media/player" }
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
+
+[features]
+# TAUNUS_SHOT=<png> and the headless UI tests
+shot = ["taunus-app/shot"]
+
+[dev-dependencies]
+tempfile = "3"
+taunus-focus = { path = "../../libs/ui/focus" }
+taunus-wallpaper = { path = "../../libs/ui/wallpaper" }
+
+[build-dependencies]
+taunus-app-build = { path = "../../libs/framework/app-build" }

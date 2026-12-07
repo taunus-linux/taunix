@@ -4,7 +4,7 @@ members = [
     "apps/settings", "apps/chat", "apps/calendar", "apps/alarm", "apps/browser", "apps/gallery",
     "session/shell", "session/clockd", "session/accounts", "session/voice", "session/cast", "session/services", "session/skills",
     "system/keyd", "system/services", "system/splash",
-    "libs/platform/core", "libs/platform/skills", "libs/ui/theme", "libs/ui/wallpaper", "libs/platform/wl", "libs/platform/fb", "libs/platform/net", "libs/media/camera", "libs/platform/device", "libs/ui/nav", "libs/ui/kbd", "libs/platform/privacy", "libs/media/llm", "libs/media/speech", "libs/platform/devtools", "libs/ui/focus", "libs/platform/perf", "libs/media/ringtones", "libs/ui/i18n", "libs/ui/map", "libs/mali", "libs/framework/app", "libs/framework/app-build", "libs/framework/ui", "apps/hello",
+    "libs/platform/core", "libs/platform/skills", "libs/ui/theme", "libs/ui/wallpaper", "libs/platform/wl", "libs/platform/fb", "libs/platform/net", "libs/media/camera", "libs/platform/device", "libs/ui/nav", "libs/ui/kbd", "libs/platform/privacy", "libs/media/llm", "libs/media/speech", "libs/platform/devtools", "libs/ui/focus", "libs/platform/perf", "libs/media/ringtones", "libs/media/player", "libs/ui/i18n", "libs/ui/map", "libs/mali", "libs/platform/fs", "libs/platform/quickshare", "libs/framework/app", "libs/framework/app-build", "libs/framework/ui", "apps/files", "apps/hello",
 ]
 # tools/ are workspaces of their own
 exclude = ["tools"]

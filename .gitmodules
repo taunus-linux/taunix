@@ -1,0 +1,4 @@
+[submodule "third_party/ldrop"]
+	path = third_party/ldrop
+	url = https://github.com/Hinterhaeltiger/ldrop
+	branch = m5

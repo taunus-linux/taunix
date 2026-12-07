@@ -7,6 +7,7 @@ mod device;
 mod flash;
 mod image;
 mod ldac;
+mod ldrop;
 mod programs;
 mod progress;
 mod run;

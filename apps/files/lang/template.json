@@ -1,0 +1,77 @@
+{
+  "files.bad-name": "files.bad-name",
+  "files.cancel": "files.cancel",
+  "files.cant-play": "files.cant-play",
+  "files.cant-show": "files.cant-show",
+  "files.choose-folder": "files.choose-folder",
+  "files.clash": [
+    "files.clash",
+    "files.clash"
+  ],
+  "files.close": "files.close",
+  "files.copy": "files.copy",
+  "files.copying": "files.copying",
+  "files.create": "files.create",
+  "files.delete": "files.delete",
+  "files.delete-n": [
+    "files.delete-n",
+    "files.delete-n"
+  ],
+  "files.delete-one": "files.delete-one",
+  "files.delete-text": "files.delete-text",
+  "files.deleting": "files.deleting",
+  "files.done": "files.done",
+  "files.empty": "files.empty",
+  "files.exists-title": "files.exists-title",
+  "files.failed": "files.failed",
+  "files.folder": "files.folder",
+  "files.home": "files.home",
+  "files.into-itself": "files.into-itself",
+  "files.keep-both": "files.keep-both",
+  "files.link": "files.link",
+  "files.move": "files.move",
+  "files.moving": "files.moving",
+  "files.name": "files.name",
+  "files.new-folder": "files.new-folder",
+  "files.next": "files.next",
+  "files.ok": "files.ok",
+  "files.open": "files.open",
+  "files.open-n": [
+    "files.open-n",
+    "files.open-n"
+  ],
+  "files.outside": "files.outside",
+  "files.paste-copy": "files.paste-copy",
+  "files.paste-move": "files.paste-move",
+  "files.pause": "files.pause",
+  "files.pick-folder": "files.pick-folder",
+  "files.pick-open": "files.pick-open",
+  "files.pick-open-many": "files.pick-open-many",
+  "files.pick-save": "files.pick-save",
+  "files.picture-of": "files.picture-of",
+  "files.play": "files.play",
+  "files.position": "files.position",
+  "files.previous": "files.previous",
+  "files.rename": "files.rename",
+  "files.replace": "files.replace",
+  "files.replace-text": "files.replace-text",
+  "files.save": "files.save",
+  "files.select": "files.select",
+  "files.select-all": "files.select-all",
+  "files.selected": [
+    "files.selected",
+    "files.selected"
+  ],
+  "files.show-more": "files.show-more",
+  "files.skip": "files.skip",
+  "files.special": "files.special",
+  "files.taken": "files.taken",
+  "files.to-copy": [
+    "files.to-copy",
+    "files.to-copy"
+  ],
+  "files.to-move": [
+    "files.to-move",
+    "files.to-move"
+  ]
+}

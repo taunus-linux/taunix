@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=Your files: copy, move, rename, delete
+Exec=taunus-files
+Icon=taunus-files
+Terminal=false
+StartupWMClass=org.taunus.Files
+Categories=System;FileManager;

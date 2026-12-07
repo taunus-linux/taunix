@@ -1,5 +1,5 @@
 //! Apps live only while they are used: one that has been out of sight for [`BACKGROUND_FOR`] is
-//! ended (SIGTERM, then SIGKILL after `lifecycle::GRACE`) unless it plays sound. It stays in Recents
+//! ended (SIGTERM, then SIGKILL after `lifecycle::GRACE`) unless it plays sound or is marked busy. It stays in Recents
 //! as a [`Ghost`] (name, icon, last thumbnail); tapping it starts the app again with
 //! `TAUNUS_RESTORE=1`, and native apps come back as they were (taunus_core::lifecycle).
 //! The wake word ends every app at once (`end_all`): the voice assistant needs the memory now, so
@@ -148,12 +148,14 @@ impl Shell {
         if due.is_empty() {
             return;
         }
-        let playing = playing_pids();
+        // plays sound, or marked busy (taunus_core::lifecycle::busy)
+        let mut in_use = playing_pids();
+        in_use.extend(taunus_core::lifecycle::busy_pids());
         for id in due {
             let app_id = self.tops[&id].app_id.clone();
             if let Some(p) = self.target_of(&app_id) {
-                if p.iter().any(|&pid| playing.iter().any(|&s| descends(s, pid))) {
-                    // plays sound: it is in use; ask again later
+                if p.iter().any(|&pid| in_use.iter().any(|&s| descends(s, pid))) {
+                    // it is in use; ask again later
                     self.bg_since.insert(id, now);
                     continue;
                 }
@@ -226,7 +228,12 @@ impl Shell {
                 names.push(w.to_lowercase());
             }
         }
-        names.push(app_id.rsplit('.').next().unwrap_or(app_id).to_lowercase());
+        let last = app_id.rsplit('.').next().unwrap_or(app_id).to_lowercase();
+        // our own windows without a launcher entry (the file chooser)
+        if app_id.starts_with("org.taunus.") {
+            names.push(format!("taunus-{last}"));
+        }
+        names.push(last);
         let mut pids: Vec<i32> = Vec::new();
         let key = app.map(|a| a.id.to_lowercase()).unwrap_or_else(|| app_id.to_lowercase());
         for k in [key, app_id.to_lowercase()] {

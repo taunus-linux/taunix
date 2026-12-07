@@ -13,6 +13,7 @@ Taunus is GPL-3.0-or-later (`LICENSE`). These parts come from others and keep th
 
 ## Used by builds, not in this repository
 
+- **ldrop** (Quick Share, git submodule `third_party/ldrop`, copied into images): GPL-3.0-or-later.
 - **Slint** (UI toolkit) is used under its GPL-3.0-only option, so built programs that include it are conveyed
   under GPL version 3. The other Rust dependencies are listed in the `Cargo.lock` files, each under its own license.
 - **openWakeWord models** (downloaded by `cargo xtask ui`, copied into images): CC BY-NC-SA 4.0. Non-commercial:

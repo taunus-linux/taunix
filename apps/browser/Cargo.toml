@@ -26,6 +26,7 @@ libloading = "0.8"
 ring = "0.17"
 serde_json = { workspace = true }
 taunus-core = { path = "../../libs/platform/core" }
+taunus-fs = { path = "../../libs/platform/fs" }
 taunus-kbd = { path = "../../libs/ui/kbd" }
 taunus-devtools = { path = "../../libs/platform/devtools" }
 taunus-theme = { path = "../../libs/ui/theme", features = ["winit"] }

@@ -1,10 +1,25 @@
-import { ListGroup, ListRow, Trailing } from "@taunus/index.slint";
+import { ListGroup, ListRow, Trailing, ControlRow, Segmented } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 import { Page } from "@taunus/index.slint";
 
 // What may play here (taunus-castd follows these settings).
 export component CastingPage inherits Page {
     title: @tr("settings.casting");
+    // files, text and links from phones
+    ListGroup {
+        title: @tr("casting.quickshare");
+        footer: Backend.qs-note;
+        ControlRow {
+            divider: false;
+            title: @tr("casting.qs-visible");
+            Segmented {
+                label: @tr("casting.qs-visible");
+                options: [@tr("casting.qs-off"), @tr("casting.qs-ten"), @tr("casting.qs-always")];
+                selected <=> Backend.qs-choice;
+                changed(i) => { Backend.set-quickshare(i); }
+            }
+        }
+    }
     ListGroup {
         ListRow {
             divider: false;

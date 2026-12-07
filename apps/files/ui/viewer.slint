@@ -1,0 +1,67 @@
+// A picture over the whole window: swipe or the arrows go through the folder.
+import { Theme, Icon, IconButton } from "@taunus/index.slint";
+import { Media } from "model.slint";
+
+export component PictureViewer inherits Rectangle {
+    background: #000000;
+    // nothing below is touched; a swipe turns the page
+    TouchArea {
+        property <length> from;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down { self.from = self.mouse-x; }
+            if e.kind == PointerEventKind.up && abs(self.mouse-x - self.from) > 80px {
+                Media.step-picture(self.mouse-x < self.from ? 1 : -1);
+            }
+        }
+    }
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: Media.picture;
+        image-fit: contain;
+    }
+    if Media.picture-error != "": Text {
+        text: Media.picture-error;
+        color: #ffffff;
+        font-size: Theme.headline;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    focus-trap := Rectangle {
+        Rectangle {
+            y: 0;
+            height: 88px;
+            background: @linear-gradient(180deg, #000000c0 0%, #00000000 100%);
+            HorizontalLayout {
+                padding-left: Theme.window-pad-x;
+                padding-right: Theme.window-pad-x;
+                padding-top: 16px;
+                padding-bottom: 16px;
+                spacing: 16px;
+                focus-default := IconButton { icon: Icon.close; size: 56px; color: #ffffff; label: @tr("files.close"); clicked => { Media.close-picture(); } }
+                Text { horizontal-stretch: 1; text: Media.picture-name; color: #ffffff; font-size: Theme.body; vertical-alignment: center; overflow: elide; }
+                // clear of the privacy indicator in the corner
+                Text { text: Media.picture-count; color: #ffffffc0; font-size: Theme.body; vertical-alignment: center; }
+                Rectangle { width: 96px; }
+            }
+        }
+        if !Media.picture-first: IconButton {
+            x: Theme.window-pad-x;
+            y: (parent.height - self.height) / 2;
+            icon: Icon.chevron-left;
+            size: 64px;
+            filled: true;
+            label: @tr("files.previous");
+            clicked => { Media.step-picture(-1); }
+        }
+        if !Media.picture-last: IconButton {
+            x: parent.width - self.width - Theme.window-pad-x;
+            y: (parent.height - self.height) / 2;
+            icon: Icon.chevron-right;
+            size: 64px;
+            filled: true;
+            label: @tr("files.next");
+            clicked => { Media.step-picture(1); }
+        }
+    }
+}

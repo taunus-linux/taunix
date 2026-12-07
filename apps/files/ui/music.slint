@@ -1,0 +1,50 @@
+// The music bar below the list: what plays, where it is, and the three buttons. It stays while folders change.
+import { Theme, Icon, IconButton, Slider, FocusGroup } from "@taunus/index.slint";
+import { Media } from "model.slint";
+
+component Time inherits Text {
+    color: Theme.text-dim;
+    font-size: Theme.caption;
+    vertical-alignment: center;
+}
+
+export component MusicBar inherits FocusGroup {
+    Rectangle {
+        background: Theme.surface;
+        border-radius: Theme.radius-group;
+        VerticalLayout {
+            padding: 12px;
+            padding-left: 20px;
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: Media.song-title; color: Theme.text; font-size: Theme.body; font-weight: 600; overflow: elide; }
+                    Text {
+                        text: Media.song-error != "" ? Media.song-error : Media.song-artist;
+                        color: Media.song-error != "" ? Theme.danger : Theme.text-dim;
+                        font-size: Theme.caption;
+                        overflow: elide;
+                    }
+                }
+                IconButton { icon: Icon.skip-previous; size: 56px; label: @tr("files.previous"); clicked => { Media.step-song(-1); } }
+                IconButton { icon: Media.playing ? Icon.pause : Icon.play-arrow; size: 56px; filled: true; label: Media.playing ? @tr("files.pause") : @tr("files.play"); clicked => { Media.toggle(); } }
+                IconButton { icon: Icon.skip-next; size: 56px; label: @tr("files.next"); clicked => { Media.step-song(1); } }
+                IconButton { icon: Icon.close; size: 56px; label: @tr("files.close"); clicked => { Media.stop(); } }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                Time { text: Media.song-time; }
+                Slider {
+                    label: @tr("files.position");
+                    value: Media.progress;
+                    moved(v) => { Media.seeking = true; Media.progress = v; }
+                    released(v) => { Media.seeking = false; Media.seek(v); }
+                }
+                Time { text: Media.song-length; }
+            }
+        }
+    }
+}

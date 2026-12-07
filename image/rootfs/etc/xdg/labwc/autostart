@@ -33,5 +33,7 @@ done) &
 (while :; do taunus-servicesd >/tmp/taunus-servicesd.log 2>&1; sleep 5; done) &
 # the assistant's skills (signed Ruby bundles in their sandbox; docs/SKILLS.md)
 (while :; do taunus-skillsd >/tmp/taunus-skillsd.log 2>&1; sleep 5; done) &
+# Quick Share: files from phones into ~/Downloads, only while made visible (docs/QUICKSHARE.md)
+(while :; do ldropd >/tmp/ldropd.log 2>&1; sleep 5; done) &
 # Restarted if it dies (e.g. while PipeWire restarts)
 (sleep 3; while :; do taunus-voice >/tmp/taunus-voice.log 2>&1; sleep 2; done) &

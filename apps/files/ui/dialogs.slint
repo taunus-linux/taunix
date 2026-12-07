@@ -1,0 +1,100 @@
+// The questions, the progress and the errors. The safe button comes first.
+import { Theme, Button, ButtonKind, Dialog, Popup, TextField, Glass, FocusTrap, Focus } from "@taunus/index.slint";
+import { Files, Ask } from "model.slint";
+
+component Progress inherits FocusTrap {
+    init => { Focus.settle(); }
+    key-pressed(e) => {
+        // the work goes on: only Cancel stops it
+        e.text == Key.Escape ? accept : reject
+    }
+    TouchArea { }
+    Rectangle { background: Theme.scrim; }
+    Glass {
+        opaque: true;
+        width: 520px;
+        height: col.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        col := VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+            Text { text: Files.ask-title; color: Theme.text; font-size: Theme.headline; font-weight: 700; }
+            Text { text: Files.ask-text; color: Theme.text-dim; font-size: Theme.body; overflow: elide; }
+            Rectangle {
+                height: 8px;
+                border-radius: 4px;
+                background: Theme.surface-high;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(Files.progress, 0, 1);
+                    border-radius: 4px;
+                    background: Theme.accent;
+                }
+            }
+            if Files.cancellable: HorizontalLayout {
+                alignment: end;
+                Button { text: @tr("files.cancel"); kind: ButtonKind.tonal; clicked => { Files.dismiss(); } }
+            }
+        }
+    }
+}
+
+export component Dialogs {
+    if Files.ask == Ask.new-folder || Files.ask == Ask.rename: Popup {
+        width: parent.width;
+        height: parent.height;
+        heading: Files.ask-title;
+        cancelled => { Files.dismiss(); }
+        TextField {
+            placeholder: @tr("files.name");
+            text <=> Files.input;
+            init => { self.grab-focus(); }
+            accepted => { Files.confirm(); }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Button { text: @tr("files.cancel"); kind: ButtonKind.text; clicked => { Files.dismiss(); } }
+            Button {
+                text: Files.ask == Ask.rename ? @tr("files.rename") : @tr("files.create");
+                enabled: Files.input != "";
+                clicked => { Files.confirm(); }
+            }
+        }
+    }
+    if Files.ask == Ask.delete || Files.ask == Ask.replace: Dialog {
+        width: parent.width;
+        height: parent.height;
+        title: Files.ask-title;
+        text: Files.ask-text;
+        dismissed => { Files.dismiss(); }
+        Button { text: @tr("files.cancel"); kind: ButtonKind.tonal; clicked => { Files.dismiss(); } }
+        Button {
+            text: Files.ask == Ask.delete ? @tr("files.delete") : @tr("files.replace");
+            kind: ButtonKind.danger;
+            clicked => { Files.confirm(); }
+        }
+    }
+    if Files.ask == Ask.clash: Dialog {
+        width: parent.width;
+        height: parent.height;
+        title: Files.ask-title;
+        text: Files.ask-text;
+        card-width: 720px;
+        dismissed => { Files.dismiss(); }
+        Button { text: @tr("files.cancel"); kind: ButtonKind.tonal; clicked => { Files.dismiss(); } }
+        Button { text: @tr("files.skip"); kind: ButtonKind.tonal; clicked => { Files.clash(0); } }
+        Button { text: @tr("files.keep-both"); clicked => { Files.clash(1); } }
+        if Files.replaceable: Button { text: @tr("files.replace"); kind: ButtonKind.danger; clicked => { Files.clash(2); } }
+    }
+    if Files.ask == Ask.error: Dialog {
+        width: parent.width;
+        height: parent.height;
+        title: Files.ask-title;
+        text: Files.ask-text;
+        dismissed => { Files.dismiss(); }
+        Button { text: @tr("files.ok"); clicked => { Files.dismiss(); } }
+    }
+    if Files.ask == Ask.busy: Progress { width: parent.width; height: parent.height; }
+}

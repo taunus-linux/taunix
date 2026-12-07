@@ -1,0 +1,99 @@
+// Files: one folder as a list with its actions below. The same window is the file chooser.
+import { Theme, Icon, Button, ButtonKind, ListGroup, ListRow, PageHeader, Trailing, Scroller, FocusGroup } from "@taunus/index.slint";
+import { Files, FileRow, Kind, Ask, Media } from "model.slint";
+import { PictureViewer } from "viewer.slint";
+import { MusicBar } from "music.slint";
+import { ManageBar, ChooserBar } from "bar.slint";
+import { Dialogs } from "dialogs.slint";
+
+export { Files, FileRow, Kind, Ask, Media }
+
+export component FilesWindow inherits Window {
+    title: Files.title;
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    default-font-family: Theme.font;
+    background: Theme.background;
+
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        // Back: the selection, then the folder above, then the window
+        key-pressed(e) => {
+            if e.text == Key.Escape && Files.back() { return accept; }
+            reject
+        }
+        VerticalLayout {
+            padding-left: Theme.window-pad-x;
+            padding-right: Theme.window-pad-x;
+            padding-top: Theme.window-pad-top;
+            padding-bottom: Theme.window-pad-bottom;
+            spacing: 16px;
+            FocusGroup {
+                vertical-stretch: 0;
+                HorizontalLayout {
+                    spacing: 8px;
+                    PageHeader {
+                        horizontal-stretch: 1;
+                        title: Files.title;
+                        subtitle: Files.path;
+                        back: Files.can-up;
+                        go-back => { Files.up(); }
+                    }
+                    if Files.kind == Kind.manage || Files.kind == Kind.folder || Files.kind == Kind.save: VerticalLayout {
+                        alignment: center;
+                        Button { text: @tr("files.new-folder"); kind: ButtonKind.tonal; clicked => { Files.new-folder(); } }
+                    }
+                    if Files.kind == Kind.manage: VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: Files.selecting ? @tr("files.done") : @tr("files.select");
+                            kind: ButtonKind.tonal;
+                            clicked => { Files.toggle-select(); }
+                        }
+                    }
+                }
+            }
+            Scroller {
+                vertical-stretch: 1;
+                content-height: list.preferred-height;
+                list := VerticalLayout {
+                    width: parent.width;
+                    alignment: start;
+                    spacing: 16px;
+                    if Files.rows.length == 0: Text {
+                        text: @tr("files.empty");
+                        color: Theme.text-dim;
+                        font-size: Theme.headline;
+                        horizontal-alignment: center;
+                    }
+                    if Files.rows.length > 0: focus-default := ListGroup {
+                        for row[i] in Files.rows: ListRow {
+                            property <bool> choosing: Files.selecting || (Files.kind == Kind.open-many && !row.dir);
+                            title: row.name;
+                            subtitle: row.detail;
+                            divider: i > 0;
+                            icon: row.dir ? Icon.folder : Icon.file;
+                            icon-color: row.dir ? Theme.accent : Theme.text-dim;
+                            trailing: choosing ? Trailing.radio : row.dir ? Trailing.chevron : Trailing.none;
+                            checked: row.checked;
+                            selected: row.checked;
+                            enabled: row.enabled;
+                            holdable: Files.kind == Kind.manage;
+                            clicked => { Files.open(i); }
+                            held => { Files.hold(i); }
+                        }
+                    }
+                    if Files.more > 0: ListGroup {
+                        ListRow { divider: false; title: @tr("files.show-more"); clicked => { Files.show-more(); } }
+                    }
+                }
+            }
+            if Media.song-open: MusicBar { vertical-stretch: 0; }
+            if Files.kind == Kind.manage && (Files.selecting || Files.paste-text != ""): ManageBar { vertical-stretch: 0; }
+            if Files.kind != Kind.manage: ChooserBar { vertical-stretch: 0; }
+        }
+        if Media.picture-open: PictureViewer { width: parent.width; height: parent.height; }
+        Dialogs { width: parent.width; height: parent.height; }
+    }
+}

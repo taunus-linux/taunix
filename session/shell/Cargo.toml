@@ -18,6 +18,9 @@ slint = { workspace = true }
 libc = "0.2"
 serde_json = { workspace = true }
 taunus-core = { path = "../../libs/platform/core" }
+taunus-fs = { path = "../../libs/platform/fs" }
+taunus-quickshare = { path = "../../libs/platform/quickshare" }
+zbus = { workspace = true }
 taunus-kbd = { path = "../../libs/ui/kbd" }
 taunus-nav = { path = "../../libs/ui/nav" }
 taunus-privacy = { path = "../../libs/platform/privacy" }

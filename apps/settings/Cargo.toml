@@ -16,6 +16,7 @@ libc = "0.2"
 serde_json = { workspace = true }
 taunus-core = { path = "../../libs/platform/core" }
 taunus-device = { path = "../../libs/platform/device" }
+taunus-quickshare = { path = "../../libs/platform/quickshare" }
 taunus-net = { path = "../../libs/platform/net" }
 taunus-system = { path = "../../system/services" }
 taunus-devtools = { path = "../../libs/platform/devtools" }

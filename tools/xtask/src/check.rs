@@ -20,7 +20,9 @@ const PRESENT: &str = "
     /usr/local/bin/taunus-castd /usr/local/bin/taunus-servicesd /usr/local/bin/taunus-skillsd /usr/share/taunus/skill-key.pub /usr/bin/shairport-sync /usr/local/sbin/taunus-updated /etc/init.d/taunus-updated
     /usr/lib/libtaunus_ui.so /usr/share/taunus/theme/slint/index.slint /usr/lib/ruby/site_ruby/taunus/ui.rb /usr/bin/ruby
     /usr/share/taunus/update-key.pub /usr/lib/taunus/spa-ldac/bluez5/libspa-codec-bluez5-ldac.so
-    /usr/lib/taunus/spa-ldac/libldacBT_dec.so.1";
+    /usr/lib/taunus/spa-ldac/libldacBT_dec.so.1 /usr/local/bin/taunus-files /usr/local/bin/taunus-filechooser
+    /usr/local/share/applications/taunus-files.desktop /usr/local/bin/ldropd /usr/local/bin/ldrop
+    /etc/xdg/ldrop/config.toml /etc/machine-info";
 
 const EXECUTABLE: &str = "
     /init /usr/local/sbin/taunus-firstboot /usr/local/sbin/taunus-datamount /usr/local/sbin/taunus-usb

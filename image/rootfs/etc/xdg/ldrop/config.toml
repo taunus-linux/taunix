@@ -1,0 +1,9 @@
+# Quick Share (ldropd, docs/QUICKSHARE.md): the system's defaults, the same for every device. What is set in
+# ~/.config/ldrop/config.toml wins, key by key. The name phones see is PRETTY_HOSTNAME in /etc/machine-info.
+device_type = "tablet"
+
+[quickshare]
+# lan: the shared network; bt: Bluetooth without one. No "hotspot"/"wfd": those need NetworkManager, we use iwd
+mediums = ["lan", "bt"]
+# seconds to answer; longer than ldrop's 60 so there is time to pick a folder
+prompt_timeout_secs = 120

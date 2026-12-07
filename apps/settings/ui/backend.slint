@@ -172,6 +172,10 @@ export global Backend {
     in property <bool> cast-airplay-available: true;
     in property <bool> cast-spotify-available;    // debug builds with spotifyd
     callback set-cast(string, bool);              // settings key, on
+    // ---- Quick Share: 0 off, 1 ten minutes, 2 always; and how it stands
+    in-out property <int> qs-choice;
+    in property <string> qs-note;
+    callback set-quickshare(int);
 
     // ---- security (passcode)
     in property <bool> pc-enabled;

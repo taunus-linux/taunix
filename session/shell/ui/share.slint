@@ -1,0 +1,141 @@
+// Quick Share (quickshare/): a phone sends something. While asking, the PIN is what has to be compared, so it is the
+// big thing, one tile per digit, and the folder row opens the file chooser. Then the same card shows how far it is,
+// and where it went or what went wrong.
+import { Theme, Icon, Glass, Button, ButtonKind, Tappable } from "@taunus/index.slint";
+
+export struct ShareInfo {
+    // 0 asking, 1 receiving, 2 saved, 3 failed
+    phase: int,
+    heading: string,
+    pin: [string],
+    files: [string],
+    // "and 3 more", else empty
+    more: string,
+    size: string,
+    folder: string,
+    // receiving, saved, failed: the line under the files; `detail` is an error in the receiver's words
+    status: string,
+    detail: string,
+    progress: float,
+}
+
+component Files inherits VerticalLayout {
+    in property <ShareInfo> info;
+    alignment: start;
+    spacing: 6px;
+    for name in root.info.files: HorizontalLayout {
+        spacing: 12px;
+        height: 32px;
+        Image { source: Icon.file; width: 22px; colorize: Theme.text-dim; }
+        Text { horizontal-stretch: 1; text: name; color: Theme.text; font-size: Theme.body; overflow: elide; vertical-alignment: center; }
+    }
+    Text {
+        text: root.info.more == "" ? root.info.size : root.info.more + ", " + root.info.size;
+        color: Theme.text-dim;
+        font-size: Theme.caption;
+    }
+}
+
+export component ShareCard inherits Glass {
+    in property <ShareInfo> info;
+    // the dialog's buttons by number: asking Decline, folder, Accept; receiving Hide, Cancel; saved Close, Open folder; failed Close
+    callback answer(int);
+    opaque: true;
+    height: col.preferred-height;
+
+    col := VerticalLayout {
+        padding: 28px;
+        spacing: 24px;
+        Text { text: root.info.heading; color: Theme.text; font-size: Theme.headline; font-weight: 700; overflow: elide; }
+        if root.info.phase == 0: HorizontalLayout {
+            spacing: 32px;
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: start;
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    for digit in root.info.pin: Rectangle {
+                        width: 76px;
+                        height: 112px;
+                        border-radius: Theme.radius-input;
+                        background: Theme.surface-high;
+                        Text { text: digit; color: Theme.text; font-size: Theme.display; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+                Text { text: @tr("share.compare"); color: Theme.text-dim; font-size: Theme.body; horizontal-alignment: center; }
+            }
+            Files { horizontal-stretch: 1; info: root.info; }
+        }
+        if root.info.phase == 0: folder := Tappable {
+            height: Theme.row + 12px;
+            radius: Theme.radius-group;
+            inner: true;
+            label: @tr("share.save-to") + " " + root.info.folder;
+            clicked => { root.answer(1); }
+            Rectangle {
+                border-radius: Theme.radius-group;
+                background: Theme.surface-high;
+                Rectangle {
+                    border-radius: parent.border-radius;
+                    background: folder.pressed ? Theme.pressed : transparent;
+                }
+            }
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 14px;
+                spacing: 14px;
+                Image { source: Icon.folder; width: 26px; colorize: folder.inverse ? Theme.focus-on-ink : Theme.accent; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: @tr("share.save-to"); color: folder.inverse ? Theme.focus-on-ink : Theme.text-dim; font-size: Theme.caption; }
+                    Text { text: root.info.folder; color: folder.inverse ? Theme.focus-on-ink : Theme.text; font-size: Theme.body; font-weight: 600; overflow: elide; }
+                }
+                Image { source: Icon.chevron-right; width: 22px; colorize: folder.inverse ? Theme.focus-on-ink : Theme.text-dim; }
+            }
+        }
+        if root.info.phase == 1 || root.info.phase == 2: Files { info: root.info; }
+        if root.info.phase == 1 || root.info.phase == 2: VerticalLayout {
+            spacing: 10px;
+            Rectangle {
+                height: 12px;
+                border-radius: 6px;
+                background: Theme.text.with-alpha(0.13);
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(root.info.progress, 0, 1);
+                    height: parent.height;
+                    border-radius: 6px;
+                    background: Theme.accent;
+                    animate width { duration: Theme.slow; easing: ease-out; }
+                }
+            }
+            Text { text: root.info.status; color: Theme.text-dim; font-size: Theme.body; wrap: word-wrap; }
+        }
+        if root.info.phase == 3: HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                alignment: start;
+                Image { source: Icon.error; width: 32px; height: 32px; colorize: Theme.danger; }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 6px;
+                Text { text: root.info.status; color: Theme.danger; font-size: Theme.body; wrap: word-wrap; }
+                if root.info.detail != "": Text { text: root.info.detail; color: Theme.text-dim; font-size: Theme.caption; wrap: word-wrap; }
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 12px;
+            // keys start on the safe answer
+            if root.info.phase == 0: Button { text: @tr("share.decline"); kind: ButtonKind.tonal; min-width: 180px; height: 56px; clicked => { root.answer(0); } }
+            if root.info.phase == 0: Button { text: @tr("share.accept"); min-width: 260px; height: 56px; clicked => { root.answer(2); } }
+            if root.info.phase == 1: Button { text: @tr("share.cancel"); kind: ButtonKind.text; min-width: 160px; height: 56px; clicked => { root.answer(1); } }
+            if root.info.phase == 1: Button { text: @tr("share.hide"); kind: ButtonKind.tonal; min-width: 220px; height: 56px; clicked => { root.answer(0); } }
+            if root.info.phase >= 2: Button { text: @tr("share.close"); kind: root.info.phase == 2 ? ButtonKind.tonal : ButtonKind.filled; min-width: 180px; height: 56px; clicked => { root.answer(0); } }
+            if root.info.phase == 2: Button { text: @tr("share.open-folder"); min-width: 260px; height: 56px; clicked => { root.answer(1); } }
+        }
+    }
+}
