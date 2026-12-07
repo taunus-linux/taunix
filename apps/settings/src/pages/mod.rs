@@ -10,6 +10,7 @@ mod accounts_web;
 mod casting;
 mod developer;
 mod display;
+pub mod wallpaper;
 mod keyboard;
 mod language;
 mod location;

@@ -35,6 +35,8 @@ export struct PlaceRow { name: string, lat: float, lon: float }
 // a speech recognition language (taunus-voice); percent -1: not downloading
 export struct SpeechRow { code: string, name: string, size: string, installed: bool, active: bool, percent: int, error: string }
 
+export struct PictureTile { name: string, thumb: image, marked: bool }
+
 export global Backend {
     // ---- navigation
     in-out property <int> page: 2;
@@ -88,6 +90,15 @@ export global Backend {
     in-out property <bool> adaptive-brightness;
     in-out property <int> wallpaper-mode: 1;   // 0 solid colour | 1 random shape | 2 pictures from the Backgrounds folder
     in property <int> picture-count;           // pictures in that folder
+    // the page that picks them (display-view "pictures")
+    in property <[PictureTile]> pictures;
+    in property <int> pictures-marked;          // 0: all are used
+    in-out property <int> every-days;
+    in-out property <int> every-hours;
+    in-out property <int> every-minutes;       // all three 0: no changing
+    callback pictures-opened();
+    callback toggle-picture(int);
+    callback set-interval();
     in-out property <bool> high-contrast;
     callback set-setting(string, int);          // key, value (switches 0/1)
     callback screen-off();
@@ -106,7 +117,7 @@ export global Backend {
     in property <string> aod-today;
     callback aod-tick();                  // refresh aod-now / aod-today
     callback set-aod(string, int);     // key, value (switches: 0/1)
-    in-out property <string> display-view; // "" Display | "aod" Always-on display
+    in-out property <string> display-view; // "" Display | "aod" Always-on display | "pictures" wallpaper pictures
     // Display › Speech recognition (taunus-voice: the models, downloads)
     // on the device / to download / on the device but not in use (may be removed)
     in property <[SpeechRow]> speech-on;

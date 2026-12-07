@@ -1,4 +1,5 @@
 import { WallpaperGroup } from "wallpaper.slint";
+import { PicturesPage } from "pictures.slint";
 import { Theme, Icon, ListGroup, ListRow, ControlRow, Slider, StepSlider, Trailing, PushStack, PushPage, Hero, TimeStepper, Wallpaper } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 import { Page } from "@taunus/index.slint";
@@ -41,7 +42,7 @@ component DisplayMain inherits Page {
             toggled(on) => { Backend.adaptive-brightness = on; Backend.set-setting("adaptive_brightness", on ? 1 : 0); }
         }
     }
-    WallpaperGroup { }
+    WallpaperGroup { choose: true; }
     ListGroup {
         title: @tr("display.text");
         ControlRow {
@@ -270,6 +271,13 @@ component AodSettings inherits Page {
 // ------------------------------------------------------------------ the two, with the move between them
 
 export component DisplayPage {
+    // the page on top, also while it slides away
+    property <string> view: Backend.display-view;
+    property <bool> pictures;
+    changed view => {
+        if self.view != "" { self.pictures = self.view == "pictures"; }
+    }
+    init => { self.pictures = self.view == "pictures"; }
     stack := PushStack {
         width: parent.width;
         height: parent.height;
@@ -285,11 +293,12 @@ export component DisplayPage {
             top: true;
             width: stack.width;
             height: stack.height;
-            aod := AodSettings { clock-opacity: hero.target-opacity; }
+            aod := AodSettings { clock-opacity: hero.target-opacity; visible: !root.pictures; }
+            if root.pictures: PicturesPage { }
         }
         // the row's clock icon flies to where the clock is on the always-on display (and back)
         hero := Hero {
-            t: stack.t;
+            t: root.pictures ? 0 : stack.t;
             icon: Icon.schedule;
             color: AodLook.tint;
             to-color: #ffffff;

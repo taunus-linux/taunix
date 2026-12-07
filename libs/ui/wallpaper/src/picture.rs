@@ -34,6 +34,23 @@ fn dim(rgb: &mut [u8]) {
     }
 }
 
+/// The size of [`thumbnail`]s.
+pub const THUMB: (usize, usize) = (240, 150);
+
+/// A small copy of the picture for choosing it, kept for next time.
+pub fn thumbnail(path: &Path) -> std::io::Result<Image> {
+    let dir = taunus_core::paths::cache_dir().join("wallpaper-thumbs");
+    let file = dir.join(format!("{}.png", crate::picture_id(path)));
+    if let Ok(img) = crate::read_png(&file) {
+        return Ok(img);
+    }
+    let img = load_picture(path, THUMB.0, THUMB.1)?;
+    if std::fs::create_dir_all(&dir).is_ok() {
+        let _ = crate::write_png(&img, &file);
+    }
+    Ok(img)
+}
+
 /// The hue (0..1) most of the colour in the picture has.
 pub fn dominant_hue(img: &Image) -> f32 {
     const BINS: usize = 36;

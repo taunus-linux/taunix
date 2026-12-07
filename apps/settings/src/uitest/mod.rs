@@ -8,6 +8,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 mod keys;
+mod pictures;
 mod touch;
 
 struct P(Rc<MinimalSoftwareWindow>);

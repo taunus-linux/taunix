@@ -26,24 +26,16 @@ pub fn connect(ui: &SettingsWindow) {
     b.set_adaptive_brightness(s.bool("adaptive_brightness"));
     b.set_high_contrast(s.bool("high_contrast"));
     b.set_wallpaper_mode(s.int("wallpaper_mode").unwrap_or(1).clamp(0, 2) as i32);
-    b.set_picture_count(taunus_wallpaper::pictures().len() as i32);
+    super::wallpaper::setup(ui);
     let weak = ui.as_weak();
     b.on_set_setting(move |key, v| {
         let key = key.to_string();
-        let wallpaper = key == "wallpaper_mode";
-        let value = if wallpaper { serde_json::Value::from(v) } else { serde_json::Value::from(v != 0) };
-        if wallpaper {
-            if let Some(ui) = weak.upgrade() {
-                ui.global::<Backend>().set_picture_count(taunus_wallpaper::pictures().len() as i32);
-            }
+        if key == "wallpaper_mode" {
+            super::wallpaper::set_mode(&weak, v);
+            return;
         }
-        let weak = weak.clone();
         worker::spawn(move || {
-            let _ = Settings::save([(key, value)]);
-            if wallpaper {
-                send("wallpaper reload");
-                follow_colours(&weak, taunus_wallpaper::current_seed());
-            }
+            let _ = Settings::save([(key, serde_json::Value::from(v != 0))]);
         });
     });
     let aod = s.aod();
@@ -149,48 +141,4 @@ pub fn connect(ui: &SettingsWindow) {
         })
     });
 
-    let weak = ui.as_weak();
-    b.on_new_wallpaper(move || {
-        let Some(ui) = weak.upgrade() else { return };
-        ui.global::<Backend>().set_wallpaper_busy(true);
-        let weak = ui.as_weak();
-        worker::spawn(move || {
-            // the shell renders and applies it (and records the new seed); this window follows once that is done
-            // colours follow as soon as the seed is chosen; the spinner stays until the image is rendered
-            let before = taunus_wallpaper::current_seed();
-            send("wallpaper new");
-            let mut seed = before;
-            for _ in 0..50 {
-                seed = taunus_wallpaper::current_seed();
-                if seed != before {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(20));
-            }
-            follow_colours(&weak, seed);
-            if seed != before {
-                wait_rendered(seed);
-            }
-            let _ = weak.upgrade_in_event_loop(|ui| ui.global::<Backend>().set_wallpaper_busy(false));
-        });
-    });
-}
-
-fn wait_rendered(seed: u64) {
-    for _ in 0..150 {
-        if taunus_wallpaper::rendered(seed) {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
-}
-
-/// This window takes the colours of wallpaper `seed` (worker thread). A picture's are read from the shell's render,
-/// so that the photo is not decoded here as well.
-fn follow_colours(ui: &slint::Weak<SettingsWindow>, seed: u64) {
-    if seed & taunus_wallpaper::PICTURE != 0 {
-        wait_rendered(seed);
-    }
-    let scheme = taunus_wallpaper::scheme_of(seed);
-    let _ = ui.upgrade_in_event_loop(move |ui| crate::fade_colours(&ui, scheme));
 }

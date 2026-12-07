@@ -72,12 +72,70 @@ fn new_shape() -> u64 {
     seed
 }
 
+/// The pictures marked in Settings ("wallpaper_pictures", file names); none marked, or none of them left: all.
+fn marked(all: Vec<PathBuf>, names: &[String]) -> Vec<PathBuf> {
+    let some: Vec<PathBuf> = all.iter().filter(|p| names.iter().any(|n| p.file_name().is_some_and(|f| f == n.as_str()))).cloned().collect();
+    if some.is_empty() {
+        all
+    } else {
+        some
+    }
+}
+
+pub fn marked_names(s: &Settings) -> Vec<String> {
+    let list = s.get("wallpaper_pictures").and_then(|v| v.as_array());
+    list.into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)).collect()
+}
+
+/// The pictures that take turns.
+fn turns(s: &Settings) -> Vec<PathBuf> {
+    marked(pictures(), &marked_names(s))
+}
+
+/// Minutes between two pictures (0: they do not change by themselves).
+pub fn change_every(s: &Settings) -> u64 {
+    s.int("wallpaper_every").unwrap_or(60).max(0) as u64
+}
+
+pub fn now_minute() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 60)
+}
+
+/// A clock set back counts as due, so that a wrong time cannot stop the pictures for good.
+fn due(now: u64, since: u64, every: u64) -> bool {
+    every > 0 && (now < since || now - since >= every)
+}
+
+/// Move on to the next picture if its turn has come (the shell asks every minute).
+pub fn rotate_if_due() {
+    let s = Settings::load();
+    if s.int("wallpaper_mode") == Some(MODE_PICTURES) && turns(&s).len() > 1 {
+        let since = s.get("wallpaper_since").and_then(|v| v.as_u64()).unwrap_or(0);
+        if due(now_minute(), since, change_every(&s)) {
+            new_seed();
+        }
+    }
+}
+
+/// The ids whose cached renders stay: the pictures that take turns, unless there are very many.
+pub(crate) fn cache_keepers() -> Vec<u64> {
+    let s = Settings::load();
+    if s.int("wallpaper_mode") != Some(MODE_PICTURES) {
+        return Vec::new();
+    }
+    let list = turns(&s);
+    if list.len() > 30 {
+        return Vec::new();
+    }
+    list.iter().map(|p| picture_id(p)).collect()
+}
+
 /// The id of the wallpaper in use now. Pictures chosen but none there: a shape.
 pub fn current_seed() -> u64 {
     let s = Settings::load();
     let mode = s.int("wallpaper_mode");
     if mode == Some(MODE_PICTURES) {
-        let list = pictures();
+        let list = turns(&s);
         if let Some(i) = chosen(&list, s.str("wallpaper_picture")) {
             return picture_id(&list[i]);
         }
@@ -94,10 +152,11 @@ pub fn current_seed() -> u64 {
 pub fn new_seed() -> u64 {
     let s = Settings::load();
     if s.int("wallpaper_mode") == Some(MODE_PICTURES) {
-        let list = pictures();
+        let list = turns(&s);
         if let Some(i) = chosen(&list, s.str("wallpaper_picture")) {
             let next = &list[(i + 1) % list.len()];
             save("wallpaper_picture", next.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+            save("wallpaper_since", now_minute());
             return picture_id(next);
         }
     }
@@ -121,6 +180,9 @@ mod tests {
         assert_eq!(list, [d.join("a.png"), d.join("b.JPG")]);
         assert_eq!(chosen(&list, Some("b.JPG")), Some(1));
         assert_eq!(chosen(&list, Some("gone.png")), Some(0));
+        assert_eq!(marked(list.clone(), &["b.JPG".into()]), [d.join("b.JPG")]);
+        assert_eq!(marked(list.clone(), &["gone.png".into()]), list);
+        assert!(due(60, 0, 60) && !due(59, 0, 60) && !due(999, 0, 0) && due(5, 10, 60));
         let before = picture_id(&list[0]);
         std::fs::write(&list[0], "longer than it was").unwrap();
         assert!(before != picture_id(&list[0]) && before & (PICTURE | SOLID) == PICTURE);

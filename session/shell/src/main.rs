@@ -885,8 +885,10 @@ fn load_apps() {
 /// the wallpaper asked for last: a render overtaken by a newer one is dropped
 static LATEST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
 
-/// Pictures added to or taken from the Backgrounds folder show without being asked for (checked once a minute).
+/// Once a minute: the next picture when its turn has come; pictures added to or taken from the Backgrounds folder
+/// show without being asked for.
 fn follow_backgrounds() {
+    wp::rotate_if_due();
     let shown = LATEST.load(std::sync::atomic::Ordering::SeqCst);
     if shown != u64::MAX && wp::current_seed() != shown {
         load_wallpaper(false);

@@ -203,12 +203,15 @@ pub fn prune_later(keep: u64) {
     });
 }
 
-/// Delete cached renders except `keep` (any size).
+/// Delete cached renders except `keep` and the pictures that take turns (any size).
 pub fn prune(keep: u64) {
-    let prefix = format!("{keep}-");
+    let mut keep_ids = cache_keepers();
+    keep_ids.push(keep);
+    let prefixes: Vec<String> = keep_ids.iter().map(|id| format!("{id}-")).collect();
     if let Ok(rd) = std::fs::read_dir(cache_dir()) {
         for e in rd.flatten() {
-            if !e.file_name().to_string_lossy().starts_with(&prefix) {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if !prefixes.iter().any(|p| name.starts_with(p)) {
                 let _ = std::fs::remove_file(e.path());
             }
         }
