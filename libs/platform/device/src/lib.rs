@@ -77,6 +77,9 @@ pub struct Keys {
     pub volume_down: Option<Code>,
     /// side/power button: toggles screen off/on
     pub power: Option<Code>,
+    /// input devices whose events nobody may see: taunus-hwd takes them and drops everything
+    #[serde(default)]
+    pub ignore: Vec<String>,
     /// switch: 1 = microphone and camera off
     pub mute_switch: Option<Code>,
     /// switch: 1 = camera covered
@@ -324,6 +327,7 @@ mod tests {
         assert_eq!(p.keys.device.as_deref(), Some("gpio-keys"));
         assert_eq!((p.keys.volume_up, p.keys.volume_down), (Some(Code(115)), Some(Code(114))));
         assert_eq!((p.keys.mute_switch, p.keys.camera_cover), (Some(Code(14)), Some(Code(9))));
+        assert_eq!((p.keys.power, p.keys.ignore.as_slice()), (None, ["mtk-pmic-keys".to_string()].as_slice()));
         assert_eq!((p.storage.system.as_str(), p.storage.boot.as_str(), p.storage.userdata.as_str()), ("system", "boot", "userdata"));
         assert_eq!(p.storage.data_label, "athena-data");
         assert_eq!(p.usb.serial("ro androidboot.serialno=G0123 quiet").as_deref(), Some("G0123"));

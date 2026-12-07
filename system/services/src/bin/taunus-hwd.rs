@@ -146,6 +146,21 @@ fn grab(f: &std::fs::File, path: &str) {
     }
 }
 
+/// Hold an input device the profile says to ignore, so the compositor never sees its keys.
+fn swallow(name: &str) {
+    loop {
+        if let Some(path) = find_input(name) {
+            if let Ok(mut f) = std::fs::File::open(&path) {
+                log(TAG, &format!("ignoring {name}: {path}"));
+                grab(&f, &path);
+                let mut buf = [0u8; 1024];
+                while matches!(f.read(&mut buf), Ok(n) if n > 0) {}
+            }
+        }
+        std::thread::sleep(Duration::from_secs(2));
+    }
+}
+
 /// Read the keys device until it goes away.
 fn keys(p: &Profile, path: &str, hub: &Hub) {
     let k = &p.keys;
@@ -243,6 +258,9 @@ fn main() {
     std::thread::spawn(move || initial_volume(p));
     let h = hub.clone();
     std::thread::spawn(move || serve(h, p));
+    for name in &p.keys.ignore {
+        std::thread::spawn(move || swallow(name));
+    }
     let Some(name) = p.keys.device.as_deref() else {
         log(TAG, "the device profile names no keys device");
         loop {

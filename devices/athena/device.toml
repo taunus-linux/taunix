@@ -37,6 +37,9 @@ volume_down = "KEY_VOLUMEDOWN"
 mute_switch = "SW_MUTE_DEVICE"
 # camera shutter: 1 = closed
 camera_cover = "SW_CAMERA_LENS_COVER"
+# no power button here: the mute button is also wired to the PMIC's power key, which would turn the screen off.
+# (On a device whose power button is on the PMIC, do not list it.)
+ignore = ["mtk-pmic-keys"]
 
 [storage]
 # eMMC; partitions by GPT name (PARTNAME in /sys/class/block/<disk>p*/uevent)
