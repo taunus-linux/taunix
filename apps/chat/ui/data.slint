@@ -1,0 +1,57 @@
+// What Rust (src/) shows in the window.
+
+// What the assistant did on the way to an answer: reasoned, used a tool.
+export struct Step {
+    // think | search | calendar | timer | alarm | home | skill
+    kind: string,
+    text: string,
+    done: bool,
+    failed: bool,
+    // shown when the row is opened: the reasoning, or a tool's input and result
+    detail: string,
+}
+
+// One question and what came back.
+export struct Turn {
+    question: string,
+    steps: [Step],
+    answer: string,
+    // waiting for the first words of the answer
+    pending: bool,
+    // the answer is being written
+    answering: bool,
+    // small print under the answer: an error, "Stopped", tokens/s in developer mode
+    note: string,
+    // the note is an error
+    failed: bool,
+}
+
+export global Chat {
+    in property <[Turn]> turns;
+    // an answer is being written
+    in property <bool> busy;
+    // missing | downloading | loading | ready | error
+    in property <string> model-state: "loading";
+    in property <string> model-detail;
+    in property <string> model-name;
+    // questions leave the device (Claude, Ollama)
+    in property <bool> online;
+    // download, 0..1
+    in property <float> progress;
+    in property <bool> developer;
+    // the input field's text (kept across restarts)
+    in-out property <string> draft;
+    callback send(string);
+    callback stop();
+    callback clear();
+    callback download();
+    callback retry();
+}
+
+// Every row of the window uses the same two columns: what is asked on the left, what answers it on the right,
+// a line between them.
+export global Grid {
+    in-out property <length> asked: 320px;
+    out property <length> line: 3px;
+    out property <length> gap: 24px;
+}

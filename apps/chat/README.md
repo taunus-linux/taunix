@@ -8,4 +8,4 @@ process by `../../libs/media/llm`; it ends with the app, which frees its memory.
 - `taunus-chat --prefetch` reads the model into the page cache (done by the session after startup).
 - Tells `taunus-voice` while its model is loaded, so both do not fill the memory at once.
 
-Source: `src/main.rs`, `src/voice.rs`, `ui/app.slint`.
+Source: `src/` (main: conversation; model: who answers; turns: what the window shows), `ui/` (two-column page).

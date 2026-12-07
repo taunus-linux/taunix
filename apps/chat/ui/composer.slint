@@ -1,0 +1,62 @@
+// The bottom row: a new chat on the asking side, the field and send / stop on the answering side.
+import { Theme, Icon, Button, ButtonKind, TextField, Spinner, Tappable } from "@taunus/index.slint";
+import { Chat, Grid } from "data.slint";
+
+export component Composer inherits HorizontalLayout {
+    callback submit();
+    property <bool> ready: Chat.model-state == "ready";
+    property <bool> can-send: ready && Chat.draft != "";
+    // lines up with the grid: the line's width and both gaps stand between the columns
+    spacing: Grid.gap;
+    HorizontalLayout {
+        width: Grid.asked;
+        alignment: end;
+        if Chat.model-state == "loading": Spinner { y: (parent.height - self.height) / 2; }
+        if Chat.turns.length > 0: VerticalLayout {
+            alignment: center;
+            Button {
+                text: @tr("chat.new-chat");
+                icon: Icon.add;
+                kind: ButtonKind.tonal;
+                enabled: !Chat.busy;
+                clicked => { Chat.clear(); }
+            }
+        }
+    }
+    Rectangle { width: Grid.line; }
+    HorizontalLayout {
+        horizontal-stretch: 1;
+        spacing: 12px;
+        focus-default := TextField {
+            text <=> Chat.draft;
+            // says where the question goes
+            placeholder: Chat.model-state == "loading" ? @tr("chat.starting", Chat.model-name)
+                : !root.ready ? @tr("chat.waiting-model")
+                : Chat.online ? @tr("chat.ask-online", Chat.model-name) : @tr("chat.ask-local");
+            accepted => { root.submit(); }
+        }
+        Tappable {
+            width: 56px;
+            height: 56px;
+            radius: 28px;
+            label: Chat.busy ? @tr("chat.stop") : @tr("chat.send");
+            enabled: Chat.busy || root.can-send;
+            clicked => {
+                if Chat.busy { Chat.stop(); } else { root.submit(); }
+            }
+            Rectangle {
+                border-radius: 28px;
+                background: Chat.busy ? Theme.surface-high : root.can-send ? Theme.accent : Theme.surface;
+                animate background { duration: Theme.fast; }
+                transform-scale: parent.pressed ? 0.92 : 1;
+                animate transform-scale { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
+                Image {
+                    source: Chat.busy ? Icon.stop : Icon.arrow-upward;
+                    width: 26px;
+                    height: 26px;
+                    colorize: Chat.busy ? Theme.text : root.can-send ? Theme.on-accent : Theme.text-faint;
+                }
+            }
+        }
+    }
+}

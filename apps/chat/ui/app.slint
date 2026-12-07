@@ -1,216 +1,11 @@
-// Taunus Chat: a conversation with the language model on the device.
-import { Theme, Focus, FocusDir, FormFactor, Icon, Button, ButtonKind, IconButton, TextField, Spinner, Scroller, Tappable } from "@taunus/index.slint";
+// Taunus Chat: a conversation with the assistant, read like a page: questions in the margin, answers beside them.
+import { Theme, Focus, FocusDir, FormFactor, Scroller } from "@taunus/index.slint";
+import { Chat, Grid, Turn, Step } from "data.slint";
+import { TurnView } from "turn.slint";
+import { Welcome, ModelSetup } from "states.slint";
+import { Composer } from "composer.slint";
 
-export { Theme, Focus, FocusDir, FormFactor }
-
-// What the assistant did on the way to an answer: reasoned, used a tool.
-export struct Step {
-    // think | search | calendar | timer | alarm | home | skill
-    kind: string,
-    text: string,
-    done: bool,
-    failed: bool,
-    // shown when the row is opened: the reasoning, or a tool's input and result
-    detail: string,
-}
-
-export struct Message {
-    user: bool,
-    steps: [Step],
-    text: string,
-    // waiting for the first words of the answer
-    pending: bool,
-    // small print under the bubble: an error, "Stopped", tokens/s in developer mode
-    note: string,
-}
-
-export global Chat {
-    in property <[Message]> messages;
-    // an answer is being written
-    in property <bool> busy;
-    // missing | downloading | loading | ready | error
-    in property <string> model-state: "loading";
-    in property <string> model-detail;
-    in property <string> model-name;
-    // download, 0..1
-    in property <float> progress;
-    in property <bool> developer;
-    // the input field's text (kept across restarts)
-    in-out property <string> draft;
-    callback send(string);
-    callback stop();
-    callback clear();
-    callback download();
-    callback retry();
-}
-
-// Three dots that pulse one after the other while the model thinks.
-component Typing {
-    height: 20px;
-    width: 44px;
-    for i in 3: Rectangle {
-        x: i * 15px;
-        y: (parent.height - self.height) / 2;
-        width: 9px;
-        height: 9px;
-        border-radius: 4.5px;
-        background: Theme.text-dim;
-        opacity: 0.25 + 0.75 * max(0, sin((animation-tick() / 1ms - i * 160) * 0.36deg));
-    }
-}
-
-component StepRow inherits Rectangle {
-    in property <Step> s;
-    property <bool> open;
-    min-height: col.min-height;
-    col := VerticalLayout {
-        spacing: 6px;
-        HorizontalLayout {
-            spacing: 10px;
-            if !root.s.done: Spinner { width: 18px; height: 18px; y: (parent.height - self.height) / 2; }
-            if root.s.done: Image {
-                width: 18px;
-                height: 18px;
-                y: (parent.height - self.height) / 2;
-                colorize: root.s.failed ? Theme.danger : Theme.text-faint;
-                source: root.s.failed ? Icon.error : root.s.kind == "search" ? Icon.search : root.s.kind == "calendar" ? Icon.event
-                    : root.s.kind == "timer" ? Icon.timer : root.s.kind == "alarm" ? Icon.alarm
-                    : root.s.kind == "home" ? Icon.home : root.s.kind == "skill" ? Icon.apps : Icon.check;
-            }
-            Text {
-                text: root.s.text;
-                color: Theme.text-dim;
-                font-size: Theme.caption;
-                wrap: word-wrap;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            if root.s.detail != "": Image {
-                width: 18px;
-                height: 18px;
-                y: (parent.height - self.height) / 2;
-                colorize: Theme.text-faint;
-                source: root.open ? Icon.keyboard-arrow-up : Icon.keyboard-arrow-down;
-            }
-        }
-        if root.open: Text {
-            text: root.s.detail;
-            color: Theme.text-faint;
-            font-size: Theme.caption;
-            font-italic: root.s.kind == "think";
-            wrap: word-wrap;
-        }
-    }
-    // the details open and close
-    if root.s.detail != "": Tappable {
-        width: 100%;
-        height: 100%;
-        radius: 8px;
-        label: root.s.text;
-        clicked => { root.open = !root.open; }
-    }
-}
-
-component Bubble {
-    in property <Message> m;
-    in property <length> max-w;
-    HorizontalLayout {
-        alignment: root.m.user ? end : start;
-        VerticalLayout {
-            spacing: 4px;
-            alignment: start;
-            body := Rectangle {
-                property <bool> working: root.m.steps.length > 0 && !root.m.steps[root.m.steps.length - 1].done;
-                width: root.m.steps.length > 0 ? min(root.max-w, max(txt.preferred-width, 400px) + 40px) : root.m.pending ? 84px : min(root.max-w, txt.preferred-width + 40px);
-                border-radius: 22px;
-                background: root.m.user ? Theme.accent : Theme.surface;
-                VerticalLayout {
-                    padding-top: 13px;
-                    padding-bottom: 13px;
-                    padding-left: 20px;
-                    padding-right: 20px;
-                    spacing: 10px;
-                    for s in root.m.steps: StepRow { s: s; }
-                    if root.m.pending && !body.working: Typing { }
-                    txt := Text {
-                        visible: !root.m.pending;
-                        text: root.m.text;
-                        wrap: word-wrap;
-                        font-size: Theme.body;
-                        color: root.m.user ? Theme.on-accent : Theme.text;
-                    }
-                }
-            }
-            if root.m.note != "": HorizontalLayout {
-                alignment: root.m.user ? end : start;
-                padding-left: 12px;
-                padding-right: 12px;
-                Text {
-                    text: root.m.note;
-                    color: Theme.text-faint;
-                    font-size: Theme.caption;
-                    wrap: word-wrap;
-                }
-            }
-        }
-    }
-}
-
-// Shown instead of the conversation while there is no model to talk to.
-component ModelCard {
-    width: 560px;
-    Rectangle {
-        border-radius: Theme.radius-card;
-        background: Theme.surface;
-        VerticalLayout {
-            padding: 32px;
-            spacing: 16px;
-            Text {
-                text: Chat.model-state == "error" ? (Chat.model-detail.character-count > 0 && Chat.model-name == "" ? @tr("chat.something-wrong") : @tr("chat.model-not-start"))
-                    : Chat.model-state == "downloading" ? @tr("chat.downloading-model")
-                    : @tr("chat.download-model");
-                color: Theme.text;
-                font-size: Theme.headline;
-                font-weight: 600;
-                wrap: word-wrap;
-            }
-            Text {
-                text: Chat.model-state == "error" ? Chat.model-detail
-                    : @tr("chat.privacy-download", Chat.model-detail);
-                color: Theme.text-dim;
-                font-size: Theme.body;
-                wrap: word-wrap;
-            }
-            if Chat.model-state == "downloading": VerticalLayout {
-                spacing: 8px;
-                Rectangle {
-                    height: 8px;
-                    border-radius: 4px;
-                    background: Theme.surface-high;
-                    Rectangle {
-                        x: 0;
-                        width: parent.width * Chat.progress;
-                        border-radius: 4px;
-                        background: Theme.accent;
-                    }
-                }
-                Text {
-                    text: @tr("chat.percent", round(Chat.progress * 100));
-                    color: Theme.text-faint;
-                    font-size: Theme.caption;
-                }
-            }
-            if Chat.model-state == "error": HorizontalLayout {
-                alignment: end;
-                Button { text: @tr("common.try-again"); kind: ButtonKind.tonal; clicked => { Chat.retry(); } }
-            }
-            if Chat.model-state == "missing": HorizontalLayout {
-                alignment: end;
-                Button { text: @tr("chat.download"); clicked => { Chat.download(); } }
-            }
-        }
-    }
-}
+export { Theme, Focus, FocusDir, FormFactor, Chat, Turn, Step }
 
 export component ChatWindow inherits Window {
     title: @tr("chat.title");
@@ -219,154 +14,70 @@ export component ChatWindow inherits Window {
     default-font-family: Theme.font;
     background: Theme.background;
 
-    property <bool> ready: Chat.model-state == "ready";
-    property <length> column: min(self.width - 64px, 880px);
+    property <bool> keyboard: Theme.keyboard-h > 0;
+    // everything stays above the on-screen keyboard
+    property <length> usable: keyboard ? min(root.height, Theme.keyboard-y) : root.height;
+    property <length> pad: Theme.window-pad-x;
+    property <length> column: min(root.width - 2 * pad, 1160px);
+    property <length> left: (root.width - column) / 2;
     // stay at the end of the conversation while it grows (until the user scrolls up)
     property <bool> follow: true;
 
-    function submit() {
-        if root.ready && !Chat.busy && Chat.draft != "" {
+    init => { Grid.asked = min(320px, root.width * 0.26); }
+
+    function ask(text: string) {
+        if Chat.model-state == "ready" && !Chat.busy && text != "" {
             root.follow = true;
-            Chat.send(Chat.draft);
-            Chat.draft = "";
+            Chat.send(text);
         }
     }
 
-    VerticalLayout {
-        // placed and sized by hand: `column` follows the window's width, so the layout must not size the window
+    property <bool> setup: Chat.model-state == "missing" || Chat.model-state == "downloading" || Chat.model-state == "error";
+
+    flick := Scroller {
         x: 0;
         y: 0;
         width: root.width;
-        height: root.height;
-        // ---- header
-        HorizontalLayout {
-            padding-left: 32px;
-            padding-right: 24px;
-            padding-top: 24px;
-            padding-bottom: 8px;
-            spacing: 12px;
-            VerticalLayout {
-                alignment: center;
-                spacing: 2px;
-                Text { text: @tr("chat.title"); color: Theme.text; font-size: Theme.title; font-weight: 700; }
-                Text {
-                    text: Chat.model-state == "loading" ? @tr("chat.starting", Chat.model-name)
-                        : Chat.model-state == "ready" ? @tr("chat.on-device", Chat.model-name)
-                        : "";
-                    color: Theme.text-dim;
-                    font-size: Theme.caption;
-                }
-            }
-            if Chat.model-state == "loading": Spinner { y: (parent.height - self.height) / 2; }
-            Rectangle { horizontal-stretch: 1; }
-            if Chat.messages.length > 0: Button {
-                text: @tr("chat.new-chat");
-                icon: Icon.add;
-                kind: ButtonKind.tonal;
-                enabled: !Chat.busy;
-                clicked => { Chat.clear(); }
+        height: composer.y - 12px;
+        content-height: max(self.height, page.preferred-height);
+        function settle() {
+            if root.follow {
+                self.content-y = min(0px, self.height - self.content-height);
             }
         }
-
-        // ---- conversation
-        Rectangle {
-            vertical-stretch: 1;
-            if Chat.model-state == "missing" || Chat.model-state == "downloading" || Chat.model-state == "error": ModelCard { }
-
-            if (root.ready || Chat.model-state == "loading") && Chat.messages.length == 0: VerticalLayout {
-                alignment: center;
-                spacing: 20px;
-                HorizontalLayout {
-                    alignment: center;
-                    Rectangle {
-                        width: 88px;
-                        height: 88px;
-                        border-radius: 44px;
-                        background: Theme.accent-soft;
-                        Image { source: Icon.chat; width: 40px; height: 40px; colorize: Theme.accent; }
-                    }
-                }
-                Text { text: @tr("chat.ask-anything"); color: Theme.text; font-size: Theme.title; font-weight: 600; horizontal-alignment: center; }
-                Text {
-                    text: @tr("chat.nothing-leaves");
-                    color: Theme.text-dim;
-                    font-size: Theme.body;
-                    horizontal-alignment: center;
-                }
-                HorizontalLayout {
-                    alignment: center;
-                    spacing: 12px;
-                    for s in ["Tell me a fun fact", "Explain rainbows simply", "A haiku about Mondays"]: Button {
-                        text: s;
-                        kind: ButtonKind.tonal;
-                        enabled: root.ready;
-                        clicked => {
-                            Chat.draft = s;
-                            root.submit();
-                        }
-                    }
-                }
-            }
-
-            if Chat.messages.length > 0: flick := Scroller {
-                width: parent.width;
-                height: parent.height;
-                content-height: max(self.height, list.preferred-height);
-                changed content-height => {
-                    if root.follow {
-                        self.content-y = min(0px, self.height - self.content-height);
-                    }
-                }
-                // scrolled by hand: keep following only if it ended at the bottom
-                flicked => {
-                    root.follow = self.content-y <= self.height - self.content-height + 48px;
-                }
-                list := VerticalLayout {
-                    x: (parent.width - root.column) / 2;
-                    width: root.column;
-                    alignment: end;
-                    padding-top: 16px;
-                    padding-bottom: 16px;
-                    spacing: 14px;
-                    for m in Chat.messages: Bubble { m: m; max-w: root.column * 0.78; }
-                }
+        changed content-height => { self.settle(); }
+        changed height => { self.settle(); }
+        // scrolled by hand: keep following only if it ended at the bottom
+        flicked => {
+            root.follow = self.content-y <= self.height - self.content-height + 48px;
+        }
+        page := VerticalLayout {
+            x: root.left;
+            width: root.column;
+            // a conversation grows up from the field, the other states sit in the middle
+            alignment: Chat.turns.length > 0 && !root.setup ? end : center;
+            padding-top: root.keyboard ? 16px : Theme.window-pad-top;
+            padding-bottom: 12px;
+            spacing: 40px;
+            if root.setup: ModelSetup { }
+            if !root.setup && Chat.turns.length == 0: Welcome { ask(text) => { root.ask(text); } }
+            if !root.setup: VerticalLayout {
+                spacing: 40px;
+                for t in Chat.turns: TurnView { t: t; }
             }
         }
+    }
 
-        // ---- input
-        HorizontalLayout {
-            padding-top: 8px;
-            padding-bottom: 24px;
-            alignment: center;
-            HorizontalLayout {
-                width: root.column;
-                spacing: 12px;
-                TextField {
-                    text <=> Chat.draft;
-                    placeholder: root.ready ? @tr("chat.message") : @tr("chat.waiting-model");
-                    accepted => { root.submit(); }
-                }
-                Rectangle {
-                    width: 56px;
-                    height: 56px;
-                    border-radius: 28px;
-                    background: Chat.busy ? Theme.surface-high
-                        : root.ready && Chat.draft != "" ? Theme.accent : Theme.outline;
-                    animate background { duration: Theme.fast; }
-                    transform-scale: touch.pressed ? 0.92 : 1;
-                    animate transform-scale { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
-                    Image {
-                        source: Chat.busy ? Icon.stop : Icon.arrow-upward;
-                        width: 26px;
-                        height: 26px;
-                        colorize: Chat.busy ? Theme.text : root.ready && Chat.draft != "" ? Theme.on-accent : Theme.text-faint;
-                    }
-                    touch := TouchArea {
-                        clicked => {
-                            if Chat.busy { Chat.stop(); } else { root.submit(); }
-                        }
-                    }
-                }
+    composer := Composer {
+        x: root.left;
+        width: root.column;
+        height: 56px;
+        // the bottom 32 px belong to the navigation pill
+        y: root.usable - self.height - (root.keyboard ? 12px : max(32px, Theme.window-pad-bottom));
+        submit => {
+            if Chat.model-state == "ready" && !Chat.busy && Chat.draft != "" {
+                root.ask(Chat.draft);
+                Chat.draft = "";
             }
         }
     }

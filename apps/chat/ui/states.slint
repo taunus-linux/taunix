@@ -1,0 +1,79 @@
+// What the window shows when there is no conversation: things to ask, or what the model still needs.
+import { Theme, Icon, Button, ButtonKind, ListGroup, ListRow, Trailing } from "@taunus/index.slint";
+import { Chat } from "data.slint";
+import { Spread } from "spread.slint";
+
+export component Welcome inherits Spread {
+    callback ask(string);
+    property <bool> ready: Chat.model-state == "ready";
+    asked: @tr("chat.ask-anything");
+    asked-color: Theme.text;
+    Text {
+        text: Chat.model-name == "" ? ""
+            : Chat.online ? @tr("chat.where-online", Chat.model-name) : @tr("chat.where-local", Chat.model-name);
+        color: Theme.text-dim;
+        font-size: Theme.body;
+        wrap: word-wrap;
+    }
+    ListGroup {
+        ListRow {
+            divider: false;
+            title: @tr("chat.suggest-timer");
+            icon: Icon.timer;
+            enabled: root.ready;
+            clicked => { root.ask(self.title); }
+        }
+        ListRow {
+            title: @tr("chat.suggest-calendar");
+            icon: Icon.event;
+            enabled: root.ready;
+            clicked => { root.ask(self.title); }
+        }
+        ListRow {
+            title: @tr("chat.suggest-question");
+            icon: Icon.search;
+            enabled: root.ready;
+            clicked => { root.ask(self.title); }
+        }
+    }
+}
+
+export component ModelSetup inherits Spread {
+    property <string> state: Chat.model-state;
+    asked: state == "error" ? (Chat.model-detail.character-count > 0 && Chat.model-name == "" ? @tr("chat.something-wrong") : @tr("chat.model-not-start"))
+        : state == "downloading" ? @tr("chat.downloading-model")
+        : @tr("chat.download-model");
+    asked-color: Theme.text;
+    live: state == "downloading";
+    Text {
+        text: root.state == "error" ? Chat.model-detail : @tr("chat.privacy-download", Chat.model-detail);
+        color: root.state == "error" ? Theme.danger : Theme.text;
+        font-size: Theme.body;
+        wrap: word-wrap;
+    }
+    if root.state == "downloading": Rectangle {
+        height: 8px;
+        border-radius: 4px;
+        background: Theme.surface-high;
+        Rectangle {
+            x: 0;
+            width: parent.width * Chat.progress;
+            border-radius: 4px;
+            background: Theme.accent;
+        }
+    }
+    if root.state == "downloading": Text {
+        text: @tr("chat.percent", round(Chat.progress * 100));
+        color: Theme.text-dim;
+        font-size: Theme.body;
+    }
+    if root.state == "missing" || root.state == "error": HorizontalLayout {
+        alignment: start;
+        Button {
+            text: root.state == "error" ? @tr("common.try-again") : @tr("chat.download");
+            clicked => {
+                if root.state == "error" { Chat.retry(); } else { Chat.download(); }
+            }
+        }
+    }
+}

@@ -1,0 +1,35 @@
+// One row of the two-column grid (see Grid): the children go into the answer column.
+import { Theme } from "@taunus/index.slint";
+import { Grid } from "data.slint";
+
+export component Spread inherits HorizontalLayout {
+    in property <string> asked;
+    in property <color> asked-color: Theme.text-dim;
+    // something is happening: the line lights up and breathes
+    in property <bool> live;
+    spacing: Grid.gap;
+    VerticalLayout {
+        width: Grid.asked;
+        alignment: start;
+        Text {
+            text: root.asked;
+            color: root.asked-color;
+            font-size: Theme.headline;
+            font-weight: 600;
+            horizontal-alignment: right;
+            wrap: word-wrap;
+        }
+    }
+    Rectangle {
+        width: Grid.line;
+        border-radius: self.width / 2;
+        background: root.live ? Theme.accent : Theme.outline;
+        opacity: root.live && Theme.animations ? 0.65 + 0.35 * sin(animation-tick() / 1ms * 0.24deg) : 1;
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: start;
+        spacing: 12px;
+        @children
+    }
+}
