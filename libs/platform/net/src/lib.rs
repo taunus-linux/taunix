@@ -423,6 +423,16 @@ pub fn start(on_event: impl Fn(Event) + Send + Sync + 'static) -> Net {
 /// `agents: false` = only watch and control, never answer passphrase/pairing requests (for tools
 /// running next to the shell, which owns the agents).
 pub fn start_with(agents: bool, on_event: impl Fn(Event) + Send + Sync + 'static) -> Net {
+    spawn_worker(agents, agents, on_event)
+}
+
+/// Agents for what this process asks itself (a passphrase for its connect, pairing it started), without taking
+/// over as the system's Bluetooth agent until it makes the device visible (taunus-companiond).
+pub fn start_quiet(on_event: impl Fn(Event) + Send + Sync + 'static) -> Net {
+    spawn_worker(true, false, on_event)
+}
+
+fn spawn_worker(agents: bool, default_agent: bool, on_event: impl Fn(Event) + Send + Sync + 'static) -> Net {
     let (tx, rx) = mpsc::channel();
     let pending = Arc::new(Mutex::new(None));
     let pairing = pairing::Shared::default();
@@ -431,7 +441,7 @@ pub fn start_with(agents: bool, on_event: impl Fn(Event) + Send + Sync + 'static
     std::thread::Builder::new()
         .name("taunus-net".into())
         .spawn(move || {
-            if let Err(e) = worker(rx, tx, pending, pairing, events, agents) {
+            if let Err(e) = worker(rx, tx, pending, pairing, events, (agents, default_agent)) {
                 eprintln!("taunus-net: {e}");
             }
         })
@@ -445,7 +455,7 @@ fn worker(
     pending: Arc<Mutex<Option<async_channel::Sender<Option<String>>>>>,
     pairing: pairing::Shared,
     events: Arc<dyn Fn(Event) + Send + Sync>,
-    agents: bool,
+    (agents, default_agent): (bool, bool),
 ) -> zbus::Result<()> {
     let conn = Connection::system()?;
     let iwd_objs: Arc<Mutex<Objects>> = Arc::default();
@@ -525,7 +535,7 @@ fn worker(
             if bt.is_some() && !registered.1 {
                 let p = zbus::zvariant::ObjectPath::from_static_str_unchecked(BT_AGENT_PATH);
                 registered.1 = log("bt agent", call(&conn, BLUEZ, "/org/bluez", "org.bluez.AgentManager1", "RegisterAgent", &(&p, "DisplayYesNo"))).is_some();
-                if registered.1 {
+                if registered.1 && default_agent {
                     log("bt default agent", call(&conn, BLUEZ, "/org/bluez", "org.bluez.AgentManager1", "RequestDefaultAgent", &p));
                 }
             }
@@ -628,6 +638,11 @@ fn worker(
             Cmd::BtAutoInput(on) => auto.on = on,
             Cmd::BtVisible(on, name) => {
                 if agents {
+                    // who made the device visible answers who then asks to pair
+                    if on {
+                        let p = zbus::zvariant::ObjectPath::from_static_str_unchecked(BT_AGENT_PATH);
+                        log("bt default agent", call(&conn, BLUEZ, "/org/bluez", "org.bluez.AgentManager1", "RequestDefaultAgent", &p));
+                    }
                     pairing::set_visible(&conn, &pairing, &bt_objs, on, &name);
                 }
             }

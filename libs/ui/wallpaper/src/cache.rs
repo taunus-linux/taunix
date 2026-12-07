@@ -156,6 +156,11 @@ pub fn ensure(seed: u64, w: usize, h: usize) -> std::io::Result<Wallpaper> {
     ensure_in(&cache_dir(), seed, w, h)
 }
 
+/// The hue (0..1) the colours of `seed` come from.
+pub fn hue_of(seed: u64) -> f32 {
+    palette_of(&cache_dir(), seed).hue
+}
+
 /// The colours of `seed` without rendering it (a picture not yet cached is read, scaled small).
 pub fn scheme_of(seed: u64) -> Scheme {
     scheme(&palette_of(&cache_dir(), seed))

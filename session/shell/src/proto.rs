@@ -6,6 +6,7 @@
 //!     shell, screen capture, virtual input or window management, so none can draw over the shell
 //!   - typing for the on-screen keyboard (zwp_virtual_keyboard_v1)
 //!   - text-field focus from apps (zwp_input_method_v2): shows/hides the keyboard
+//!   - a companion phone's input (proto_input.rs)
 //! Events go to the UI thread through `sink`; requests are sent from the UI thread on the proxies
 //! (thread safe) followed by `flush()`.
 use std::collections::HashMap;
@@ -29,10 +30,17 @@ use wayland_protocols_misc::zwp_input_method_v2::client::{
 use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
     zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1, zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1,
 };
+use wayland_protocols_wlr::virtual_pointer::v1::client::{
+    zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1, zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1,
+};
 use wayland_protocols_wlr::foreign_toplevel::v1::client::{
     zwlr_foreign_toplevel_handle_v1::{self as wlrh, ZwlrForeignToplevelHandleV1},
     zwlr_foreign_toplevel_manager_v1::{self as wlrm, ZwlrForeignToplevelManagerV1},
 };
+
+#[path = "proto_input.rs"]
+mod input;
+pub use input::Field;
 
 pub const MINIMIZED: u32 = 1;
 pub const ACTIVATED: u32 = 2;
@@ -46,6 +54,8 @@ pub enum Event {
     Closed(Handle),
     /// an app's text field got (true) or lost (false) focus
     TextInput(bool),
+    /// the focused field, when it appears or changes
+    Field(Field),
     /// a hardware key while the keyboard grab is held (evdev code)
     GrabKey { code: u32, pressed: bool },
 }
@@ -65,6 +75,7 @@ pub struct Proto {
     /// WAYLAND_DISPLAY for apps (the sandbox socket), if the compositor supports it
     pub sandbox: Option<String>,
     grab: grab::Grab,
+    input: input::Input,
     _keep: Vec<Box<dyn std::any::Any + Send + Sync>>,
 }
 
@@ -139,6 +150,10 @@ struct St {
     ext_pending: HashMap<ObjectId, Ext>,
     im_pending: bool,
     im_active: bool,
+    /// as the input method describes it (until `done`), and as last told
+    field: Field,
+    field_told: Option<Field>,
+    im_serial: Arc<std::sync::atomic::AtomicU32>,
     grab: grab::GrabSt,
     pass: Arc<Mutex<Option<ZwpVirtualKeyboardV1>>>,
 }
@@ -160,6 +175,9 @@ pub fn start(sink: impl Fn(Event) + Send + 'static) -> Result<Arc<Proto>, String
                 ext_pending: HashMap::new(),
                 im_pending: false,
                 im_active: false,
+                field: Default::default(),
+                field_told: None,
+                im_serial: Default::default(),
                 grab: Default::default(),
                 pass: Default::default(),
             };
@@ -244,9 +262,15 @@ fn init(st: &mut St) -> Result<(Arc<Proto>, wayland_client::EventQueue<St>), Str
         }
     };
 
+    let mut input = input::Input { serial: st.im_serial.clone(), ..Default::default() };
+    if let (Some(seat), Ok(mgr)) = (&seat, globals.bind::<ZwlrVirtualPointerManagerV1, _, _>(&qh, 1..=2, ())) {
+        input.pointer = Some(mgr.create_virtual_pointer(Some(seat), &qh, ()));
+        keep.push(Box::new(mgr));
+    }
+
     // registers the sandbox listener and brings in the windows that are already open
     queue.roundtrip(st).map_err(|e| e.to_string())?;
-    let proto = Arc::new(Proto { conn, seat, vk, ext, sandbox, grab, _keep: keep });
+    let proto = Arc::new(Proto { conn, seat, vk, ext, sandbox, grab, input, _keep: keep });
     Ok((proto, queue))
 }
 
@@ -300,7 +324,7 @@ macro_rules! ignore {
         }
     )*};
 }
-ignore!(WlSeat, ZwpVirtualKeyboardManagerV1, ZwpVirtualKeyboardV1, ZwpInputMethodManagerV2, WpSecurityContextManagerV1, WpSecurityContextV1);
+ignore!(WlSeat, ZwpVirtualKeyboardManagerV1, ZwpVirtualKeyboardV1, ZwpInputMethodManagerV2, WpSecurityContextManagerV1, WpSecurityContextV1, ZwlrVirtualPointerManagerV1, ZwlrVirtualPointerV1);
 
 impl Dispatch<ZwlrForeignToplevelManagerV1, ()> for St {
     fn event(st: &mut Self, _: &ZwlrForeignToplevelManagerV1, ev: wlrm::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
@@ -367,12 +391,24 @@ impl Dispatch<ExtForeignToplevelHandleV1, ()> for St {
 impl Dispatch<ZwpInputMethodV2, ()> for St {
     fn event(st: &mut Self, _: &ZwpInputMethodV2, ev: im::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
         match ev {
-            im::Event::Activate => st.im_pending = true,
+            im::Event::Activate => {
+                st.im_pending = true;
+                st.field = Field::default();
+                st.field_told = None;
+            }
             im::Event::Deactivate => st.im_pending = false,
+            im::Event::SurroundingText { text, .. } => st.field.text = Some(text),
+            im::Event::ContentType { hint, purpose } => st.field.content(hint, purpose),
             im::Event::Done => {
+                st.im_serial.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 if st.im_pending != st.im_active {
                     st.im_active = st.im_pending;
                     (st.sink)(Event::TextInput(st.im_active));
+                }
+                let told = st.field.told();
+                if st.im_active && st.field_told.as_ref() != Some(&told) {
+                    st.field_told = Some(told.clone());
+                    (st.sink)(Event::Field(told));
                 }
             }
             im::Event::Unavailable => eprintln!("taunus-shell: another input method is running (taunus-osk?)"),

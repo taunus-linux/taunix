@@ -9,6 +9,8 @@ use crate::lifecycle::Key;
 use crate::{with, Shell};
 use slint::ComponentHandle;
 use std::time::{Duration, Instant};
+use taunus_companion_ipc::{ToLink, PAIR_PURPOSE};
+use taunus_companion_proto::api::Flow;
 use taunus_core::settings::{Settings, APP_LOCK_APPS};
 use taunus_i18n::t;
 use wayland_client::backend::ObjectId;
@@ -25,6 +27,10 @@ pub enum Pending {
     Attest(Attest),
     /// release builds: rooted debugging for this computer (key, name); taunus-authd checks the code
     Root(String, String),
+    /// a phone becomes a companion (companion/): the proof for linkd (connection, nonce, the phone's name)
+    Pair(u64, String, String),
+    /// a change a phone asked for that loosens a lock (companion/flows.rs)
+    Flow(Flow),
 }
 
 /// What the check of an entered code came to.
@@ -85,6 +91,16 @@ impl AppLock {
     pub fn asking(&self) -> bool {
         self.pending.is_some()
     }
+
+    /// What the passcode on screen is for.
+    pub fn pending(&self) -> Option<&Pending> {
+        self.pending.as_ref().map(|p| &p.1)
+    }
+
+    /// The passcode for rooted debugging is being asked.
+    pub fn asks_root(&self) -> bool {
+        matches!(self.pending, Some((_, Pending::Root(..))))
+    }
 }
 
 impl Shell {
@@ -116,6 +132,36 @@ impl Shell {
         self.auth_show("rootdebug".into(), Pending::Root(key, name));
     }
 
+    /// The passcode that pairs a phone. False: another passcode question is up.
+    pub fn pair_passcode(&mut self, conn: u64, name: String, nonce: String) -> bool {
+        if self.applock.asking() {
+            return false;
+        }
+        self.auth_show("pair-phone".into(), Pending::Pair(conn, nonce, name));
+        true
+    }
+
+    /// The passcode for a change a phone asked for. False: another passcode question is up.
+    pub fn flow_passcode(&mut self, flow: Flow) -> bool {
+        if self.applock.asking() {
+            return false;
+        }
+        self.auth_show("flow".into(), Pending::Flow(flow));
+        true
+    }
+
+    /// linkd no longer waits for the passcode of a pairing.
+    pub fn applock_drop_pair(&mut self) {
+        if matches!(self.applock.pending, Some((_, Pending::Pair(..)))) {
+            self.auth_hide();
+        }
+    }
+
+    /// A guest connected: apps let in before ask again.
+    pub fn applock_forget(&mut self) {
+        self.applock.pass = None;
+    }
+
     /// Settings › About › Factory reset: the question, then the passcode (if there is one; overlays.rs).
     pub fn factory_reset_begin(&mut self) {
         if self.applock.asking() {
@@ -135,6 +181,9 @@ impl Shell {
     pub fn locked_key(&self, app_id: &str) -> Option<String> {
         if app_id.is_empty() {
             return None;
+        }
+        if self.guest_locks(app_id) {
+            return Some(app_id.to_string());
         }
         let mut c = self.applock.cache.borrow_mut();
         if c.as_ref().is_none_or(|(t, _)| t.elapsed() > Duration::from_secs(1)) {
@@ -207,7 +256,10 @@ impl Shell {
     }
 
     fn auth_show(&mut self, key: String, then: Pending) {
-        let name = APP_LOCK_APPS.iter().find(|(k, _)| *k == key).map(|(_, n)| match *n { "Browser" => t!("applock.browser"), n => n.to_string() }).unwrap_or_else(|| key.clone());
+        let name = APP_LOCK_APPS.iter().find(|(k, _)| *k == key).map(|(_, n)| match *n { "Browser" => t!("applock.browser"), n => n.to_string() });
+        let name = name.unwrap_or_else(|| self.app_look(&key).1);
+        let pair = if let Pending::Pair(_, _, n) = &then { Some(n.clone()) } else { None };
+        let flow = matches!(then, Pending::Flow(_));
         let reset = matches!(then, Pending::Reset);
         let attest = if let Pending::Attest(a) = &then { Some(a.clone()) } else { None };
         let root = if let Pending::Root(k, n) = &then { Some((k.clone(), n.clone())) } else { None };
@@ -215,22 +267,38 @@ impl Shell {
             self.w.stage.global::<crate::Icon>().get_restart_alt()
         } else if root.is_some() {
             self.w.stage.global::<crate::Icon>().get_terminal()
-        } else if attest.is_some() {
+        } else if attest.is_some() || pair.is_some() || flow {
             self.w.stage.global::<crate::Icon>().get_lock()
         } else {
             self.app_look(&key).0
         };
         let name = attest.as_ref().map(|a| a.who.clone()).unwrap_or(name);
         let name = root.as_ref().map(|(_, n)| if n.is_empty() { t!("applock.computer") } else { n.clone() }).unwrap_or(name);
+        let name = pair.clone().unwrap_or(name);
+        // a phone's held keys do not reach a rooted-debugging question
+        if root.is_some() {
+            self.companion_release();
+        }
         self.applock.pending = Some((key, then));
         self.applock.code.clear();
         self.kbd_hide();
         let ui = &self.w.auth;
         ui.set_app_name(name.into());
-        ui.set_heading(if reset { t!("applock.factory-reset") } else if root.is_some() { t!("applock.rooted-debugging") } else if attest.is_some() { t!("applock.confirm-you") } else { String::new() }.into());
+        let heading = if reset {
+            t!("applock.factory-reset")
+        } else if root.is_some() {
+            t!("applock.rooted-debugging")
+        } else if attest.is_some() || flow {
+            t!("applock.confirm-you")
+        } else if let Some(n) = &pair {
+            t!("phone.pair-title", n)
+        } else {
+            String::new()
+        };
+        ui.set_heading(heading.into());
         let hint = match &root {
             Some((k, _)) => t!("applock.root-hint", taunus_core::rootdebug::fingerprint(k)),
-            None if reset || attest.is_some() => t!("applock.enter-continue"),
+            None if reset || attest.is_some() || pair.is_some() || flow => t!("applock.enter-continue"),
             None => String::new(),
         };
         ui.set_hint(hint.into());
@@ -257,7 +325,7 @@ impl Shell {
         self.raise_privacy_soon();
     }
 
-    fn auth_hide(&mut self) {
+    pub(crate) fn auth_hide(&mut self) {
         self.applock.pending = None;
         self.applock.timer = None;
         self.applock.code.clear();
@@ -273,6 +341,9 @@ impl Shell {
         let pending = self.applock.pending.take();
         if let Some((_, Pending::Attest(a))) = &pending {
             let _ = a.reply.send("denied".into());
+        }
+        if let Some((_, Pending::Pair(conn, ..))) = &pending {
+            self.companion.send(ToLink::PairFailed { conn: *conn, reason: "declined".into() });
         }
         self.auth_hide();
         // it is in front: away with it
@@ -319,6 +390,7 @@ impl Shell {
                 Some((_, Pending::Attest(r))) => format!("attest {} {} {code}", r.purpose, r.nonce),
                 Some((_, Pending::Root(key, _))) => format!("rootdebug on {code} {key}"),
                 Some((_, Pending::Reset)) => format!("factory-reset {code}"),
+                Some((_, Pending::Pair(_, nonce, _))) => format!("attest {PAIR_PURPOSE} {nonce} {code}"),
                 _ => format!("check {code}"),
             };
             std::thread::spawn(move || {
@@ -354,6 +426,7 @@ impl Shell {
                     Pending::Attest(a) => {
                         let _ = a.reply.send("refused".into());
                     }
+                    Pending::Pair(conn, ..) => self.companion.send(ToLink::PairFailed { conn, reason: "failed".into() }),
                     Pending::Root(..) => {
                         let info = match why.as_str() {
                             "short" => crate::overlays::RootInfo::Passcode,
@@ -374,6 +447,19 @@ impl Shell {
             eprintln!("taunus-shell: passcode proof for {}", a.purpose);
             return;
         }
+        if let Pending::Pair(conn, ..) = &then {
+            self.auth_hide();
+            match token {
+                Some(token) => self.companion.send(ToLink::PairToken { conn: *conn, token }),
+                None => self.companion.send(ToLink::PairFailed { conn: *conn, reason: "failed".into() }),
+            }
+            return;
+        }
+        if let Pending::Flow(f) = &then {
+            self.auth_hide();
+            self.flow_confirmed(*f);
+            return;
+        }
         if let Pending::Root(..) = &then {
             self.auth_hide();
             eprintln!("taunus-shell: rooted debugging on");
@@ -381,7 +467,7 @@ impl Shell {
             return;
         }
         let front = matches!(then, Pending::Front(_));
-        if !matches!(then, Pending::Reset | Pending::Attest(_) | Pending::Root(..)) {
+        if !matches!(then, Pending::Reset | Pending::Attest(_) | Pending::Root(..) | Pending::Pair(..) | Pending::Flow(_)) {
             self.applock.pass = Some(Pass { key: key.clone(), seen: front, at: Instant::now() });
         }
         self.auth_hide();
@@ -392,7 +478,7 @@ impl Shell {
             Pending::Front(_) => {}
             // the auth service has left the marker and restarts the device
             Pending::Reset => self.factory_reset_erasing(),
-            Pending::Attest(_) | Pending::Root(..) => {}
+            Pending::Attest(_) | Pending::Root(..) | Pending::Pair(..) | Pending::Flow(_) => {}
         }
     }
 

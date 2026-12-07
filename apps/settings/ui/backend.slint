@@ -23,6 +23,8 @@ export struct NetRow {
 
 export struct InfoRow { label: string, value: string }
 
+export struct PhoneRow { id: string, name: string, line: string }
+
 export struct LauncherApp { id: string, name: string, on: bool }
 export struct KeyRow { id: string, name: string, fingerprint: string }
 
@@ -145,6 +147,13 @@ export global Backend {
     // ---- power
     in-out property <string> confirm; // "" | "reboot" | "poweroff"
     callback run-power(string);
+
+    // ---- phones (the companion app)
+    in property <bool> phones-available;
+    in-out property <bool> phone-access;
+    in property <[PhoneRow]> phone-rows;
+    callback phone-remove(string);
+    callback set-phone-access(bool);
 
     // ---- Wi-Fi
     in property <bool> wifi-available: true;

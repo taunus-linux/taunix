@@ -1,0 +1,31 @@
+[package]
+name = "taunus-companion"
+version = "0.1.0"
+edition = "2021"
+description = "The session side of the companion app: what a phone asks that is not input (sound, status, settings, files)"
+license = "GPL-3.0-or-later"
+
+[[bin]]
+name = "taunus-companiond"
+path = "src/main.rs"
+
+[dependencies]
+taunus-companion-proto = { path = "../../libs/platform/companion-proto" }
+taunus-companion-ipc = { path = "../../libs/platform/companion-ipc" }
+taunus-core = { path = "../../libs/platform/core" }
+taunus-net = { path = "../../libs/platform/net" }
+taunus-settings-api = { path = "../../libs/platform/settings-api" }
+taunus-system = { path = "../../system/services" }
+libc = "0.2"
+taunus-fs = { path = "../../libs/platform/fs" }
+sha2 = "0.10"
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
+taunus-device = { path = "../../libs/platform/device" }
+taunus-i18n = { path = "../../libs/ui/i18n" }
+taunus-wallpaper = { path = "../../libs/ui/wallpaper" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"

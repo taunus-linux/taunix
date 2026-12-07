@@ -27,6 +27,9 @@ const PROGRAMS: &[(&str, &str, &str, u32)] = &[
     ("taunus-browser", "taunus-webview", "bin", 0o711),
     ("taunus-keyd", "taunus-keyd", "sbin", 0o755),
     ("taunus-keyd", "taunus-authd", "sbin", 0o755),
+    // the companion app: the link (its own user) and the device side of the API (session)
+    ("taunus-link", "taunus-linkd", "sbin", 0o755),
+    ("taunus-companion", "taunus-companiond", "bin", 0o755),
     ("taunus-splash", "taunus-splash", "sbin", 0o755),
     ("taunus-fb", "taunus-fb-bridge", "sbin", 0o755),
     // system services (system/services), root: hardware keys and power, USB gadget, /data, first boot, resolvconf for iwd

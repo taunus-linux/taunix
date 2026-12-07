@@ -84,6 +84,10 @@ impl Shell {
             },
             // the Setup app starts its last fade: the home screen's wallpaper is ready behind it
             "setup-ending" => self.w.home.set_setup_ending(true),
+            "passcode-changed" => {
+                self.pc.forget();
+                self.flow_passcode_changed();
+            }
             // Settings › About › Factory reset: an "are you sure", then the passcode (overlays.rs, applock.rs)
             "factory-reset" => self.factory_reset_begin(),
             "update" => self.ask(overlays::Ask::Update { wipe: arg == "wipe" }),
@@ -214,7 +218,9 @@ pub fn listen_auth() {
                         let _ = writeln!(conn, "bad request");
                         return;
                     };
-                    if !taunus_core::attest::purpose_ok(purpose) || !taunus_core::attest::nonce_ok(nonce) {
+                    // companion.*: only the shell's own pairing card asks for those (no app may raise that prompt)
+                    let own = purpose.starts_with("companion.");
+                    if own || !taunus_core::attest::purpose_ok(purpose) || !taunus_core::attest::nonce_ok(nonce) {
                         let _ = writeln!(conn, "bad purpose or nonce");
                         return;
                     }

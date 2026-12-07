@@ -78,6 +78,8 @@ fn save(old: Option<&str>, new: Option<&str>) -> Result<(), String> {
         Ok("ok") => {
             // older systems kept a copy in the user's config dir: it is not used any more
             let _ = passcode::set(None);
+            // the shell tells a phone that asked for this (flow.open passcode)
+            taunus_core::control::send("passcode-changed");
             Ok(())
         }
         Ok("wrong") => Err(t!("security.not-saved")),

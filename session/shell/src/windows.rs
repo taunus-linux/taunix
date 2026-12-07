@@ -13,6 +13,8 @@ pub struct Wins {
     pub launch: LaunchWindow,
     pub aod: AodWindow,
     pub auth: AuthWindow,
+    /// the code for a phone (companion/cards.rs)
+    pub code: CodeWindow,
     pub catcher: CatcherWindow,
     pub privacy: PrivacyWindow,
     pub ring: RingWindow,
@@ -73,6 +75,10 @@ pub fn create_windows(boot: Option<BootWindow>) -> Wins {
     lock.set_debug_build(taunus_core::DEBUG_BUILD);
     let blackout = make(layer_spec(LayerKind::Overlay, all, "taunus-blackout"), BlackoutWindow::new);
     let auth = make(layer_spec(LayerKind::Overlay, all, "taunus-auth"), AuthWindow::new);
+    let code = make(
+        LayerSpec { size: (460, 640), ..layer_spec(LayerKind::Overlay, Anchor::TOP, "taunus-code") },
+        CodeWindow::new,
+    );
     let aod = make(layer_spec(LayerKind::Overlay, all, "taunus-aod"), AodWindow::new);
     let launch = make(layer_spec(LayerKind::Top, all, "taunus-launch"), LaunchWindow::new);
     let catcher = make(layer_spec(LayerKind::Overlay, all, "taunus-privacy-dismiss"), CatcherWindow::new);
@@ -103,6 +109,7 @@ pub fn create_windows(boot: Option<BootWindow>) -> Wins {
     taunus_devtools::register("aod", &aod);
     taunus_devtools::register("launch", &launch);
     taunus_devtools::register("auth", &auth);
+    taunus_devtools::register("code", &code);
     taunus_devtools::register("privacy-dismiss", &catcher);
     taunus_devtools::register("privacy", &privacy);
     taunus_devtools::register("ring", &ring);
@@ -111,7 +118,7 @@ pub fn create_windows(boot: Option<BootWindow>) -> Wins {
         boot::on_top(b);
         taunus_devtools::register("boot", b);
     }
-    Wins { home, stage, kbd, pill, hud, dialog, lock, blackout, launch, aod, auth, catcher, privacy, ring, sync, sync_timer: Default::default(), keys, boot }
+    Wins { home, stage, kbd, pill, hud, dialog, lock, blackout, launch, aod, auth, code, catcher, privacy, ring, sync, sync_timer: Default::default(), keys, boot }
 }
 
 /// Colours, wallpaper and text size go into every window (Slint globals are per window).
@@ -130,6 +137,7 @@ macro_rules! each_theme {
         { let $t = w.aod.global::<Theme>(); $body; }
         { let $t = w.launch.global::<Theme>(); $body; }
         { let $t = w.auth.global::<Theme>(); $body; }
+        { let $t = w.code.global::<Theme>(); $body; }
         { let $t = w.sync.global::<Theme>(); $body; }
     }};
 }

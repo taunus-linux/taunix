@@ -1,0 +1,12 @@
+[package]
+name = "taunus-companion-ipc"
+version = "0.1.0"
+edition = "2021"
+description = "Between taunus-linkd and the programs of the session (shell, companiond, Settings): never on the network"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { workspace = true }
+taunus-companion-proto = { path = "../companion-proto" }
+libc = "0.2"

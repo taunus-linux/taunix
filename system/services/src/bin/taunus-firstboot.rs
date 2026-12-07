@@ -172,6 +172,9 @@ fn main() {
         run(&["addgroup", "-S", g]);
         run(&["addgroup", user, g]);
     }
+    // taunus-linkd (the companion app's link) runs as its own user
+    run(&["addgroup", "-S", "taunus-link"]);
+    run(&["adduser", "-S", "-D", "-H", "-h", "/var/empty", "-s", "/sbin/nologin", "-G", "taunus-link", "taunus-link"]);
     run(&["install", "-d", "-o", user, "-g", user, &format!("{home}/.config")]);
     install("644", user, "/usr/local/share/taunus/profile", &format!("{home}/.profile"));
 
@@ -181,7 +184,7 @@ fn main() {
         ("sysinit", &["devfs", "dmesg", "udev", "udev-trigger", "udev-settle", "taunus-splash"]),
         ("boot", &["loopback", "localmount", "hwclock", "modules", "sysctl", "hostname", "bootmisc", "syslog", "seedrng"]),
         ("shutdown", &["mount-ro", "killprocs"]),
-        ("default", &["dbus", "iwd", "bluetooth", "avahi-daemon", "chronyd", "seatd", "taunus-hwd", "taunus-keyd", "taunus-authd", "taunus-updated"]),
+        ("default", &["dbus", "iwd", "bluetooth", "avahi-daemon", "chronyd", "seatd", "taunus-hwd", "taunus-keyd", "taunus-authd", "taunus-updated", "taunus-linkd"]),
     ];
     for (level, services) in levels {
         for s in services {

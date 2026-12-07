@@ -53,6 +53,11 @@ pub fn first_run(seen: Option<&Value>, everything: bool) -> bool {
     everything || !seen.is_some_and(Value::is_object)
 }
 
+fn phones_possible() -> bool {
+    std::path::Path::new(taunus_companion_ipc::SOCKET).exists()
+        && std::fs::read_dir("/sys/class/bluetooth").is_ok_and(|mut d| d.next().is_some())
+}
+
 struct Flow {
     steps: Vec<Step>,
     first_run: bool,
@@ -66,7 +71,12 @@ impl Flow {
 
     fn welcome(&self) -> (String, String, String) {
         if self.first_run {
-            (t!("setup.welcome-title"), t!("setup.welcome-sub"), t!("setup.set-up"))
+            let mut sub = t!("setup.welcome-sub");
+            // a phone with the companion app can do the whole of Setup (taunus-linkd advertises a new device)
+            if phones_possible() {
+                sub = format!("{sub}\n\n{}", t!("setup.use-phone"));
+            }
+            (t!("setup.welcome-title"), sub, t!("setup.set-up"))
         } else {
             let news: Vec<&str> = self.steps.iter().filter_map(|s| CHANGES.iter().find(|c| c.0 == s.id && c.1 == s.revision).map(|c| c.2)).collect();
             let sub = if news.is_empty() { t!("setup.update-sub") } else { news.join(" ") };

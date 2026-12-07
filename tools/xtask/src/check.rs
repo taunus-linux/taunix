@@ -22,7 +22,8 @@ const PRESENT: &str = "
     /usr/share/taunus/update-key.pub /usr/lib/taunus/spa-ldac/bluez5/libspa-codec-bluez5-ldac.so
     /usr/lib/taunus/spa-ldac/libldacBT_dec.so.1 /usr/local/bin/taunus-files /usr/local/bin/taunus-filechooser
     /usr/local/share/applications/taunus-files.desktop /usr/local/bin/ldropd /usr/local/bin/ldrop
-    /etc/xdg/ldrop/config.toml /etc/machine-info";
+    /etc/xdg/ldrop/config.toml /etc/machine-info /usr/local/sbin/taunus-linkd /etc/init.d/taunus-linkd
+    /etc/dbus-1/system.d/taunus-link.conf /usr/local/bin/taunus-companiond";
 
 const EXECUTABLE: &str = "
     /init /usr/local/sbin/taunus-firstboot /usr/local/sbin/taunus-datamount /usr/local/sbin/taunus-usb
@@ -45,7 +46,7 @@ const DEBUG_ONLY: &str = "
     /usr/bin/spotifyd";
 
 /// the programs that act on the build type carry it (taunus_core::build_type, tdtd)
-const TYPED: &str = "/usr/local/sbin/taunus-authd /usr/local/bin/taunus-shell /usr/local/bin/taunus-settings /usr/local/bin/tdtd";
+const TYPED: &str = "/usr/local/sbin/taunus-authd /usr/local/bin/taunus-shell /usr/local/bin/taunus-settings /usr/local/bin/tdtd /usr/local/sbin/taunus-linkd";
 
 struct Image(PathBuf);
 
@@ -159,6 +160,13 @@ pub fn image(c: &Config) -> Result<()> {
     }
     if !rc.contains("taunus-shell --key home") {
         bad.push("/etc/xdg/labwc/rc.xml does not bind the Home key".into());
+    }
+    // taunus-linkd: its own user, and a data directory nobody else reads
+    let link = img.ask("cat /etc/init.d/taunus-linkd");
+    for line in ["command_user=taunus-link:taunus-link", "checkpath -d -o taunus-link:taunus-link -m 0700 /data/link"] {
+        if !link.contains(line) {
+            bad.push(format!("/etc/init.d/taunus-linkd: no `{line}`"));
+        }
     }
     if img.ask("cat /etc/taunus-build").trim().ends_with("-debug") != c.debug {
         bad.push(format!("/etc/taunus-build is not a {kind} build id"));

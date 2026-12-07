@@ -27,6 +27,8 @@ done) &
 (while :; do taunus-clockd >/tmp/taunus-clockd.log 2>&1; sleep 2; done) &
 # accounts: calendar sync, Home Assistant, Claude (sockets only; secrets in ~/.config/taunus/accounts.json)
 (while :; do taunus-accountsd >/tmp/taunus-accountsd.log 2>&1; sleep 5; done) &
+# the companion app: what a phone asks of this session (taunus-linkd is the link, a system service)
+(while :; do taunus-companiond >/tmp/taunus-companiond.log 2>&1; sleep 5; done) &
 # casting: speaker for phones (Bluetooth, AirPlay; Spotify in debug builds) as set in Settings > Casting (session/cast)
 (while :; do taunus-castd >/tmp/taunus-castd.log 2>&1; sleep 5; done) &
 # services of apps (session/services): runs ~/.local/share/taunus/services/<id>/ and /usr/share/taunus/services/<id>/

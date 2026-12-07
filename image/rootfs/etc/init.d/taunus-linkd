@@ -1,0 +1,29 @@
+#!/sbin/openrc-run
+# The companion app's way in (system/link): Bluetooth and Wi-Fi listeners, TLS, code and pairing, roles. Runs as
+# its own user: the device key and the list of phones in /data/link are out of reach of the session user's programs.
+description="Taunus companion link"
+supervisor=supervise-daemon
+command=/usr/local/sbin/taunus-linkd
+command_user=taunus-link:taunus-link
+# restarted whenever it ends (a panic ends it)
+respawn_delay=3
+respawn_max=0
+output_log=/var/log/taunus-linkd.log
+error_log=/var/log/taunus-linkd.log
+
+depend() {
+	need localmount dbus
+	after bluetooth avahi-daemon taunus-authd
+}
+
+start_pre() {
+	# first boot makes the user; here too for a system changed in place (cargo xtask sync)
+	if ! grep -q '^taunus-link:' /etc/passwd; then
+		addgroup -S taunus-link
+		adduser -S -D -H -h /var/empty -s /sbin/nologin -G taunus-link taunus-link
+	fi
+	checkpath -d -o taunus-link:taunus-link -m 0700 /data/link
+	# the session user reaches the local socket; setgid gives the socket that group
+	checkpath -d -o taunus-link:pad -m 2750 /run/taunus-link
+	checkpath -f -o taunus-link:taunus-link -m 0640 /var/log/taunus-linkd.log
+}

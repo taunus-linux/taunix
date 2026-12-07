@@ -58,6 +58,8 @@ pub enum Ask {
     Erasing,
     /// the assistant wants to restart or turn off the device (power.rs)
     Power { restart: bool },
+    /// a phone wants to become a companion (companion/): yes, then the passcode
+    PairPhone { conn: u64, name: String, nonce: String },
     /// something a phone sends (quickshare/): asked, followed, reported
     Share(zbus::zvariant::OwnedObjectPath),
 }
@@ -295,6 +297,7 @@ impl Shell {
     }
 
     fn unlock(&mut self) {
+        self.companion_release();
         self.lock.locked = false;
         self.w.lock.set_veiled(false);
         self.lock.timer = None;
@@ -490,6 +493,13 @@ impl Shell {
                 vec![None, Some(true)],
                 Some(60),
             ),
+            Ask::PairPhone { name, .. } => (
+                t!("phone.pair-title", name),
+                t!("phone.pair-body"),
+                vec![btn(&t!("common.cancel"), 0), btn(&t!("phone.pair"), 1)],
+                vec![None, Some(true)],
+                Some(110),
+            ),
             Ask::TdtAuth { key, peer } => {
                 let fp: Vec<&str> = (0..16).step_by(4).map(|i| &key[i..i + 4]).collect();
                 (
@@ -517,6 +527,10 @@ impl Shell {
         };
         self.dialogs.serial += 1;
         let serial = self.dialogs.serial;
+        // a phone's held keys do not reach these questions (companion/input.rs)
+        if matches!(a, Ask::DeveloperRoot | Ask::RootBoot | Ask::RootPick { .. } | Ask::TdtAuth { .. }) {
+            self.companion_release();
+        }
         let ui = &self.w.dialog;
         ui.set_sharing(matches!(a, Ask::Share(_)));
         if let Ask::Share(transfer) = &a {
@@ -667,6 +681,7 @@ impl Shell {
                 }
             }
             Ask::Share(transfer) => self.share_answered(transfer, v),
+            Ask::PairPhone { conn, name, nonce } => self.pair_answered(conn, name, nonce, v == Some(true)),
             Ask::TdtAuth { key, peer } => {
                 if v == Some(true) {
                     let mut keys: Vec<(String, String)> = tdt::keys().into_iter().filter(|(k, _)| *k != key).collect();

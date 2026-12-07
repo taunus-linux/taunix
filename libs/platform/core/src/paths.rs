@@ -54,6 +54,11 @@ pub fn runtime_dir() -> PathBuf {
     std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"))
 }
 
+/// There while a guest phone is connected (written by the shell): the assistant's tools leave security settings alone.
+pub fn guest_marker() -> PathBuf {
+    runtime_dir().join("taunus-guest")
+}
+
 /// The shell's control socket.
 pub fn control_socket() -> PathBuf {
     runtime_dir().join("taunus-shell.sock")

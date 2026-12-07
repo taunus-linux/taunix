@@ -31,6 +31,7 @@ mod aod;
 mod boot;
 mod applock;
 mod commands;
+mod companion;
 mod developer;
 mod keys;
 mod syskeys;
@@ -172,6 +173,8 @@ pub struct Shell {
     pub voice: voice::Panel,
     // ---- Now Playing, a phone over Bluetooth (media.rs)
     pub media: media::Media,
+    // ---- a companion phone (companion/)
+    pub companion: companion::Companion,
     // ---- always-on display (aod.rs), app lock (applock.rs)
     pub aod: aod::Aod,
     pub launch: launch::Launch,
@@ -377,7 +380,11 @@ impl Shell {
                 self.bg_since.remove(&id);
                 self.toplevels_changed();
             }
-            proto::Event::TextInput(on) => self.kbd_follow_text_input(on),
+            proto::Event::TextInput(on) => {
+                self.companion_text_input(on);
+                self.kbd_follow_text_input(on);
+            }
+            proto::Event::Field(f) => self.companion_field(f),
             proto::Event::GrabKey { code, pressed } => self.osk_grab_key(code, pressed),
         }
     }
@@ -406,6 +413,7 @@ impl Shell {
         self.fire(if shown { Ev::AppShown } else { Ev::AppGone });
         self.update_chrome();
         self.applock_check();
+        self.companion_front(false);
     }
 
     /// The pill stays up everywhere except in Setup or when the Home button in the system bar replaces it.
@@ -828,6 +836,7 @@ impl Shell {
         if self.lock.locked {
             raise(self.w.lock.window());
         }
+        raise(self.w.code.window());
         if self.w.ring.window().is_visible() {
             raise(self.w.ring.window());
         }
@@ -1017,6 +1026,7 @@ fn main() {
         lifecycle_timers: Vec::new(),
         voice: voice::Panel::default(),
         media: media::Media::default(),
+        companion: Default::default(),
         aod: aod::Aod::new(),
         launch: launch::Launch::new(),
         applock: applock::AppLock::default(),
@@ -1082,6 +1092,7 @@ fn main() {
         sh.setup_aod();
         sh.setup_launch();
         sh.setup_applock();
+        sh.setup_companion();
         sh.w.ring.on_stop(|| later(|sh| sh.ring_answer("stop")));
         sh.w.ring.on_snooze(|| later(|sh| sh.ring_answer("snooze")));
 

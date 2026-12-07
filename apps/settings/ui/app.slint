@@ -1,5 +1,6 @@
 import { Theme, Focus, FocusDir, FormFactor, Icon, PageHeader, ListGroup, ListRow, Trailing, Scroller, FocusGroup, FocusPane, Motion } from "@taunus/index.slint";
-import { Backend, NetRow, InfoRow, KeyRow, AccountRow, CalRow, ModelRow, PlaceRow } from "backend.slint";
+import { Backend, NetRow, InfoRow, KeyRow, AccountRow, CalRow, ModelRow, PlaceRow, PhoneRow } from "backend.slint";
+import { PhonesPage } from "pages/phones.slint";
 import { MapTile } from "@taunus/index.slint";
 import { DisplayPage } from "pages/display.slint";
 import { SoundPage } from "pages/sound.slint";
@@ -16,7 +17,7 @@ import { CastingPage } from "pages/casting.slint";
 import { LocationPage, LocationMapSheet } from "pages/location.slint";
 import { AccountsPage, AccountPopup, GoogleSheet, WebPage } from "pages/accounts.slint";
 
-export { Backend, Theme, Focus, FocusDir, FormFactor, NetRow, InfoRow, KeyRow, AccountRow, CalRow, ModelRow, PlaceRow, MapTile, WebPage }
+export { Backend, Theme, Focus, FocusDir, FormFactor, NetRow, InfoRow, KeyRow, AccountRow, CalRow, ModelRow, PlaceRow, PhoneRow, MapTile, WebPage }
 
 // A page coming in: from below when its row is below the last one in the sidebar, from above when above.
 component PageSlot inherits Rectangle {
@@ -36,7 +37,7 @@ component PageSlot inherits Rectangle {
 }
 
 // Page numbers (Backend.page): the order of the sidebar rows.
-//  0 Wi-Fi  1 Bluetooth  2 Display  3 Sound  4 Keyboard  5 Security  6 Power  7 About  8 Developer  9 Accounts  10 Casting  11 Location  12 Assistant
+//  0 Wi-Fi  1 Bluetooth  2 Display  3 Sound  4 Keyboard  5 Security  6 Power  7 About  8 Developer  9 Accounts  10 Casting  11 Location  12 Assistant  13 Phones
 export component SettingsWindow inherits Window {
     title: Backend.setup ? @tr("settings.setup") : @tr("settings.title");
     preferred-width: 1280px;
@@ -45,7 +46,7 @@ export component SettingsWindow inherits Window {
     background: Theme.background;
 
     // each page's place in the sidebar (by page number)
-    property <[int]> row-of: [0, 1, 5, 6, 7, 9, 10, 11, 12, 3, 2, 8, 4];
+    property <[int]> row-of: [0, 1, 5, 6, 7, 9, 11, 12, 13, 3, 2, 8, 4, 10];
     property <int> dir: 1;
     function go(p: int) { root.dir = root.row-of[p] >= root.row-of[Backend.page] ? 1 : -1; Backend.loc-full = false; Backend.confirm = ""; Backend.acc-view = ""; Backend.display-view = ""; Backend.dev-view = ""; Backend.page = p; Backend.page-opened(p); }
     // OK on a sidebar row: into the page (touch: the page from its start, as before)
@@ -88,6 +89,7 @@ export component SettingsWindow inherits Window {
                     }
                     ListGroup {
                         ListRow { divider: false; title: @tr("settings.security");icon: Icon.lock; icon-color: #6aa7ff; trailing: Trailing.chevron; selected: Backend.page == 5; preview-on-focus: true; previewed => { go(5); } clicked => { enter-page(5); } }
+                        ListRow { title: @tr("phones.page");icon: Icon.smartphone; icon-color: #c39bff; trailing: Trailing.chevron; selected: Backend.page == 13; preview-on-focus: true; previewed => { go(13); } clicked => { enter-page(13); } }
                         ListRow { title: @tr("settings.power");icon: Icon.power-settings-new; icon-color: #6fd49a; trailing: Trailing.chevron; selected: Backend.page == 6; preview-on-focus: true; previewed => { go(6); } clicked => { enter-page(6); } }
                         ListRow { title: @tr("settings.about");icon: Icon.info; icon-color: #c39bff; trailing: Trailing.chevron; selected: Backend.page == 7; preview-on-focus: true; previewed => { go(7); } clicked => { enter-page(7); } }
                         if Backend.developer: ListRow { title: @tr("settings.developer");icon: Icon.code; icon-color: #a8b0bd; trailing: Trailing.chevron; selected: Backend.page == 8; preview-on-focus: true; previewed => { go(8); } clicked => { enter-page(8); } }
@@ -112,6 +114,7 @@ export component SettingsWindow inherits Window {
                 if Backend.page == 10: PageSlot { dir: root.dir; CastingPage { } }
                 if Backend.page == 11: PageSlot { dir: root.dir; LocationPage { } }
                 if Backend.page == 12: PageSlot { dir: root.dir; AssistantPage { } }
+                if Backend.page == 13: PageSlot { dir: root.dir; PhonesPage { } }
             }
         }
     }

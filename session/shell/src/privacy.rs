@@ -34,11 +34,12 @@ const FLASH_FOR: Duration = Duration::from_secs(5);
 
 /// Height of the corner window: room for the expanded list (four rows) and its shadow.
 pub fn corner_height() -> u32 {
-    (TOPM + 16.0 + ROW_H * 4.0 + SHADOW).ceil() as u32
+    (TOPM + 16.0 + ROW_H * 5.0 + SHADOW).ceil() as u32
 }
 
 const ASPECTS: [(&str, u32); 3] = [("mic", 0xff9f0a), ("camera", 0x30d158), ("location", 0x4da8ff)];
 const DEV: (&str, u32) = ("dev", 0xd4d6dc);
+const PHONE: (&str, u32) = ("phone", 0xbf5af2);
 
 /// The name of a privacy entry (a key of ASPECTS or DEV).
 fn label(key: &str) -> String {
@@ -46,6 +47,7 @@ fn label(key: &str) -> String {
         "mic" => t!("shell.privacy-microphone"),
         "camera" => t!("shell.privacy-camera"),
         "location" => t!("shell.privacy-location"),
+        "phone" => t!("phone.connected"),
         _ => t!("shell.developer-mode"),
     }
 }
@@ -65,6 +67,8 @@ pub struct Privacy {
     sensed: Sense,
     active: Sense,
     dev: bool,
+    /// a companion app is connected
+    phone: bool,
     sim: Option<Vec<String>>,
     pub open: bool,
     timer: Option<slint::Timer>,
@@ -93,6 +97,7 @@ impl Privacy {
             sensed: Sense::default(),
             active: Sense::default(),
             dev: s.developer(),
+            phone: false,
             sim: None,
             open: false,
             timer: None,
@@ -122,6 +127,9 @@ impl Privacy {
 
     fn entries(&self) -> Vec<(&'static str, String, u32)> {
         let mut v: Vec<_> = ASPECTS.iter().map(|&(k, c)| (k, label(k), c)).collect();
+        if self.phone {
+            v.push((PHONE.0, label(PHONE.0), PHONE.1));
+        }
         if self.dev {
             v.push((DEV.0, label(DEV.0), DEV.1));
         }
@@ -351,6 +359,17 @@ impl Shell {
     fn privacy_sensed(&mut self, s: Sense) {
         self.privacy.sensed = s;
         self.privacy_apply();
+    }
+
+    pub fn privacy_set_phone(&mut self, on: bool) {
+        self.privacy.phone = on;
+        if on {
+            self.privacy.flash_until = Some(Instant::now() + FLASH_FOR);
+            slint::Timer::single_shot(FLASH_FOR + Duration::from_millis(50), || {
+                with(|sh| sh.privacy_render());
+            });
+        }
+        self.privacy_render();
     }
 
     pub fn privacy_read_dev(&mut self) {

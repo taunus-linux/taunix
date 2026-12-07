@@ -16,6 +16,7 @@ mod language;
 mod location;
 mod network;
 mod passcode_flow;
+mod phones;
 mod power;
 mod quickshare;
 mod refresh;
@@ -29,6 +30,7 @@ pub fn connect(ui: &SettingsWindow) {
     display::connect(ui);
     sound::connect(ui);
     casting::connect(ui);
+    phones::connect(ui);
     quickshare::connect(ui);
     keyboard::connect(ui);
     language::connect(ui);
@@ -64,6 +66,7 @@ pub fn connect(ui: &SettingsWindow) {
             }
             11 => location::opened(&ui, &loc),
             12 => ui.global::<Backend>().invoke_speech_open(),
+            13 => phones::refresh(&ui),
             _ => {}
         }
     });

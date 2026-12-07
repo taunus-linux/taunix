@@ -30,6 +30,10 @@ taunus-wallpaper = { path = "../../libs/ui/wallpaper" }
 taunus-wl = { path = "../../libs/platform/wl" }
 taunus-system = { path = "../../system/services" }
 taunus-device = { path = "../../libs/platform/device" }
+taunus-companion-proto = { path = "../../libs/platform/companion-proto" }
+taunus-companion-ipc = { path = "../../libs/platform/companion-ipc" }
+serde = { version = "1", features = ["derive"] }
+qrcode = { version = "0.14", default-features = false }
 wayland-client = "0.31"
 wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
