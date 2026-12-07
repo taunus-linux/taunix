@@ -198,6 +198,9 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
         run: |
           [ -n "$TAG" ] || { echo "no tag: start the workflow from a tag or give one" >&2; exit 1; }
+          # what the update mirror reads instead of asking GitHub's API (docs/OTA.md)
+          (cd dist && stat -c '%s %n' -- * > "$RUNNER_TEMP/files")
+          mv "$RUNNER_TEMP/files" dist/taunus-release-files.txt
           ls -l dist
           gh release create "$TAG" --draft --title "$TAG" --target "$GITHUB_SHA" \
             --notes "System images (release build, one per device: a root filesystem for the Echo Show and the tablet, an SD card image for the Raspberry Pi) and tdt for Linux PCs (x86_64 and aarch64, glibc and static musl). Check the .sha256 files." \

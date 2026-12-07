@@ -6,17 +6,36 @@ const ASSET = /^taunus-([a-z0-9]+(?:-[a-z0-9]+)*?)-(rootfs|sdcard|update)\.(.+)$
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const PTR_CACHE = "public, max-age=60";
 
-const gh = (path) => fetch(`https://api.github.com/repos/${REPO}/${path}`, {
-  headers: { "User-Agent": "taunus-ota-mirror", Accept: "application/vnd.github+json" },
-});
+const UA = { "User-Agent": "taunus-ota-mirror" };
+const WEB = `https://github.com/${REPO}/releases`;
+
+// The newest release and its files, without GitHub's API: that is rate limited per address, and Workers share theirs.
+// releases/latest redirects to the tag; the release lists its own files ("<size> <name>" lines, release.yml).
+async function latestRelease() {
+  const r = await fetch(`${WEB}/latest`, { headers: UA, redirect: "manual" });
+  const tag = /\/releases\/tag\/([^/?#]+)$/.exec(r.headers.get("location") || "")?.[1];
+  if (!tag) {
+    if (r.status === 302) return null; // nothing published yet
+    throw new Error(`GitHub release: ${r.status}`);
+  }
+  const base = `${WEB}/download/${tag}/`;
+  const list = await fetch(base + "taunus-release-files.txt", { headers: UA });
+  if (list.status === 404) return null; // a release from before the list
+  if (!list.ok) throw new Error(`file list: GitHub ${list.status}`);
+  const assets = (await list.text()).trim().split("\n").map((line) => {
+    const [size, name] = line.split(" ");
+    return { name, size: Number(size), url: base + name };
+  });
+  return { tag: decodeURIComponent(tag), assets };
+}
 
 // Copy one asset GitHub -> R2 unless already there with the right size. Returns the sha256 of the bytes.
 async function copyAsset(env, key, a) {
   const have = await env.BUCKET.head(key);
   if (have && have.size === a.size) return null;
-  const r = await fetch(a.browser_download_url, { headers: { "User-Agent": "taunus-ota-mirror" } });
+  const r = await fetch(a.url, { headers: UA });
   if (!r.ok) throw new Error(`${a.name}: GitHub ${r.status}`);
-  const opts = { httpMetadata: { cacheControl: IMMUTABLE, contentType: a.content_type || "application/octet-stream" } };
+  const opts = { httpMetadata: { cacheControl: IMMUTABLE, contentType: "application/octet-stream" } };
   const dig = new crypto.DigestStream("SHA-256");
   const w = dig.getWriter();
   let total = 0;
@@ -63,28 +82,27 @@ async function text(env, key) {
 }
 
 async function sync(env) {
-  const res = await gh("releases/latest");
-  if (!res.ok) throw new Error(`GitHub release: ${res.status}`);
-  const rel = await res.json();
-  const log = [`release ${rel.tag_name}`];
+  const rel = await latestRelease();
+  if (!rel) return ["no release to mirror"];
+  const log = [`release ${rel.tag}`];
   const devs = {};
   for (const a of rel.assets) {
     const m = ASSET.exec(a.name);
-    if (m && a.state === "uploaded") (devs[m[1]] ||= []).push(a);
+    if (m) (devs[m[1]] ||= []).push(a);
   }
   for (const [dev, assets] of Object.entries(devs)) {
     // images and checksums first, manifest and signature last
     const rank = (n) => (/\.img\.gz$/.test(n) ? 0 : /\.sha256$/.test(n) ? 1 : /update\.json$/.test(n) ? 3 : /\.sig$/.test(n) ? 4 : 2);
     assets.sort((x, y) => rank(x.name) - rank(y.name));
     for (const a of assets) {
-      const key = `${dev}/releases/${rel.tag_name}/${a.name}`;
+      const key = `${dev}/releases/${rel.tag}/${a.name}`;
       const sum = await copyAsset(env, key, a);
       log.push(`${key} ${sum ? "copied" : "present"}`);
       if (sum && a.name.endsWith(".img.gz")) {
         // compare with the .sha256 asset, delete the copy on mismatch
         const s = assets.find((x) => x.name === a.name + ".sha256");
         if (s) {
-          const want = (await (await fetch(s.browser_download_url, { headers: { "User-Agent": "taunus-ota-mirror" } })).text()).trim().split(/\s+/)[0];
+          const want = (await (await fetch(s.url, { headers: UA })).text()).trim().split(/\s+/)[0];
           if (want !== sum) { await env.BUCKET.delete(key); throw new Error(`${key}: sha256 mismatch`); }
         }
       }
@@ -92,7 +110,7 @@ async function sync(env) {
     const man = assets.find((x) => x.name === `taunus-${dev}-update.json`);
     const sig = assets.find((x) => x.name === `taunus-${dev}-update.json.sig`);
     if (!man || !sig) { log.push(`${dev}: no manifest, pointers left alone`); continue; }
-    const base = `${dev}/releases/${rel.tag_name}/`;
+    const base = `${dev}/releases/${rel.tag}/`;
     const mj = JSON.parse(await text(env, base + man.name));
     if (mj.device !== dev) throw new Error(`${dev}: manifest names device ${mj.device}`);
     const cur = await text(env, `${dev}/stable/latest.json`);

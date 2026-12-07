@@ -40,5 +40,5 @@ only moves pointers forward, so it does not undo that until a newer build is rel
 
 ## Cost
 
-R2: no egress fees; storage about $0.015/GB-month (about 1 GB per device and release). The cron does 1 GitHub API
-call per run (limit 60/h unauthenticated) and a few R2 reads when nothing is new.
+R2: no egress fees; storage about $0.015/GB-month (about 1 GB per device and release). The cron does 2 requests to
+github.com per run and a few R2 reads when nothing is new.

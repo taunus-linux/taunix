@@ -20,6 +20,8 @@ A release (a `v*` tag, published, not a draft or prerelease) carries, per device
 | `taunus-<device>-update.json` | the **manifest** (below) |
 | `taunus-<device>-update.json.sig` | its signature (base64) |
 
+and once per release `taunus-release-files.txt`: a `<size> <name>` line for every other asset (what the mirror copies).
+
 Release builds only. Debug images hold keys and are never published.
 
 ### The manifest (`update.json`, format 1)
@@ -56,8 +58,8 @@ Nothing but CI holds the private key: **the mirror and the CDN never sign anythi
 
 ## 2. The mirror (Cloudflare, `tools/ota-mirror/`)
 
-A scheduled Cloudflare Worker copies the newest GitHub release (the API's `releases/latest`: published, not draft,
-not prerelease) for **every device** into an R2 bucket served at `https://updates.taunus-linux.org`. Layout:
+A scheduled Cloudflare Worker copies the newest GitHub release (`github.com/…/releases/latest`: published, not draft,
+not prerelease; never GitHub's API, which rate limits the addresses Workers share) for **every device** into an R2 bucket served at `https://updates.taunus-linux.org`. Layout:
 
     <device>/releases/<version>/<asset name>     every asset of the release, as named above. Immutable. Never deleted.
     <device>/stable/latest.json                  a copy of that release's update.json   (short cache, ≤ 60 s)
