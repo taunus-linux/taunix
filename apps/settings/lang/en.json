@@ -100,8 +100,8 @@
   "casting.qs-always-note": "Anyone nearby can ask to send. Nothing arrives until you accept. Bluetooth shows an odd name meanwhile.",
   "casting.qs-hidden": "Phones don't see this device.",
   "casting.qs-minutes": [
-    "Visible for {} more minute.",
-    "Visible for {} more minutes."
+    "Visible for {n} more minute.",
+    "Visible for {n} more minutes."
   ],
   "casting.qs-missing": "Quick Share is not running.",
   "casting.qs-off": "Off",

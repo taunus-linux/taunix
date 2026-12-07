@@ -100,8 +100,8 @@
   "casting.qs-always-note": "Alle in der Nähe können eine Übertragung anfragen. Ohne Annehmen kommt nichts an. Bluetooth zeigt solange einen merkwürdigen Namen.",
   "casting.qs-hidden": "Handys sehen dieses Gerät nicht.",
   "casting.qs-minutes": [
-    "Noch {} Minute sichtbar.",
-    "Noch {} Minuten sichtbar."
+    "Noch {n} Minute sichtbar.",
+    "Noch {n} Minuten sichtbar."
   ],
   "casting.qs-missing": "Quick Share läuft nicht.",
   "casting.qs-off": "Aus",

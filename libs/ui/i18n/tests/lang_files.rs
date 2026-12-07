@@ -99,6 +99,12 @@ fn check(krate: &Path, problems: &mut Vec<String>) {
             problems.push(format!("{name}: {key} is in {code}.json but not in en.json"));
         }
     }
+    // the count of a plural is `{n}`; `{}` is only for further arguments, so alone it would show as it stands
+    for (key, forms) in en.iter() {
+        if forms.len() == 2 && forms.iter().any(|f| f.contains("{}") && !f.contains("{n}")) {
+            problems.push(format!("{name}/lang/en.json: {key}: a plural's number is {{n}}, not {{}}"));
+        }
+    }
     for (file, key, plural, shown) in &used {
         let at = file.display();
         match en.get(key) {
