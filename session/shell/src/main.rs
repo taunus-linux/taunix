@@ -902,7 +902,8 @@ fn load_wallpaper(new: bool) {
     std::thread::spawn(move || {
         let seed = if new { wp::new_seed() } else { wp::current_seed() };
         LATEST.store(seed, Ordering::SeqCst);
-        if new {
+        // a picture's colours come from the picture: decoding it twice for a head start is not worth it
+        if new && seed & wp::PICTURE == 0 {
             let look = Look::colours(seed);
             let _ = slint::invoke_from_event_loop(move || {
                 with(|sh| sh.set_look(&look));

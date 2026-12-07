@@ -41,7 +41,7 @@ pub fn picture_id(path: &Path) -> u64 {
     for b in name.iter().copied().chain(stamp.iter().flat_map(|v| v.to_le_bytes())) {
         hash = (hash ^ b as u64).wrapping_mul(0x100_0000_01b3);
     }
-    hash | PICTURE
+    (hash & !SOLID) | PICTURE
 }
 
 pub fn picture_of(id: u64) -> Option<PathBuf> {
@@ -123,7 +123,7 @@ mod tests {
         assert_eq!(chosen(&list, Some("gone.png")), Some(0));
         let before = picture_id(&list[0]);
         std::fs::write(&list[0], "longer than it was").unwrap();
-        assert!(before != picture_id(&list[0]) && before & PICTURE != 0);
+        assert!(before != picture_id(&list[0]) && before & (PICTURE | SOLID) == PICTURE);
         let _ = std::fs::remove_dir_all(d);
     }
 }

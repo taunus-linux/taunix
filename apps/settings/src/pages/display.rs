@@ -42,8 +42,7 @@ pub fn connect(ui: &SettingsWindow) {
             let _ = Settings::save([(key, value)]);
             if wallpaper {
                 send("wallpaper reload");
-                let scheme = taunus_wallpaper::scheme_of(taunus_wallpaper::current_seed());
-                let _ = weak.upgrade_in_event_loop(move |ui| crate::fade_colours(&ui, scheme));
+                follow_colours(&weak, taunus_wallpaper::current_seed());
             }
         });
     });
@@ -168,16 +167,30 @@ pub fn connect(ui: &SettingsWindow) {
                 }
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
-            let w = weak.clone();
-            let scheme = taunus_wallpaper::scheme_of(seed);
-            let _ = w.upgrade_in_event_loop(move |ui| crate::fade_colours(&ui, scheme));
-            for _ in 0..150 {
-                if seed == before || taunus_wallpaper::rendered(seed) {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
+            follow_colours(&weak, seed);
+            if seed != before {
+                wait_rendered(seed);
             }
             let _ = weak.upgrade_in_event_loop(|ui| ui.global::<Backend>().set_wallpaper_busy(false));
         });
     });
+}
+
+fn wait_rendered(seed: u64) {
+    for _ in 0..150 {
+        if taunus_wallpaper::rendered(seed) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+/// This window takes the colours of wallpaper `seed` (worker thread). A picture's are read from the shell's render,
+/// so that the photo is not decoded here as well.
+fn follow_colours(ui: &slint::Weak<SettingsWindow>, seed: u64) {
+    if seed & taunus_wallpaper::PICTURE != 0 {
+        wait_rendered(seed);
+    }
+    let scheme = taunus_wallpaper::scheme_of(seed);
+    let _ = ui.upgrade_in_event_loop(move |ui| crate::fade_colours(&ui, scheme));
 }
