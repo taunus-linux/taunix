@@ -98,7 +98,6 @@ export global Backend {
     in-out property <int> aod-light: 1;
     in property <[string]> aod-clock-names: [@tr("display.size-small"), @tr("display.size-medium"), @tr("display.size-large")];
     in property <[string]> aod-light-names: [@tr("display.light-dim"), @tr("display.size-medium"), @tr("display.light-bright")];
-    in-out property <bool> aod-nolock;
     in property <bool> aod-sched;
     in property <int> aod-from: 420;      // minutes of the day
     in property <int> aod-until: 1380;
@@ -194,6 +193,9 @@ export global Backend {
     // app lock (the shell asks)
     in property <[LockApp]> lock-apps;
     callback set-app-lock(string, bool);
+
+    // security: turning the screen off also locks
+    in-out property <bool> lock-screen-off;
 
     // ---- about / developer
     in property <[InfoRow]> about;

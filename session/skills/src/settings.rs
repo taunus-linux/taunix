@@ -174,7 +174,7 @@ mod tests {
     #[test]
     fn refuses_the_rest() {
         let d = tempfile::tempdir().unwrap();
-        for (name, v) in [("aod_nolock", json!(true)), ("developer", json!(true)), ("aod", json!("on")), ("banner_seconds", json!(4)),
+        for (name, v) in [("lock_screen_off", json!(false)), ("developer", json!(true)), ("aod", json!("on")), ("banner_seconds", json!(4)),
             ("font", json!("Comic Sans")), ("aod_from", json!("24:00")), ("aod_until", json!(600))] {
             assert!(store(d.path(), name, &v).is_err(), "{name}");
         }

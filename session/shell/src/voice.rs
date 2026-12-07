@@ -71,7 +71,11 @@ impl Shell {
                         self.voice_send(serde_json::json!({ "cancel": true }));
                         return;
                     }
-                    // a fresh question: home, and the apps make room for the model
+                    // a fresh question: the screen comes on (dark or always-on display), home, and the apps
+                    // make room for the model
+                    if self.nav.state == taunus_nav::State::Off {
+                        self.screen_on();
+                    }
                     if self.nav.state != taunus_nav::State::Home {
                         self.go_home(false);
                     }

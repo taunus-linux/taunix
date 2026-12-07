@@ -44,18 +44,15 @@ export component SecurityPage inherits Page {
             }
         }
         ListGroup {
-            title: @tr("security.always-on");
-            footer: Backend.pc-enabled
-                ? @tr("security.always-on-footer")
-                : @tr("security.passcode-first");
+            footer: Backend.pc-enabled ? "" : @tr("security.passcode-first");
             ListRow {
                 divider: false;
-                title: @tr("security.skip-passcode");
+                title: @tr("security.lock-screen-off");
                 icon: Icon.dark-mode;
                 enabled: Backend.pc-enabled;
                 trailing: Trailing.switch;
-                checked: Backend.aod-nolock && Backend.pc-enabled;
-                toggled(on) => { Backend.aod-nolock = on; Backend.set-aod("aod_nolock", on ? 1 : 0); }
+                checked: Backend.lock-screen-off && Backend.pc-enabled;
+                toggled(on) => { Backend.lock-screen-off = on; Backend.set-setting("lock_screen_off", on ? 1 : 0); }
             }
         }
         ListGroup {

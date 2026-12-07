@@ -792,7 +792,7 @@ impl Shell {
             self.aod_enter(light);
             return;
         }
-        self.lock_now();
+        self.lock_for_screen_off();
         let _ = self.w.blackout.show();
         crate::keys::keys_soon();
         self.raise_privacy_soon();

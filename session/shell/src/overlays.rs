@@ -261,6 +261,13 @@ impl Shell {
     }
 
     // ---- lock screen
+    /// The screen goes off: lock, if Settings › Security says so.
+    pub(crate) fn lock_for_screen_off(&mut self) {
+        if Settings::load().lock_on_screen_off() {
+            self.lock_now();
+        }
+    }
+
     pub fn lock_now(&mut self) {
         // unknown (the service is not up yet) locks too; lock_tick lets go once it says there is no passcode
         if self.lock.locked || self.pc.none() {

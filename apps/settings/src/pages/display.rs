@@ -40,7 +40,7 @@ pub fn connect(ui: &SettingsWindow) {
     b.set_aod_wallpaper(aod.wallpaper);
     b.set_aod_light(aod.light as i32);
     b.set_aod_sched(aod.scheduled);
-    b.set_aod_nolock(aod.no_lock);
+    b.set_lock_screen_off(s.lock_on_screen_off());
     b.set_aod_from(aod.from as i32);
     b.set_aod_until(aod.until as i32);
     let weak = ui.as_weak();

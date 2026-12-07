@@ -160,8 +160,12 @@ impl Settings {
             scheduled: self.bool("aod_sched"),
             from: self.int("aod_from").unwrap_or(7 * 60).rem_euclid(24 * 60) as u32,
             until: self.int("aod_until").unwrap_or(23 * 60).rem_euclid(24 * 60) as u32,
-            no_lock: self.bool("aod_nolock"),
         }
+    }
+
+    /// Settings › Security: turning the screen off also locks the device (with a passcode set). Off unless chosen.
+    pub fn lock_on_screen_off(&self) -> bool {
+        self.bool("lock_screen_off")
     }
 
     /// App lock: these apps ask for the passcode every time they come to the front (shell; ids from APP_LOCK_APPS).
@@ -226,8 +230,6 @@ pub struct Aod {
     pub scheduled: bool,
     pub from: u32,
     pub until: u32,
-    /// no passcode when waking from the always-on display (the screen is not locked while it shows)
-    pub no_lock: bool,
 }
 
 impl Aod {
@@ -288,7 +290,7 @@ pub fn write_text_files(step: usize) -> std::io::Result<()> {
 mod aod_tests {
     use super::*;
     fn aod(from: u32, until: u32) -> Aod {
-        Aod { on: true, clock: 1, date: true, wallpaper: false, light: 1, scheduled: true, no_lock: false, from, until }
+        Aod { on: true, clock: 1, date: true, wallpaper: false, light: 1, scheduled: true, from, until }
     }
     #[test]
     fn schedule_window() {

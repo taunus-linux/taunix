@@ -62,7 +62,7 @@ impl Shell {
         let from_lock = self.lock.locked && !self.w.lock.get_veiled();
         // the lock screen goes up first, unseen (the home screen shows through it while the clock glides);
         // the always-on display maps after it, so it is on top without restacking
-        if !self.lock.locked && !s.no_lock {
+        if !self.lock.locked && Settings::load().lock_on_screen_off() {
             self.w.lock.set_veiled(true);
             self.lock_now();
             if !self.lock.locked {
@@ -179,9 +179,8 @@ impl Shell {
                     return;
                 }
                 sh.aod.active = false;
-                // the always-on display left the screen unlocked if asked to; a dark screen locks again
                 sh.w.lock.set_veiled(false);
-                sh.lock_now();
+                sh.lock_for_screen_off();
                 let _ = sh.w.blackout.show();
                 crate::keys::keys_soon();
                 crate::raise(sh.w.blackout.window());
