@@ -1,13 +1,21 @@
 //! The conversation as the window shows it: one `Turn` per question, made from the history and updated while the
 //! answer comes in.
-use crate::{Step, Turn};
+use crate::{steps::Steps, Step, Turn};
 use slint::{Model as _, ModelRc, VecModel};
 use taunus_llm::text;
 
 /// The history (role, text) as turns; a question without an answer, or an answer without a question, stands alone.
 pub fn from_history(history: &[(String, String)]) -> Vec<Turn> {
     let mut turns: Vec<Turn> = Vec::new();
+    let mut tools = Steps::default();
     for (role, said) in history {
+        if role == "tool" {
+            tools.restore(said);
+            continue;
+        }
+        if role == "user" {
+            attach(&mut turns, std::mem::take(&mut tools));
+        }
         let said = text::display(said);
         match turns.last_mut() {
             Some(t) if role == "assistant" && t.answer.is_empty() => t.answer = said.into(),
@@ -15,7 +23,16 @@ pub fn from_history(history: &[(String, String)]) -> Vec<Turn> {
             _ => turns.push(Turn { answer: said.into(), ..Default::default() }),
         }
     }
+    attach(&mut turns, tools);
     turns
+}
+
+/// What the tools did for the last turn.
+fn attach(turns: &mut [Turn], tools: Steps) {
+    let rows = tools.rows();
+    if let (false, Some(t)) = (rows.is_empty(), turns.last_mut()) {
+        t.steps = ModelRc::new(VecModel::from(rows));
+    }
 }
 
 /// A question just asked.

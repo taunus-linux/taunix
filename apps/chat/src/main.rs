@@ -212,7 +212,7 @@ fn send(ui: &ChatWindow, text: String) {
         s.turns.push(turns::asked(&text));
         s.stop.store(false, Ordering::Relaxed);
         let mut convo = vec![("system".to_string(), llm::system_prompt())];
-        convo.extend(trimmed(s.chats.history()).iter().cloned());
+        convo.extend(trimmed(s.chats.history()).iter().filter(|(r, _)| r != "tool").cloned());
         (convo, s.stop.clone())
     })
     .unwrap();
@@ -274,8 +274,9 @@ fn send(ui: &ChatWindow, text: String) {
             None => Err(t!("chat.not-running")),
         };
         drop(guard);
-        work.lock().unwrap().settle();
+        work.lock().unwrap().finish();
         let rows = work.lock().unwrap().rows();
+        let records = work.lock().unwrap().records();
         let answer = answer.lock().unwrap().trim().to_string();
         let stopped = stop.load(Ordering::Relaxed);
         let _ = weak.upgrade_in_event_loop(move |ui| {
@@ -287,9 +288,12 @@ fn send(ui: &ChatWindow, text: String) {
             };
             with(|s| {
                 turns::finish(&s.turns, &text::display(&answer), rows, &note, r.is_err());
+                // what the tools did is kept with the chat, answer or not
+                let acted = !records.is_empty();
+                records.into_iter().for_each(|t| s.chats.push("tool", t));
                 if answer.is_empty() {
                     // keep the question, but the model saw no answer: let it try again next time
-                    if r.is_err() {
+                    if r.is_err() && !acted {
                         s.chats.pop();
                     }
                 } else {
@@ -309,8 +313,10 @@ fn trimmed(h: &[(String, String)]) -> &[(String, String)] {
     let budget = (llm::CONTEXT - 700) * 4; // room for the system prompt and the answer
     let mut used = 0;
     let mut start = h.len();
-    while start > 0 && used + h[start - 1].1.len() <= budget {
-        used += h[start - 1].1.len();
+    // tool records are not part of what the model is told
+    let size = |m: &(String, String)| if m.0 == "tool" { 0 } else { m.1.len() };
+    while start > 0 && used + size(&h[start - 1]) <= budget {
+        used += size(&h[start - 1]);
         start -= 1;
     }
     while start < h.len() && h[start].0 != "user" {

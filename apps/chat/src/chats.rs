@@ -19,7 +19,7 @@ pub struct Chats {
 
 fn history(v: &Value) -> History {
     let mut h: History = serde_json::from_value(v.clone()).unwrap_or_default();
-    h.retain(|(r, _)| r == "user" || r == "assistant");
+    h.retain(|(r, _)| r == "user" || r == "assistant" || r == "tool");
     h
 }
 
