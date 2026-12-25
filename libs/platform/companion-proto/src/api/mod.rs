@@ -6,12 +6,14 @@ mod network;
 mod remote;
 mod services;
 mod settings;
+mod setup;
 pub use auth::*;
 pub use files::*;
 pub use network::*;
 pub use remote::*;
 pub use services::*;
 pub use settings::*;
+pub use setup::*;
 
 /// `{}`
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]

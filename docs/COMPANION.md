@@ -120,9 +120,16 @@ checks `k` against the TLS certificate. Camera permission is asked only when the
 
 1. A new device advertises over Bluetooth and Setup shows "Use your phone: open Taunus".
 2. The phone connects, types the code, becomes the **setup** phone.
-3. It navigates Setup with the remote. Wi-Fi: the app lists the networks the device sees, the password is typed on
-   the phone and sent with `wifi.join`.
-4. Setup asks for a passcode (**required** on this path); the digits are entered with the remote.
+3. Who leads is chosen on the phone (`setup.lead`, the device by default) and can change at any time, also on the
+   device ("Set up here instead"). Each step exists in one place at a time:
+   - **The device leads:** its own Setup screens; the phone is the remote and keyboard. Wi-Fi: the app lists the
+     networks the device sees, the password is typed on the phone and sent with `wifi.join`.
+   - **The phone leads:** the app has the steps (Wi-Fi, passcode, finish); the device shows "Continue on your
+     phone". Display settings keep their defaults.
+4. A passcode is **required**. Either way it is set in the window taunus-authd opens on the device (1.7): the
+   device draws the pad and checks the digits, so no program of the session types for the person. The phone may
+   press that window's keys (`setup.passcode`: digits, back, ok): linkd passes them to authd, which takes them from
+   linkd only, only for the setup role, and only while the device has no passcode.
 5. When Setup finishes, linkd stores that phone as **companion**, without a further prompt, and sets the permanent
    `claimed` flag.
 
@@ -224,6 +231,7 @@ judge. Over Wi-Fi only companions can call anything; `files.*` is refused over B
 | remote | `remote.key {key: up,down,left,right,ok,back,home,recents,play_pause; action: down,up}` (device repeats while down; release on disconnect); `remote.text {text}` (at most 4096 characters); `remote.edit {delete: count, enter: bool}`; `remote.pointer {dx,dy}`; `remote.click`; `remote.scroll {dx,dy}`; `remote.address_bar` | setup, guest, companion |
 | input state | events `input.focus {active, kind: text,password,url, text?}` (never `text` for passwords), `input.pointer {active}` | setup, guest, companion |
 | audio, screen | `audio.get`, `audio.set {volume?: 0..100, mute?}` → `{volume, mute}`, `system.screen_off`; event `audio.changed` | guest, companion |
+| setup | `setup.lead {lead?: phone,device}` → `{lead}` (the app asks again now and then: the device can take the lead back); `setup.passcode {do: open,key,close,state; key?: 0-9,back,ok}` → `{set, open}`; `setup.finish` (refused while the device has no passcode) | setup |
 | network | `wifi.scan` → Wi-Fi state, `wifi.join {ssid, password?}`; event `wifi.state` | setup, companion |
 | network | `wifi.status`, `wifi.disconnect`, `bt.status`, `bt.discover {on}`, `bt.visible {on}`, `bt.action {id, action: connect,disconnect,pair,forget}`, `bt.pair_answer {on}`; event `bt.state` (with `ask {name, code?}` while a device asks to pair) | companion |
 | core | `status`, `subscribe {topics: settings,wifi,bt,accounts,speech,update,audio}` (replaces the list; each topic's state follows at once) | companion |
@@ -246,7 +254,7 @@ try while the code lasts.
 **Settings names** are what `settings.schema` lists (`libs/platform/settings-api`): `wifi`, `bluetooth`,
 `quick_share` (off, 10min, always), `casting_bluetooth`, `casting_airplay`, `casting_spotify`, `assistant_backend`
 (auto, claude, ollama, local), `speak_answers`, `volume`, `mute`, `brightness` (0..100), `adaptive_brightness`,
-`high_contrast`, `wallpaper_mode` (shape, color, pictures), `wallpaper_every` (minutes), `text_size` (small, default,
+`high_contrast`, `wallpaper_mode` (shape, color, pictures), `wallpaper_collection` (a folder in Pictures › Backgrounds; "" the folder itself), `wallpaper_every` (minutes, 5 unless set), `text_size` (small, default,
 large, larger, largest), `font` (Poppins, Inter), `banner_seconds`, `animations`, `navigation` (bar, home_button),
 `aod`, `aod_clock` (small, medium, large), `aod_brightness` (dim, medium, bright), `aod_date`, `aod_wallpaper`,
 `aod_schedule`, `aod_from`, `aod_until` ("HH:MM"), `aod_no_lock`, `language` (en, de), `location`
@@ -437,7 +445,7 @@ Source: `libs/ui/theme/slint/theme.slint`, `motion.slint`, `docs/DESIGN.md`.
 Derived: `text` #f3f2f5, `text-dim` 62 %, `text-faint` 38 %, `outline` 9 %, `pressed` 10 %, `accent-soft` 18 %,
 `danger` #ff8f87 on #3b0907, `scrim` black 48 %, `glass-tint` surface 50 %, `glass-edge` white 12 %. Dark only.
 Not Android Material You: the colours are the device's. A new wallpaper cross-fades the app too. Before connecting:
-the defaults in `theme.slint` (accent #8fb3e8, background #0f1115).
+the defaults in `theme.slint` (accent #8eb1ec, background #0f1115).
 
 **Wallpaper.** Rendered on the phone from the seed at the screen's size, sharp and blurred (sigma 44), cached. Same
 palette; the shapes are composed for the other aspect (check the look early).

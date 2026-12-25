@@ -95,23 +95,6 @@ fn pair_popup_traps_and_back_declines() {
 }
 
 #[test]
-fn passcode_entry_starts_on_five_and_back_cancels() {
-    let r = started(true);
-    let b = r.ui.global::<Backend>();
-    let cancels = Rc::new(Cell::new(0));
-    let c = cancels.clone();
-    b.on_pc_cancel(move || c.set(c.get() + 1));
-    b.set_pc_title("Change passcode".into());
-    b.set_pc_prompt("Enter your current passcode".into());
-    b.set_pc_step("current".into());
-    r.wait(480);
-    assert_eq!(r.focus(), "5");
-    r.shot("passcode");
-    r.press(Key::Escape);
-    assert_eq!(cancels.get(), 1);
-}
-
-#[test]
 fn form_factor_choice_is_sent() {
     let r = started(true);
     let b = r.ui.global::<Backend>();

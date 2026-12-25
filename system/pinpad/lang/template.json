@@ -1,0 +1,16 @@
+{
+  "common.cancel": "common.cancel",
+  "passcode.choose": "passcode.choose",
+  "passcode.enter-again": "passcode.enter-again",
+  "passcode.enter-current": "passcode.enter-current",
+  "passcode.mismatch": "passcode.mismatch",
+  "passcode.removed": "passcode.removed",
+  "passcode.set": "passcode.set",
+  "passcode.title-change": "passcode.title-change",
+  "passcode.title-new": "passcode.title-new",
+  "passcode.title-off": "passcode.title-off",
+  "passcode.wrong": "passcode.wrong",
+  "security.could-not-save": "security.could-not-save",
+  "security.not-saved": "security.not-saved",
+  "security.too-many": "security.too-many"
+}

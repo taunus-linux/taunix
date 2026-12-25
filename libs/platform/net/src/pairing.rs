@@ -1,6 +1,7 @@
 //! Who may pair over Bluetooth: the device the user picked here, or, while this device is visible, one the user
 //! confirms on screen. Everything else (a device in range pairing by itself, an untrusted device's services) is
-//! refused. What was agreed to is trusted once paired, so BlueZ does not ask for its services again.
+//! refused. A code both sides can show is compared by the user, also for a picked device. What was agreed to is
+//! trusted once paired, so BlueZ does not ask for its services again.
 use crate::{call, log, of, pb, props, ps, Event, Objects, BLUEZ};
 use std::sync::{Arc, Mutex};
 use zbus::blocking::Connection;
@@ -37,9 +38,14 @@ impl State {
         self.outgoing.as_deref() == Some(dev)
     }
 
-    /// Open a question about `dev`: only while visible, one at a time.
+    /// A picked device without a code to compare needs no question.
+    fn agreed(&self, dev: &str, code: Option<u32>) -> bool {
+        self.picked(dev) && code.is_none()
+    }
+
+    /// Open a question about `dev`: only while visible or for the picked one, one at a time.
     fn question(&mut self, dev: &str, code: Option<u32>) -> Option<(PairRequest, async_channel::Receiver<bool>)> {
-        if !self.visible || self.waiting.is_some() {
+        if !(self.visible || self.picked(dev)) || self.waiting.is_some() {
             return None;
         }
         let (tx, rx) = async_channel::bounded(1);
@@ -140,7 +146,7 @@ impl Agent {
     async fn confirm(&self, dev: &OwnedObjectPath, code: Option<u32>) -> Result<(), AgentError> {
         let asked = {
             let mut s = self.state.lock().unwrap();
-            if s.picked(dev.as_str()) {
+            if s.agreed(dev.as_str(), code) {
                 return Ok(());
             }
             s.question(dev.as_str(), code)
@@ -217,6 +223,16 @@ mod tests {
         s.outgoing = Some(DEV.into());
         assert!(s.picked(DEV));
         assert!(!s.picked("/org/bluez/hci0/dev_CC"));
+    }
+
+    #[test]
+    fn a_code_is_compared_also_for_the_picked_device() {
+        let mut s = State { outgoing: Some(DEV.into()), ..State::default() };
+        assert!(s.agreed(DEV, None));
+        assert!(!s.agreed(DEV, Some(42)));
+        assert!(s.question("/org/bluez/hci0/dev_CC", Some(42)).is_none(), "not visible, not picked");
+        let (request, _answer) = s.question(DEV, Some(42)).unwrap();
+        assert_eq!(request.code.as_deref(), Some("000042"));
     }
 
     #[test]

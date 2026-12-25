@@ -1,4 +1,5 @@
-//! Client of taunus-authd, the only holder of the device passcode (it answers only the shell and Settings).
+//! Client of taunus-authd, the only holder of the device passcode (it answers only the shell and Settings). The
+//! passcode is set, changed and removed only in the window authd opens (`open_passcode_window`).
 //!
 //! One request per connection: the service checks who connected, says `ready`, then takes one line. Writing
 //! before `ready` is refused (that is how it tells a program that connected and then turned into the shell apart
@@ -81,10 +82,20 @@ pub fn check(code: &str) -> Result<String, String> {
     request(&format!("check {code}"))
 }
 
-/// Set (`new`), change (`old` and `new`) or remove (`old`, no `new`) the passcode: `ok`, `wrong`,
-/// `wait SECONDS`, `refused`.
-pub fn set_passcode(old: Option<&str>, new: Option<&str>) -> Result<String, String> {
-    request(&format!("passcode {} {}", old.unwrap_or("-"), new.unwrap_or("-")))
+/// Ask the service to open the passcode window (`kind`: "on", "change" or "off"): `ok`, `busy` or `refused`. The
+/// passcode is only set, changed or removed in that window, never by the program that asks.
+pub fn open_passcode_window(kind: &str) -> Result<String, String> {
+    request(&format!("passcode open {kind}"))
+}
+
+/// Close the passcode window without changing anything.
+pub fn close_passcode_window() -> Result<String, String> {
+    request("passcode close")
+}
+
+/// `open` while the passcode window is open, else `idle`.
+pub fn passcode_window() -> Result<String, String> {
+    request("passcode state")
 }
 
 #[cfg(test)]

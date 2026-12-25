@@ -13,6 +13,7 @@ use taunus_theme::Look;
 mod instance;
 mod pages;
 mod setup;
+mod setup_phone;
 #[cfg(feature = "shot")]
 mod shot;
 #[cfg(all(test, feature = "shot"))]

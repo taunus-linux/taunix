@@ -1,0 +1,38 @@
+import { Theme, PasscodePrompt, Icon } from "@taunus/index.slint";
+
+// The passcode window taunus-authd starts. Opaque: it covers everything, and what is typed here comes from the
+// touchscreen and remote directly (main.rs), never from the compositor.
+export component PinpadWindow inherits Window {
+    in property <string> heading;
+    in property <string> prompt;
+    in property <string> message;
+    in property <int> length;      // dots; 0 = free length
+    in property <int> filled;
+    in property <bool> done;       // the result is shown: no keypad input
+    callback digit(string);
+    callback back();
+    callback submit();
+    callback cancel();
+    background: Theme.background;
+    default-font-family: Theme.font;
+
+    PasscodePrompt {
+        ink: Theme.text;
+        title: root.heading;
+        text: root.message != "" ? root.message : root.prompt;
+        error: root.message != "" && !root.done;
+        length: root.length;
+        filled: root.filled;
+        wrong: root.message != "" && !root.done;
+        blocked: root.done;
+        cancel-text: root.done ? "" : @tr("common.cancel");
+        confirm: !root.done && root.length == 0;
+        confirm-enabled: root.filled >= 4;
+        digit(d) => { root.digit(d); }
+        back => { root.back(); }
+        cancel => { root.cancel(); }
+        confirmed => { root.submit(); }
+        Image { source: Icon.lock; width: 30px; height: 30px; colorize: Theme.text; }
+        Rectangle { height: 8px; }
+    }
+}

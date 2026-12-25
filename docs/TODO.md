@@ -54,11 +54,14 @@ Done, not yet tested on the device (see D18-D21):
 - [x] **Root daemon squatting/relay**: root port 578 (<1024); protocol v2: both sides sign role + both keys + both nonces; each daemon has a key (root: `/data/keys/tdtd-root/key`), the PC pins it (`~/.config/tdt/known_hosts`, `tdt forget HOST`).
 - [x] **authd stall**: 2 s deadline per request; passcode records with more than 1,000,000 rounds are refused.
 - [x] **Bluetooth agent**: says yes only to the device the user is pairing in Settings, while it pairs; everything else `org.bluez.Error.Rejected`.
+- [x] **Bluetooth passkey comparison**: also for a pairing the user starts, the code is shown and has to be confirmed (not yet tried with a phone). BlueZ 5.86 defaults checked: `JustWorksRepairing = never`, `SecureConnections = on`.
+- [x] **The passcode changes only in authd's window**: `passcode open on|change|off` starts `taunus-pinpad` (system/pinpad; own user `taunus-pin`), which reads the grabbed touchscreen and remote itself and sends codes to authd over a socket pair; Settings and the shell cannot set it any more, so no program of the session can set the first one either. **Not run on the device yet**: the grab, the touch mapping (athena: unit-tested as the identity), EGL as another user, the Wayland socket handed over as `WAYLAND_SOCKET`.
+- [ ] **Passcode window**: no arrow-key focus (a remote types digits and confirms); the compositor draws the window, so it can show something else over it or read the digits from screen capture (it proves a person is there, not secrecy); a device that connects while it is open is not taken; the phone's keys (setup) come over a second socket pair, one word a line.
+- [ ] **Setup from the phone** (docs/COMPANION.md 1.5): rewritten (`setup.lead`, `setup.passcode`, `setup.finish`; `taunus_core::setup_link`; `apps/settings/src/setup_phone.rs`; phone `setup_screen.dart`, `setup_keypad.dart`). Tests pass; not run on a device: linkd as an authd peer (non-dumpable, `/usr/local/sbin/taunus-linkd`), the keys reaching the window, the code card now centred (`taunus-code` has no anchor), a release build without a passcode.
 
 Open:
 
-- [ ] **First passcode can be set by any verified peer**: with no passcode, pad (posing as Settings) can set one and use it for proofs / release rooted debugging. Postponed: needs a presence proof (an authd-owned passcode entry reading the touchscreen itself was discussed).
-- [ ] **Bluetooth pairing is "just works"** (NoInputNoOutput): no passkey comparison during a user-started pairing → DisplayYesNo with the passkey shown in Settings. Check BlueZ `main.conf` defaults (none in `overlay/`).
+- [ ] **A keyboard that wants a code typed cannot pair**: `display_passkey` does nothing → show the code in Settings (`libs/platform/net/src/pairing.rs`)
 
 ## 3. Security (P1)
 
@@ -74,11 +77,13 @@ Done, not yet tested on the device (see D22-D25):
 - [x] **Build type in the binaries**: authd, shell, settings, tdtd carry `taunus-build-type=…`; `check_rootfs` checks it. The loopback exception stays: only the tests bind tdtd to loopback, OpenRC never does.
 - [x] **Microphone indicator**: the passive listener is matched by `pipewire.sec.pid` → the process's (or its parent's) exe is taunus-voice.
 - [x] **Rescue shell**: only in debug builds (`/etc/taunus-build`); release prints a reflash hint.
+- [x] **Setuid files**: a release image has three (dbus launch helper, unix_chkpwd, wall); first boot clears their bits, `check` fails on a new one.
+- [x] **Passcode delay and the wall clock**: the delay also has to pass on the boot clock while authd runs.
 
 Open:
 
-- [ ] **Other setuid binaries**: chrome-sandbox, the dbus launch helper (fusermount3 left with Flatpak?) → list the setuid files on a release image; drop or justify each; add the list to `check_rootfs`
-- [ ] **Passcode delay uses the wall clock**: `fails` stores a wall-clock `until` (must survive restarts); stepping the clock forward (spoofed NTP) skips the wait → also keep a boot-clock deadline in memory and wait for the later of both
+- [ ] **A restart plus a clock set forward skips the passcode delay**: `Guard::start` could hold the stored delay on the boot clock again (a restart during a wait then waits anew)
+- [ ] **`cargo xtask sync` can restore setuid bits** when apk replaces dbus, linux-pam or util-linux-misc (first boot clears them) → clear them after `apk add` too
 
 ## 4. Bugs
 

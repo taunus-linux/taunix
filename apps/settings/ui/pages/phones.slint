@@ -1,4 +1,4 @@
-// The companion app: who may control this device. Removing and switching off ask for a second tap.
+// The companion app: who may control this device. Switching off asks for a second tap; removing a phone is a swipe to the right, then a question.
 import { Theme, ListGroup, ListRow, Trailing, Icon, Page } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 
@@ -6,8 +6,6 @@ export component PhonesPage inherits Page {
     title: @tr("phones.page");
     subtitle: Backend.phones-available ? @tr("phones.sub") : @tr("phones.unavailable");
 
-    // the row tapped once: a second tap removes
-    property <string> removing;
     property <bool> closing;
 
     if Backend.phones-available: ListGroup {
@@ -45,16 +43,10 @@ export component PhonesPage inherits Page {
         for p[i] in Backend.phone-rows: ListRow {
             divider: i > 0;
             title: p.name;
-            subtitle: root.removing == p.id ? @tr("phones.tap-again") : p.line;
+            subtitle: p.line;
             icon: Icon.smartphone;
-            clicked => {
-                if root.removing == p.id {
-                    root.removing = "";
-                    Backend.phone-remove(p.id);
-                } else {
-                    root.removing = p.id;
-                }
-            }
+            swipeable: true;
+            swiped => { Backend.phone-ask-name = p.name; Backend.phone-ask = p.id; }
         }
     }
 }

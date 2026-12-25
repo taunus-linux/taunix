@@ -17,6 +17,8 @@ fn checks_and_stores() {
     assert_eq!(put("animations", json!(false)).unwrap().as_deref(), Some("animations off"));
     assert_eq!(put("font", json!("inter")).unwrap().as_deref(), Some("font"));
     assert_eq!(put("navigation", json!("home_button")).unwrap().as_deref(), Some("nav home"));
+    assert!(put("wallpaper_collection", json!("no/such")).is_err());
+    assert_eq!(put("wallpaper_collection", json!("")).unwrap().as_deref(), Some("wallpaper reload"));
     assert_eq!(put("wallpaper_mode", json!("color")).unwrap().as_deref(), Some("wallpaper reload"));
     for (name, v) in [("banner_seconds", json!(8)), ("aod", json!(true)), ("aod_clock", json!("large")),
         ("aod_brightness", json!("Dim")), ("aod_from", json!("22:15")), ("aod_until", json!("6:00")), ("form_factor", json!("tv")),

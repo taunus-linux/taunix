@@ -5,6 +5,7 @@ mod look;
 mod methods;
 mod net;
 mod services;
+mod setup;
 mod system;
 mod thumb;
 mod topics;

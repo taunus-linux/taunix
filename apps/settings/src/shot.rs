@@ -29,7 +29,6 @@ pub fn setup(dir: &str) -> Result<(), Box<dyn std::error::Error>> {
     b.set_setup_next_label("Set Up".into());
     b.set_text_step(1);
     b.set_brightness(0.6);
-    b.set_pc_length(0);
     ui.show()?;
     let snap = |name: &str, ui: &SettingsWindow| -> Result<(), Box<dyn std::error::Error>> {
         for _ in 0..8 {
@@ -67,12 +66,6 @@ pub fn setup(dir: &str) -> Result<(), Box<dyn std::error::Error>> {
     b.set_setup_pos(2);
     b.set_setup_page(5);
     snap("4-security", &ui)?;
-    b.set_pc_step("new".into());
-    b.set_pc_title("New passcode".into());
-    b.set_pc_prompt("Choose a passcode of 4 to 32 digits".into());
-    b.set_pc_filled(5);
-    snap("4b-passcode", &ui)?;
-    b.set_pc_step("".into());
     b.set_pc_enabled(true);
     snap("4c-passcode-set", &ui)?;
     b.set_setup_pos(3);

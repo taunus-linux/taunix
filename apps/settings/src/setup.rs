@@ -120,6 +120,7 @@ pub fn start(ui: &SettingsWindow, steps: Vec<Step>, first_run: bool) {
     let flow = Rc::new(RefCell::new(Flow { steps, first_run, pos: -1 }));
     ui.global::<Backend>().set_setup(true);
     flow.borrow().show(ui);
+    crate::setup_phone::watch(ui, flow.borrow().steps.clone());
 
     let (weak, f) = (ui.as_weak(), flow.clone());
     ui.global::<Backend>().on_setup_next(move || {

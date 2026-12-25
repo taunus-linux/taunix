@@ -4,7 +4,8 @@
 //!   passcode    its copy of the passcode (format of taunus_core::passcode), changed only through the service:
 //!               with the old code, or the first time when there is none
 //!   fails       wrong codes in a row and until when no code is checked: "COUNT UNTIL" (survives restarts;
-//!               rewritten in place, so a full /data cannot stop the counting; also kept in memory)
+//!               rewritten in place, so a full /data cannot stop the counting; also kept in memory). UNTIL is wall
+//!               clock; while the service runs, the delay also has to pass on the boot clock, which cannot be set
 //!   rootdebug   debug builds: rooted debugging kept over a restart (the shell asks: Keep)
 //!   imported    the passcode older systems kept in the user's config dir was taken over (once)
 //! and the authorization tdtd --root reads (taunus_core::rootdebug, /run/taunus-rootdebug).
@@ -74,11 +75,15 @@ pub struct Guard {
     pub debug: bool,
     /// the wrong-code count as last known, in case the file cannot be written
     mem: Cell<(u32, u64)>,
+    /// the end of the running delay on the boot clock
+    hold: Cell<u64>,
+    /// [`rootdebug::boot_now`], replaced by tests
+    clock: fn() -> u64,
 }
 
 impl Guard {
     pub fn new(dir: PathBuf, run: PathBuf, debug: bool) -> Guard {
-        Guard { dir, run, debug, mem: Cell::new((0, 0)) }
+        Guard { dir, run, debug, mem: Cell::new((0, 0)), hold: Cell::new(0), clock: rootdebug::boot_now }
     }
 
     fn fails(&self) -> (u32, u64) {
@@ -98,9 +103,11 @@ impl Guard {
         f.sync_data()
     }
 
-    /// Seconds until codes are checked again (a clock set back cannot make it longer than MAX_DELAY).
+    /// Seconds until codes are checked again: the later of both clocks. A wall clock set forward does not end it,
+    /// one set back cannot make it longer than MAX_DELAY.
     pub fn wait(&self, now: u64) -> u64 {
-        self.fails().1.saturating_sub(now).min(MAX_DELAY)
+        let wall = self.fails().1.saturating_sub(now);
+        wall.max(self.hold.get().saturating_sub((self.clock)())).min(MAX_DELAY)
     }
 
     /// One try of a code: `right` checks it, only when no delay runs. Wrong codes count, across restarts: the try
@@ -112,9 +119,11 @@ impl Guard {
         }
         let (n, _) = self.fails();
         let n = n + 1;
+        self.hold.set((self.clock)() + delay(n));
         self.set_fails(n, now + delay(n)).map_err(|e| other(format!("cannot count the try: {e}")))?;
         if right() {
             self.mem.set((0, 0));
+            self.hold.set(0);
             if let Err(e) = self.set_fails(0, 0) {
                 eprintln!("taunus-authd: fails: {e}");
             }
@@ -312,6 +321,22 @@ mod tests {
         g.set_passcode(Some("654321"), None, 100).unwrap();
         assert!(!g.has_passcode());
         g.set_passcode(None, Some("2580"), 100).unwrap();
+    }
+
+    #[test]
+    fn setting_the_clock_forward_does_not_end_a_delay() {
+        thread_local!(static BOOT: Cell<u64> = const { Cell::new(50) });
+        let (_d, mut g) = guard(false);
+        g.clock = || BOOT.get();
+        g.set_passcode(None, Some("123456"), 0).unwrap();
+        for _ in 0..5 {
+            let _ = g.check("000000", 1000);
+        }
+        assert_eq!(g.check("123456", 1_000_000), Err(Refusal::Wait(30)));
+        BOOT.set(70);
+        assert_eq!(g.wait(1_000_000), 10);
+        BOOT.set(80);
+        assert!(g.check("123456", 1_000_000).is_ok());
     }
 
     #[test]

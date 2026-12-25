@@ -56,6 +56,8 @@ export global Backend {
     in property <string> setup-sub;
     in property <string> setup-next-label;  // welcome / finish labels ("Get started", "Start", "Close")
     in-out property <bool> setup-a11y;      // the accessibility popup on the welcome page
+    in-out property <bool> setup-on-phone;  // the phone that sets the device up has the steps; the screen only says so
+    callback setup-lead-here();            // "Set up here instead"
     callback setup-finishing();
     callback setup-next();
     callback setup-back();
@@ -98,6 +100,9 @@ export global Backend {
     in-out property <int> every-days;
     in-out property <int> every-hours;
     in-out property <int> every-minutes;       // all three 0: no changing
+    in property <[string]> collections;         // the folders in Backgrounds ("" is Backgrounds itself, listed first)
+    in-out property <string> collection;
+    callback set-collection(string);
     callback pictures-opened();
     callback toggle-picture(int);
     callback set-interval();
@@ -153,6 +158,8 @@ export global Backend {
     in-out property <bool> phone-access;
     in property <[PhoneRow]> phone-rows;
     callback phone-remove(string);
+    in-out property <string> phone-ask;        // the phone a swipe asked to remove (id), while the dialog is up
+    in-out property <string> phone-ask-name;
     callback set-phone-access(bool);
 
     // ---- Wi-Fi
@@ -199,17 +206,8 @@ export global Backend {
 
     // ---- security (passcode)
     in property <bool> pc-enabled;
-    in property <string> pc-step;      // "" | "current" | "new" | "confirm"
-    in property <string> pc-title;     // "Change passcode", ...
-    in property <string> pc-prompt;
-    in property <string> pc-message;
     in property <string> pc-status;
-    in property <int> pc-filled;
-    in property <int> pc-length;       // dots to show; 0 = unknown
     callback pc-start(string);         // "on" | "off" | "change"
-    callback pc-digit(string);
-    callback pc-back();
-    callback pc-submit();              // "Continue" while choosing a code of free length
     callback pc-cancel();
     // app lock (the shell asks)
     in property <[LockApp]> lock-apps;

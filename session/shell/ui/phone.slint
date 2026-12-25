@@ -1,4 +1,5 @@
-// The companion app's code card: six digits and the same as a QR code. Not modal: the card only, at the top.
+// The companion app's code card: six digits and the same as a QR code. Not modal: the card only, in the middle of
+// the screen (its surface is centred and the card sits in the middle of that).
 import { Theme, Glass, Button, ButtonKind } from "@taunus/index.slint";
 
 export component CodeWindow inherits Window {
@@ -13,7 +14,7 @@ export component CodeWindow inherits Window {
         width: root.width - 24px;
         height: col.preferred-height;
         x: 12px;
-        y: 12px + Theme.safe-y;
+        y: (root.height - self.height) / 2;
         col := VerticalLayout {
             padding: 24px;
             spacing: 14px;

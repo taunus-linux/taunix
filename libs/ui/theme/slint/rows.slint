@@ -31,6 +31,13 @@ export component ListRow inherits FocusScope {
     in property <FormFactor> form-factor: FormFactor.auto;
     callback clicked;
     callback toggled(bool);
+    // swiping right (or Delete) asks to remove the row's thing: `swiped` is only a request, confirm it with a
+    // ConfirmDialog before anything is removed
+    in property <bool> swipeable;
+    callback swiped;
+    property <length> drag-from;
+    property <length> drag;
+    property <bool> dragged;
     callback previewed;
     // a long press fires `held` instead of `clicked` (options of the row)
     in property <bool> holdable;
@@ -61,6 +68,10 @@ export component ListRow inherits FocusScope {
         }
     }
     key-pressed(e) => {
+        if root.swipeable && e.text == Key.Delete {
+            root.swiped();
+            return accept;
+        }
         if e.text == Key.Return || e.text == Key.Space {
             if !e.repeat { root.armed = true; }
             return accept;
@@ -88,10 +99,21 @@ export component ListRow inherits FocusScope {
     touch := TouchArea {
         enabled: root.enabled;
         clicked => {
-            if !root.held-now { root.activate(); }
+            if !root.held-now && !root.dragged { root.activate(); }
         }
         pointer-event(e) => {
-            if e.kind == PointerEventKind.down { root.held-now = false; }
+            if e.kind == PointerEventKind.down {
+                root.held-now = false;
+                root.dragged = false;
+                root.drag = 0;
+                root.drag-from = touch.mouse-x;
+            } else if e.kind == PointerEventKind.move && root.swipeable && touch.pressed {
+                root.drag = max(0px, touch.mouse-x - root.drag-from);
+                if root.drag > 16px { root.dragged = true; }
+            } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                if root.dragged && root.drag > max(96px, root.width * 0.25) { root.swiped(); }
+                root.drag = 0;
+            }
         }
     }
     Timer {
@@ -100,6 +122,20 @@ export component ListRow inherits FocusScope {
         triggered => {
             root.held-now = true;
             root.held();
+        }
+    }
+    // the swipe: red grows from the left, with the bin
+    if root.drag > 0px: Rectangle {
+        width: min(root.drag, root.width);
+        background: Theme.danger.with-alpha(min(0.5, root.drag / 400px));
+        Image {
+            x: 20px;
+            y: (parent.height - self.height) / 2;
+            width: 24px;
+            height: 24px;
+            source: Icon.delete;
+            colorize: Theme.danger;
+            opacity: min(1, root.drag / 96px);
         }
     }
     // on TV the focus highlight takes the place of the selection band (no band around the pill)

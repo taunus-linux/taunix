@@ -40,6 +40,30 @@ pub fn backgrounds_dir() -> PathBuf {
     pictures_dir().join("Backgrounds")
 }
 
+/// The background collections: the folders in the Backgrounds folder, by name. The pictures lying in the Backgrounds
+/// folder itself are the collection "".
+pub fn background_collections() -> Vec<String> {
+    let mut list: Vec<String> = std::fs::read_dir(backgrounds_dir())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| !n.starts_with('.'))
+        .collect();
+    list.sort();
+    list
+}
+
+/// The folder of collection `name` ("" the Backgrounds folder); a name that is no collection gives that folder too.
+pub fn collection_dir(name: &str) -> PathBuf {
+    if !name.is_empty() && background_collections().iter().any(|c| c == name) {
+        backgrounds_dir().join(name)
+    } else {
+        backgrounds_dir()
+    }
+}
+
 /// The picture folders, there from the first start so Files and the file chooser show them.
 pub fn create_picture_dirs() {
     for dir in [screenshots_dir(), backgrounds_dir()] {

@@ -41,6 +41,8 @@ fn options() -> Result<Options, String> {
 
 fn run() -> Result<(), String> {
     let o = options()?;
+    // authd answers linkd for the setup phone only while nobody can read or trace this process
+    unsafe { libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) };
     unsafe { libc::umask(0o077) };
     let profile = taunus_device::get().ok();
     let name = o.name.clone().or_else(|| profile.map(|p| p.name.clone())).unwrap_or_else(|| "Taunus".into());
@@ -48,7 +50,7 @@ fn run() -> Result<(), String> {
     let build = std::fs::read_to_string("/etc/taunus-build").map(|s| s.trim().to_string()).unwrap_or_default();
     let store = Store::open(&o.dir)?;
     let info = Info { name: name.clone(), form, lang: "en".into(), font: "Poppins".into(), ..Default::default() };
-    let hub = Hub::new(store, Settings { authd_key: o.authd_key.clone(), build, info });
+    let hub = Hub::new(store, Settings { authd_key: o.authd_key.clone(), authd: taunus_core::authd::request, build, info });
     eprintln!("taunus-linkd: {} build, device {}", taunus_core::build_type(), hub.fingerprint().hex());
     let shared = Shared::new(hub)?;
 

@@ -124,6 +124,16 @@ pub fn screen_size() -> Option<(u32, u32)> {
     shared().screen.get()
 }
 
+/// Set by [`init_isolated`]: no seat is used.
+static NO_INPUT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Like [`init`], but nothing the compositor sends as touch, pointer or keys reaches a window (no seat is bound):
+/// a program that reads its own input devices (taunus-pinpad) cannot be driven by another client's fake input.
+pub fn init_isolated() -> Result<(), Box<dyn Error>> {
+    NO_INPUT.store(true, std::sync::atomic::Ordering::Relaxed);
+    init()
+}
+
 /// Install the platform. Call once, before creating any Slint component.
 pub fn init() -> Result<(), Box<dyn Error>> {
     let conn = Connection::connect_to_env()?;
@@ -722,6 +732,9 @@ impl SeatHandler for State {
     }
     fn new_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
     fn new_capability(&mut self, _: &Connection, qh: &QueueHandle<Self>, seat: wl_seat::WlSeat, cap: Capability) {
+        if NO_INPUT.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
         if cap == Capability::Touch && self.touch.is_none() {
             self.touch = self.seats.get_touch(qh, &seat).ok();
         }

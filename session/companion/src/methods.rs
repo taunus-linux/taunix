@@ -69,6 +69,7 @@ pub fn call(state: &Arc<Mutex<State>>, r: &Request) -> Result<Value, Error> {
         "settings" => settings_call(state, r),
         "files" => crate::files::call(&r.m, p),
         "accounts" | "speech" => crate::services::call(&r.m, p),
+        "setup" => crate::setup::call(&r.m, p),
         "status" | "system" | "update" | "developer" => crate::system::call(&r.m, p),
         _ => Err(Error::unsupported("not on this device yet")),
     }

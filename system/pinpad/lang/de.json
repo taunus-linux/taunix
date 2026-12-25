@@ -1,0 +1,16 @@
+{
+  "common.cancel": "Abbrechen",
+  "passcode.choose": "Wähle eine PIN mit mindestens 4 Stellen",
+  "passcode.enter-again": "PIN erneut eingeben",
+  "passcode.enter-current": "Gib deine aktuelle PIN ein",
+  "passcode.mismatch": "Die PINs stimmen nicht überein. Bitte versuche es erneut.",
+  "passcode.removed": "PIN entfernt.",
+  "passcode.set": "PIN eingerichtet",
+  "passcode.title-change": "PIN ändern",
+  "passcode.title-new": "Neue PIN",
+  "passcode.title-off": "PIN deaktivieren",
+  "passcode.wrong": "Falsche PIN",
+  "security.could-not-save": "PIN konnte nicht gespeichert werden",
+  "security.not-saved": "Die PIN wurde nicht gespeichert, da die beiden PINs nicht übereinstimmen.",
+  "security.too-many": "Zu viele Fehlversuche. Versuche es in {}s erneut."
+}

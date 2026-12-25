@@ -15,7 +15,6 @@ mod keyboard;
 mod language;
 mod location;
 mod network;
-mod passcode_flow;
 mod phones;
 mod power;
 mod quickshare;

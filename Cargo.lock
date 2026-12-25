@@ -5845,6 +5845,7 @@ dependencies = [
  "hex",
  "libc",
  "taunus-core",
+ "taunus-device",
  "tempfile",
 ]
 
@@ -5920,6 +5921,19 @@ dependencies = [
  "slint",
  "taunus-core",
  "taunus-devtools",
+]
+
+[[package]]
+name = "taunus-pinpad"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "slint",
+ "taunus-core",
+ "taunus-device",
+ "taunus-i18n",
+ "taunus-theme",
+ "taunus-wl",
 ]
 
 [[package]]

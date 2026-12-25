@@ -2,7 +2,6 @@ import { WallpaperGroup } from "pages/wallpaper.slint";
 import { Theme, Icon, Button, ButtonKind, Glass, Wallpaper, ListGroup, ListRow, ControlRow, Slider, StepSlider, Trailing, Focus, FocusTrap } from "@taunus/index.slint";
 import { Backend } from "backend.slint";
 import { WifiPage, PasswordPopup } from "pages/wifi.slint";
-import { PasscodeEntry } from "pages/security.slint";
 import { Page } from "@taunus/index.slint";
 
 // ------------------------------------------------------------------ the steps
@@ -35,9 +34,8 @@ component SetupDisplay inherits Page {
 
 // The passcode is not optional: it has to be set to go on.
 component SetupSecurity inherits Rectangle {
-    // with keys or a remote the prompt is modal, so it brings its own Cancel and Confirm
-    if Backend.pc-step != "": PasscodeEntry { buttons: Theme.tv || Focus.visible; width: parent.width; height: parent.height; }
-    if Backend.pc-step == "": VerticalLayout {
+    // the code itself is typed in authd's window, over this one
+    VerticalLayout {
         alignment: center;
         spacing: 18px;
         width: min(640px, parent.width);
@@ -86,8 +84,6 @@ component SetupSecurity inherits Rectangle {
 export component SetupFlow inherits FocusTrap {
     property <bool> welcome: Backend.setup-pos < 0;
     property <bool> done: Backend.setup-pos >= Backend.setup-count;
-    // the passcode step while a code is being entered
-    property <bool> entering-code: Backend.setup-page == 5 && Backend.pc-step != "";
     property <bool> busy: Backend.ask-password != "";
     // "Let's go": the screen turns into the home screen's wallpaper, then Setup ends
     property <bool> finishing;
@@ -95,11 +91,11 @@ export component SetupFlow inherits FocusTrap {
     animate leave { duration: 700ms; easing: cubic-bezier(0.2, 0, 0, 1); }
     // steps that may be skipped say so until they are done
     property <string> next-label: Backend.setup-page == 0 && Backend.wifi-status != "Connected" ? @tr("common.skip") : @tr("common.next");
-    property <bool> can-next: !root.busy && (Backend.setup-page != 5 || (Backend.pc-enabled && Backend.pc-step == ""));
+    property <bool> can-next: !root.busy && (Backend.setup-page != 5 || Backend.pc-enabled);
     // Back (the remote's, Esc): one step back
     function step-back() {
-        // entering a passcode: back leaves the entry, not the step
-        if root.entering-code { Backend.pc-cancel(); } else { Backend.pc-cancel(); Backend.setup-back(); }
+        Backend.pc-cancel();
+        Backend.setup-back();
     }
     key-pressed(e) => {
         if e.text == Key.Escape {
@@ -193,19 +189,9 @@ export component SetupFlow inherits FocusTrap {
                         animate width { duration: Theme.fast; }
                     }
                 }
-                if !root.entering-code: Rectangle {
+                Rectangle {
                     width: 180px;
                     Button { text: root.next-label;enabled: root.can-next; width: parent.width; clicked => { Backend.setup-next(); } }
-                }
-                if root.entering-code && !(Theme.tv || Focus.visible): Rectangle {
-                    width: 180px;
-                    Button {
-                        text: @tr("common.confirm");
-                        width: parent.width;
-                        // choosing: 4 to 32 digits; repeating: the code completes by itself at its length
-                        enabled: Backend.pc-length == 0 ? Backend.pc-filled >= 4 : false;
-                        clicked => { Backend.pc-submit(); }
-                    }
                 }
             }
         }
@@ -216,6 +202,23 @@ export component SetupFlow inherits FocusTrap {
         width: parent.width;
         height: parent.height;
         skip => { Backend.answer-password("", false); Backend.setup-next(); }
+    }
+
+    // the phone that sets the device up has the steps; the passcode window (authd's) comes over this
+    if Backend.setup-on-phone: FocusTrap {
+        init => { Focus.settle(); }
+        TouchArea { }
+        Rectangle { background: Theme.background; }
+        VerticalLayout {
+            alignment: center;
+            spacing: 18px;
+            padding: 44px;
+            Text { horizontal-alignment: center; text: @tr("setup.on-phone"); color: Theme.text; font-size: Theme.headline; font-weight: 700; wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: center;
+                Button { text: @tr("setup.here-instead"); kind: ButtonKind.tonal; clicked => { Backend.setup-lead-here(); } }
+            }
+        }
     }
 
     // accessibility, from the welcome page

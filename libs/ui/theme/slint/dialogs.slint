@@ -2,6 +2,7 @@
 import { Theme } from "theme.slint";
 import { Glass } from "surfaces.slint";
 import { Focus, FocusTrap } from "focus.slint";
+import { Button, ButtonKind } from "buttons.slint";
 
 // Centered dialog over a scrim. Put the buttons in as children (laid out in a row, right aligned), the safe one
 // first: it has the focus first. A modal focus scope; Back dismisses it.
@@ -62,6 +63,16 @@ export component Dialog inherits FocusTrap {
             }
         }
     }
+}
+
+// "Remove X?": a Dialog with Cancel (the safe one, focused first) and the danger button. `confirmed` is the only
+// place that removes anything; Cancel, Back and a tap outside call `dismissed`. Used for swiped rows (ListRow.swiped).
+export component ConfirmDialog inherits Dialog {
+    in property <string> confirm-text;
+    in property <string> cancel-text;
+    callback confirmed;
+    Button { text: root.cancel-text; kind: ButtonKind.text; clicked => { root.dismissed(); } }
+    Button { text: root.confirm-text; kind: ButtonKind.danger; clicked => { root.confirmed(); } }
 }
 
 // A card over the dimmed window with a heading, a note and whatever is put inside it (the children).

@@ -70,7 +70,7 @@ fn a_phone_becomes_guest_and_its_keys_reach_the_shell() {
     rt.block_on(tasks.run_until(async {
         let dir = tempfile::tempdir().unwrap();
         let socket = dir.path().join("local.sock");
-        let settings = Settings { authd_key: dir.path().join("none"), build: "b".into(), info: Info { name: "K".into(), form: "tv".into(), ..Default::default() } };
+        let settings = Settings { authd_key: dir.path().join("none"), authd: |_| Err("no auth service".into()), build: "b".into(), info: Info { name: "K".into(), form: "tv".into(), ..Default::default() } };
         let shared = Shared::new(Hub::new(Store::open(dir.path()).unwrap(), settings)).unwrap();
         let uid = unsafe { libc::getuid() };
         tokio::task::spawn_local(local::serve(shared.clone(), local::bind(&socket).unwrap(), uid));

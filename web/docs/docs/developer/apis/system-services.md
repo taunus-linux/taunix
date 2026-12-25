@@ -33,9 +33,14 @@ Holds the only usable copy of the passcode and a signing key. Answers only the s
 | `status` | `none` or `set LENGTH WAIT` |
 | `check CODE` | `ok` when right (lock screen, app lock) |
 | `attest PURPOSE NONCE CODE` | a signed [passcode proof](shell#passcode-proof) |
-| `passcode OLD NEW` | set, change, remove |
+| `passcode open on\|change\|off` | open the passcode window (`ok`, `busy`, `refused`); `passcode state` says `open` or `idle`; `passcode close` closes it |
+| `passcode key 0-9\|back\|ok` | taunus-linkd only, for the phone that sets up a new device: press that key in the open window (`closed` when there is none). linkd may also `passcode open on`, and only while there is no passcode |
 | `rootdebug …` | rooted debugging on/off (starts `tdtd --root`) |
 | `factory-reset CODE` | erase the user partition at the next start |
+
+The passcode is set, changed or removed only in that window (`taunus-pinpad`, started by authd as its own user), never by
+the program that asks: the window reads the touchscreen and remote itself, so no program of the session can type for
+the person. It sends the codes to authd, which counts wrong ones and stores the result.
 
 Answers: a token or `ok`, else `wrong`, `wait SECONDS`, `short`, `nopasscode`, `refused`. Wrong codes make it wait
 longer each time, also across restarts.

@@ -106,7 +106,13 @@ impl Hub {
                     Err(Error::failed("the device is not ready"))
                 }
             }
+            "setup.passcode" => self.setup_passcode(p),
             m => {
+                if m == "setup.finish" {
+                    if let Err(e) = self.finish_allowed() {
+                        return self.reply(conn, id, Err(e));
+                    }
+                }
                 let req = FromLink::Request(Request { conn, id, role: who, bluetooth: link == Link::Bluetooth, m: m.into(), p });
                 // flows are the shell's own screens; the rest is companiond's
                 let sent = if m.starts_with("flow.") { self.to_shell(req) } else { self.to_companion(req) };

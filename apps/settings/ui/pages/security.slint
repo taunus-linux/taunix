@@ -1,27 +1,6 @@
-import { Icon, ListGroup, ListRow, Trailing, Theme, PasscodePrompt } from "@taunus/index.slint";
+import { Icon, ListGroup, ListRow, Trailing, Theme } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 import { Page } from "@taunus/index.slint";
-
-// Entering a code, like the lock screen. Settings shows it over the whole window; Setup has Cancel/Confirm in its
-// bottom bar (`buttons: false`).
-export component PasscodeEntry inherits PasscodePrompt {
-    in property <bool> buttons: true;
-    title: Backend.pc-title;
-    text: Backend.pc-message != "" ? Backend.pc-message : Backend.pc-prompt;
-    error: Backend.pc-message != "";
-    length: Backend.pc-length;
-    filled: Backend.pc-filled;
-    wrong: Backend.pc-message != "";
-    cancel-text: root.buttons ? @tr("common.cancel") : "";
-    confirm: root.buttons && Backend.pc-length == 0;
-    confirm-enabled: Backend.pc-filled >= 4;
-    digit(d) => { Backend.pc-digit(d); }
-    back => { Backend.pc-back(); }
-    cancel => { Backend.pc-cancel(); }
-    confirmed => { Backend.pc-submit(); }
-    Image { source: Icon.lock; width: 30px; height: 30px; colorize: Theme.text; }
-    Rectangle { height: 8px; }
-}
 
 export component SecurityPage inherits Page {
     title: @tr("settings.security");

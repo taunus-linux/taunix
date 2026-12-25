@@ -28,8 +28,14 @@ pub fn pictures_in(dir: &Path) -> Vec<PathBuf> {
     list
 }
 
+/// The collection chosen in Settings ("" the Backgrounds folder itself).
+pub fn collection(s: &Settings) -> String {
+    s.str("wallpaper_collection").unwrap_or("").to_string()
+}
+
+/// The pictures of the chosen collection.
 pub fn pictures() -> Vec<PathBuf> {
-    pictures_in(&taunus_core::paths::backgrounds_dir())
+    pictures_in(&taunus_core::paths::collection_dir(&collection(&Settings::load())))
 }
 
 pub fn picture_id(path: &Path) -> u64 {
@@ -37,6 +43,9 @@ pub fn picture_id(path: &Path) -> u64 {
     let time = meta.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     let name = path.file_name().map(|n| n.as_encoded_bytes()).unwrap_or_default();
+    // the same name in two collections is two pictures
+    let folder = path.parent().and_then(|p| p.file_name()).map(|n| n.as_encoded_bytes()).unwrap_or_default();
+    let name = [folder, b"/", name].concat();
     let stamp = [time.map_or(0, |t| t.as_nanos() as u64), meta.map_or(0, |m| m.len())];
     for b in name.iter().copied().chain(stamp.iter().flat_map(|v| v.to_le_bytes())) {
         hash = (hash ^ b as u64).wrapping_mul(0x100_0000_01b3);
@@ -94,7 +103,7 @@ fn turns(s: &Settings) -> Vec<PathBuf> {
 
 /// Minutes between two pictures (0: they do not change by themselves).
 pub fn change_every(s: &Settings) -> u64 {
-    s.int("wallpaper_every").unwrap_or(60).max(0) as u64
+    s.int("wallpaper_every").unwrap_or(5).max(0) as u64
 }
 
 pub fn now_minute() -> u64 {
@@ -183,6 +192,10 @@ mod tests {
         assert_eq!(marked(list.clone(), &["b.JPG".into()]), [d.join("b.JPG")]);
         assert_eq!(marked(list.clone(), &["gone.png".into()]), list);
         assert!(due(60, 0, 60) && !due(59, 0, 60) && !due(999, 0, 0) && due(5, 10, 60));
+        // a collection is a folder: the same name in two of them is two pictures
+        std::fs::create_dir_all(d.join("sub")).unwrap();
+        std::fs::write(d.join("sub/a.png"), "a.png").unwrap();
+        assert_ne!(picture_id(&d.join("a.png")), picture_id(&d.join("sub/a.png")));
         let before = picture_id(&list[0]);
         std::fs::write(&list[0], "longer than it was").unwrap();
         assert!(before != picture_id(&list[0]) && before & (PICTURE | SOLID) == PICTURE);

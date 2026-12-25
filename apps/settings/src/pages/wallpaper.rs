@@ -21,6 +21,8 @@ pub fn setup(ui: &SettingsWindow) {
     let weak = ui.as_weak();
     b.on_pictures_opened(move || open(&weak));
     let weak = ui.as_weak();
+    b.on_set_collection(move |c| set_collection(&weak, c.as_str()));
+    let weak = ui.as_weak();
     b.on_toggle_picture(move |i| toggle(&weak, i as usize));
     let weak = ui.as_weak();
     b.on_set_interval(move || {
@@ -67,6 +69,10 @@ fn open(weak: &Window) {
         .iter()
         .map(|p| PictureTile { name: name(p).into(), thumb: Default::default(), marked: marked.contains(&name(p)) })
         .collect();
+    b.set_collections(ModelRc::new(VecModel::from(
+        std::iter::once(String::new()).chain(taunus_core::paths::background_collections()).map(slint::SharedString::from).collect::<Vec<_>>(),
+    )));
+    b.set_collection(wp::collection(&s).into());
     b.set_picture_count(tiles.len() as i32);
     b.set_pictures_marked(tiles.iter().filter(|t| t.marked).count() as i32);
     b.set_pictures(ModelRc::new(VecModel::from(tiles)));
@@ -88,6 +94,18 @@ fn open(weak: &Window) {
             }
         }
     });
+}
+
+/// Another collection: its pictures take over, starting with the first.
+fn set_collection(weak: &Window, name: &str) {
+    save([
+        ("wallpaper_collection", name.into()),
+        ("wallpaper_pictures", Vec::<String>::new().into()),
+        ("wallpaper_picture", "".into()),
+        ("wallpaper_since", wp::now_minute().into()),
+    ]);
+    open(weak);
+    reload(weak);
 }
 
 /// Mark or unmark a picture. A newly marked one shows at once.

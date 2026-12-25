@@ -10,6 +10,7 @@ use taunus_companion_proto::role;
 
 mod flows;
 mod noise;
+mod setup;
 
 struct Env {
     hub: Hub,
@@ -33,7 +34,7 @@ fn env() -> Env {
     std::fs::write(&key, hex::encode(authd.verifying_key().to_bytes())).unwrap();
     let store = Store::open(dir.path()).unwrap();
     let info = Info { name: "Kitchen".into(), form: "tab".into(), ..Default::default() };
-    let mut hub = Hub::new(store, Settings { authd_key: key, build: "test".into(), info });
+    let mut hub = Hub::new(store, Settings { authd_key: key, authd: |_| Err("no auth service".into()), build: "test".into(), info });
     let (s, shell) = mpsc::channel(QUEUE);
     let (c, daemon) = mpsc::channel(QUEUE);
     assert!(hub.attach(ClientKind::Shell, s) && hub.attach(ClientKind::Companion, c));

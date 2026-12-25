@@ -2,6 +2,7 @@
 use crate::config::Config;
 use crate::programs::is_static;
 use crate::run::{say, Result};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -22,7 +23,7 @@ const PRESENT: &str = "
     /usr/share/taunus/update-key.pub /usr/lib/taunus/spa-ldac/bluez5/libspa-codec-bluez5-ldac.so
     /usr/lib/taunus/spa-ldac/libldacBT_dec.so.1 /usr/local/bin/taunus-files /usr/local/bin/taunus-filechooser
     /usr/local/share/applications/taunus-files.desktop /usr/local/bin/ldropd /usr/local/bin/ldrop
-    /etc/xdg/ldrop/config.toml /etc/machine-info /usr/local/sbin/taunus-linkd /etc/init.d/taunus-linkd
+    /etc/xdg/ldrop/config.toml /etc/machine-info /usr/local/sbin/taunus-linkd /usr/local/sbin/taunus-pinpad /etc/init.d/taunus-linkd
     /etc/dbus-1/system.d/taunus-link.conf /usr/local/bin/taunus-companiond";
 
 const EXECUTABLE: &str = "
@@ -47,6 +48,26 @@ const DEBUG_ONLY: &str = "
 
 /// the programs that act on the build type carry it (taunus_core::build_type, tdtd)
 const TYPED: &str = "/usr/local/sbin/taunus-authd /usr/local/bin/taunus-shell /usr/local/bin/taunus-settings /usr/local/bin/tdtd /usr/local/sbin/taunus-linkd";
+
+/// The setuid/setgid files a release image may carry: first boot clears their bits (taunus-firstboot, NO_SETUID),
+/// so a new one fails the check until it is justified or added to both lists.
+const SETUID: &str = "/usr/libexec/dbus-daemon-launch-helper /usr/sbin/unix_chkpwd /usr/bin/wall";
+
+/// Every setuid or setgid file below `root`, as a path on the device; a directory that cannot be read is listed too.
+fn setuid(dir: &Path, root: &Path, out: &mut Vec<String>) {
+    let name = |p: &Path| format!("/{}", p.strip_prefix(root).unwrap_or(p).display());
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        out.push(format!("{} (unreadable)", name(dir)));
+        return;
+    };
+    for e in entries.flatten() {
+        match e.metadata() {
+            Ok(m) if m.is_dir() => setuid(&e.path(), root, out),
+            Ok(m) if m.is_file() && m.mode() & 0o6000 != 0 => out.push(name(&e.path())),
+            _ => {}
+        }
+    }
+}
 
 struct Image(PathBuf);
 
@@ -168,6 +189,15 @@ pub fn image(c: &Config) -> Result<()> {
             bad.push(format!("/etc/init.d/taunus-linkd: no `{line}`"));
         }
     }
+    if !c.debug {
+        // the tree the image was made from
+        let root = c.base.join("rootfs-build/root");
+        let mut found = Vec::new();
+        setuid(&root, &root, &mut found);
+        for f in found.iter().filter(|f| !SETUID.split_whitespace().any(|s| s == f.as_str())) {
+            bad.push(format!("setuid/setgid and not on the list: {f}"));
+        }
+    }
     if img.ask("cat /etc/taunus-build").trim().ends_with("-debug") != c.debug {
         bad.push(format!("/etc/taunus-build is not a {kind} build id"));
     }
@@ -185,6 +215,22 @@ pub fn image(c: &Config) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_setuid_files() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("xtask-setuid-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("usr/bin")).unwrap();
+        for (f, mode) in [("usr/bin/su", 0o4755), ("usr/bin/wall", 0o2755), ("usr/bin/ls", 0o755)] {
+            std::fs::write(d.join(f), "").unwrap();
+            std::fs::set_permissions(d.join(f), std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+        let mut found = Vec::new();
+        setuid(&d, &d, &mut found);
+        found.sort();
+        std::fs::remove_dir_all(&d).unwrap();
+        assert_eq!(found, ["/usr/bin/su", "/usr/bin/wall"]);
+    }
 
     #[test]
     fn modes() {

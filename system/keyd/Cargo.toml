@@ -8,6 +8,7 @@ license = "GPL-3.0-or-later"
 [dependencies]
 libc = "0.2"
 taunus-core = { path = "../../libs/platform/core" }
+taunus-device = { path = "../../libs/platform/device" }
 ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 hex = "0.4"
 getrandom = "0.2"

@@ -45,6 +45,9 @@ const METHODS: &[(&str, u8)] = &[
     ("audio.get", GUEST | COMPANION),
     ("audio.set", GUEST | COMPANION),
     ("system.screen_off", GUEST | COMPANION),
+    ("setup.lead", SETUP),
+    ("setup.passcode", SETUP),
+    ("setup.finish", SETUP),
     ("wifi.scan", SETUP | COMPANION),
     ("wifi.join", SETUP | COMPANION),
     ("wifi.status", COMPANION),
@@ -159,7 +162,7 @@ mod tests {
     fn per_role() {
         assert_eq!(allowed(Role::None, Bt), ["code.start", "code.pake", "code.confirm"]);
         let setup = allowed(Role::Setup, Bt);
-        assert!(setup.iter().all(|m| m.starts_with("remote.") || ["unpair", "wifi.scan", "wifi.join"].contains(m)), "{setup:?}");
+        assert!(setup.iter().all(|m| m.starts_with("remote.") || ["unpair", "setup.lead", "setup.passcode", "setup.finish", "wifi.scan", "wifi.join"].contains(m)), "{setup:?}");
         let guest = allowed(Role::Guest, Bt);
         let extra = ["unpair", "pair.request", "audio.get", "audio.set", "system.screen_off"];
         assert!(guest.iter().all(|m| m.starts_with("remote.") || extra.contains(m)), "{guest:?}");

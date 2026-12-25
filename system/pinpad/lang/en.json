@@ -1,0 +1,16 @@
+{
+  "common.cancel": "Cancel",
+  "passcode.choose": "Choose a passcode of at least 4 characters",
+  "passcode.enter-again": "Enter it again",
+  "passcode.enter-current": "Enter your current passcode",
+  "passcode.mismatch": "The passcodes did not match. Try again.",
+  "passcode.removed": "Passcode removed",
+  "passcode.set": "Passcode set",
+  "passcode.title-change": "Change passcode",
+  "passcode.title-new": "New passcode",
+  "passcode.title-off": "Turn off passcode",
+  "passcode.wrong": "Wrong passcode",
+  "security.could-not-save": "Could not save the passcode",
+  "security.not-saved": "Not saved: the passcode did not match",
+  "security.too-many": "Too many wrong passcodes. Try again in {} s."
+}

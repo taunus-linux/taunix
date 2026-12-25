@@ -38,6 +38,8 @@ pub fn choices(name: &str) -> Vec<Value> {
     match name {
         "wallpaper_mode" => WALLPAPER_MODES.iter().map(|m| json!(m.0)).collect(),
         "wallpaper_every" => WALLPAPER_EVERY.iter().map(|m| json!(m)).collect(),
+        // "" is the Backgrounds folder itself
+        "wallpaper_collection" => std::iter::once(String::new()).chain(taunus_core::paths::background_collections()).map(Value::from).collect(),
         "text_size" => TEXT_STEPS.iter().map(|s| json!(s.0.to_lowercase())).collect(),
         "font" => words(&FONTS),
         "banner_seconds" => HUD_STEPS.iter().map(|s| json!(s)).collect(),
@@ -63,7 +65,8 @@ pub fn value(s: &Settings, name: &str) -> Option<Value> {
             let at = s.int("wallpaper_mode").unwrap_or(1);
             json!(WALLPAPER_MODES.iter().find(|m| m.1 == at).map_or("shape", |m| m.0))
         }
-        "wallpaper_every" => json!(s.int("wallpaper_every").unwrap_or(60)),
+        "wallpaper_every" => json!(s.int("wallpaper_every").unwrap_or(5)),
+        "wallpaper_collection" => json!(s.str("wallpaper_collection").filter(|c| choices(name).iter().any(|k| k == c)).unwrap_or("")),
         "text_size" => json!(TEXT_STEPS[s.text_step()].0.to_lowercase()),
         "font" => json!(s.font()),
         "banner_seconds" => json!(s.hud_seconds()),
@@ -138,6 +141,14 @@ pub fn store(dir: &Path, name: &str, v: &Value) -> Result<Option<String>, Error>
             command = Some("wallpaper reload".to_string());
         }
         "wallpaper_every" => save("wallpaper_every", WALLPAPER_EVERY[pick(name, v)?].into())?,
+        "wallpaper_collection" => {
+            let all = choices(name);
+            save("wallpaper_collection", all[pick(name, v)?].clone())?;
+            // the marks and the shown picture belong to the old folder
+            save("wallpaper_pictures", json!([]))?;
+            save("wallpaper_picture", json!(""))?;
+            command = Some("wallpaper reload".to_string());
+        }
         "text_size" => {
             let step = pick(name, v)?;
             save("text_step", step.into())?;

@@ -61,31 +61,6 @@ fn shots() -> Option<String> {
 }
 
 #[test]
-fn passcode_entry_covers_the_window() {
-    let r = rig();
-    let b = r.ui.global::<Backend>();
-    b.set_page(5);
-    b.set_pc_enabled(true);
-    b.set_pc_step("current".into());
-    b.set_pc_title("Change passcode".into());
-    b.set_pc_prompt("Enter your current passcode".into());
-    b.set_pc_length(6);
-    b.set_pc_filled(2);
-    r.settle();
-    if let Some(d) = shots() {
-        r.png(&format!("{d}/passcode-change.png"));
-    }
-    b.set_pc_step("new".into());
-    b.set_pc_prompt("Choose a passcode of 4 to 32 digits".into());
-    b.set_pc_length(0);
-    b.set_pc_filled(5);
-    r.settle();
-    if let Some(d) = shots() {
-        r.png(&format!("{d}/passcode-new.png"));
-    }
-}
-
-#[test]
 fn account_popups_take_typing_at_once_and_enter_moves_on() {
     // (kind, what is typed with Enter after each, what is sent)
     let cases: &[(&str, &[&str], (&str, &str, &str, &str))] = &[

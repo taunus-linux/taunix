@@ -36,6 +36,7 @@ const TABLE: &[Def] = &[
     d("adaptive_brightness", Kind::Bool),
     d("high_contrast", Kind::Bool),
     d("wallpaper_mode", Kind::Choice),
+    d("wallpaper_collection", Kind::Choice),
     d("wallpaper_every", Kind::Int),
     d("text_size", Kind::Choice),
     d("font", Kind::Choice),

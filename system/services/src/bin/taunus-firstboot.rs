@@ -63,6 +63,10 @@ fn apk_step(line: &str) -> Option<(u32, u32)> {
     (t > 0).then_some((n, t))
 }
 
+/// Setuid/setgid files of packages that nothing here needs: every D-Bus system activation file runs /bin/false,
+/// no account has a password to check, nobody uses wall. The image check (xtask check.rs, SETUID) has the same list.
+const NO_SETUID: [&str; 3] = ["/usr/libexec/dbus-daemon-launch-helper", "/usr/sbin/unix_chkpwd", "/usr/bin/wall"];
+
 fn install(mode: &str, user: &str, src: &str, dst: &str) {
     run(&["install", "-m", mode, "-o", user, "-g", user, src, dst]);
 }
@@ -142,6 +146,12 @@ fn main() {
         }
     }
     let _ = std::fs::remove_dir_all(tmp);
+    // after `apk fix` and the scripts, which set the packages' modes
+    for f in NO_SETUID {
+        if Path::new(f).exists() {
+            run(&["chmod", "ug-s", f]);
+        }
+    }
     prog(92);
     run(&["udevadm", "hwdb", "--update"]);
 
@@ -172,6 +182,9 @@ fn main() {
         run(&["addgroup", "-S", g]);
         run(&["addgroup", user, g]);
     }
+    // taunus-pinpad (the passcode window, started by taunus-authd) runs as its own user
+    run(&["addgroup", "-S", "taunus-pin"]);
+    run(&["adduser", "-S", "-D", "-H", "-h", "/var/empty", "-s", "/sbin/nologin", "-G", "taunus-pin", "taunus-pin"]);
     // taunus-linkd (the companion app's link) runs as its own user
     run(&["addgroup", "-S", "taunus-link"]);
     run(&["adduser", "-S", "-D", "-H", "-h", "/var/empty", "-s", "/sbin/nologin", "-G", "taunus-link", "taunus-link"]);

@@ -76,7 +76,7 @@ pub fn create_windows(boot: Option<BootWindow>) -> Wins {
     let blackout = make(layer_spec(LayerKind::Overlay, all, "taunus-blackout"), BlackoutWindow::new);
     let auth = make(layer_spec(LayerKind::Overlay, all, "taunus-auth"), AuthWindow::new);
     let code = make(
-        LayerSpec { size: (460, 640), ..layer_spec(LayerKind::Overlay, Anchor::TOP, "taunus-code") },
+        LayerSpec { size: (460, 640), ..layer_spec(LayerKind::Overlay, Anchor::empty(), "taunus-code") },
         CodeWindow::new,
     );
     let aod = make(layer_spec(LayerKind::Overlay, all, "taunus-aod"), AodWindow::new);

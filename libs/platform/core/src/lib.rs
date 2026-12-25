@@ -17,6 +17,7 @@ pub mod paths;
 pub mod rootdebug;
 pub mod settings;
 pub mod settings_ipc;
+pub mod setup_link;
 pub mod tdt;
 pub mod time;
 

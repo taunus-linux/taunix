@@ -5,6 +5,7 @@ pub mod code;
 mod local;
 mod phones;
 mod requests;
+mod setup;
 #[cfg(test)]
 mod tests;
 
@@ -53,8 +54,12 @@ struct Pairing {
     until: Instant,
 }
 
+/// A request to taunus-authd (its answer line). Replaced in tests.
+pub type Authd = fn(&str) -> Result<String, String>;
+
 pub struct Settings {
     pub authd_key: PathBuf,
+    pub authd: Authd,
     pub build: String,
     /// used until companiond says otherwise
     pub info: Info,
