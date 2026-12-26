@@ -2,10 +2,13 @@
 //!
 //! Settings › About asks on /run/taunus-updated.sock, one line, answered with one JSON status line:
 //!   status   what it is doing now
-//!   check    fetch <base>/<device>/stable/latest.json (+ .sig), verify, compare with the running build
-//!   install  download the offered image to /data/update, check it twice, hand it to taunus-flash (which reboots)
-//! Only the session user and root may ask. Nothing unsigned is parsed, nothing older or for another device is taken
-//! (taunus_system::update::judge), so a caller that tricks it gains nothing but the restart of a signed update.
+//!   check    fetch <base>/<device>/stable/latest.json (+ .sig), verify, compare with the running
+//!   build
+//!   install  download the offered image to /data/update, check it twice, hand it to taunus-flash
+//!   (which reboots)
+//! Only the session user and root may ask. Nothing unsigned is parsed, nothing older or for another
+//! device is taken (taunus_system::update::judge), so a caller that tricks it gains nothing but the
+//! restart of a signed update.
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::PermissionsExt;
@@ -15,7 +18,7 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use taunus_system::update::{self, Manifest, Phase, Status, Verdict};
-use taunus_system::{flash, log, write_atomic};
+use taunus_system::{flash, log, log_failure, write_atomic};
 
 const TAG: &str = "taunus-updated";
 const FLASH: &str = "/usr/local/sbin/taunus-flash";
@@ -121,7 +124,8 @@ fn install(d: &Shared) {
     d.set(|s| s.phase = Phase::Installing);
 }
 
-/// The image into /data/update, its sha256 checked against the signed manifest, then what taunus-flash expects.
+/// The image into /data/update, its sha256 checked against the signed manifest, then what
+/// taunus-flash expects.
 fn download(d: &Shared, m: &Manifest) -> Result<(), String> {
     use sha2::{Digest, Sha256};
     if !taunus_system::mountpoint(Path::new("/data")) {
@@ -240,7 +244,8 @@ fn main() {
         log(TAG, &format!("{}: {e}", update::SOCKET));
         std::process::exit(1)
     });
-    let _ = std::fs::set_permissions(update::SOCKET, std::fs::Permissions::from_mode(0o666));
+    let mode = std::fs::Permissions::from_mode(0o666);
+    log_failure(TAG, update::SOCKET, std::fs::set_permissions(update::SOCKET, mode));
     log(TAG, &format!("ready: {} at {}", d.device, d.base));
     let session_uid = taunus_system::user(taunus_system::SESSION_USER).map(|u| u.0);
     for s in l.incoming().flatten() {

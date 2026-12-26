@@ -1,5 +1,6 @@
-//! The parity app in Rust. No Rust generator exists, so this speaks the clockd JSON-line protocol directly.
-//! It runs the fixed sequence from spec.md and prints the canonical rendering of the state after each step.
+//! The parity app in Rust. No Rust generator exists, so this speaks the clockd JSON-line protocol
+//! directly. It runs the fixed sequence from spec.md and prints the canonical rendering of the
+//! state after each step.
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Lines, Write};
 use std::os::unix::net::UnixStream;
@@ -18,7 +19,7 @@ impl Client {
 
     fn send(&mut self, req: Value) {
         writeln!(self.out, "{req}").expect("write");
-        self.out.flush().ok();
+        self.out.flush().expect("flush");
     }
 
     fn state(&mut self) -> Value {
@@ -70,7 +71,8 @@ fn render(label: &str, state: &Value) -> String {
     s.push_str(&if t.is_null() {
         "timer: none\n".into()
     } else {
-        format!("timer: total={} end={} left={}\n", n(&t["total_ms"]), n(&t["end_ms"]), n(&t["left_ms"]))
+        let (total, end) = (n(&t["total_ms"]), n(&t["end_ms"]));
+        format!("timer: total={total} end={end} left={}\n", n(&t["left_ms"]))
     });
     let sw = &c["stopwatch"];
     s.push_str(&if sw.is_null() {
@@ -87,7 +89,8 @@ fn render(label: &str, state: &Value) -> String {
     s.push_str(&if r.is_null() {
         "ringing: none\n".into()
     } else {
-        format!("ringing: {} {}\n", r["kind"].as_str().unwrap_or(""), r["label"].as_str().unwrap_or(""))
+        let kind = r["kind"].as_str().unwrap_or("");
+        format!("ringing: {kind} {}\n", r["label"].as_str().unwrap_or(""))
     });
     s.push_str(&format!("now={}", n(&state["now"])));
     s
@@ -101,10 +104,18 @@ fn main() {
     let state = c.state();
     blocks.push(render("connect", &state));
 
-    c.send(json!({ "alarm": { "id": 0, "hour": 6, "minute": 30, "days": [true, true, true, true, true, false, false], "label": "Wake up", "ringtone": "", "on": true } }));
+    let weekdays = [true, true, true, true, true, false, false];
+    c.send(json!({ "alarm": {
+        "id": 0, "hour": 6, "minute": 30, "days": weekdays,
+        "label": "Wake up", "ringtone": "", "on": true,
+    } }));
     blocks.push(render("add wake", &c.state()));
 
-    c.send(json!({ "alarm": { "id": 0, "hour": 7, "minute": 0, "days": [false, false, false, false, false, true, true], "label": "Weekend", "ringtone": "", "on": true } }));
+    let weekend = [false, false, false, false, false, true, true];
+    c.send(json!({ "alarm": {
+        "id": 0, "hour": 7, "minute": 0, "days": weekend,
+        "label": "Weekend", "ringtone": "", "on": true,
+    } }));
     let state = c.state();
     blocks.push(render("add weekend", &state));
 
@@ -117,7 +128,8 @@ fn main() {
     c.send(json!({ "timer": "pause" }));
     blocks.push(render("pause timer", &c.state()));
 
-    let first = state["clock"]["alarms"].as_array().unwrap().iter().map(|a| a["id"].as_u64().unwrap_or(0)).min().unwrap_or(0);
+    let alarms = state["clock"]["alarms"].as_array().unwrap();
+    let first = alarms.iter().map(|a| a["id"].as_u64().unwrap_or(0)).min().unwrap_or(0);
     c.send(json!({ "delete": first }));
     blocks.push(render("delete wake", &c.state()));
 

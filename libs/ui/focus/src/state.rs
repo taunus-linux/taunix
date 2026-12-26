@@ -52,8 +52,8 @@ pub fn key(w: &slint::Window) -> usize {
     Rc::as_ptr(&WindowInner::from_pub(w).window_adapter()) as *const () as usize
 }
 
-/// Runs `f` on the window's state (None: not registered). `f` must not call back into Slint code that may
-/// re-enter the engine.
+/// Runs `f` on the window's state (None: not registered). `f` must not call back into Slint code
+/// that may re-enter the engine.
 pub fn with<R>(w: &slint::Window, f: impl FnOnce(&mut Win) -> R) -> Option<R> {
     let k = key(w);
     ST.with(|s| s.borrow_mut().wins.iter_mut().find(|x| x.key == k).map(f))

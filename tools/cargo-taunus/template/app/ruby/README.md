@@ -1,16 +1,18 @@
 # {title}
 
 A Taunus app in Ruby ({app_id}). The window is `ui/app.slint`, written with the Taunus design system
-(`@taunus/index.slint`) like any Rust app; `libtaunus_ui` compiles it when the app starts and sets it up exactly as
-`taunus-app` does for Rust (wallpaper colours, remote and keyboard focus, on-screen keyboard, translations), so it
-looks and behaves the same. The texts are in `lang/` (`en.json`, plus one file per language).
+(`@taunus/index.slint`) like any Rust app; `libtaunus_ui` compiles it when the app starts and sets
+it up exactly as `taunus-app` does for Rust (wallpaper colours, remote and keyboard focus, on-screen
+keyboard, translations), so it looks and behaves the same. The texts are in `lang/` (`en.json`, plus
+one file per language).
 
 ## Run
 
     ./run.sh                        # on the PC: the SDK at {sdk_ruby_lib}
     TAUNUS_SHOT=shot.png ./run.sh   # draw the window once into a PNG instead of showing it
 
-On the device Ruby, the SDK and libtaunus_ui are part of the system: push the folder with `tdt push` and run
+On the device Ruby, the SDK and libtaunus_ui are part of the system: push the folder with `tdt push`
+and run
 `ruby app.rb`.
 
 ## The API

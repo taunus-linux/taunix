@@ -1,4 +1,5 @@
-//! The names one app name gives: package, component, text keys, app ID.
+//! The names one app name gives (package, component, text keys, app ID), and the checks of the
+//! text a user gives: it goes into TOML, JSON, shell and source files as it is.
 
 /// `my-app` / `my_app` → `MyApp`.
 pub fn pascal(name: &str) -> String {
@@ -18,7 +19,9 @@ pub fn check_package(name: &str) -> Result<(), String> {
     if ok {
         Ok(())
     } else {
-        Err(format!("\"{name}\" is not a package name: use letters, digits, - and _, starting with a letter"))
+        Err(format!(
+            "\"{name}\" is not a package name: use letters, digits, - and _, starting with a letter"
+        ))
     }
 }
 
@@ -27,8 +30,8 @@ pub fn key(name: &str) -> String {
     name.to_ascii_lowercase().replace('_', "-")
 }
 
-/// Reverse-DNS app ID, the form of a D-Bus name: `com.example.MyApp` (two parts or more; each starts with a letter
-/// or `_`, then letters, digits, `_` and `-`).
+/// Reverse-DNS app ID, the form of a D-Bus name: `com.example.MyApp` (two parts or more; each
+/// starts with a letter or `_`, then letters, digits, `_` and `-`).
 pub fn check_app_id(id: &str) -> Result<(), String> {
     let part_ok = |p: &str| {
         p.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
@@ -39,6 +42,42 @@ pub fn check_app_id(id: &str) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!("\"{id}\" is not an app ID: use a reverse domain name like com.example.MyApp"))
+    }
+}
+
+/// No quotes, backslashes or control characters: they would end the string the text goes into.
+fn is_literal(s: &str) -> bool {
+    !s.chars().any(|c| c == '"' || c == '\\' || c.is_control())
+}
+
+/// Display name: not empty, safe inside a quoted string.
+pub fn check_title(title: &str) -> Result<(), String> {
+    if title.is_empty() {
+        Err("it needs a name".into())
+    } else if !is_literal(title) {
+        Err("a name without \", \\ or control characters".into())
+    } else {
+        Ok(())
+    }
+}
+
+/// File name of a service's socket.
+pub fn check_socket(socket: &str) -> Result<(), String> {
+    if socket.is_empty() || socket.contains('/') || !is_literal(socket) {
+        Err("a file name, without /, \", \\ or control characters".into())
+    } else {
+        Ok(())
+    }
+}
+
+/// SDK folder or git URL: also goes into `run.sh`, so nothing the shell expands in quotes.
+pub fn check_source(source: &str) -> Result<(), String> {
+    if is_literal(source) && !source.contains(['$', '`']) {
+        Ok(())
+    } else {
+        Err(format!(
+            "{source:?}: an SDK path or URL cannot hold \", \\, $, ` or control characters"
+        ))
     }
 }
 

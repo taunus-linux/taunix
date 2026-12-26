@@ -1,5 +1,5 @@
-//! Who may call and receive what, over which link. taunus-linkd enforces this; the app reads the same rules to
-//! show only what works.
+//! Who may call and receive what, over which link. taunus-linkd enforces this; the app reads the
+//! same rules to show only what works.
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,7 +123,8 @@ impl Role {
         }
     }
 
-    /// Whether this role may call `method` over `link`. Over Wi-Fi only companions do anything; files need Wi-Fi.
+    /// Whether this role may call `method` over `link`. Over Wi-Fi only companions do anything;
+    /// files need Wi-Fi.
     pub fn may(self, method: &str, link: Link) -> bool {
         if link == Link::Wifi && self != Role::Companion {
             return false;

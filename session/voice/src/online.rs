@@ -2,7 +2,8 @@
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
-/// taunus-accountsd has an assistant (Claude, Ollama, Home Assistant) that Settings allows; else the model here.
+/// taunus-accountsd has an assistant (Claude, Ollama, Home Assistant) that Settings allows; else
+/// the model here.
 pub fn online_assistant() -> bool {
     use std::io::{BufRead, BufReader, Write};
     let path = taunus_core::paths::runtime_dir().join("taunus-accountsd.sock");

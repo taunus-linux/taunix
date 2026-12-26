@@ -1,4 +1,5 @@
-//! `cargo taunus new` in a terminal: one question after another, the project goes into ./<name>.
+//! `cargo taunus new` in a terminal: one question after another, the project goes into
+//! ./<name>.
 use super::{default_checkout, Kind, Lang, Plan, Sdk, DEFAULT_GIT};
 use crate::names;
 use inquire::validator::Validation;
@@ -53,7 +54,28 @@ pub fn ask() -> Result<Option<Plan>, String> {
 fn questions() -> Result<Option<Plan>, InquireError> {
     let here = std::env::current_dir().map_err(InquireError::IO)?;
     println!("A new Taunus project in {}\n", here.display());
-    let kind = pick(
+    let kind = kind()?;
+    let name = name(here)?;
+    // relative: it runs in the parent folder, and the next steps read "cd NAME"
+    let mut plan = Plan::new(kind, Lang::Rust, PathBuf::from(&name), &name);
+
+    plan.app_id = text("App ID (the D-Bus-style name):", &plan.app_id, names::check_app_id)?;
+    if kind == Kind::App {
+        let question = "Display name (launcher and window title):";
+        plan.title = text(question, &plan.title, names::check_title)?;
+    }
+    plan.lang = language(kind)?;
+    details(&mut plan)?;
+
+    if !confirm(&plan)? {
+        println!("nothing created");
+        return Ok(None);
+    }
+    Ok(Some(plan))
+}
+
+fn kind() -> Result<Kind, InquireError> {
+    pick(
         "What do you want to make?",
         vec![
             Choice(Kind::App, "GUI app — a window on the home screen"),
@@ -64,73 +86,56 @@ fn questions() -> Result<Option<Plan>, InquireError> {
             Choice(Kind::Skill, "Skill — Ruby the assistant can call to answer a question"),
         ],
         "↑↓ to move, Enter to choose, Esc to stop",
-    )?;
+    )
+}
 
-    let base = here.clone();
-    let name = text("Name (package and folder):", "", move |s| {
+/// Package and folder name, not taken yet in `base`.
+fn name(base: PathBuf) -> Result<String, InquireError> {
+    text("Name (package and folder):", "", move |s| {
         names::check_package(s)?;
         if base.join(s).exists() {
             return Err(format!("{s} exists already here"));
         }
         Ok(())
-    })?;
-    // relative: it runs in the parent folder, and the next steps read "cd NAME"
-    let mut plan = Plan::new(kind, Lang::Rust, PathBuf::from(&name), &name);
+    })
+}
 
-    plan.app_id = text("App ID (the D-Bus-style name):", &plan.app_id, names::check_app_id)?;
-    if kind == Kind::App {
-        plan.title = text("Display name (launcher and window title):", &plan.title, |s| {
-            if s.is_empty() {
-                Err("it needs a name".into())
-            } else {
-                Ok(())
-            }
-        })?;
-    }
-
+fn language(kind: Kind) -> Result<Lang, InquireError> {
     let langs = kind.langs().iter().map(|&l| Choice(l, l.name())).collect();
     let hint = match kind {
         Kind::App => "the same window in each; C# windows come later",
         _ => "Ruby needs nothing more on the device; Rust and C# are built for it",
     };
-    plan.lang = pick("Language:", langs, hint)?;
+    pick("Language:", langs, hint)
+}
 
-    match kind {
+/// What only one kind asks: socket, description, where the framework comes from.
+fn details(plan: &mut Plan) -> Result<(), InquireError> {
+    match plan.kind {
         Kind::Service => {
-            plan.socket = text("Socket (in $XDG_RUNTIME_DIR):", &plan.socket, |s| {
-                if s.is_empty() || s.contains('/') {
-                    Err("a file name, without /".into())
-                } else {
-                    Ok(())
-                }
-            })?;
+            let question = "Socket (in $XDG_RUNTIME_DIR):";
+            plan.socket = text(question, &plan.socket, names::check_socket)?;
         }
         Kind::Skill => {
             plan.description = Text::new("What does it do, and when should the assistant use it?")
                 .with_help_message("one or two sentences; the language model reads them to decide")
                 .with_default(&plan.description)
                 .prompt()?;
+            plan.sdk = default_checkout().map(Sdk::Path);
         }
-        Kind::App => {}
+        Kind::App => plan.sdk = Some(sdk(plan.lang)?),
     }
+    Ok(())
+}
 
-    if kind == Kind::Skill {
-        plan.sdk = crate::new::default_checkout().map(Sdk::Path);
-    }
-    if kind == Kind::App {
-        plan.sdk = Some(sdk(plan.lang)?);
-    }
-
+/// Shows what will be written and asks for the go-ahead.
+fn confirm(plan: &Plan) -> Result<bool, InquireError> {
     println!("\n  {} in {}, {}", plan.kind.label(), plan.lang.name(), plan.app_id);
     println!("  {}/", plan.dir.display());
     for f in plan.files() {
         println!("    {f}");
     }
-    if !Confirm::new("Create it?").with_default(true).prompt()? {
-        println!("nothing created");
-        return Ok(None);
-    }
-    Ok(Some(plan))
+    Confirm::new("Create it?").with_default(true).prompt()
 }
 
 /// Where a GUI app's framework comes from.
@@ -139,12 +144,12 @@ fn sdk(lang: Lang) -> Result<Sdk, InquireError> {
     let ask_path = |check: fn(&str) -> Result<(), String>| -> Result<Sdk, InquireError> {
         let default = checkout.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
         let p = text("Taunus checkout:", &default, check)?;
-        Ok(Sdk::Path(PathBuf::from(shellexpand(&p)).canonicalize().map_err(InquireError::IO)?))
+        Ok(Sdk::Path(PathBuf::from(expand_home(&p)).canonicalize().map_err(InquireError::IO)?))
     };
     if lang == Lang::Ruby {
         // the Ruby SDK and libtaunus_ui are files in a checkout
         return ask_path(|s| {
-            let p = PathBuf::from(shellexpand(s));
+            let p = PathBuf::from(expand_home(s));
             if p.join("sdk/ruby/lib/taunus/ui.rb").is_file() {
                 Ok(())
             } else {
@@ -164,7 +169,7 @@ fn sdk(lang: Lang) -> Result<Sdk, InquireError> {
         Ok(Sdk::Git(DEFAULT_GIT.into()))
     } else {
         ask_path(|s| {
-            let p = PathBuf::from(shellexpand(s));
+            let p = PathBuf::from(expand_home(s));
             if p.join("libs/framework/app").is_dir() {
                 Ok(())
             } else {
@@ -175,7 +180,7 @@ fn sdk(lang: Lang) -> Result<Sdk, InquireError> {
 }
 
 /// `~/x` → `$HOME/x`.
-fn shellexpand(s: &str) -> String {
+fn expand_home(s: &str) -> String {
     match (s.strip_prefix("~/"), std::env::var("HOME")) {
         (Some(rest), Ok(home)) => format!("{home}/{rest}"),
         _ => s.to_string(),

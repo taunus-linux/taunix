@@ -5565,7 +5565,6 @@ dependencies = [
  "taunus-i18n",
  "taunus-ringtones",
  "taunus-theme",
- "taunus-wallpaper",
 ]
 
 [[package]]
@@ -5959,7 +5958,6 @@ dependencies = [
 name = "taunus-quickshare"
 version = "0.1.0"
 dependencies = [
- "serde_json",
  "taunus-core",
  "zbus",
 ]

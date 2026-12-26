@@ -1,6 +1,7 @@
 //! End to end on loopback: real tdtd (user and root instance) and the real tdt binary, a throw-away
-//! config directory with this test's key already authorised, and the root daemon's authorization (as taunus-authd
-//! writes it). Covers push/pull of files and directories, paths with spaces, modes, the root daemon's refusals.
+//! config directory with this test's key already authorised, and the root daemon's authorization
+//! (as taunus-authd writes it). Covers push/pull of files and directories, paths with spaces,
+//! modes, the root daemon's refusals.
 use std::fs;
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -23,7 +24,8 @@ impl Drop for Daemon {
     }
 }
 
-/// A stand-in for taunus-shell's control socket in `run`: answers `state` with the lock line in `run/lock`.
+/// A stand-in for taunus-shell's control socket in `run`: answers `state` with the lock line in
+/// `run/lock`.
 fn fake_shell(run: &Path) {
     use std::io::{Read, Write};
     let l = std::os::unix::net::UnixListener::bind(run.join("taunus-shell.sock")).unwrap();
@@ -172,6 +174,20 @@ fn push_pull_and_root_mode() {
     assert!(err.contains("No such file"), "{err}");
     assert_ne!(env.tdt(user_port, &["push", "big.bin", "/proc/nope/x"]).0, 0);
 
+    // a local read error must not leave a truncated file behind (reading /proc/self/mem fails)
+    let (code, _, err) = env.tdt(user_port, &["push", "/proc/self/mem", dev]);
+    assert_ne!(code, 0, "unreadable file: {err}");
+    assert!(!device.join("mem").exists());
+    // neither must a failing tar (root reads everything, so only for other users)
+    let locked_tree = work.join("locked-tree");
+    fs::create_dir_all(&locked_tree).unwrap();
+    fs::write(locked_tree.join("secret"), "s").unwrap();
+    fs::set_permissions(locked_tree.join("secret"), fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read(locked_tree.join("secret")).is_err() {
+        let (code, _, err) = env.tdt(user_port, &["push", "locked-tree", dev]);
+        assert_ne!(code, 0, "unreadable file in a directory: {err}");
+    }
+
     // exec still works next to the new verbs
     let (code, out, _) = env.tdt(user_port, &["shell", "echo", "alive"]);
     assert_eq!((code, out.trim()), (0, "alive"));
@@ -200,7 +216,8 @@ fn push_pull_and_root_mode() {
     fs::write(run.join("lock"), "lock unlocked").unwrap();
     assert_eq!(env.tdt(user_port, &["shell", "true"]).0, 0);
 
-    // root daemon: same transfers, no screenshot/input, refuses another key, when it ran out and when it is off
+    // root daemon: same transfers, no screenshot/input, refuses another key, when it ran out and
+    // when it is off
     assert_eq!(env.tdt(root_port, &["--root", "push", "big.bin", dev]).0, 0);
     let (code, out, _) = env.tdt(root_port, &["--root", "shell", "echo", "rooted"]);
     assert_eq!((code, out.trim()), (0, "rooted"));
@@ -213,7 +230,8 @@ fn push_pull_and_root_mode() {
     assert_ne!(code, 0);
     assert!(err.contains("not the one"), "{err}");
 
-    // settings.json and the allowed computers are the session user's: they do not matter to the root daemon
+    // settings.json and the allowed computers are the session user's: they do not matter to the
+    // root daemon
     fs::write(config.join("settings.json"), r#"{"developer": false, "developer_root": false}"#)
         .unwrap();
     fs::write(config.join("tdt-authorized"), "").unwrap();

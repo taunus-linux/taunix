@@ -33,14 +33,23 @@ fn listen_at(socket: &Path, show: impl Fn(PathBuf) + Send + 'static) {
         Err(e) => return eprintln!("files socket: {e}"),
     };
     std::thread::spawn(move || {
-        for conn in listener.incoming().flatten() {
-            let _ = conn.set_read_timeout(Some(Duration::from_secs(1)));
-            let mut text = String::new();
-            if conn.take(4096).read_to_string(&mut text).is_ok() && !text.is_empty() {
-                show(PathBuf::from(text));
+        for conn in listener.incoming() {
+            match conn.and_then(asked) {
+                Ok(Some(folder)) => show(folder),
+                Ok(None) => {}
+                Err(e) => eprintln!("files socket: {e}"),
             }
         }
     });
+}
+
+/// The folder one connection asks for; None when it says nothing.
+fn asked(conn: UnixStream) -> std::io::Result<Option<PathBuf>> {
+    // one that never ends its message must not hold up the next
+    conn.set_read_timeout(Some(Duration::from_secs(1)))?;
+    let mut text = String::new();
+    conn.take(4096).read_to_string(&mut text)?;
+    Ok((!text.is_empty()).then(|| PathBuf::from(text)))
 }
 
 #[cfg(test)]
@@ -61,5 +70,13 @@ mod tests {
             PathBuf::from("/home/pad/Pictures")
         );
         std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn an_unreadable_message_is_an_error() {
+        let (mut a, b) = UnixStream::pair().unwrap();
+        a.write_all(b"/home/\xff").unwrap();
+        drop(a);
+        assert!(asked(b).is_err());
     }
 }

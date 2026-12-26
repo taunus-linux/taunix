@@ -31,8 +31,8 @@ pub struct WifiState {
     pub error: Option<String>,
 }
 
-/// `wifi.join`. Answers at once; the outcome comes with `wifi.state`. A companion that joins another network
-/// must come back within 60 s or the device returns to the old one.
+/// `wifi.join`. Answers at once; the outcome comes with `wifi.state`. A companion that joins
+/// another network must come back within 60 s or the device returns to the old one.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Join {
     pub ssid: String,

@@ -1,4 +1,5 @@
-//! Phones: the companion app's phones and guests, from taunus-linkd, and whether phones may connect at all.
+//! Phones: the companion app's phones and guests, from taunus-linkd, and whether phones may connect
+//! at all.
 use crate::{worker, Backend, PhoneRow, SettingsWindow};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::rc::Rc;

@@ -1,5 +1,6 @@
-// Fails when a developer page's `langs` front matter and its sidebar classes disagree (the CSS hides sidebar entries by
-// class, the notice and the docs by `langs`: they must say the same thing). Run by `npm run build` (prebuild).
+// Fails when a developer page's `langs` front matter and its sidebar classes disagree (the CSS
+// hides sidebar entries by class, the notice and the docs by `langs`: they must say the same
+// thing). Run by `npm run build` (prebuild).
 import {readdirSync, readFileSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 
@@ -18,13 +19,18 @@ function walk(dir) {
 function check(p) {
   const text = readFileSync(p, 'utf8');
   const fm = text.startsWith('---\n') ? text.slice(4, text.indexOf('\n---\n', 4)) : '';
-  const langs = (fm.match(/^langs:\s*\[(.*)\]\s*$/m)?.[1] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  const classes = (fm.match(/^sidebar_class_name:\s*(.*)$/m)?.[1] ?? '').split(/\s+/).filter(Boolean);
-  const classLangs = classes.filter((c) => c.startsWith('lang-') && c !== 'lang-item').map((c) => c.slice(5));
+  const list = fm.match(/^langs:\s*\[(.*)\]\s*$/m)?.[1] ?? '';
+  const langs = list.split(',').map((s) => s.trim()).filter(Boolean);
+  const classNames = fm.match(/^sidebar_class_name:\s*(.*)$/m)?.[1] ?? '';
+  const classes = classNames.split(/\s+/).filter(Boolean);
+  const classLangs = classes
+    .filter((c) => c.startsWith('lang-') && c !== 'lang-item')
+    .map((c) => c.slice(5));
   const where = p.slice(root.length);
   for (const l of langs) if (!LANGS.includes(l)) bad.push(`${where}: unknown language "${l}"`);
   if (langs.length === 0 && classes.length) bad.push(`${where}: sidebar_class_name without langs`);
-  if (langs.length && (!classes.includes('lang-item') || langs.slice().sort().join() !== classLangs.sort().join()))
+  const same = langs.slice().sort().join() === classLangs.sort().join();
+  if (langs.length && (!classes.includes('lang-item') || !same))
     bad.push(`${where}: langs [${langs}] and sidebar_class_name "${classes.join(' ')}" differ`);
 }
 

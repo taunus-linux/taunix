@@ -1,5 +1,5 @@
-//! taunus-hwd's line protocol and key logic. The daemon (root) reads the device's buttons and switches (the
-//! profile's [keys]) and tells every client on SOCKET, one line each:
+//! taunus-hwd's line protocol and key logic. The daemon (root) reads the device's buttons and
+//! switches (the profile's [keys]) and tells every client on SOCKET, one line each:
 //!
 //!   state mute=0 cover=1     on connect: where the switches are (only those the device has)
 //!   mute 0|1                 the microphone/camera switch moved (1: off)
@@ -7,12 +7,18 @@
 //!   volume up|down           a volume key was pressed or repeats
 //!   screenshot               both volume keys together
 //!
-//! Clients may ask `poweroff`, `reboot` or `refresh <Hz>` (experimental display refresh rate) as root or the session
-//! user; the answer is `ok` or `error <why>`.
-use std::time::{Duration, Instant};
+//! Clients may ask `poweroff`, `reboot` or `refresh <Hz>` (experimental display refresh rate) as
+//! root or the session user; the answer is `ok` or `error <why>`.
+use std::io::{BufRead, Read};
+
+mod combo;
+mod volume;
+pub use combo::{Combo, COMBO_WAIT};
+pub use volume::{amixer_percents, needs_initial_volume};
 
 pub const SOCKET: &str = "/run/taunus-hwd.sock";
 
+/// What the daemon tells its clients.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {
     Mute(bool),
@@ -24,6 +30,7 @@ pub enum Event {
 }
 
 impl Event {
+    /// The line sent to clients, newline included.
     pub fn line(&self) -> String {
         let b = |v: bool| if v { 1 } else { 0 };
         match self {
@@ -35,6 +42,7 @@ impl Event {
         }
     }
 
+    /// None: not a whole, known event line.
     pub fn parse(line: &str) -> Option<Event> {
         let mut w = line.split_whitespace();
         let ev = match (w.next()?, w.next()) {
@@ -141,105 +149,20 @@ impl Request {
     }
 }
 
+/// The longest request line a client may send, newline included.
+const MAX_REQUEST: u64 = 64;
+
+/// A client's next request line. None: hung up, unreadable, or too long (any user may connect, so
+/// the daemon does not buffer what they send without limit).
+pub fn read_request(client: &mut impl BufRead) -> Option<String> {
+    let mut line = String::new();
+    let n = client.take(MAX_REQUEST + 1).read_line(&mut line).ok()?;
+    (n > 0 && n as u64 <= MAX_REQUEST).then_some(line)
+}
+
 /// Who may send requests (power off, restart, refresh rate): root and the session user.
 pub fn may_power(uid: u32, session_uid: Option<u32>) -> bool {
     uid == 0 || Some(uid) == session_uid
-}
-
-/// A volume key waits a moment for the other one: both together are a screenshot, not two volume steps.
-pub const COMBO_WAIT: Duration = Duration::from_millis(90);
-
-/// The volume keys: presses, repeats and the two-key combination.
-pub struct Combo {
-    up: u16,
-    down: u16,
-    up_held: bool,
-    down_held: bool,
-    /// both were pressed: no volume steps until both are up again
-    combo: bool,
-    pending: Option<(u16, Instant)>,
-}
-
-impl Combo {
-    pub fn new(up: u16, down: u16) -> Combo {
-        Combo { up, down, up_held: false, down_held: false, combo: false, pending: None }
-    }
-
-    pub fn is_key(&self, code: u16) -> bool {
-        code == self.up || code == self.down
-    }
-
-    /// When `expire` has to be called (a key waiting for its partner).
-    pub fn deadline(&self) -> Option<Instant> {
-        self.pending.map(|(_, t)| t)
-    }
-
-    /// The wait is over: the waiting key was a plain press.
-    pub fn expire(&mut self, now: Instant) -> Option<Event> {
-        let (c, t) = self.pending?;
-        (now >= t).then(|| {
-            self.pending = None;
-            self.step(c)
-        })
-    }
-
-    fn step(&self, code: u16) -> Event {
-        Event::Volume(code == self.up)
-    }
-
-    /// An EV_KEY event of one of the keys (value 1 press, 0 release, 2 repeat).
-    pub fn key(&mut self, code: u16, value: i32, now: Instant) -> Option<Event> {
-        let down = value != 0;
-        if value != 2 {
-            if code == self.up {
-                self.up_held = down
-            } else {
-                self.down_held = down
-            }
-        }
-        if !self.up_held && !self.down_held && !down {
-            self.combo = false;
-        }
-        match value {
-            1 if self.pending.is_some_and(|(p, _)| p != code) => {
-                self.pending = None;
-                self.combo = true;
-                Some(Event::Screenshot)
-            }
-            1 if !self.combo => {
-                self.pending = Some((code, now + COMBO_WAIT));
-                None
-            }
-            2 if !self.combo => {
-                self.pending = None;
-                Some(self.step(code))
-            }
-            // released before the wait was over: a plain press
-            0 if self.pending.is_some_and(|(p, _)| p == code) => {
-                self.pending = None;
-                Some(self.step(code))
-            }
-            _ => None,
-        }
-    }
-}
-
-/// From `amixer sget`'s output: every channel's percentage.
-pub fn amixer_percents(out: &str) -> Vec<u8> {
-    out.lines()
-        .filter(|l| {
-            l.trim_start().starts_with(|c: char| c.is_ascii_alphabetic()) && l.contains(':')
-        })
-        .filter_map(|l| {
-            let a = l.find('[')?;
-            l[a + 1..].split(']').next()?.strip_suffix('%')?.parse().ok()
-        })
-        .collect()
-}
-
-/// The driver left the volume where it starts (all channels at 0): set the profile's.
-pub fn needs_initial_volume(percents: &[u8]) -> bool {
-    !percents.is_empty() && percents.iter().all(|p| *p == 0)
 }
 
 #[cfg(test)]
@@ -285,6 +208,17 @@ mod tests {
     }
 
     #[test]
+    fn request_lines_are_bounded() {
+        let mut r = &b"reboot\nrefresh 30\n"[..];
+        assert_eq!(read_request(&mut r).as_deref(), Some("reboot\n"));
+        assert_eq!(read_request(&mut r).as_deref(), Some("refresh 30\n"));
+        assert_eq!(read_request(&mut r), None);
+        let long = vec![b'x'; 1 << 16];
+        assert_eq!(read_request(&mut &long[..]), None);
+        assert_eq!(read_request(&mut &b"\xff\n"[..]), None);
+    }
+
+    #[test]
     fn requests_and_peers() {
         assert_eq!(Request::parse("poweroff\n"), Some(Request::Poweroff));
         assert_eq!(Request::parse("reboot"), Some(Request::Reboot));
@@ -300,64 +234,5 @@ mod tests {
         assert!(may_power(1000, Some(1000)));
         assert!(!may_power(1001, Some(1000)));
         assert!(!may_power(1000, None));
-    }
-
-    const UP: u16 = 115;
-    const DN: u16 = 114;
-
-    #[test]
-    fn single_press_waits_for_partner() {
-        let t = Instant::now();
-        let mut c = Combo::new(UP, DN);
-        assert_eq!(c.key(UP, 1, t), None);
-        assert_eq!(c.deadline(), Some(t + COMBO_WAIT));
-        assert_eq!(c.expire(t + Duration::from_millis(10)), None);
-        assert_eq!(c.expire(t + COMBO_WAIT), Some(Event::Volume(true)));
-        assert_eq!(c.deadline(), None);
-        assert_eq!(c.key(UP, 0, t + Duration::from_millis(200)), None);
-        // released quickly: the step comes with the release
-        assert_eq!(c.key(DN, 1, t), None);
-        assert_eq!(c.key(DN, 0, t + Duration::from_millis(30)), Some(Event::Volume(false)));
-        assert_eq!(c.deadline(), None);
-    }
-
-    #[test]
-    fn repeat_steps() {
-        let t = Instant::now();
-        let mut c = Combo::new(UP, DN);
-        c.key(DN, 1, t);
-        assert_eq!(c.key(DN, 2, t + Duration::from_millis(300)), Some(Event::Volume(false)));
-        assert_eq!(c.key(DN, 2, t + Duration::from_millis(330)), Some(Event::Volume(false)));
-        assert_eq!(c.key(DN, 0, t + Duration::from_millis(340)), None);
-    }
-
-    #[test]
-    fn both_keys_screenshot_once() {
-        let t = Instant::now();
-        let mut c = Combo::new(UP, DN);
-        c.key(UP, 1, t);
-        assert_eq!(c.key(DN, 1, t + Duration::from_millis(40)), Some(Event::Screenshot));
-        assert_eq!(c.deadline(), None);
-        // held: repeats and the releases change nothing
-        assert_eq!(c.key(UP, 2, t + Duration::from_millis(400)), None);
-        assert_eq!(c.key(UP, 0, t + Duration::from_millis(500)), None);
-        assert_eq!(c.key(DN, 2, t + Duration::from_millis(510)), None);
-        assert_eq!(c.key(DN, 0, t + Duration::from_millis(520)), None);
-        // and then a normal press again
-        c.key(UP, 1, t + Duration::from_secs(1));
-        assert_eq!(c.key(UP, 0, t + Duration::from_secs(1)), Some(Event::Volume(true)));
-    }
-
-    #[test]
-    fn amixer_output() {
-        let out = "Simple mixer control 'Master',0\n  Capabilities: pvolume\n  Playback channels: Front Left - Front Right\n  Limits: Playback 0 - 158\n  Mono:\n  Front Left: Playback 119 [75%]\n  Front Right: Playback 119 [75%]\n";
-        assert_eq!(amixer_percents(out), [75, 75]);
-        assert!(!needs_initial_volume(&amixer_percents(out)));
-        let zero = out.replace("119 [75%]", "0 [0%]");
-        assert!(needs_initial_volume(&amixer_percents(&zero)));
-        let mono = "Simple mixer control 'Master',0\n  Mono: Playback 0 [0%] [-99.99dB]\n";
-        assert_eq!(amixer_percents(mono), [0]);
-        assert!(!needs_initial_volume(&[]));
-        assert!(!needs_initial_volume(&[0, 3]));
     }
 }

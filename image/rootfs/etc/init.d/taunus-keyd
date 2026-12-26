@@ -1,6 +1,6 @@
 #!/sbin/openrc-run
-# The key service: per-user keys (in /data/keys, root only), given only to the program each belongs to
-# (browser → taunus-webview, for the saved logins).
+# The key service: per-user keys (in /data/keys, root only), given only to the program each belongs
+# to (browser → taunus-webview, for the saved logins).
 description="Taunus key service"
 command=/usr/local/sbin/taunus-keyd
 command_background=true

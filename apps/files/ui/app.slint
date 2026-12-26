@@ -1,5 +1,7 @@
 // Files: one folder as a list with its actions below. The same window is the file chooser.
-import { Theme, Icon, Button, ButtonKind, ListGroup, ListRow, PageHeader, Trailing, Scroller, FocusGroup } from "@taunus/index.slint";
+import {
+    Theme, Icon, Button, ButtonKind, ListGroup, ListRow, PageHeader, Trailing, Scroller, FocusGroup,
+} from "@taunus/index.slint";
 import { Files, FileRow, Kind, Ask, Media } from "model.slint";
 import { PictureViewer } from "viewer.slint";
 import { MusicBar } from "music.slint";
@@ -40,9 +42,14 @@ export component FilesWindow inherits Window {
                         back: Files.can-up;
                         go-back => { Files.up(); }
                     }
-                    if Files.kind == Kind.manage || Files.kind == Kind.folder || Files.kind == Kind.save: VerticalLayout {
+                    if Files.kind == Kind.manage || Files.kind == Kind.folder
+                        || Files.kind == Kind.save: VerticalLayout {
                         alignment: center;
-                        Button { text: @tr("files.new-folder"); kind: ButtonKind.tonal; clicked => { Files.new-folder(); } }
+                        Button {
+                            text: @tr("files.new-folder");
+                            kind: ButtonKind.tonal;
+                            clicked => { Files.new-folder(); }
+                        }
                     }
                     if Files.kind == Kind.manage: VerticalLayout {
                         alignment: center;
@@ -69,13 +76,15 @@ export component FilesWindow inherits Window {
                     }
                     if Files.rows.length > 0: focus-default := ListGroup {
                         for row[i] in Files.rows: ListRow {
-                            property <bool> choosing: Files.selecting || (Files.kind == Kind.open-many && !row.dir);
+                            property <bool> choosing:
+                                Files.selecting || (Files.kind == Kind.open-many && !row.dir);
                             title: row.name;
                             subtitle: row.detail;
                             divider: i > 0;
                             icon: row.dir ? Icon.folder : Icon.file;
                             icon-color: row.dir ? Theme.accent : Theme.text-dim;
-                            trailing: choosing ? Trailing.radio : row.dir ? Trailing.chevron : Trailing.none;
+                            trailing: choosing ? Trailing.radio
+                                : row.dir ? Trailing.chevron : Trailing.none;
                             checked: row.checked;
                             selected: row.checked;
                             enabled: row.enabled;
@@ -85,12 +94,18 @@ export component FilesWindow inherits Window {
                         }
                     }
                     if Files.more > 0: ListGroup {
-                        ListRow { divider: false; title: @tr("files.show-more"); clicked => { Files.show-more(); } }
+                        ListRow {
+                            divider: false;
+                            title: @tr("files.show-more");
+                            clicked => { Files.show-more(); }
+                        }
                     }
                 }
             }
             if Media.song-open: MusicBar { vertical-stretch: 0; }
-            if Files.kind == Kind.manage && (Files.selecting || Files.paste-text != ""): ManageBar { vertical-stretch: 0; }
+            if Files.kind == Kind.manage && (Files.selecting || Files.paste-text != ""): ManageBar {
+                vertical-stretch: 0;
+            }
             if Files.kind != Kind.manage: ChooserBar { vertical-stretch: 0; }
         }
         if Media.picture-open: PictureViewer { width: parent.width; height: parent.height; }

@@ -1,13 +1,16 @@
-//! What the assistant did on the way to an answer, as rows above it: its reasoning ("Thinking…", then "Thought for
-//! 4 s") and the tools it used ("Setting a timer", then "Timer set"). The rows are the device's own account, not the
-//! model's: a tool counts as done only when its result came back without an error. Calls of one tool that ended the
-//! same way share a row ("Set 2 timers"). A row opens to what was asked and what came back.
+//! What the assistant did on the way to an answer, as rows above it: its reasoning ("Thinking…",
+//! then "Thought for 4 s") and the tools it used ("Setting a timer", then "Timer set"). The rows
+//! are the device's own account, not the model's: a tool counts as done only when its result came
+//! back without an error. Calls of one tool that ended the same way share a row ("Set 2 timers").
+//! A row opens to what was asked and what came back.
+use crate::words::{kind, words};
 use crate::Step;
 use serde_json::{json, Value};
 use std::time::Instant;
 use taunus_i18n::t;
 
-/// What an opened row shows, at most this many characters: the reasoning's end, a tool result's start.
+/// What an opened row shows, at most this many characters: the reasoning's end, a tool result's
+/// start.
 const DETAIL_MAX: usize = 1500;
 
 enum Entry {
@@ -100,7 +103,13 @@ impl Steps {
 
     /// A call kept by `records`.
     pub fn restore(&mut self, record: &str) {
-        let Ok(v) = serde_json::from_str::<Value>(record) else { return };
+        let v: Value = match serde_json::from_str(record) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("taunus-chat: unreadable tool record in a saved chat: {e}");
+                return;
+            }
+        };
         let result = (v["result"].as_str().unwrap_or("").to_string(), v["failed"] != false);
         self.list.push(Entry::Tool(Call {
             name: v["name"].as_str().unwrap_or("").into(),
@@ -171,92 +180,6 @@ impl Steps {
     }
 }
 
-/// The icon of a tool's row.
-fn kind(name: &str) -> &'static str {
-    match name {
-        "web_search" => "search",
-        "calendar_events" => "calendar",
-        "set_timer" | "cancel_timer" | "start_stopwatch" => "timer",
-        "set_alarm" => "alarm",
-        "home_devices" | "home_action" => "home",
-        _ => "skill",
-    }
-}
-
-/// A tool's row: what runs (`failed` None), what was done (`count` times), or what did not work.
-fn words(name: &str, input: &Value, failed: Option<bool>, count: usize) -> String {
-    let query = input["query"].as_str().unwrap_or("");
-    // every t! spelled out (the language check reads them): running, done once, done `count` times, failed
-    macro_rules! say {
-        ($run:expr, $done:expr, $many:expr, $fail:expr) => {
-            match failed {
-                None => $run,
-                Some(false) if count == 1 => $done,
-                Some(false) => $many,
-                Some(true) => $fail,
-            }
-        };
-    }
-    match name {
-        "web_search" => say!(
-            t!("chat.searching", query),
-            t!("chat.done-search", query),
-            t!("chat.many-search", count),
-            t!("chat.failed-search")
-        ),
-        "calendar_events" => say!(
-            t!("chat.tool-calendar"),
-            t!("chat.done-calendar"),
-            t!("chat.many-calendar", count),
-            t!("chat.failed-calendar")
-        ),
-        "set_timer" => say!(
-            t!("chat.tool-timer"),
-            t!("chat.done-timer"),
-            t!("chat.many-timer", count),
-            t!("chat.failed-timer")
-        ),
-        "cancel_timer" => say!(
-            t!("chat.tool-cancel-timer"),
-            t!("chat.done-cancel-timer"),
-            t!("chat.many-cancel-timer", count),
-            t!("chat.failed-cancel-timer")
-        ),
-        "start_stopwatch" => say!(
-            t!("chat.tool-stopwatch"),
-            t!("chat.done-stopwatch"),
-            t!("chat.many-stopwatch", count),
-            t!("chat.failed-stopwatch")
-        ),
-        "set_alarm" => say!(
-            t!("chat.tool-alarm"),
-            t!("chat.done-alarm"),
-            t!("chat.many-alarm", count),
-            t!("chat.failed-alarm")
-        ),
-        "home_devices" => say!(
-            t!("chat.tool-home-devices"),
-            t!("chat.done-home-devices"),
-            t!("chat.many-home-devices", count),
-            t!("chat.failed-home-devices")
-        ),
-        "home_action" => say!(
-            t!("chat.tool-home-action"),
-            t!("chat.done-home-action"),
-            t!("chat.many-home-action", count),
-            t!("chat.failed-home-action")
-        ),
-        _ => {
-            let label = skill_label(name, input);
-            match failed {
-                Some(true) => t!("chat.failed-skill", label),
-                _ if count > 1 => t!("chat.many-skill", label, count),
-                _ => label,
-            }
-        }
-    }
-}
-
 fn head(s: &str, max: usize) -> String {
     if s.len() <= max {
         return s.to_string();
@@ -290,47 +213,12 @@ fn tail(s: &str, max: usize) -> String {
     format!("…{}", &s[start..])
 }
 
-/// `weather__forecast {"place":"Berlin"}` → "Weather · forecast · Berlin"
-fn skill_label(name: &str, input: &Value) -> String {
-    let (skill, tool) = name.split_once("__").unwrap_or(("", name));
-    let mut parts: Vec<String> = Vec::new();
-    if !skill.is_empty() {
-        let mut c = skill.chars();
-        parts.push(c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default());
-    }
-    parts.push(tool.replace('_', " "));
-    let args: Vec<String> = input
-        .as_object()
-        .into_iter()
-        .flatten()
-        .filter_map(|(_, v)| match v {
-            Value::String(s) if !s.is_empty() => Some(s.clone()),
-            Value::Number(n) => Some(n.to_string()),
-            _ => None,
-        })
-        .collect();
-    if !args.is_empty() {
-        parts.push(args.join(", "));
-    }
-    parts.join(" · ")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn texts(s: &Steps) -> Vec<(String, bool, bool)> {
         s.rows().iter().map(|r| (r.text.to_string(), r.done, r.failed)).collect()
-    }
-
-    #[test]
-    fn skill_words() {
-        assert_eq!(
-            skill_label("weather__forecast", &json!({"place": "Berlin"})),
-            "Weather · forecast · Berlin"
-        );
-        assert_eq!(skill_label("lookup", &json!({})), "lookup");
-        assert_eq!(kind("set_timer"), "timer");
     }
 
     #[test]
@@ -350,7 +238,7 @@ mod tests {
         assert!(r[1].detail.contains("seconds: 60") && r[1].detail.contains("seconds: 120"));
         s.tool("set_alarm", &json!({}));
         s.finish();
-        assert_eq!(s.rows()[2].failed, true);
+        assert!(s.rows()[2].failed);
 
         let mut again = Steps::default();
         s.records().iter().for_each(|r| again.restore(r));

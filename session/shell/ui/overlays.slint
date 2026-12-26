@@ -1,5 +1,8 @@
 // Banner, privacy indicator / system bar and its dismiss catcher.
-import { Theme, Icon, Wallpaper, WallpaperImage, Glass, IconButton, AppIcon, FpsOverlay, PasscodePrompt, Button, ButtonKind, DoubleTap, Motion } from "@taunus/index.slint";
+import {
+    Theme, Icon, Wallpaper, WallpaperImage, Glass, IconButton, AppIcon, FpsOverlay, PasscodePrompt,
+    Button, ButtonKind, DoubleTap, Motion,
+} from "@taunus/index.slint";
 
 // ------------------------------------------------------------------ info banner (top edge)
 
@@ -113,7 +116,8 @@ export component PrivacyWindow inherits Window {
     in property <float> a-rows;
     in property <[Mark]> dots;
     in property <[Mark]> rows;
-    out property <length> label-w: max(m1.preferred-width, max(m2.preferred-width, m3.preferred-width));
+    out property <length> label-w:
+        max(m1.preferred-width, max(m2.preferred-width, m3.preferred-width));
     background: transparent;
     default-font-family: Theme.font;
 
@@ -165,7 +169,12 @@ export component PrivacyWindow inherits Window {
                 border-width: d.dev ? 2.2px : 0;
                 border-color: d.color;
             }
-            if d.dev: Rectangle { width: 4.8px; height: 4.8px; border-radius: 2.4px; background: d.color; }
+            if d.dev: Rectangle {
+                width: 4.8px;
+                height: 4.8px;
+                border-radius: 2.4px;
+                background: d.color;
+            }
         }
         for r in root.rows: Rectangle {
             x: 30px - 7px;
@@ -185,7 +194,12 @@ export component PrivacyWindow inherits Window {
                 border-width: r.dev ? 2.2px : 0;
                 border-color: r.color;
             }
-            if r.dev: Rectangle { width: 4.8px; height: 4.8px; border-radius: 2.4px; background: r.color; }
+            if r.dev: Rectangle {
+                width: 4.8px;
+                height: 4.8px;
+                border-radius: 2.4px;
+                background: r.color;
+            }
             Text {
                 x: 33px;
                 text: r.label;
@@ -218,8 +232,9 @@ export component PrivacyWindow inherits Window {
     }
 }
 
-// transparent full-screen surface under the expanded system bar: a tap anywhere folds it
-// Takes the keyboard for home (which sits on the background layer, where it cannot): 1×1, transparent, no input.
+// transparent full-screen surface under the expanded system bar: a tap anywhere folds it Takes the
+// keyboard for home (which sits on the background layer, where it cannot): 1×1, transparent, no
+// input.
 export component KeysWindow inherits Window {
     background: transparent;
 }

@@ -1,5 +1,5 @@
-//! The progress screen on the device during `sync` (taunus-shell, `--sync`). Only for show: a shell that cannot
-//! answer (not running, older than this) is ignored.
+//! The progress screen on the device during `sync` (taunus-shell, `--sync`). Only for show: a shell
+//! that cannot answer (not running, older than this) is ignored.
 use crate::device::tdt;
 use crate::run;
 use std::time::Duration;

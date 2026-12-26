@@ -1,11 +1,12 @@
 //! taunus-castd: makes the device a speaker for phones (started by the session's autostart).
 //!
-//! Follows Settings > Casting (settings.json, each on unless switched off): the Bluetooth speaker (WirePlumber's
-//! roles), AirPlay (shairport-sync) and, in debug builds, Spotify Connect (spotifyd). For a phone playing over
-//! Bluetooth it keeps one volume and tells the shell what plays (phones.rs).
+//! Follows Settings > Casting (settings.json, each on unless switched off): the Bluetooth speaker
+//! (WirePlumber's roles), AirPlay (shairport-sync) and, in debug builds, Spotify Connect
+//! (spotifyd). For a phone playing over Bluetooth it keeps one volume and tells the shell what
+//! plays (phones.rs).
 //!
 //!   taunus-castd             the service
-//!   taunus-castd --spa-dir   WirePlumber's plugin path for Settings > Developer > LDAC (empty: the default)
+//!   taunus-castd --spa-dir   WirePlumber's plugin path while LDAC is on (empty: the default)
 mod airplay;
 mod bluetooth;
 mod bluez;
@@ -14,6 +15,7 @@ mod ldac;
 mod phone;
 mod phones;
 mod pwnode;
+mod socket;
 mod speaker;
 mod spotify;
 mod volume;
@@ -30,6 +32,16 @@ fn installed(program: &str) -> bool {
 fn restart_wireplumber() {
     if let Err(e) = std::process::Command::new("pkill").args(["-x", "wireplumber"]).status() {
         eprintln!("taunus-castd: restart wireplumber: {e}");
+    }
+}
+
+/// The sign-in a phone handed over goes when Spotify is switched off.
+fn forget_sign_in(cache: &Path) {
+    match std::fs::remove_dir_all(cache) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            eprintln!("taunus-castd: {}: {e}", cache.display());
+        }
+        _ => {}
     }
 }
 
@@ -50,7 +62,8 @@ fn main() {
         }
     };
     let name = taunus_device::get().map(|p| p.name.clone()).unwrap_or_else(|_| "Taunus".into());
-    // in memory: the sign-in a phone hands over is gone after a restart, or when this is switched off
+    // in memory: the sign-in a phone hands over is gone after a restart, or when this is switched
+    // off
     let cache = taunus_core::paths::runtime_dir().join("taunus-spotify");
     let config = taunus_core::paths::xdg_config();
     let mut air = speaker::Speaker::default();
@@ -80,7 +93,7 @@ fn main() {
 
         let wanted = taunus_core::DEBUG_BUILD && s.spotify_speaker() && installed(spotify::PROGRAM);
         if spot.keep(wanted, || spotify::command(&name, &cache)) || (!wanted && cache.exists()) {
-            let _ = std::fs::remove_dir_all(&cache);
+            forget_sign_in(&cache);
         }
         std::thread::sleep(Duration::from_secs(1));
     }

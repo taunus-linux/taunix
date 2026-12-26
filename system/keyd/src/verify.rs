@@ -1,9 +1,11 @@
-//! Who is on the other end of a socket: the peer's credentials, and whether a process is exactly one program,
-//! untraced, non-dumpable and running only code nobody else can change. Shared by taunus-keyd and taunus-authd.
+//! Who is on the other end of a socket: the peer's credentials, and whether a process is exactly
+//! one program, untraced, non-dumpable and running only code nobody else can change. Shared by
+//! taunus-keyd and taunus-authd.
 //!
-//! A pid check alone can be raced: a program connects, forks a child that keeps the socket, then execs the
-//! trusted binary, which passes; the child writes the request. So `request` checks the peer first, refuses data
-//! written before its `ready`, and takes only bytes the checked process itself sent (SCM_CREDENTIALS).
+//! A pid check alone can be raced: a program connects, forks a child that keeps the socket, then
+//! execs the trusted binary, which passes; the child writes the request. So `request` checks the
+//! peer first, refuses data written before its `ready`, and takes only bytes the checked process
+//! itself sent (SCM_CREDENTIALS).
 use std::io::Write;
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::MetadataExt;
@@ -11,6 +13,7 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+/// The pid and uid of the process that connected.
 pub fn peer(s: &UnixStream) -> Result<(i32, u32), String> {
     let mut cr = libc::ucred { pid: 0, uid: 0, gid: 0 };
     let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
@@ -29,8 +32,8 @@ pub fn peer(s: &UnixStream) -> Result<(i32, u32), String> {
     Ok((cr.pid, cr.uid))
 }
 
-/// One request line (at most `max` bytes) from the process that connected, if `who` accepts it, before
-/// `deadline`. Returns what `who` said, the peer's uid and the line.
+/// One request line (at most `max` bytes) from the process that connected, if `who` accepts it,
+/// before `deadline`. Returns what `who` said, the peer's uid and the line.
 pub fn request<T>(
     s: &UnixStream,
     max: usize,
@@ -47,7 +50,8 @@ pub fn request<T>(
         return Err("SO_PASSCRED".into());
     }
     let t = who(pid)?;
-    // the check passed, so the process runs the trusted binary now; anything already sent came from before
+    // the check passed, so the process runs the trusted binary now; anything already sent came from
+    // before
     let mut queued: libc::c_int = 0;
     if unsafe { libc::ioctl(fd, libc::FIONREAD, &mut queued) } != 0 || queued != 0 {
         return Err(format!("pid {pid} wrote before ready"));
@@ -121,7 +125,8 @@ fn recv_cred(s: &UnixStream, buf: &mut [u8]) -> std::io::Result<(usize, Option<i
     Ok((n as usize, from.filter(|p| *p > 0)))
 }
 
-/// Files that may run inside a key holder: root's (or ours, for tests as a normal user), and nobody else may write them.
+/// Files that may run inside a key holder: root's (or ours, for tests as a normal user), and nobody
+/// else may write them.
 pub fn trusted(p: &Path) -> Result<(), String> {
     let m = std::fs::metadata(p).map_err(|e| format!("{}: {e}", p.display()))?;
     let me = unsafe { libc::geteuid() };
@@ -138,8 +143,8 @@ pub fn trusted(p: &Path) -> Result<(), String> {
 pub fn verify(pid: i32, exe: &Path) -> Result<(), String> {
     let proc = PathBuf::from(format!("/proc/{pid}"));
     let start = started(&proc)?;
-    // a non-dumpable process: the files in its /proc dir belong to root (the dir itself stays the user's),
-    // the user's programs cannot ptrace it or read its memory
+    // a non-dumpable process: the files in its /proc dir belong to root (the dir itself stays the
+    // user's), the user's programs cannot ptrace it or read its memory
     let m = std::fs::metadata(proc.join("environ")).map_err(|e| e.to_string())?;
     if m.uid() != 0 {
         return Err("dumpable (other programs could read its memory)".into());

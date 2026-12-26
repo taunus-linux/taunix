@@ -1,0 +1,35 @@
+// How each kind of account looks and reads.
+import { Icon } from "@taunus/index.slint";
+import { Backend } from "../backend.slint";
+import { Tint } from "../tints.slint";
+
+export global Kinds {
+    public pure function title(k: string) -> string {
+        k == "icloud" ? "iCloud"
+        : k == "google" ? "Google"
+        : k == "microsoft" ? "Microsoft"
+        : k == "caldav" ? @tr("accounts.other-server")
+        : k == "ics" ? @tr("accounts.calendar-link")
+        : k == "homeassistant" ? "Home Assistant"
+        : k == "claude" ? "Claude"
+        : k == "ollama" ? "Ollama" : k
+    }
+    public pure function icon(k: string) -> image {
+        k == "homeassistant" ? Icon.home : k == "claude" ? Icon.chat : k == "ollama" ? Icon.computer
+            : k == "ics" || k == "google" ? Icon.calendar-month : Icon.cloud
+    }
+    public pure function tint(k: string) -> color {
+        k == "icloud" ? Tint.blue
+        : k == "google" ? Tint.green
+        : k == "microsoft" ? Tint.microsoft
+        : k == "homeassistant" ? Tint.home-assistant
+        : k == "claude" ? Tint.coral
+        : k == "ollama" ? Tint.ollama : Tint.grey
+    }
+    public pure function help(k: string) -> string {
+        k == "icloud" ? @tr("accounts.help-icloud")
+        : k == "ollama" ? (Backend.acc-debug ? @tr("accounts.help-ollama-debug")
+            : @tr("accounts.help-ollama"))
+        : ""
+    }
+}

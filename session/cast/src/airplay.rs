@@ -3,8 +3,8 @@ use std::process::Command;
 
 pub const PROGRAM: &str = "shairport-sync";
 
-/// Everything is given here (the package's /etc/shairport-sync.conf is not read): announced through Avahi under
-/// `name`, playing into PipeWire through its ALSA device.
+/// Everything is given here (the package's /etc/shairport-sync.conf is not read): announced through
+/// Avahi under `name`, playing into PipeWire through its ALSA device.
 pub fn command(name: &str) -> Command {
     let mut c = Command::new(PROGRAM);
     c.args(["-c", "/dev/null", "-a", name, "-o", "alsa", "--", "-d", "pipewire"]);

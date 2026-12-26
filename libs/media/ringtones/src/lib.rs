@@ -1,12 +1,12 @@
-//! The device's ringtones: the built-in Chime and the sound files in DIR, with name and artist from their tags.
-//! Apps keep a ringtone by its id; `Player` plays one.
+//! The device's ringtones: the built-in Chime and the sound files in DIR, with name and artist
+//! from their tags. Apps keep a ringtone by its id; `Player` plays one.
 taunus_i18n::load!();
 mod chime;
 mod player;
 
 pub use player::Player;
 
-use lofty::file::TaggedFileExt;
+use lofty::file::{TaggedFile, TaggedFileExt};
 use lofty::probe::Probe;
 use lofty::tag::{Accessor, Tag};
 use std::path::{Path, PathBuf};
@@ -33,6 +33,7 @@ pub struct Ringtone {
 }
 
 impl Ringtone {
+    /// The Chime; it has no file of its own.
     pub fn builtin() -> Ringtone {
         Ringtone {
             id: BUILTIN.into(),
@@ -47,7 +48,8 @@ fn dir() -> PathBuf {
     std::env::var_os(ENV).filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| DIR.into())
 }
 
-/// Every ringtone: the Chime first, then the files by name.
+/// Every ringtone: the Chime first, then the files by name. A folder or file that cannot be read
+/// is logged; the Chime is always there.
 pub fn all() -> Vec<Ringtone> {
     all_in(&dir())
 }
@@ -58,15 +60,26 @@ pub fn resolve(id: &str) -> Ringtone {
 }
 
 fn all_in(dir: &Path) -> Vec<Ringtone> {
-    let mut files: Vec<Ringtone> = std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| read(&e.path()))
-        .collect();
+    let mut files = files_in(dir).unwrap_or_else(|e| {
+        eprintln!("ringtones: {}: {e}", dir.display());
+        Vec::new()
+    });
     files.sort_by_cached_key(|r| (r.name.to_lowercase(), r.id.clone()));
     files.insert(0, Ringtone::builtin());
     files
+}
+
+/// The ringtone files in `dir`, unsorted. A missing folder has none (PC runs).
+fn files_in(dir: &Path) -> std::io::Result<Vec<Ringtone>> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    Ok(entries
+        .filter_map(|entry| entry.map_err(|e| eprintln!("ringtones: {}: {e}", dir.display())).ok())
+        .filter_map(|entry| read(&entry.path()))
+        .collect())
 }
 
 fn resolve_in(dir: &Path, id: &str) -> Ringtone {
@@ -82,9 +95,7 @@ fn read(path: &Path) -> Option<Ringtone> {
     if id.starts_with('.') || !EXTENSIONS.contains(&ext.as_str()) || !path.is_file() {
         return None;
     }
-    // by the content: the extension alone does not tell lofty every kind (.oga)
-    let file =
-        Probe::open(path).ok().and_then(|p| p.guess_file_type().ok()).and_then(|p| p.read().ok());
+    let file = tags(path).map_err(|e| eprintln!("ringtones: {}: {e}", path.display())).ok();
     // the first tag that has it (a file may carry several kinds)
     let tag = |get: fn(&Tag) -> Option<String>| {
         let f = file.as_ref()?;
@@ -97,6 +108,11 @@ fn read(path: &Path) -> Option<Ringtone> {
         .unwrap_or_else(|| path.file_stem().unwrap_or_default().to_string_lossy().into_owned());
     let artist = tag(|t| t.artist().map(|s| s.into_owned())).unwrap_or_default();
     Some(Ringtone { id, name, artist, path: Some(path.to_path_buf()) })
+}
+
+fn tags(path: &Path) -> Result<TaggedFile, lofty::error::FileParseError> {
+    // by the content: the extension alone does not tell lofty every kind (.oga)
+    Probe::open(path)?.guess_file_type()?.read()
 }
 
 #[cfg(test)]
@@ -140,6 +156,18 @@ mod tests {
                 ("plain tone.wav", "plain tone", "")
             ]
         );
+    }
+
+    #[test]
+    fn read_errors_are_reported_not_taken_as_empty() {
+        let d = tempfile::tempdir().unwrap();
+        let file = d.path().join("broken.mp3");
+        std::fs::write(&file, "not audio").unwrap();
+        assert!(tags(&file).is_err());
+        // a file where the folder should be
+        assert!(files_in(&file).is_err());
+        assert_eq!(files_in(&d.path().join("missing")).unwrap(), []);
+        assert_eq!(all_in(&file), [Ringtone::builtin()]);
     }
 
     #[test]

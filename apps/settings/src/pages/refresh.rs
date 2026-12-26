@@ -1,5 +1,5 @@
-//! Developer › Experimental features: the display refresh rate. Greyed out unless the device profile has
-//! [display.refresh]. Not stored: a restart brings the normal rate back.
+//! Developer › Experimental features: the display refresh rate. Greyed out unless the device
+//! profile has [display.refresh]. Not stored: a restart brings the normal rate back.
 use crate::{worker, Backend, SettingsWindow};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
@@ -9,7 +9,8 @@ use taunus_system::refresh;
 
 /// Requests on their way: until they are through, the slider shows what was picked.
 static BUSY: AtomicUsize = AtomicUsize::new(0);
-/// The rate the slider was last set to (0: set it again). The poll leaves a finger on the slider alone.
+/// The rate the slider was last set to (0: set it again). The poll leaves a finger on the slider
+/// alone.
 static SHOWN: AtomicU32 = AtomicU32::new(0);
 
 fn profile() -> Option<&'static Refresh> {

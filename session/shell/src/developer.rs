@@ -1,6 +1,11 @@
 //! Developer mode (tdt) and rooted debugging: tdtd runs only while developer mode is on.
 use crate::*;
 
+/// The USB network (taunus-usb's gadget) has a computer on the other end.
+fn usb_link_up() -> bool {
+    std::fs::read_to_string("/sys/class/net/usb0/carrier").is_ok_and(|c| c.trim() == "1")
+}
+
 impl Shell {
     pub fn own_tdtd(&self) -> Option<u32> {
         let uid = unsafe { libc::getuid() };
@@ -47,7 +52,8 @@ impl Shell {
     }
 
     pub fn set_developer(&mut self, on: bool) {
-        let _ = Settings::save([("developer".to_string(), serde_json::Value::Bool(on))]);
+        let saved = Settings::save([("developer".to_string(), serde_json::Value::Bool(on))]);
+        crate::report::check("saving developer mode", saved);
         if on {
             self.start_tdtd();
         } else {
@@ -60,7 +66,8 @@ impl Shell {
     }
 
     // ---- rooted debugging (tdt --root): taunus-authd decides, starts and stops tdtd --root
-    // (taunus_core::rootdebug). Release builds: one computer, with the passcode; debug builds: a tap, all of them.
+    // (taunus_core::rootdebug). Release builds: one computer, with the passcode; debug builds: a
+    // tap, all of them.
 
     /// Ask taunus-authd off the UI thread; `then` gets its answer on the UI thread.
     pub fn authd(
@@ -112,7 +119,8 @@ impl Shell {
         self.hud_show(ic, &t!("shell.root-on"), &sub, None);
     }
 
-    /// Settings › Developer › Rooted debugging: the question (debug), or computer, then passcode (release).
+    /// Settings › Developer › Rooted debugging: the question (debug), or computer, then passcode
+    /// (release).
     pub fn developer_root_ask(&mut self) {
         if !Settings::load().developer() || self.lock.locked || rootdebug::state().is_some() {
             return;
@@ -134,8 +142,9 @@ impl Shell {
         self.ask(overlays::Ask::RootPick { keys, at: 0 });
     }
 
-    /// The allowed computers changed: computers no longer allowed lose rooted debugging (release: it ends when its
-    /// computer went). Never adds one: the key list is a file the session user can write.
+    /// The allowed computers changed: computers no longer allowed lose rooted debugging (release:
+    /// it ends when its computer went). Never adds one: the key list is a file the session user can
+    /// write.
     pub fn developer_root_refresh(&mut self) {
         let Some(on) = rootdebug::state() else { return };
         let keys: Vec<String> = tdt::keys().into_iter().map(|(k, _)| k).collect();
@@ -152,7 +161,8 @@ impl Shell {
         }
     }
 
-    /// Debug builds: a computer the user just allowed on the device joins rooted debugging that is on.
+    /// Debug builds: a computer the user just allowed on the device joins rooted debugging that is
+    /// on.
     pub fn developer_root_add(&mut self, key: &str) {
         let Some(on) = rootdebug::state() else { return };
         if !taunus_core::DEBUG_BUILD || !rootdebug::key_ok(key) || on.keys.iter().any(|k| k == key)
@@ -166,8 +176,8 @@ impl Shell {
         });
     }
 
-    /// Shell start. Debug builds: rooted debugging that was on before the restart waits for Keep (release builds
-    /// forget it with the restart).
+    /// Shell start. Debug builds: rooted debugging that was on before the restart waits for Keep
+    /// (release builds forget it with the restart).
     pub fn developer_root_boot(&mut self) {
         Self::authd("rootdebug status".into(), |sh, r| {
             if r.as_deref() != Ok("pending") {
@@ -190,7 +200,7 @@ impl Shell {
         if !ok || !Settings::load().developer() || self.lock.locked {
             // never pair a computer past the lock
             if ok {
-                let _ = tdt::answer(key, "deny");
+                crate::report::check("tdt answer", tdt::answer(key, "deny"));
             }
             return;
         }

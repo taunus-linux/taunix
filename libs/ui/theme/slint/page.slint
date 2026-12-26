@@ -27,7 +27,12 @@ export component Page inherits FocusScope {
             alignment: start;
             padding-right: 8px;
             padding-bottom: 24px;
-            PageHeader { title: root.title; subtitle: root.subtitle; back: root.back; go-back => { root.go-back(); } }
+            PageHeader {
+                title: root.title;
+                subtitle: root.subtitle;
+                back: root.back;
+                go-back => { root.go-back(); }
+            }
             @children
         }
     }

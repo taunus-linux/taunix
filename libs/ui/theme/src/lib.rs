@@ -3,12 +3,13 @@
 //! - **Slint side** (`slint/`): the design system. An app imports it with
 //!   `import { Theme, Button, ListGroup, ... } from "@taunus/index.slint";` after its build.rs
 //!   compiled with [`build::compile`] (feature `build`), which maps `@taunus` to that folder.
-//! - **Rust side**: [`Look`] is the colours + wallpaper + text size, computed once from the wallpaper and
-//!   settings. [`apply!`] copies it into an app's generated `Theme` global (Slint globals exist once per
-//!   window component, so a program with several windows applies it to each of them).
+//! - **Rust side**: [`Look`] is the colours + wallpaper + text size, computed once from the
+//!   wallpaper and settings. [`apply!`] copies it into an app's generated `Theme` global (Slint
+//!   globals exist once per window component, so a program with several windows applies it to each
+//!   of them).
 //!
-//! Changing a token (colour, radius, type scale) is therefore one edit in `slint/theme.slint`; changing
-//! how colours are derived from the wallpaper is one edit in `taunus-wallpaper`.
+//! Changing a token (colour, radius, type scale) is therefore one edit in `slint/theme.slint`;
+//! changing how colours are derived from the wallpaper is one edit in `taunus-wallpaper`.
 mod attach;
 pub mod fade;
 mod language;
@@ -67,9 +68,9 @@ macro_rules! apply_colours {
     }};
 }
 
-/// Keep the `Theme` global of a window up to date with the on-screen keyboard, so its text fields can
-/// move out of the way (`TextField` does it by itself). Call once per window after it is created:
-/// `taunus_theme::watch_keyboard!(ui)`; `Theme` must be in scope.
+/// Keep the `Theme` global of a window up to date with the on-screen keyboard, so its text fields
+/// can move out of the way (`TextField` does it by itself). Call once per window after it is
+/// created: `taunus_theme::watch_keyboard!(ui)`; `Theme` must be in scope.
 #[macro_export]
 macro_rules! watch_keyboard {
     ($ui:expr) => {{

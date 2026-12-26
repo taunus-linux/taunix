@@ -1,6 +1,7 @@
-/* The language picker: `<html data-lang="rust|csharp|ruby|all">` (see docusaurus.config.js and src/langStore.js).
-   Content: <Lang for="x"> blocks. Sidebar: entries carry `lang-item` plus `lang-x` for each language they are for
-   (front matter `sidebar_class_name`, `className` in _category_.json; scripts/check-langs.mjs keeps them in step with `langs`). */
+/* The language picker: `<html data-lang="rust|csharp|ruby|all">` (see docusaurus.config.js and
+   src/langStore.js). Content: <Lang for="x"> blocks. Sidebar: entries carry `lang-item` plus
+   `lang-x` for each language they are for (front matter `sidebar_class_name`, `className` in
+   _category_.json; scripts/check-langs.mjs keeps them in step with `langs`). */
 
 /* nothing chosen: show everything, each language block named */
 html[data-lang='all'] .lang-block {

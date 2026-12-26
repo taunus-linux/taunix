@@ -12,7 +12,8 @@ The voice assistant's state and transcripts: when it is listening, what it heard
 
 | Event | Carries |
 |---|---|
-| **Voice** | the assistant's state (listening, thinking, …) |
+| **Voice** | the assistant's state (listening, thinking, speaking, …) |
+| **Speech** | the speech recognition languages (after a speech request) |
 | **Heard** | the transcript of what the person said |
 | **Answer** | the model's reply |
 | **Error** | something went wrong |
@@ -39,7 +40,10 @@ Register `on_voice`, `on_heard`, `on_answer` and `on_error`.
 |---|---|
 | llm loading / llm ready | tell the assistant the local model's state |
 | cancel | stop the current interaction |
-| feed (path) | feed an audio file (testing) — never plays on the speaker |
+| quiet | stop reading the answer out |
+| speech list / download / cancel / remove / active | manage the speech recognition languages |
+| speak answers (on) | read answers out or not |
+| feed (path) | feed raw 16 kHz mono s16le audio in place of the microphones (testing) |
 
 ## Listen to the assistant
 
@@ -53,7 +57,7 @@ while let Some(msg) = voice.next() {
 }
 // requests
 voice.send(&serde_json::json!({ "cancel": true }))?;
-voice.send(&serde_json::json!({ "feed": "/tmp/clip.wav" }))?;
+voice.send(&serde_json::json!({ "feed": "/tmp/clip.raw" }))?;
 ```
 
 </Lang>
@@ -69,7 +73,7 @@ voice.ErrorReceived  += e => Console.Error.WriteLine(e.Error);
 voice.Start();
 
 voice.Cancel();
-voice.Feed("/tmp/clip.wav");
+voice.Feed("/tmp/clip.raw");
 ```
 
 </Lang>
@@ -85,11 +89,11 @@ voice.on_error  { |e| warn e.error }
 voice.start
 
 voice.cancel
-voice.feed("/tmp/clip.wav")
+voice.feed("/tmp/clip.raw")
 ```
 
 </Lang>
 
 :::warning
-`feed` is for testing with a file; the SDK never plays audio or changes the volume on the device.
+`feed` is for testing with a file; it does not play that file. An answer to it may still be read out.
 :::

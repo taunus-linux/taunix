@@ -1,4 +1,5 @@
 //! Casting: what may play here. Only the settings are written; taunus-castd follows them.
+use crate::report::save_setting;
 use crate::{worker, Backend, SettingsWindow};
 use slint::ComponentHandle;
 use std::path::Path;
@@ -22,7 +23,7 @@ pub fn connect(ui: &SettingsWindow) {
     b.on_set_cast(|key, on| {
         let key = key.to_string();
         worker::spawn(move || {
-            let _ = Settings::save([(key, on.into())]);
+            save_setting(key, on);
         });
     });
 }

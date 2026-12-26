@@ -1,5 +1,5 @@
-//! poweroff / reboot for everyone: root does it itself, the session user asks taunus-hwd (only root may signal init).
-//! `ask` also carries the other taunus-hwd requests.
+//! poweroff / reboot for everyone: root does it itself, the session user asks taunus-hwd (only root
+//! may signal init). `ask` also carries the other taunus-hwd requests.
 use crate::hwd::{Request, SOCKET};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -23,7 +23,8 @@ pub fn ask(req: Request) -> Result<(), String> {
     Err("taunus-hwd hung up".into())
 }
 
-/// Reboot the kernel with a bootloader reason string (e.g. "recovery") via LINUX_REBOOT_CMD_RESTART2.
+/// Reboot the kernel with a bootloader reason string (e.g. "recovery") via
+/// LINUX_REBOOT_CMD_RESTART2.
 pub fn reboot_to(reason: &str) -> ! {
     let c = std::ffi::CString::new(reason).unwrap_or_default();
     unsafe {

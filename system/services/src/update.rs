@@ -1,10 +1,11 @@
-//! Over-the-air updates, the part worth testing: the signed manifest (docs/OTA.md), the rules for taking an update, and
-//! the status line taunus-updated answers its clients with.
+//! Over-the-air updates, the part worth testing: the signed manifest (docs/OTA.md), the rules for
+//! taking an update, and the status line taunus-updated answers its clients with.
 use base64::Engine;
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 
-/// Where Settings (any program of the session) talks to taunus-updated: one request line, one status line back.
+/// Where Settings (any program of the session) talks to taunus-updated: one request line, one
+/// status line back.
 pub const SOCKET: &str = "/run/taunus-updated.sock";
 /// The public half of the release signing key, raw 32 bytes in base64; in every image.
 pub const KEY_FILE: &str = "/usr/share/taunus/update-key.pub";
@@ -13,6 +14,7 @@ pub const BASE_URL: &str = "https://updates.taunus-linux.org";
 /// What taunus-flash is given: on /data, so a 1 GB image does not need RAM.
 pub const DIR: &str = "/data/update";
 
+/// A release's latest.json (docs/OTA.md).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Manifest {
     pub format: u32,
@@ -35,8 +37,8 @@ pub struct Image {
     pub image_sha256: String,
 }
 
-/// The manifest's bytes, if `sig` (base64) is a valid signature of them under `key` (base64, 32 bytes). The manifest
-/// is parsed only after this: nothing unsigned is ever interpreted.
+/// The manifest's bytes, if `sig` (base64) is a valid signature of them under `key` (base64, 32
+/// bytes). The manifest is parsed only after this: nothing unsigned is ever interpreted.
 pub fn verify(manifest: &[u8], sig: &str, key: &str) -> Result<Manifest, String> {
     let b64 = base64::engine::general_purpose::STANDARD;
     let key: [u8; 32] = b64
@@ -91,8 +93,9 @@ pub enum Verdict {
     UpToDate,
 }
 
-/// May this device take `m`? `device` is the profile id, `running` /etc/taunus-build. Never a downgrade, never another
-/// device's image, never another build type (a debug device keeps its debug tools, see `cargo xtask sync`).
+/// May this device take `m`? `device` is the profile id, `running` /etc/taunus-build. Never a
+/// downgrade, never another device's image, never another build type (a debug device keeps its
+/// debug tools, see `cargo xtask sync`).
 pub fn judge(m: &Manifest, device: &str, running: &str) -> Result<Verdict, String> {
     if m.device != device {
         return Err(format!("the update is for {}, this is {device}", m.device));
@@ -163,8 +166,12 @@ mod tests {
 
     fn manifest(device: &str, build: &str) -> String {
         format!(
-            r#"{{"format":1,"device":"{device}","channel":"stable","version":"v0.2.0","build":"{build}","released":"x",
-            "image":{{"kind":"rootfs","file":"taunus-{device}-rootfs.img.gz","size":10,"sha256":"{SUM}","image_sha256":"{SUM}"}}}}"#
+            r#"{{"format":1,"device":"{device}","channel":"stable","version":"v0.2.0",
+            "build":"{build}",
+            "released":"x",
+            "image":{{"kind":"rootfs","file":"taunus-{device}-rootfs.img.gz","size":10,
+            "sha256":"{SUM}",
+            "image_sha256":"{SUM}"}}}}"#
         )
     }
 

@@ -40,9 +40,13 @@ commands as `taunus-shell --…` and, from the PC, `tdt ui …`:
 
 ## Source
 
-`main.rs` (wiring, control commands) · `stage.rs` (gestures, Recents) · `launch.rs` · `lifecycle.rs` · `osk.rs` ·
-`overlays.rs` (banner, lock, dialogs, screen off) · `applock.rs` · `passcode_state.rs` · `privacy.rs` · `aod.rs` ·
-`boot.rs` · `voice.rs` · `media.rs` (Now Playing, client of taunus-castd; `--media test|off`) · `rotate.rs` · `proto.rs` (second Wayland connection) · `ui/*.slint`
+`main.rs` (the shell's state, `main`) · `startup.rs` (wiring) · `commands.rs` (control commands, sockets, CLI) ·
+`navigation.rs` · `toplevels.rs` (app windows) · `appopen.rs` · `thumbs.rs` · `look.rs` (wallpaper, fonts) ·
+`screen.rs` · `stage.rs` (gestures, Recents) · `launch.rs` · `lifecycle.rs` · `osk.rs` · `overlays.rs` (banner,
+hardware keys, lock, dialogs, screenshots) · `applock.rs` · `passcode_state.rs` · `privacy.rs` · `aod.rs` ·
+`boot.rs` · `voice.rs` · `media.rs` (Now Playing, client of taunus-castd; `--media test|off`) · `rotate.rs` ·
+`proto.rs` (second Wayland connection) · `ui/*.slint`. A module with more than one job has a folder of the same
+name beside it.
 
 Navigation rules live in `../../libs/ui/nav`: every action asks the state machine first.
 

@@ -1,4 +1,5 @@
-//! What a phone puts on the screen: the code (with its QR code), and "Pair NAME?" before the passcode.
+//! What a phone puts on the screen: the code (with its QR code), and "Pair NAME?" before the
+//! passcode.
 use crate::*;
 use taunus_companion_ipc::{CodeCard, PairCard, ToLink};
 

@@ -1,4 +1,5 @@
-//! For build.rs: the `lang/*.json` files as a Rust table (for `t!`) and as .po files (for Slint's `@tr`).
+//! For build.rs: the `lang/*.json` files as a Rust table (for `t!`) and as .po files
+//! (for Slint's `@tr`).
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -29,16 +30,16 @@ pub fn read_file(file: &Path) -> Result<BTreeMap<String, Forms>, String> {
         .collect()
 }
 
-/// The `lang/` folders merged. A key may be in one folder only; a language lacking a key gets the English text
-/// (the template gets the key).
+/// The `lang/` folders merged. A key may be in one folder only; a language lacking a key gets the
+/// English text (the template gets the key). Fails on an unreadable or malformed folder or file.
 pub fn load(dirs: &[PathBuf]) -> Result<Languages, String> {
     let mut all = Languages::new();
     for dir in dirs {
-        let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
-            .map_err(|e| format!("{}: {e}", dir.display()))?
-            .flatten()
-            .map(|e| e.path())
-            .collect();
+        let fail = |e: std::io::Error| format!("{}: {e}", dir.display());
+        let mut files = std::fs::read_dir(dir)
+            .map_err(fail)?
+            .map(|e| e.map(|e| e.path()).map_err(fail))
+            .collect::<Result<Vec<_>, _>>()?;
         files.retain(|f| f.extension().is_some_and(|x| x == "json"));
         files.sort();
         for f in files {
@@ -84,7 +85,10 @@ fn quoted(text: &str) -> String {
 }
 
 fn po_source(entries: &BTreeMap<String, Forms>) -> String {
-    let mut s = String::from("msgid \"\"\nmsgstr \"Content-Type: text/plain; charset=UTF-8\\nPlural-Forms: nplurals=2; plural=(n != 1);\\n\"\n");
+    let mut s = String::from(concat!(
+        "msgid \"\"\nmsgstr \"Content-Type: text/plain; charset=UTF-8\\n",
+        "Plural-Forms: nplurals=2; plural=(n != 1);\\n\"\n",
+    ));
     for (key, forms) in entries {
         s += &format!("\nmsgid {}\n", quoted(key));
         match forms.as_slice() {

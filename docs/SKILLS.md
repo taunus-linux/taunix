@@ -108,6 +108,6 @@ gets the message as an error). `host`: `fetch`, `fetch_json`, `calendar_events(f
 - `session/skills` (`taunus-skillsd`): registry (signature, manifest), sandbox, seccomp, MCP client, broker, fetch.
   Socket `$XDG_RUNTIME_DIR/taunus-skillsd.sock`: `{"tools":true}`, `{"call":{"tool","input"}}`.
 - `libs/platform/skills` (`taunus-skills-api`): the bundle format and signature check; the client for the assistants.
-- `session/accounts/src/assist.rs` (Claude), `session/accounts/src/ollama.rs` (Ollama), `libs/media/llm/src/tools.rs`
+- `session/accounts/src/assist/claude.rs` (Claude), `session/accounts/src/ollama.rs` (Ollama), `libs/media/llm/src/tools.rs`
   (local model), `apps/chat/src/online.rs`.
 - `sdk/ruby/lib/taunus/skill.rb`, `skills/`, `tools/xtask/src/skills.rs`.

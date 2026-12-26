@@ -1,10 +1,11 @@
-// Focus for keys and the remote. The engine (taunus-focus) moves the keyboard focus between theme widgets;
-// widgets draw it with FocusRing while `Focus.visible` (keys were used last).
+// Focus for keys and the remote. The engine (taunus-focus) moves the keyboard focus between theme
+// widgets; widgets draw it with FocusRing while `Focus.visible` (keys were used last).
 //
-// Element ids the engine reads: `focus-trap` (a modal scope: nothing outside the topmost one is reachable),
-// `focus-default` (default focus: the element or its first stop), `focus-group` (entered at its selected or last
-// used stop), `focus-pane` (a group Back leaves: focus returns to where it came from), `focus-reveal` (the area scrolled into view; FocusRing has one). A component's root
-// cannot carry an id: inherit FocusTrap, FocusGroup or FocusPane instead.
+// Element ids the engine reads: `focus-trap` (a modal scope: nothing outside the topmost one is
+// reachable), `focus-default` (default focus: the element or its first stop), `focus-group`
+// (entered at its selected or last used stop), `focus-pane` (a group Back leaves: focus returns to
+// where it came from), `focus-reveal` (the area scrolled into view; FocusRing has one). A
+// component's root cannot carry an id: inherit FocusTrap, FocusGroup or FocusPane instead.
 import { Theme } from "theme.slint";
 
 export enum FocusDir { up, down, left, right }
@@ -20,12 +21,14 @@ export global Focus {
     callback settle();
     // step once the layout is done (into a page that just opened); nothing while touch is in use
     callback enter(FocusDir);
-    // a finger is down on a wheel: scrollers leave it alone (set before Slint sees the press, cleared on release)
+    // a finger is down on a wheel: scrollers leave it alone (set before Slint sees the press,
+    // cleared on release)
     in-out property <bool> hold;
 }
 
-// The focus of an element: fills its parent. Outer ring (compact controls) or, with `inner`, a highlight
-// inside the element (rows; never cut off by a clipping list). On TV the inner style is an inverse fill.
+// The focus of an element: fills its parent. Outer ring (compact controls) or, with `inner`, a
+// highlight inside the element (rows; never cut off by a clipping list). On TV the inner style is
+// an inverse fill.
 export component FocusRing inherits Rectangle {
     in property <bool> show;
     in property <bool> tv;
@@ -33,7 +36,8 @@ export component FocusRing inherits Rectangle {
     in property <length> radius;
     in property <color> ink: root.tv ? Theme.focus-ink : Theme.accent;
     property <length> w: Theme.focus-width(root.tv);
-    property <length> out: root.inner ? -Theme.focus-inset : Theme.focus-width(root.tv) + (root.tv ? 4px : 3px);
+    property <length> out: root.inner ? -Theme.focus-inset
+        : Theme.focus-width(root.tv) + (root.tv ? 4px : 3px);
 
     ring := Rectangle {
         x: -root.out;
@@ -55,13 +59,15 @@ export component FocusRing inherits Rectangle {
     }
 }
 
-// A modal focus scope (a component root that is one: `inherits FocusTrap`). Handle Escape in `key-pressed`.
+// A modal focus scope (a component root that is one: `inherits FocusTrap`). Handle Escape in
+// `key-pressed`.
 export component FocusTrap inherits FocusScope {
     focus-on-click: false;
     focus-on-tab-navigation: false;
 }
 
-// A FocusGroup that Back leaves: the focus returns to where it came from outside (a sidebar's selected row).
+// A FocusGroup that Back leaves: the focus returns to where it came from outside (a sidebar's
+// selected row).
 export component FocusPane inherits FocusScope {
     focus-on-click: false;
     focus-on-tab-navigation: false;

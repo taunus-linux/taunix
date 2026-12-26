@@ -1,8 +1,10 @@
-//! What became of the user's Wi-Fi connects. iwd keeps no record of a failed one and calls a network "Connected"
-//! while it is still being joined, so the status shown per network comes from here and the station's state.
+//! What became of the user's Wi-Fi connects. iwd keeps no record of a failed one and calls a
+//! network "Connected" while it is still being joined, so the status shown per network comes from
+//! here and the station's state.
 use crate::Wifi;
 use std::collections::HashMap;
 
+/// How joining a network stands.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Status {
     Connecting,
@@ -49,7 +51,8 @@ impl Attempts {
                 self.0.remove(path);
             }
             kind => {
-                // iwd has no "wrong password": it is what makes a connect with a typed password fail
+                // iwd has no "wrong password":
+                // it is what makes a connect with a typed password fail
                 let asked = matches!(self.0.get(path), Some(Attempt::Running { asked: true }));
                 let wrong = kind == "InvalidFormat" || (kind == "Failed" && asked);
                 self.0.insert(

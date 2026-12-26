@@ -18,7 +18,9 @@ impl slint::platform::Platform for P {
 thread_local! {
     static WIN: Rc<MinimalSoftwareWindow> = {
         let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-        slint::platform::set_platform(Box::new(P(win.clone()))).map_err(|e| format!("{e:?}")).unwrap();
+        slint::platform::set_platform(Box::new(P(win.clone())))
+            .map_err(|e| format!("{e:?}"))
+            .unwrap();
         win
     };
 }

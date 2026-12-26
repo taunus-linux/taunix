@@ -1,6 +1,6 @@
-//! Phonemes from espeak-ng (as Piper's voices were trained on them): IPA, one clause per call, with the clause's
-//! closing punctuation put back (it shapes the voice's pauses and intonation). espeak-ng is not thread safe:
-//! only the speaker thread uses it.
+//! Phonemes from espeak-ng (as Piper's voices were trained on them): IPA, one clause per call, with
+//! the clause's closing punctuation put back (it shapes the voice's pauses and intonation).
+//! espeak-ng is not thread safe: only the speaker thread uses it.
 #[cfg(tts)]
 mod ffi {
     use std::ffi::{c_char, c_int, c_void};
@@ -65,8 +65,9 @@ pub fn phonemes(_voice: &str, _text: &str) -> Result<String, String> {
     Err("built without espeak-ng".into())
 }
 
-/// The punctuation a clause ends with, if any. espeak-ng has read a little past it (the clause runs into the next
-/// one's first letters), so: the last mark followed by a space or the end ("3.5" has none).
+/// The punctuation a clause ends with, if any. espeak-ng has read a little past it (the clause runs
+/// into the next one's first letters), so: the last mark followed by a space or the end ("3.5" has
+/// none).
 #[cfg_attr(not(tts), allow(dead_code))]
 fn closing(clause: &str) -> Option<char> {
     let c: Vec<char> = clause.chars().collect();

@@ -1,4 +1,5 @@
-//! /etc/machine-info (the name Quick Share shows, docs/QUICKSHARE.md) says what the device's profile says.
+//! /etc/machine-info (the name Quick Share shows, docs/QUICKSHARE.md) says what the device's
+//! profile says.
 use std::path::Path;
 use taunus_device::Profile;
 

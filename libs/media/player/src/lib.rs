@@ -1,8 +1,9 @@
-//! Playing one sound file: pause, seek, position. The file is decoded here and handed to `pw-play` as raw samples
-//! (`sink`), so it stops at once and starts where it was.
+//! Playing one sound file: pause, seek, position. The file is decoded here and handed to `pw-play`
+//! as raw samples (`sink`), so it stops at once and starts where it was.
 mod decode;
 mod engine;
 mod info;
+mod playback;
 mod sink;
 
 pub use engine::{Player, Status};

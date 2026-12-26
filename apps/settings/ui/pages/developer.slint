@@ -1,4 +1,7 @@
-import { Icon, ListGroup, ListRow, ControlRow, StepSlider, Trailing, Theme, Button, ButtonKind, PushStack, PushPage, Segmented } from "@taunus/index.slint";
+import {
+    Icon, ListGroup, ListRow, ControlRow, StepSlider, Trailing, Theme, Button, ButtonKind, 
+    PushStack, PushPage, Segmented,
+} from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 import { Page } from "@taunus/index.slint";
 
@@ -23,7 +26,11 @@ component DeveloperMain inherits Page {
             // the switch follows the stored state: the shell asks on the device first
             toggled(on) => { Backend.set-dev-root(on); }
         }
-        ListRow { title: @tr("developer.tdt"); value: @tr("developer.usb-address"); trailing: Trailing.value; }
+        ListRow {
+            title: @tr("developer.tdt");
+            value: @tr("developer.usb-address");
+            trailing: Trailing.value;
+        }
     }
     ListGroup {
         ListRow {
@@ -51,7 +58,8 @@ component DeveloperMain inherits Page {
             divider: false;
             Segmented {
                 label: @tr("developer.form-factor");
-                options: [@tr("developer.form-default"), @tr("developer.form-tab"), @tr("developer.form-tv")];
+                options: [@tr("developer.form-default"), @tr("developer.form-tab"),
+                    @tr("developer.form-tv")];
                 selected <=> Backend.dev-form;
                 changed(i) => { Backend.set-dev-form(i); }
             }
@@ -92,7 +100,9 @@ component DeveloperMain inherits Page {
             divider: false;
             opacity: Backend.dev-refresh-supported ? 1 : 0.4;
             title: @tr("developer.refresh-rate");
-            value: Backend.dev-refresh-supported && Backend.dev-refresh-names.length > 0 ? Backend.dev-refresh-names[Backend.dev-refresh-step] : @tr("developer.not-supported");
+            value: Backend.dev-refresh-supported && Backend.dev-refresh-names.length > 0
+                ? Backend.dev-refresh-names[Backend.dev-refresh-step]
+                : @tr("developer.not-supported");
             StepSlider {
                 enabled: Backend.dev-refresh-supported;
                 steps: Backend.dev-refresh-names.length;
@@ -103,15 +113,24 @@ component DeveloperMain inherits Page {
     }
     ListGroup {
         title: @tr("developer.system-info");
-        for r[i] in Backend.dev-info: ListRow { divider: i > 0; title: r.label; value: r.value; trailing: Trailing.value; }
+        for r[i] in Backend.dev-info: ListRow {
+            divider: i > 0;
+            title: r.label;
+            value: r.value;
+            trailing: Trailing.value;
+        }
     }
     ListGroup {
         title: @tr("developer.allowed");
-        if Backend.dev-keys.length == 0: ListRow { divider: false; title: @tr("developer.no-computers"); }
+        if Backend.dev-keys.length == 0: ListRow {
+            divider: false;
+            title: @tr("developer.no-computers");
+        }
         for k[i] in Backend.dev-keys: ListRow {
             divider: i > 0;
             title: k.name;
-            subtitle: Theme.tv ? @tr("developer.tap-remove.tv", k.fingerprint) : @tr("developer.tap-remove", k.fingerprint);
+            subtitle: Theme.tv ? @tr("developer.tap-remove.tv", k.fingerprint)
+                : @tr("developer.tap-remove", k.fingerprint);
             trailing: Trailing.chevron;
             clicked => { Backend.remove-key(k.id); }
         }
@@ -123,7 +142,10 @@ component LauncherApps inherits Page {
     back: true;
     go-back => { Backend.dev-view = ""; }
     ListGroup {
-        if Backend.launcher-apps.length == 0: ListRow { divider: false; title: @tr("developer.no-other-apps"); }
+        if Backend.launcher-apps.length == 0: ListRow {
+            divider: false;
+            title: @tr("developer.no-other-apps");
+        }
         for a[i] in Backend.launcher-apps: ListRow {
             divider: i > 0;
             title: a.name;
@@ -141,6 +163,12 @@ export component DeveloperPage {
         height: parent.height;
         open: Backend.dev-view == "launcher";
         PushPage { t: stack.t; width: stack.width; height: stack.height; DeveloperMain { } }
-        PushPage { t: stack.t; top: true; width: stack.width; height: stack.height; LauncherApps { } }
+        PushPage {
+            t: stack.t;
+            top: true;
+            width: stack.width;
+            height: stack.height;
+            LauncherApps { }
+        }
     }
 }

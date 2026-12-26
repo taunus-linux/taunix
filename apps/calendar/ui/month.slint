@@ -1,0 +1,84 @@
+import { Theme, Icon, IconButton, Tappable } from "@taunus/index.slint";
+import { Day, Cal } from "model.slint";
+
+component DayCell inherits Tappable {
+    in property <Day> day;
+    height: 54px;
+    radius: Theme.radius-group;
+    label: day.num;
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 2px;
+        width: 42px;
+        height: 42px;
+        border-radius: 21px;
+        background: day.selected ? Theme.accent : root.pressed ? Theme.pressed : transparent;
+        border-width: day.today && !day.selected ? 2px : 0;
+        border-color: Theme.accent;
+        animate background { duration: Theme.fast; }
+        Text {
+            text: day.num;
+            font-size: Theme.body;
+            font-weight: day.today || day.selected ? 700 : 400;
+            color: day.selected ? Theme.on-accent
+                : !day.in-month ? Theme.text-faint
+                : day.today ? Theme.accent
+                : Theme.text;
+        }
+    }
+    HorizontalLayout {
+        y: 46px;
+        height: 5px;
+        alignment: center;
+        spacing: 3px;
+        for c in day.dots: Rectangle {
+            width: 5px;
+            height: 5px;
+            border-radius: 2.5px;
+            background: c;
+        }
+    }
+}
+
+// The month: a group surface like the rest of the system, with the weekday names under a divider.
+export component Month inherits Rectangle {
+    border-radius: Theme.radius-group;
+    background: Theme.surface;
+    VerticalLayout {
+        padding: 12px;
+        padding-top: 8px;
+        spacing: 2px;
+        HorizontalLayout {
+            alignment: space-between;
+            IconButton { icon: Icon.chevron-left; clicked => { Cal.prev-month(); } }
+            Text {
+                text: Cal.month-title;
+                color: Theme.text;
+                font-size: Theme.headline;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-alignment: center;
+            }
+            IconButton { icon: Icon.chevron-right; clicked => { Cal.next-month(); } }
+        }
+        HorizontalLayout {
+            padding-bottom: 6px;
+            for w in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]: Text {
+                horizontal-stretch: 1;
+                text: w;
+                color: Theme.text-faint;
+                font-size: Theme.caption;
+                font-weight: 600;
+                horizontal-alignment: center;
+            }
+        }
+        Rectangle { height: 1px; background: Theme.outline; }
+        for r in 6: HorizontalLayout {
+            for c in 7: DayCell {
+                horizontal-stretch: 1;
+                day: Cal.days[r * 7 + c];
+                clicked => { Cal.select(r * 7 + c); }
+            }
+        }
+    }
+}

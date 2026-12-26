@@ -28,7 +28,8 @@ understand what it generated.
 
 ## 1. The crate
 
-`apps/hello/Cargo.toml`:
+Written out by hand, the crate's `Cargo.toml` (say in `apps/hello/`) is this. The `apps/hello` in the repository
+uses [the short way](#the-short-way-taunus-app) instead.
 
 ```toml
 [package]
@@ -50,7 +51,7 @@ taunus-theme = { path = "../../libs/ui/theme", features = ["build"] }
 
 Add `"apps/hello"` to the `members` of the root `Cargo.toml`.
 
-`apps/hello/build.rs` compiles the UI with the theme library and the translations:
+`build.rs` compiles the UI with the theme library and the translations:
 
 ```rust
 fn main() {
@@ -60,7 +61,7 @@ fn main() {
 
 ## 2. The window
 
-`apps/hello/ui/app.slint`:
+`ui/app.slint`:
 
 ```slint
 import { Theme, Focus, FocusDir, FormFactor, Page, ListGroup, ListRow, Button } from "@taunus/index.slint";
@@ -133,7 +134,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 All of this boilerplate (language, app ID, `attach!`, the Look thread, devtools) is what the `taunus-app` framework
 does for you. An app that uses it depends on `taunus-app` only, and `main.rs` shrinks to its own logic
-(`apps/hello` is written this way):
+(`apps/hello` is written this way; its UI file
+is the one above without the `Focus`, `FocusDir` and `FormFactor` imports and the `export` line):
 
 ```toml
 # Cargo.toml
@@ -155,7 +157,8 @@ fn main() { taunus_app_build::compile(); }
 
 ```rust
 // src/main.rs
-use taunus_app::{App, Context, ComponentHandle};
+use taunus_app::serde_json::Value;
+use taunus_app::{App, ComponentHandle, Context};
 
 taunus_app::main!(HelloApp, HelloWindow);
 
@@ -165,14 +168,37 @@ impl App for HelloApp {
     type Window = HelloWindow;
 
     fn create(ui: &HelloWindow, _cx: &Context) -> HelloApp {
-        // wire the window's callbacks here
+        let weak = ui.as_weak();
+        ui.global::<Hello>().on_greet(move || {
+            let ui = weak.unwrap();
+            let h = ui.global::<Hello>();
+            h.set_count(h.get_count() + 1);
+        });
         HelloApp
     }
+
+    // kept when the shell ends the app; back when it is opened again from Recents
+    fn save_state(&self, ui: &HelloWindow) -> Option<Value> {
+        Some(taunus_app::json!({ "count": ui.global::<Hello>().get_count() }))
+    }
+
+    fn restore_state(&mut self, ui: &HelloWindow, state: Value) {
+        match saved_count(&state) {
+            Some(count) => ui.global::<Hello>().set_count(count),
+            None => eprintln!("taunus-hello: unusable saved state: {state}"),
+        }
+    }
+}
+
+// the state comes from a file: None when it holds no count that fits
+fn saved_count(state: &Value) -> Option<i32> {
+    state["count"].as_i64().and_then(|n| i32::try_from(n).ok())
 }
 ```
 
 `taunus_app_build::compile()` reads the manifest and exports `Theme`, `Focus`, `FocusDir` and `FormFactor` from the
-window's file for you, so the UI file does not. The plan for apps outside this repository is in `docs/APPS.md`.
+window's file for you, so the UI file does not. `save_state` and `restore_state` are optional; see
+[App lifecycle](lifecycle). The plan for apps outside this repository is in `docs/APPS.md`.
 
 ## 4. Texts
 

@@ -7,10 +7,14 @@ export component NetListRow inherits ListRow {
     in property <bool> wifi: true;
     title: entry.title;
     subtitle: entry.subtitle;
-    subtitle-color: entry.error ? Theme.danger : entry.expanded && entry.connected ? Theme.accent : Theme.text-dim;
+    subtitle-color: entry.error ? Theme.danger : entry.expanded && entry.connected ? Theme.accent
+        : Theme.text-dim;
     min-height: entry.expanded ? Theme.row + 20px : Theme.row;
     animate min-height { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
-    icon: wifi ? (entry.level >= 3 ? Icon.signal-wifi-4-bar : entry.level == 2 ? Icon.network-wifi-3-bar : entry.level == 1 ? Icon.network-wifi-2-bar : Icon.network-wifi-1-bar)
+    icon: wifi ? (entry.level >= 3 ? Icon.signal-wifi-4-bar
+                  : entry.level == 2 ? Icon.network-wifi-3-bar
+                  : entry.level == 1 ? Icon.network-wifi-2-bar
+                  : Icon.network-wifi-1-bar)
                : entry.kind == "phone" ? Icon.smartphone
                : entry.kind == "headphones" ? Icon.headphones
                : entry.kind == "speaker" ? Icon.speaker

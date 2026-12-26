@@ -59,7 +59,7 @@ fn update_of(s: &update::Status) -> UpdateState {
     UpdateState {
         phase: phase.into(),
         version: (!s.version.is_empty() && phase != "idle").then(|| s.version.clone()),
-        percent: (s.phase == Phase::Downloading).then_some(s.percent as u8),
+        percent: (s.phase == Phase::Downloading).then_some(s.percent),
         error: (s.phase == Phase::Error).then(|| s.error.clone()),
     }
 }
@@ -112,11 +112,23 @@ fn open(o: Open) -> Result<Value, Error> {
     Ok(json!({}))
 }
 
+/// Run `program` to its end; what went wrong, if it did.
+fn run(program: &str) -> Result<(), String> {
+    match std::process::Command::new(program).status() {
+        Ok(s) if s.success() => Ok(()),
+        Ok(s) => Err(format!("{program}: {s}")),
+        Err(e) => Err(format!("{program}: {e}")),
+    }
+}
+
 /// The answer goes out before the device goes down.
 fn power(program: &'static str) -> Result<Value, Error> {
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(1));
-        let _ = std::process::Command::new(program).status();
+        // the phone has its answer already: only the log can say it failed
+        if let Err(e) = run(program) {
+            eprintln!("taunus-companiond: {e}");
+        }
     });
     Ok(json!({}))
 }
@@ -159,6 +171,13 @@ pub fn call(method: &str, p: Value) -> Result<Value, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_power_command_is_reported() {
+        assert!(run("true").is_ok());
+        assert!(run("false").is_err_and(|e| e.starts_with("false: ")));
+        assert!(run("/nonexistent").is_err_and(|e| e.starts_with("/nonexistent: ")));
+    }
 
     #[test]
     fn open_takes_web_addresses_only() {

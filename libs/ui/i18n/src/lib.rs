@@ -6,7 +6,8 @@ mod lookup;
 pub use current::{current, DEFAULT};
 pub use lookup::{plural, text, Catalog, Entries};
 
-/// The languages the system can be set to: (code, name in that language). A new `<code>.json` needs an entry here.
+/// The languages the system can be set to: (code, name in that language).
+/// A new `<code>.json` needs an entry here.
 pub const LANGUAGES: &[(&str, &str)] = &[
     ("en", "English"),
     ("de", "Deutsch"),
@@ -25,6 +26,7 @@ macro_rules! load {
 
 /// The text of `key` in the system's language; further arguments fill its `{}`.
 #[macro_export]
+#[allow(clippy::crate_in_macro_def)] // the caller's LANG is meant
 macro_rules! t {
     ($key:literal $(, $arg:expr)* $(,)?) => {
         $crate::text(crate::LANG, $key, &[$(&$arg as &dyn ::std::fmt::Display),*])
@@ -33,6 +35,7 @@ macro_rules! t {
 
 /// Like [`t!`] for a `[one, other]` entry: `n` picks the form and fills `{n}`.
 #[macro_export]
+#[allow(clippy::crate_in_macro_def)] // the caller's LANG is meant
 macro_rules! tn {
     ($key:literal, $n:expr $(, $arg:expr)* $(,)?) => {
         $crate::plural(crate::LANG, $key, ($n) as i64, &[$(&$arg as &dyn ::std::fmt::Display),*])

@@ -1,6 +1,6 @@
-//! Spoken answers: the answer goes sentence by sentence through espeak-ng (phonemes) and the language's Piper voice
-//! (taunus-speech `voices`) on one thread; each sentence plays while the next is made. The voice stays loaded for
-//! a while after speaking, then goes (it takes ~100 MB).
+//! Spoken answers: the answer goes sentence by sentence through espeak-ng (phonemes) and the
+//! language's Piper voice (taunus-speech `voices`) on one thread; each sentence plays while the
+//! next is made. The voice stays loaded for a while after speaking, then goes (it takes ~100 MB).
 mod espeak;
 mod piper;
 mod play;
@@ -21,7 +21,8 @@ pub enum Say {
 /// How long an unused voice stays in memory.
 const KEEP: Duration = Duration::from_secs(120);
 
-/// The speaker thread; it sends `Ev::Spoken(turn)` when an answer has been spoken (or stopped, or failed).
+/// The speaker thread; it sends `Ev::Spoken(turn)` when an answer has been spoken (or stopped, or
+/// failed).
 pub fn spawn(tx: Sender<Ev>) -> Sender<Say> {
     let (stx, srx) = channel::<Say>();
     std::thread::spawn(move || {
@@ -109,7 +110,8 @@ fn say(v: &mut piper::Voice, sentence: &str) -> Result<Vec<i16>, String> {
     Ok(pcm)
 }
 
-/// The answer in sentences (and lines: lists, headings); what is not words (links, code marks) is left out.
+/// The answer in sentences (and lines: lists, headings); what is not words (links, code marks) is
+/// left out.
 fn sentences(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in text.lines() {

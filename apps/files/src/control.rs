@@ -1,4 +1,5 @@
-//! The window's callbacks: moving about, selecting, and the chooser's answer. Changes to files are in `actions`.
+//! The window's callbacks: moving about, selecting, and the chooser's answer.
+//! Changes to files are in `actions`.
 use crate::actions::{self, Pending};
 use crate::browse::{Browser, Tap, PAGE};
 use crate::jobs::Job;

@@ -1,5 +1,5 @@
-//! Playing one answer: pw-play reads 16-bit mono from its stdin while the next sentences are still being made.
-//! Dropping the sender lets it play to the end; `stop` cuts it off.
+//! Playing one answer: pw-play reads 16-bit mono from its stdin while the next sentences are still
+//! being made. Dropping the sender lets it play to the end; `stop` cuts it off.
 use std::io::Write;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};

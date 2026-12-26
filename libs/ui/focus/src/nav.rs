@@ -3,18 +3,20 @@ use crate::pick::{self, Rect};
 use crate::scroll::{flickable_of, scroll, scroll_from};
 use crate::tree::{self, Scan};
 use crate::{state, Dir};
-use i_slint_core::item_tree::ItemRc;
+use i_slint_core::item_tree::{ItemRc, ItemWeak};
 use i_slint_core::items::{FocusReason, ScrollBehavior};
 use i_slint_core::window::WindowInner;
+use std::collections::VecDeque;
 
 pub fn focused(w: &slint::Window) -> Option<ItemRc> {
     WindowInner::from_pub(w).focus_item.borrow().upgrade()
 }
 
-/// Notes focus changes the engine did not make (taps, `.focus()`): the old focus goes to the history.
-pub fn observe(w: &slint::Window, scan: Option<&Scan>) {
+/// Notes focus changes the engine did not make (taps, `.focus()`): the old focus goes to the
+/// history.
+pub fn observe(w: &slint::Window, scan: &Scan) {
     let Some(f) = focused(w) else { return };
-    let stop = scan.and_then(|s| s.stop_of(&f)).map(|i| scan.unwrap().stops[i].item.clone());
+    let stop = scan.stop_of(&f).map(|i| scan.stops[i].item.clone());
     state::with(w, |s| {
         let last = s.last.upgrade();
         if last.as_ref() != Some(&f) && stop.as_ref().is_none_or(|st| last.as_ref() != Some(st)) {
@@ -61,7 +63,8 @@ fn valid(w: &slint::Window, scan: &Scan, scope: &[usize]) -> bool {
     focused(w).and_then(|f| scan.stop_of(&f)).is_some_and(|i| scope.contains(&i))
 }
 
-/// The default stop of the scope: a `focus-default` (itself, or its first stop), a selected stop, the first stop.
+/// The default stop of the scope: a `focus-default` (itself, or its first stop), a selected stop,
+/// the first stop.
 fn default_of(scan: &Scan, scope: &[usize], within: Option<&ItemRc>) -> Option<usize> {
     let scope: Vec<usize> = scope
         .iter()
@@ -76,6 +79,14 @@ fn default_of(scan: &Scan, scope: &[usize], within: Option<&ItemRc>) -> Option<u
     scope.iter().copied().find(|&i| tree::selected(&scan.stops[i].item)).or(scope.first().copied())
 }
 
+/// The stop among `among` that had focus most recently.
+fn last_used(scan: &Scan, history: &VecDeque<ItemWeak>, among: &[usize]) -> Option<usize> {
+    history
+        .iter()
+        .filter_map(|h| h.upgrade())
+        .find_map(|h| scan.stop_of(&h).filter(|i| among.contains(i)))
+}
+
 /// Where focus lands on coming into group `g`: its selected stop, the one used last, its default.
 fn entry(w: &slint::Window, scan: &Scan, scope: &[usize], g: &ItemRc) -> Option<usize> {
     let inside: Vec<usize> =
@@ -85,19 +96,14 @@ fn entry(w: &slint::Window, scan: &Scan, scope: &[usize], g: &ItemRc) -> Option<
         .iter()
         .copied()
         .find(|&i| tree::selected(&scan.stops[i].item))
-        .or_else(|| {
-            history
-                .iter()
-                .filter_map(|h| h.upgrade())
-                .find_map(|h| scan.stop_of(&h).filter(|i| inside.contains(i)))
-        })
+        .or_else(|| last_used(scan, &history, &inside))
         .or_else(|| default_of(scan, &inside, None))
 }
 
-/// Make sure the focus is somewhere sensible (see the README of the crate for the order).
+/// Make sure the focus is somewhere sensible (the crate docs give the order).
 pub fn settle(w: &slint::Window) {
     let scan = Scan::of(w);
-    observe(w, Some(&scan));
+    observe(w, &scan);
     let scope = scan.scope();
     let trap = scan.trap().cloned();
     let trap_changed = state::with(w, |s| {
@@ -137,10 +143,8 @@ pub fn settle(w: &slint::Window) {
             }
         }
     }
-    for h in history.iter().filter_map(|h| h.upgrade()) {
-        if let Some(i) = scan.stop_of(&h).filter(|i| scope.contains(i)) {
-            return focus(w, &scan.stops[i].item.clone(), false);
-        }
+    if let Some(i) = last_used(&scan, &history, &scope) {
+        return focus(w, &scan.stops[i].item.clone(), false);
     }
     if let Some(i) = default_of(&scan, &scope, None) {
         focus(w, &scan.stops[i].item.clone(), false);
@@ -163,7 +167,7 @@ pub fn reset(w: &slint::Window) {
 /// Move one step; scroll when there is nothing more in that direction. False: nothing happened.
 pub fn step(w: &slint::Window, d: Dir, instant: bool) -> bool {
     let scan = Scan::of(w);
-    observe(w, Some(&scan));
+    observe(w, &scan);
     let scope = scan.scope();
     let f = focused(w);
     let from = f.as_ref().and_then(|f| scan.stop_of(f));
@@ -190,7 +194,7 @@ pub fn step(w: &slint::Window, d: Dir, instant: bool) -> bool {
 /// Tab / Shift-Tab: reading order inside the topmost trap, wrapping.
 pub fn tab(w: &slint::Window, back: bool) {
     let scan = Scan::of(w);
-    observe(w, Some(&scan));
+    observe(w, &scan);
     let scope = scan.scope();
     if scope.is_empty() {
         return;
@@ -227,20 +231,11 @@ pub fn page(w: &slint::Window, up: bool) {
     }
 }
 
-/// Back inside a `focus-pane`: to the selected stop outside it, else where the focus came from. False: not
-/// in a pane.
+/// Back inside a `focus-pane`: to the selected stop outside it, else where the focus came from.
+/// False: not in a pane.
 pub fn leave_pane(w: &slint::Window) -> bool {
     let Some(f) = focused(w) else { return false };
-    let mut pane = None;
-    let mut cur = Some(f.clone());
-    while let Some(c) = cur {
-        if tree::marks(&c).pane {
-            pane = Some(c.clone());
-            break;
-        }
-        cur = tree::parent(&c);
-    }
-    let Some(pane) = pane else { return false };
+    let Some(pane) = tree::ancestors(&f).find(|c| tree::marks(c).pane) else { return false };
     let scan = Scan::of(w);
     let scope = scan.scope();
     let outside: Vec<usize> =
@@ -253,12 +248,7 @@ pub fn leave_pane(w: &slint::Window) -> bool {
         .iter()
         .copied()
         .find(|&i| tree::selected(&scan.stops[i].item))
-        .or_else(|| {
-            history
-                .iter()
-                .filter_map(|h| h.upgrade())
-                .find_map(|h| scan.stop_of(&h).filter(|i| outside.contains(i)))
-        })
+        .or_else(|| last_used(&scan, &history, &outside))
         .or_else(|| {
             let rects: Vec<Rect> = outside.iter().map(|&i| scan.stops[i].rect).collect();
             pick::nearest(tree::rect(&f), &rects).map(|j| outside[j])

@@ -5,12 +5,15 @@
 //! client -> Auth    [public key(32), client nonce(32), signature(64) over keys::client_message]
 //! server -> Proof   [signature(64) by the device key over keys::device_message]
 //! server -> Ok | Deny | Wait (key unknown: the user is being asked on the device; Ok/Deny follows)
-//! client -> Req     "<verb> <args>\n<body>"          verbs: exec, shell, screenshot, input, type, info, push, pull
+//! client -> Req     "<verb> <args>\n<body>"
+//!                   verbs: exec, shell, screenshot, input, type, info, push, pull, control,
+//!                   layout, reboot, shutdown
 //! server -> Data (stdout / PNG / text) | Err (stderr) ... Exit [code: i32 BE]
 //! client -> Stdin | Resize "<cols> <rows>" | Eof     while a shell or exec runs
 //! ```
-//! The computer remembers each device's daemon keys (keys::pin) and goes on only when the Proof checks out.
-//! The root daemon has a port below 1024: no program of the session user can listen there instead.
+//! The computer remembers each device's daemon keys (keys::pin) and goes on only when the Proof
+//! checks out. The root daemon has a port below 1024: no program of the session user can listen
+//! there instead.
 use std::io::{self, Read, Write};
 
 pub const PORT: u16 = 5788;

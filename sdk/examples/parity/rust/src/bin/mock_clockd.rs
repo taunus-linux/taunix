@@ -1,6 +1,7 @@
-//! A deterministic stand-in for taunus-clockd, so the three language apps print reproducible output.
-//! `now` is fixed to 0 and alarm ids are handed out 1, 2, … in order. It serves one connection, then exits.
-//! Protocol: JSON lines on a Unix socket. On connect and after every request it sends the whole state.
+//! A deterministic stand-in for taunus-clockd, so the three language apps print reproducible
+//! output. `now` is fixed to 0 and alarm ids are handed out 1, 2, … in order. It serves one
+//! connection, then exits. Protocol: JSON lines on a Unix socket. On connect and after every
+//! request it sends the whole state.
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
@@ -88,19 +89,22 @@ fn main() {
     let mut wire = wire;
     let mut clock = Clock::new();
     writeln!(out, "{}", clock.state()).expect("write");
-    out.flush().ok();
+    out.flush().expect("flush");
     for line in BufReader::new(stream).lines() {
         let line = match line {
             Ok(l) if !l.trim().is_empty() => l,
             Ok(_) => continue,
-            Err(_) => break,
+            Err(e) => {
+                eprintln!("mock-clockd: read: {e}");
+                break;
+            }
         };
         if let Some(w) = wire.as_mut() {
-            writeln!(w, "{line}").ok();
+            writeln!(w, "{line}").expect("wirelog");
         }
         let req: Value = serde_json::from_str(&line).expect("json");
         clock.apply(&req);
         writeln!(out, "{}", clock.state()).expect("write");
-        out.flush().ok();
+        out.flush().expect("flush");
     }
 }

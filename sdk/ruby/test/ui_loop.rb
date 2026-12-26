@@ -1,5 +1,5 @@
-# The real event loop (opens a window on the PC for about a second): timers, `later` from a Ruby thread, and other
-# Ruby threads running while the loop does.
+# The real event loop (opens a window on the PC for about a second): timers, `later` from a Ruby
+# thread, and other Ruby threads running while the loop does.
 #   ruby -Ilib test/ui_loop.rb
 require_relative "../lib/taunus/ui"
 

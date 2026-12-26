@@ -1,5 +1,5 @@
-//! BlueZ over the system bus: the objects (as a snapshot), the phone's volume, the player's buttons, and a nudge
-//! whenever BlueZ says something changed.
+//! BlueZ over the system bus: the objects (as a snapshot), the phone's volume, the player's
+//! buttons, and a nudge whenever BlueZ says something changed.
 use crate::phone::{Objects, Val, PLAYER, TRANSPORT};
 use std::collections::HashMap;
 use zbus::blocking::Connection;
@@ -86,13 +86,22 @@ pub fn control(c: &Connection, player: &str, what: &str) -> zbus::Result<()> {
     Ok(())
 }
 
+/// A thread that watches until its work ends; why it failed is logged.
+fn spawn_watcher(what: &'static str, work: impl FnOnce() -> zbus::Result<()> + Send + 'static) {
+    std::thread::spawn(move || {
+        if let Err(e) = work() {
+            eprintln!("taunus-castd: bluetooth: watching {what}: {e}");
+        }
+    });
+}
+
 /// Calls `nudge` on every signal from BlueZ and when BlueZ (re)starts, from two threads.
 pub fn watch(
     c: &Connection,
     nudge: impl Fn() -> bool + Send + Clone + 'static,
 ) -> zbus::Result<()> {
     let (c1, n1) = (c.clone(), nudge.clone());
-    std::thread::spawn(move || -> zbus::Result<()> {
+    spawn_watcher("signals", move || {
         let rule =
             zbus::MatchRule::builder().msg_type(zbus::message::Type::Signal).sender(BLUEZ)?.build();
         for _ in zbus::blocking::MessageIterator::for_match_rule(rule, &c1, Some(64))? {
@@ -103,7 +112,7 @@ pub fn watch(
         Ok(())
     });
     let c2 = c.clone();
-    std::thread::spawn(move || -> zbus::Result<()> {
+    spawn_watcher("the service", move || {
         let dbus = zbus::blocking::fdo::DBusProxy::new(&c2)?;
         for sig in dbus.receive_name_owner_changed()? {
             if sig.args().is_ok_and(|a| a.name.as_str() == BLUEZ) && !nudge() {

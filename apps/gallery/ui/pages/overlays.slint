@@ -1,0 +1,66 @@
+// HUD, toast and dialog.
+import { Theme, Icon, Button, Switch, Wallpaper, Dialog, Hud, Toast } from "@taunus/index.slint";
+
+export component OverlaysPage {
+    in-out property <bool> over-wallpaper: false;
+    property <bool> dialog: true;
+    // a fake app behind the overlays
+    if !root.over-wallpaper: Rectangle {
+        background: #ecebe8;
+        VerticalLayout {
+            padding: 48px;
+            padding-top: 96px;
+            spacing: 14px;
+            alignment: start;
+            Text { text: "Some app"; color: #202124; font-size: 34px; font-weight: 700; }
+            for i in 9: Rectangle {
+                height: 18px;
+                width: 300px + mod(i * 137, 600) * 1px;
+                border-radius: 9px;
+                background: #d5d3cf;
+            }
+        }
+    }
+    if root.over-wallpaper: Wallpaper { dim: 0.18; }
+    Hud {
+        x: (parent.width - self.width) / 2;
+        y: 84px;
+        icon: Icon.volume-up;
+        level: 0.62;
+        label: "62";
+        opaque: !root.over-wallpaper;
+    }
+    Toast {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 96px;
+        icon: Icon.wifi;
+        text: @tr("gallery.connected-to-tv");
+        opaque: !root.over-wallpaper;
+    }
+    HorizontalLayout {
+        x: 32px;
+        y: parent.height - 72px;
+        width: 360px;
+        height: 48px;
+        spacing: 12px;
+        Switch { checked <=> root.over-wallpaper; }
+        Text {
+            text: @tr("gallery.over-wallpaper");
+            color: root.over-wallpaper ? #ffffff : #202124;
+            font-size: Theme.body;
+            vertical-alignment: center;
+        }
+        Button { text: @tr("gallery.dialog");kind: tonal; clicked => { root.dialog = true; } }
+    }
+    if root.dialog: Dialog {
+        width: 100%;
+        height: 100%;
+        icon: Icon.wifi-lock;
+        title: @tr("gallery.password-for", "Elefant");
+        text: @tr("gallery.secured-text");
+        opaque: !root.over-wallpaper;
+        dismissed => { root.dialog = false; }
+        Button { text: @tr("common.cancel"); kind: text; clicked => { root.dialog = false; } }
+        Button { text: @tr("gallery.connect"); clicked => { root.dialog = false; } }
+    }
+}

@@ -1,7 +1,8 @@
-//! Voices for spoken answers: one Piper voice (VITS, ONNX; huggingface.co/rhasspy/piper-voices, licence per
-//! voice in its MODEL_CARD) per language that has one. `<data>/models/piper/<code>.onnx` and `<code>.onnx.json`
-//! (sample rate, espeak-ng voice, phoneme ids); downloaded with the language's speech model.
-use crate::store::{fetch, Progress};
+//! Voices for spoken answers: one Piper voice (VITS, ONNX; huggingface.co/rhasspy/piper-voices,
+//! licence per voice in its MODEL_CARD) per language that has one.
+//! `<data>/models/piper/<code>.onnx` and `<code>.onnx.json` (sample rate, espeak-ng voice, phoneme
+//! ids); downloaded with the language's speech model.
+use crate::download::{fetch, Progress};
 use std::path::{Path, PathBuf};
 
 pub struct Voice {
@@ -43,10 +44,12 @@ pub const VOICES: &[Voice] = &[
 
 const BASE: &str = "https://huggingface.co/rhasspy/piper-voices/resolve/main";
 
+/// The voice of a speech model's code, if that language has one.
 pub fn voice(code: &str) -> Option<&'static Voice> {
     VOICES.iter().find(|v| v.code == code)
 }
 
+/// Where the voices are.
 pub fn voice_dir() -> PathBuf {
     taunus_core::paths::data_dir().join("models").join("piper")
 }
@@ -62,7 +65,8 @@ pub fn speak_answers(s: &taunus_core::settings::Settings) -> bool {
     s.get("speak_answers").and_then(|v| v.as_bool()).unwrap_or(true)
 }
 
-/// Downloads `v` (the config first: it is small); each file comes as `.part` and is renamed when complete.
+/// Downloads `v` (the config first: it is small); each file comes as `.part` and is renamed when
+/// complete. `progress` returning false stops it. Err: a message for the user.
 pub fn download_voice(dir: &Path, v: &Voice, progress: Progress) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     for ext in ["onnx.json", "onnx"] {
@@ -77,9 +81,20 @@ pub fn download_voice(dir: &Path, v: &Voice, progress: Progress) -> Result<(), S
     Ok(())
 }
 
+/// Deletes the voice of `code`, if there; a file that stays is logged.
 pub fn remove_voice(dir: &Path, code: &str) {
     for ext in ["onnx", "onnx.json"] {
-        let _ = std::fs::remove_file(dir.join(format!("{code}.{ext}")));
+        let path = dir.join(format!("{code}.{ext}"));
+        if let Err(e) = remove_if_there(&path) {
+            eprintln!("taunus-speech: cannot delete {}: {e}", path.display());
+        }
+    }
+}
+
+fn remove_if_there(path: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
     }
 }
 
@@ -105,5 +120,12 @@ mod tests {
         assert!(voice_files(t.path(), "de").is_some());
         remove_voice(t.path(), "de");
         assert!(voice_files(t.path(), "de").is_none());
+    }
+
+    #[test]
+    fn only_a_missing_file_is_fine() {
+        let t = tempfile::tempdir().unwrap();
+        assert!(remove_if_there(&t.path().join("none")).is_ok());
+        assert!(remove_if_there(t.path()).is_err(), "a failed delete is reported");
     }
 }

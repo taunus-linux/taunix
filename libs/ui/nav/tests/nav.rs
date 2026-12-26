@@ -1,4 +1,4 @@
-//! Exhaustive checks of the navigation state machine (ported from tests/test_nav.py).
+//! Exhaustive checks of the navigation state machine.
 use std::collections::HashSet;
 use taunus_nav::{Event, Nav, State, State::*};
 

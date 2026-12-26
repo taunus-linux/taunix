@@ -1,7 +1,7 @@
 //! A phone's input: injected as the device's own keys and pointer, or handled like the system keys.
 //!
-//! Input is refused while a prompt for rooted debugging or for a new computer is up, unless it comes from a
-//! companion and no guest is connected (docs/COMPANION.md 1.7).
+//! Input is refused while a prompt for rooted debugging or for a new computer is up, unless it
+//! comes from a companion and no guest is connected (docs/COMPANION.md 1.7).
 use crate::*;
 use taunus_companion_ipc::Request;
 use taunus_companion_proto::api::{Edit, Key, KeyAction, KeyPress, Motion, Text};
@@ -159,7 +159,8 @@ impl Shell {
             if line.is_empty() || (self.companion.field && proto.commit_text(&line)) {
                 continue;
             }
-            // no text field (a passcode pad, a web page that did not say): as keys, as far as the layout has them
+            // no text field (a passcode pad, a web page that did not say): as keys, as far as the
+            // layout has them
             for c in line.chars() {
                 if let Some((code, mods)) = taunus_kbd::keys_for(c) {
                     proto.tap(code, mods);

@@ -1,6 +1,7 @@
-//! Flash Taunus onto an Echo Show 8 2nd gen (athena) sitting in TWRP (fallback when there is no working system).
-//! Writes ONLY the boot and system partitions (restore: and vendor). Never lk/tee/preloader/recovery, so TWRP stays
-//! and the unit can always be restored from the stock backup.
+//! Flash Taunus onto an Echo Show 8 2nd gen (athena) sitting in TWRP (fallback when there is no
+//! working system). Writes ONLY the boot and system partitions (restore: and vendor). Never
+//! lk/tee/preloader/recovery, so TWRP stays and the unit can always be restored from the stock
+//! backup.
 use crate::config::Config;
 use crate::run::{self, say, Result};
 use std::fs::File;
@@ -8,8 +9,8 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// TWRP's adbd has no exec-in and /tmp is RAM (about 970 MB): the image goes in pieces, each gzipped, checked, and
-/// unpacked onto its place in the partition before the next one is sent.
+/// TWRP's adbd has no exec-in and /tmp is RAM (about 970 MB): the image goes in pieces, each
+/// gzipped, checked, and unpacked onto its place in the partition before the next one is sent.
 const CHUNK_MIB: u64 = 256;
 
 fn shell(line: &str) -> Result<String> {
@@ -72,7 +73,8 @@ fn write_part(image: &Path, part: &str, tmp: &Path) -> Result<()> {
         }
         // a block device is never truncated: no conv=notrunc, which some TWRP dd builds refuse
         let done = shell(&format!(
-            "gunzip -c {remote} | dd of={dev} bs=1048576 seek={} 2>/tmp/dd.err && echo written; sync; rm {remote}",
+            "gunzip -c {remote} | dd of={dev} bs=1048576 seek={} 2>/tmp/dd.err \
+             && echo written; sync; rm {remote}",
             i * CHUNK_MIB
         ))?;
         if !done.contains("written") {

@@ -4,8 +4,9 @@
     tools/add-translation.py <crate>/lang <key> "<English>"             a text
     tools/add-translation.py <crate>/lang <key> "<one>" "<other>"       a plural
 
-en.json gets the English value and template.json the key. Every other language gets the English value where it
-lacks the key or still has the previous English one, so translations are never overwritten.
+en.json gets the English value and template.json the key. Every other language gets the
+English value where it lacks the key or still has the previous English one, so translations are
+never overwritten.
 """
 import json
 import re

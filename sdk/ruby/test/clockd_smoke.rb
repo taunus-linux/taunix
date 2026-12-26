@@ -1,5 +1,5 @@
-# Talks to a running taunus-clockd: saves an alarm, runs the timer and stopwatch, checks the state it gets back.
-# Exit code 0: every step saw the state it expected.   ruby -Ilib test/clockd_smoke.rb
+# Talks to a running taunus-clockd: saves an alarm, runs the timer and stopwatch, checks the state
+# it gets back. Exit code 0: every step saw the state it expected.   ruby -Ilib test/clockd_smoke.rb
 require "taunus"
 require "timeout"
 
@@ -21,7 +21,9 @@ end
 
 next_state(states, "connect")
 
-clock.save_alarm(Taunus::Clockd::Alarm.new(hour: 6, minute: 30, label: "Wake up", on: true, days: [true, true, true, true, true, false, false]))
+weekdays = [true, true, true, true, true, false, false]
+alarm = { hour: 6, minute: 30, label: "Wake up", on: true, days: weekdays }
+clock.save_alarm(Taunus::Clockd::Alarm.new(**alarm))
 s = next_state(states, "save_alarm")
 check(s.clock.alarms.size == 1 && s.clock.alarms[0].label == "Wake up", "alarm kept")
 check(s.clock.alarms[0].id != 0 && s.clock.alarms[0].days[4], "alarm id and days")

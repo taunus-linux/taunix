@@ -40,6 +40,11 @@ library's name (`theme.`, `webview.`) so they cannot collide with an app's.
     t!("alarms.rings-in", minutes)
     tn!("alarms.count", n)
 
+## Failures
+
+`build.rs` stops on an unreadable or malformed language file and on a key that two merged folders define.
+At run time a key in no file shows as itself; a broken `settings.json` means English, reported once on stderr.
+
 ## Check
 
 `cargo test --release -p taunus-i18n` compares the language files with every `@tr`, `t!` and `tn!`.

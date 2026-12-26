@@ -1,5 +1,6 @@
 use super::*;
 use serde::de::DeserializeOwned;
+use serde::Serialize;
 use serde_json::{json, Value};
 
 fn round<T: DeserializeOwned + Serialize + PartialEq + std::fmt::Debug>(v: Value) -> T {
@@ -8,7 +9,6 @@ fn round<T: DeserializeOwned + Serialize + PartialEq + std::fmt::Debug>(v: Value
     assert_eq!(t, back);
     t
 }
-use serde::Serialize;
 
 #[test]
 fn params_round_trip() {
@@ -16,11 +16,11 @@ fn params_round_trip() {
     assert_eq!(k.key, Key::PlayPause);
     assert_eq!(round::<Edit>(json!({"enter": true})), Edit { delete: 0, enter: true });
     round::<Motion>(json!({"dx": 1.5, "dy": -3}));
-    round::<RoleInfo>(
-        json!({"role": "companion", "id": "ab", "seed": 9223372036854775808u64, "addresses": ["10.0.0.2"], "port": 5790}),
-    );
+    round::<RoleInfo>(json!({"role": "companion", "id": "ab", "seed": 9223372036854775808u64,
+            "addresses": ["10.0.0.2"], "port": 5790}));
     round::<WifiState>(
-        json!({"available": true, "powered": true, "scanning": false, "connected": null, "networks": [{"ssid": "x", "security": "psk", "dbm": -40}]}),
+        json!({"available": true, "powered": true, "scanning": false, "connected": null,
+            "networks": [{"ssid": "x", "security": "psk", "dbm": -40}]}),
     );
     round::<BtAction>(json!({"id": "x", "action": "forget"}));
     assert_eq!(round::<OpenFlow>(json!({"flow": "factory_reset"})).flow, Flow::FactoryReset);

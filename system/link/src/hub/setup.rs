@@ -1,6 +1,7 @@
-//! `setup.passcode` and the check behind `setup.finish`: the setup phone helps with the first passcode, which only
-//! taunus-authd's window sets. The phone presses keys; authd draws the pad, counts the digits and stores the code.
-//! linkd is the one that may talk to authd for it (authd checks the program), and only for the setup role.
+//! `setup.passcode` and the check behind `setup.finish`: the setup phone helps with the first
+//! passcode, which only taunus-authd's window sets. The phone presses keys; authd draws the pad,
+//! counts the digits and stores the code. linkd is the one that may talk to authd for it (authd
+//! checks the program), and only for the setup role.
 use super::Hub;
 use serde_json::{json, Value};
 use taunus_companion_proto::api::{is_pad_key, Do, PasscodeParams, PasscodeState};

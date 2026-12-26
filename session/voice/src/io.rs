@@ -1,7 +1,8 @@
 //! The microphones (pw-record) and the socket clients connect to.
 use crate::{socket_path, wake, Ev};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::os::unix::net::UnixListener;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::Sender;
 use std::time::Duration;
@@ -37,6 +38,11 @@ pub fn spawn_mic(tx: Sender<Ev>) {
     });
 }
 
+/// The `feed` request for the audio file at `path`.
+pub fn send_feed(to: &mut impl Write, path: &Path) -> std::io::Result<()> {
+    to.write_all(format!("{}\n", serde_json::json!({ "feed": path })).as_bytes())
+}
+
 pub fn spawn_server(tx: Sender<Ev>) {
     let path = socket_path();
     let _ = std::fs::remove_file(&path);
@@ -50,10 +56,26 @@ pub fn spawn_server(tx: Sender<Ev>) {
     std::thread::spawn(move || {
         for s in l.incoming().flatten() {
             // a client that stops reading is dropped (its write fails) instead of stopping us
-            let _ = s.set_write_timeout(Some(std::time::Duration::from_millis(500)));
+            if let Err(e) = s.set_write_timeout(Some(Duration::from_millis(500))) {
+                eprintln!("taunus-voice: client write timeout: {e}");
+            }
             if tx.send(Ev::Client(s)).is_err() {
                 break;
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn feed_request_and_its_failure() {
+        let mut out = Vec::new();
+        send_feed(&mut out, Path::new("/a.raw")).unwrap();
+        assert_eq!(out, b"{\"feed\":\"/a.raw\"}\n");
+        let mut full: &mut [u8] = &mut [];
+        assert!(send_feed(&mut full, Path::new("/a.raw")).is_err(), "not sent: reported");
+    }
 }

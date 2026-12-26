@@ -1,7 +1,7 @@
 //! apigen: language bindings from a service's `api.toml`.
 //!
-//!     apigen csharp OUT_DIR API.toml...    writes OUT_DIR/Taunus.Runtime.cs and OUT_DIR/<Service>.g.cs
-//!     apigen ruby OUT_DIR API.toml...      writes OUT_DIR/taunus.rb and OUT_DIR/taunus/{runtime,<service>}.rb
+//!     apigen csharp OUT_DIR API.toml...    OUT_DIR/Taunus.Runtime.cs and OUT_DIR/<Service>.g.cs
+//!     apigen ruby OUT_DIR API.toml...      OUT_DIR/taunus.rb and taunus/{runtime,<service>}.rb
 //!     apigen check API.toml...             parses and checks only
 mod csharp;
 mod ruby;
@@ -46,39 +46,38 @@ fn write(path: PathBuf, text: &str) -> Result<(), String> {
     std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+fn create_dir(dir: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))
+}
+
+fn write_csharp(out: &Path, paths: &[String]) -> Result<(), String> {
+    create_dir(out)?;
+    write(out.join("Taunus.Runtime.cs"), csharp::RUNTIME)?;
+    for path in paths {
+        let api = load(path)?;
+        write(out.join(format!("{}.g.cs", api.service)), &csharp::generate(&api, path)?)?;
+    }
+    Ok(())
+}
+
+fn write_ruby(out: &Path, paths: &[String]) -> Result<(), String> {
+    create_dir(&out.join("taunus"))?;
+    write(out.join("taunus/runtime.rb"), ruby::RUNTIME)?;
+    let apis: Vec<Api> = paths.iter().map(|p| load(p)).collect::<Result<_, _>>()?;
+    for (path, api) in paths.iter().zip(&apis) {
+        write(
+            out.join(format!("taunus/{}.rb", api.service.to_ascii_lowercase())),
+            &ruby::generate(api, path)?,
+        )?;
+    }
+    write(out.join("taunus.rb"), &ruby::index(&apis.iter().collect::<Vec<_>>()))
+}
+
 fn run(args: &[String]) -> Result<(), String> {
     let args = &expand(args)?;
     match args.first().map(String::as_str) {
-        Some("csharp") if args.len() >= 3 => {
-            let out = Path::new(&args[1]);
-            std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
-            write(out.join("Taunus.Runtime.cs"), csharp::RUNTIME)?;
-            for path in &args[2..] {
-                let api = load(path)?;
-                write(out.join(format!("{}.g.cs", api.service)), &csharp::generate(&api, path)?)?;
-            }
-            Ok(())
-        }
-        Some("ruby") if args.len() >= 3 => {
-            let out = Path::new(&args[1]);
-            std::fs::create_dir_all(out.join("taunus"))
-                .map_err(|e| format!("{}: {e}", out.display()))?;
-            write(out.join("taunus/runtime.rb"), ruby::RUNTIME)?;
-            let apis: Vec<(String, Api)> = args[2..]
-                .iter()
-                .map(|p| load(p).map(|a| (p.clone(), a)))
-                .collect::<Result<_, _>>()?;
-            for (path, api) in &apis {
-                write(
-                    out.join(format!("taunus/{}.rb", api.service.to_ascii_lowercase())),
-                    &ruby::generate(api, path)?,
-                )?;
-            }
-            write(
-                out.join("taunus.rb"),
-                &ruby::index(&apis.iter().map(|(_, a)| a).collect::<Vec<_>>()),
-            )
-        }
+        Some("csharp") if args.len() >= 3 => write_csharp(Path::new(&args[1]), &args[2..]),
+        Some("ruby") if args.len() >= 3 => write_ruby(Path::new(&args[1]), &args[2..]),
         Some("check") if args.len() >= 2 => args[1..].iter().try_for_each(|p| load(p).map(|_| ())),
         _ => Err("usage: apigen csharp|ruby OUT_DIR API.toml... | apigen check API.toml...".into()),
     }

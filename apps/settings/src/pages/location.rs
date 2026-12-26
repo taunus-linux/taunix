@@ -1,5 +1,7 @@
-//! Location: where the device is, saved in settings.json `location` (Settings::location; the weather skill reads it
-//! through taunus-skillsd). Found by name (Nominatim) or by moving the map so the pin points at it.
+//! Location: where the device is, saved in settings.json `location` (Settings::location; the
+//! weather skill reads it through taunus-skillsd). Found by name (Nominatim) or by moving the map
+//! so the pin points at it.
+use crate::report::save_setting;
 use crate::{worker, Backend, MapTile, PlaceRow, SettingsWindow};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use taunus_core::settings::{Location, Settings};
@@ -108,7 +110,7 @@ pub fn connect(ui: &SettingsWindow) -> Map {
 
     let weak = ui.as_weak();
     b.on_loc_remove(move || {
-        let _ = Settings::save([("location".into(), serde_json::Value::Null)]);
+        save_setting("location", serde_json::Value::Null);
         if let Some(ui) = weak.upgrade() {
             ui.global::<Backend>().set_loc_name("".into());
         }

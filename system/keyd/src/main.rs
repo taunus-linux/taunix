@@ -1,18 +1,21 @@
 //! taunus-keyd: the key service. Runs as root, so the keys are out of reach of the user's programs.
 //!
-//! A program asks for a key by name on `/run/taunus-keyd.sock` ("browser\n") and gets 32 bytes back, but only when
-//! it is the program that key belongs to (`browser` → /usr/local/bin/taunus-webview) and nothing else is inside it:
+//! A program asks for a key by name on `/run/taunus-keyd.sock` ("browser\n") and gets 32 bytes
+//! back, but only when it is the program that key belongs to (`browser` →
+//! /usr/local/bin/taunus-webview) and nothing else is inside it:
 //!   - /proc/PID/exe is that program,
 //!   - nobody traces it (TracerPid 0),
 //!   - it is non-dumpable (other programs of the user can neither ptrace it nor read its memory),
-//!   - all its executable mappings are files of root (or of the service's own user), writable by no one else
-//!     (no LD_PRELOAD from the home directory).
-//! Keys are per uid, made on first use: /data/keys/UID/NAME (root, 0600).
-//! The service checks the caller, says `ready`, and takes the name only after that and only from that process
-//! (verify::request: a program cannot connect, then turn into the right one and let a child ask).
+//!   - all its executable mappings are files of root (or of the service's own user), writable by no
+//!     one else (no LD_PRELOAD from the home directory).
 //!
-//! `taunus-keyd [--dir D] [--socket S] [--allow NAME=PATH]...` serves; `taunus-keyd --get NAME` asks (prints hex)
-//! and is what every other program looks like to the service, so it is refused.
+//! Keys are per uid, made on first use: /data/keys/UID/NAME (root, 0600).
+//! The service checks the caller, says `ready`, and takes the name only after that and only from
+//! that process (verify::request: a program cannot connect, then turn into the right one and let a
+//! child ask).
+//!
+//! `taunus-keyd [--dir D] [--socket S] [--allow NAME=PATH]...` serves; `taunus-keyd --get NAME`
+//! asks (prints hex) and is what every other program looks like to the service, so it is refused.
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};

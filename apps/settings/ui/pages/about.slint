@@ -28,10 +28,23 @@ export component AboutPage inherits Page {
         }
     }
     ListGroup {
-        ListRow { divider: false; title: @tr("about.setup-again"); icon: Icon.settings; trailing: Trailing.chevron; clicked => { Backend.setup-again(); } }
+        ListRow {
+            divider: false;
+            title: @tr("about.setup-again");
+            icon: Icon.settings;
+            trailing: Trailing.chevron;
+            clicked => { Backend.setup-again(); }
+        }
     }
     ListGroup {
         footer: @tr("about.reset-footer");
-        ListRow { divider: false; title: @tr("about.factory-reset"); icon: Icon.delete; danger: true; trailing: Trailing.chevron; clicked => { Backend.factory-reset(); } }
+        ListRow {
+            divider: false;
+            title: @tr("about.factory-reset");
+            icon: Icon.delete;
+            danger: true;
+            trailing: Trailing.chevron;
+            clicked => { Backend.factory-reset(); }
+        }
     }
 }

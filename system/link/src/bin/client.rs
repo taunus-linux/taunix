@@ -1,8 +1,8 @@
 //! A phone on a PC, to test the link (system/link/README.md):
 //!     taunus-link-client ble AA:BB:CC:DD:EE:FF PSM [random]
 //!     taunus-link-client tcp HOST
-//! Types the code, then takes one request per line: `remote.key {"key":"down","action":"down"}`. `tap down` is
-//! short for a key down and up. Its identity is kept in ./taunus-client.{cert,key}.
+//! Types the code, then takes one request per line: `remote.key {"key":"down","action":"down"}`.
+//! `tap down` is short for a key down and up. Its identity is kept in ./taunus-client.{cert,key}.
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde_json::{json, Value};
@@ -75,6 +75,45 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Phone<S> {
     }
 }
 
+async fn enter_code<S: AsyncRead + AsyncWrite + Unpin>(
+    p: &mut Phone<S>,
+    exporter: &[u8; 32],
+) -> Result<(), String> {
+    p.call("code.start", json!({})).await?;
+    let (pake, mine) = Pake::start(Side::Phone, &ask("code on the screen: "));
+    let theirs = p.call("code.pake", json!({"msg": B64.encode(mine)})).await?;
+    let theirs = theirs["msg"].as_str().and_then(|m| B64.decode(m).ok()).ok_or("no message")?;
+    let keys = pake.finish(&theirs, exporter).ok_or("bad message")?;
+    let ok = p.call("code.confirm", json!({"mac": B64.encode(keys.mine())})).await?;
+    if !ok["mac"].as_str().and_then(|m| B64.decode(m).ok()).is_some_and(|m| keys.check(&m)) {
+        return Err("the device's proof is wrong".into());
+    }
+    Ok(())
+}
+
+/// One typed line: `tap KEY`, or a method and its JSON.
+async fn command<S: AsyncRead + AsyncWrite + Unpin>(
+    p: &mut Phone<S>,
+    line: &str,
+) -> Result<(), String> {
+    let (m, rest) = line.trim().split_once(' ').unwrap_or((line.trim(), "{}"));
+    if m == "tap" {
+        for action in ["down", "up"] {
+            p.call("remote.key", json!({"key": rest, "action": action})).await?;
+        }
+    } else if !m.is_empty() {
+        match serde_json::from_str(rest) {
+            Ok(params) => {
+                if let Err(e) = p.call(m, params).await {
+                    println!("{e}");
+                }
+            }
+            Err(e) => println!("not JSON: {e}"),
+        }
+    }
+    Ok(())
+}
+
 async fn session<S: AsyncRead + AsyncWrite + Unpin>(io: S) -> Result<(), String> {
     let me = identity()?;
     let config = tls::client_config(&me, None).map_err(|e| e.to_string())?;
@@ -88,17 +127,12 @@ async fn session<S: AsyncRead + AsyncWrite + Unpin>(io: S) -> Result<(), String>
     p.send(ToDevice::Hello { version: VERSION, name: "PC test client".into() }).await?;
     let ToPhone::Welcome { role, .. } = p.read().await? else { return Err("no welcome".into()) };
     if role == taunus_companion_proto::Role::None {
-        p.call("code.start", json!({})).await?;
-        let (pake, mine) = Pake::start(Side::Phone, &ask("code on the screen: "));
-        let theirs = p.call("code.pake", json!({"msg": B64.encode(mine)})).await?;
-        let theirs = theirs["msg"].as_str().and_then(|m| B64.decode(m).ok()).ok_or("no message")?;
-        let keys = pake.finish(&theirs, &exporter).ok_or("bad message")?;
-        let ok = p.call("code.confirm", json!({"mac": B64.encode(keys.mine())})).await?;
-        if !ok["mac"].as_str().and_then(|m| B64.decode(m).ok()).is_some_and(|m| keys.check(&m)) {
-            return Err("the device's proof is wrong".into());
-        }
+        enter_code(&mut p, &exporter).await?;
     }
-    println!("type requests (`tap down`, `tap ok`, `remote.text {{\"text\":\"hi\"}}`, `pair.request {{\"name\":\"PC\"}}`)");
+    println!(
+        "type requests (`tap down`, `tap ok`, `remote.text {{\"text\":\"hi\"}}`, \
+         `pair.request {{\"name\":\"PC\"}}`)"
+    );
     let (tx, mut stdin) = tokio::sync::mpsc::channel::<String>(8);
     std::thread::spawn(move || {
         for l in std::io::stdin().lines().map_while(Result::ok) {
@@ -116,28 +150,16 @@ async fn session<S: AsyncRead + AsyncWrite + Unpin>(io: S) -> Result<(), String>
         tokio::select! {
             l = stdin.recv() => {
                 let Some(l) = l else { return Ok(()) };
-                let (m, rest) = l.trim().split_once(' ').unwrap_or((l.trim(), "{}"));
-                if m == "tap" {
-                    for action in ["down", "up"] {
-                        p.call("remote.key", json!({"key": rest, "action": action})).await?;
-                    }
-                } else if !m.is_empty() {
-                    match serde_json::from_str(rest) {
-                        Ok(params) => {
-                            if let Err(e) = p.call(m, params).await {
-                                println!("{e}");
-                            }
-                        }
-                        Err(e) => println!("not JSON: {e}"),
-                    }
-                }
+                command(&mut p, &l).await?;
             }
             n = p.stream.read(&mut buf) => match n {
                 Ok(n) if n > 0 => p.lines.push(&buf[..n]),
                 _ => return Err("closed".into()),
             },
             _ = keepalive.tick() => {
-                p.send(ToDevice::Request { id: None, method: "remote.pointer".into(), params: json!({"dx": 0, "dy": 0}) }).await?;
+                let params = json!({"dx": 0, "dy": 0});
+                let method = "remote.pointer".into();
+                p.send(ToDevice::Request { id: None, method, params }).await?;
             }
         }
     }

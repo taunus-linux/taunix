@@ -1,6 +1,7 @@
 //! Microsoft 365 / Outlook.com / Exchange Online through Microsoft Graph. Sign-in with the OAuth
-//! device code flow: the device prints a short code, the user enters it at microsoft.com/devicelogin
-//! on their phone. Needs an Azure app registration (public client, "Allow public client flows").
+//! device code flow: the device prints a short code, the user enters it at
+//! microsoft.com/devicelogin on their phone. Needs an Azure app registration (public client, "Allow
+//! public client flows").
 use crate::{merge_cals, now_ms, Account, Cal, Event};
 use chrono::NaiveDateTime;
 use serde::Deserialize;
@@ -206,7 +207,8 @@ pub fn sync(
     Ok(crate::per_calendar(a, |c| {
         let mut out = vec![];
         let mut url = Some(format!(
-            "{GRAPH}/me/calendars/{}/calendarView?startDateTime={}&endDateTime={}&$top=250&$select=id,subject,start,end,isAllDay,location,isCancelled,showAs",
+            "{GRAPH}/me/calendars/{}/calendarView?startDateTime={}&endDateTime={}&$top=250&\
+                $select=id,subject,start,end,isAllDay,location,isCancelled,showAs",
             crate::urlencode(&c.id),
             iso(from),
             iso(to)
@@ -222,7 +224,8 @@ pub fn sync(
                 };
                 let all_day = e["isAllDay"].as_bool() == Some(true);
                 if all_day {
-                    // all-day events come as UTC midnights of the dates: anchor them to local midnight
+                    // all-day events come as UTC midnights of the dates: anchor them to local
+                    // midnight
                     let d = |ms: i64| {
                         chrono::DateTime::<chrono::Utc>::from_timestamp_millis(ms)
                             .unwrap_or_default()

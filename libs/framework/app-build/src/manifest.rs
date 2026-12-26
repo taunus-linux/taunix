@@ -9,6 +9,7 @@ pub struct Manifest {
     pub app_id: String,
     /// Shown under the icon; defaults to the package name.
     pub name: Option<String>,
+    /// The launcher icon's file, e.g. `data/icon.svg`.
     pub icon: Option<String>,
     /// The window's file, relative to the package.
     #[serde(default = "default_ui")]

@@ -1,4 +1,5 @@
-//! A bundle is ours if `skill.sig` is an ed25519 signature of its `bundle::message` under the image's skill key.
+//! A bundle is ours if `skill.sig` is an ed25519 signature of its `bundle::message` under the
+//! image's skill key.
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use std::path::Path;
@@ -10,6 +11,7 @@ pub fn installed_key() -> Result<[u8; 32], String> {
     parse_key(&text)
 }
 
+/// A public key as it is written in `KEY_FILE`: 32 bytes of base64.
 pub fn parse_key(text: &str) -> Result<[u8; 32], String> {
     B64.decode(text.trim())
         .ok()

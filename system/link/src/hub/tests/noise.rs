@@ -1,6 +1,8 @@
-//! Random input on what a stranger reaches: framing, parsing, the code exchange (docs/COMPANION.md 11, risk 1).
-//! Seeded, so a failure repeats. Not coverage-guided fuzzing.
+//! Random input on what a stranger reaches: framing, parsing, the code exchange (docs/COMPANION.md
+//! 11, risk 1). Seeded, so a failure repeats. Not coverage-guided fuzzing.
 use super::*;
+use base64::engine::general_purpose::STANDARD as B64;
+use base64::Engine;
 use taunus_companion_proto::frame::LineDecoder;
 use taunus_companion_proto::ToDevice;
 
@@ -78,14 +80,9 @@ fn random_bytes_into_the_decoder_and_the_parser() {
                 _ => b"\n".to_vec(),
             };
             d.push(&bytes);
-            loop {
-                match d.next_line() {
-                    Ok(Some(l)) => {
-                        let _ = ToDevice::parse(&l);
-                        let _ = taunus_companion_proto::transfer::Header::parse(&l);
-                    }
-                    _ => break,
-                }
+            while let Ok(Some(l)) = d.next_line() {
+                let _ = ToDevice::parse(&l);
+                let _ = taunus_companion_proto::transfer::Header::parse(&l);
             }
         }
     }

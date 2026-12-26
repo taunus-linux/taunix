@@ -5,8 +5,8 @@ edition = "2021"
 description = "The wire contract between the phone app and a Taunus device (docs/COMPANION.md 1.8)"
 license = "GPL-3.0-or-later"
 
-# Used by the phone app too (a path dependency, built for Android): no Unix-only or device-only dependencies, and
-# no `workspace = true`.
+# Used by the phone app too (a path dependency, built for Android): no Unix-only or device-only
+# dependencies, and no `workspace = true`.
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

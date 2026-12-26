@@ -1,5 +1,5 @@
-//! A Piper voice: VITS in ONNX (run by onnxruntime through `ort`), its config (`<voice>.onnx.json`: sample rate,
-//! espeak-ng voice, phoneme → id map, noise and length scales).
+//! A Piper voice: VITS in ONNX (run by onnxruntime through `ort`), its config (`<voice>.onnx.json`:
+//! sample rate, espeak-ng voice, phoneme → id map, noise and length scales).
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
@@ -121,7 +121,9 @@ fn runtime() -> bool {
             eprintln!("taunus-voice: onnxruntime {v} is too old for spoken answers");
             return false;
         }
-        let _ = ort::init_from(LIB).commit();
+        if let Err(e) = ort::init_from(LIB).commit() {
+            eprintln!("taunus-voice: onnxruntime: {e}");
+        }
         true
     })
 }

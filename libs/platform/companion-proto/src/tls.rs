@@ -1,5 +1,5 @@
-//! TLS 1.3 with self-signed ed25519 certificates on both sides. No CA, no names, no resumption: a peer is the
-//! SHA-256 of its certificate, and the handshake proves it holds the key.
+//! TLS 1.3 with self-signed ed25519 certificates on both sides. No CA, no names, no resumption: a
+//! peer is the SHA-256 of its certificate, and the handshake proves it holds the key.
 use crate::pake::{EXPORTER_LABEL, EXPORTER_LEN};
 use crate::Fingerprint;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -45,7 +45,8 @@ impl Identity {
     }
 }
 
-// ring, not aws-lc: it cross-compiles for the device and Android without cmake (newer rustls calls that deprecated)
+// ring, not aws-lc: it cross-compiles for the device and Android without cmake (newer rustls calls
+// that deprecated)
 #[allow(deprecated)]
 fn provider() -> Arc<CryptoProvider> {
     Arc::new(ring::default_provider())

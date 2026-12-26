@@ -1,5 +1,5 @@
-# {title} ({app_id}): a Taunus service. Clients connect to $XDG_RUNTIME_DIR/{socket} and exchange one JSON object
-# per line: requests in, answers and state out. Standard library only.
+# {title} ({app_id}): a Taunus service. Clients connect to $XDG_RUNTIME_DIR/{socket} and exchange
+# one JSON object per line: requests in, answers and state out. Standard library only.
 require "json"
 require "socket"
 
@@ -16,7 +16,8 @@ def send_line(io, value) = io.write("#{JSON.generate(value)}\n")
 
 # One request; changes to the state go to every client.
 def answer(req)
-  if (who = req["hello"])
+  who = req["hello"] if req.is_a?(Hash)
+  if who.is_a?(String)
     @greeted += 1
     # clients that went away are dropped
     @clients.select! do |c|

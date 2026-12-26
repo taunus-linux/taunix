@@ -2,6 +2,9 @@
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
+mod input;
+pub use input::{mouse_present, physical_keyboard_present, remote_or_keyboard_present};
+
 pub struct Backlight {
     dir: Option<PathBuf>,
     max: u32,
@@ -59,27 +62,33 @@ fn read_u32(p: &std::path::Path) -> Option<u32> {
     std::fs::read_to_string(p).ok()?.trim().parse().ok()
 }
 
-/// Output of a short command (empty on failure).
+/// Output of a short command (empty when it cannot be started, which is logged).
 pub fn run(cmd: &[&str]) -> String {
-    Command::new(cmd[0])
-        .args(&cmd[1..])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-        .unwrap_or_default()
+    output(cmd).unwrap_or_else(|e| {
+        eprintln!("taunus: {}: {e}", cmd[0]);
+        String::new()
+    })
 }
 
-/// Start a command and forget it (reaped by a thread).
+fn output(cmd: &[&str]) -> std::io::Result<String> {
+    let o =
+        Command::new(cmd[0]).args(&cmd[1..]).stdin(Stdio::null()).stderr(Stdio::null()).output()?;
+    Ok(String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+/// Start a command and forget it (reaped by a thread). A command that cannot be started is logged.
 pub fn spawn(cmd: &[&str]) {
-    if let Ok(mut c) = Command::new(cmd[0])
+    let child = Command::new(cmd[0])
         .args(&cmd[1..])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .spawn()
-    {
-        std::thread::spawn(move || c.wait());
+        .spawn();
+    match child {
+        Ok(mut c) => {
+            std::thread::spawn(move || c.wait());
+        }
+        Err(e) => eprintln!("taunus: {}: {e}", cmd[0]),
     }
 }
 
@@ -89,14 +98,15 @@ pub fn parse_wpctl_volume(out: &str) -> Option<f32> {
     Some(if out.contains("[MUTED]") { 0.0 } else { v.clamp(0.0, 1.0) })
 }
 
-/// Volume of the default PipeWire sink (the speaker), 0..1 on wpctl's cubic scale (like `amixer -M`).
-/// The ALSA "Master" control of the pipewire plugin does not reach the sink, so it is not used.
+/// Volume of the default PipeWire sink (the speaker), 0..1 on wpctl's cubic scale (like `amixer
+/// -M`). The ALSA "Master" control of the pipewire plugin does not reach the sink, so it is not
+/// used.
 pub fn volume_get() -> f32 {
     parse_wpctl_volume(&run(&["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])).unwrap_or(0.5)
 }
 
-/// Mute or unmute the speaker (the remote's mute key). Blocks for the two wpctl calls; returns muted and the
-/// volume it keeps.
+/// Mute or unmute the speaker (the remote's mute key). Blocks for the two wpctl calls; returns
+/// muted and the volume it keeps.
 pub fn speaker_mute_toggle() -> (bool, f32) {
     run(&["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]);
     let out = run(&["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]);
@@ -149,70 +159,8 @@ pub fn pids_of(name: &str) -> Vec<u32> {
         .unwrap_or_default()
 }
 
-/// KEY_A, the first letter key: devices with it are keyboards (volume buttons and power keys are not).
-const KEY_A: u32 = 30;
-
-/// Does a /sys `capabilities/key` bitmask (space separated hex words, most significant first) have `bit`?
-fn has_key_bit(mask: &str, bit: u32) -> bool {
-    let words: Vec<u64> =
-        mask.split_whitespace().rev().filter_map(|w| u64::from_str_radix(w, 16).ok()).collect();
-    let (word, within) = ((bit / 64) as usize, bit % 64);
-    words.get(word).is_some_and(|w| w >> within & 1 == 1)
-}
-
-/// A real keyboard (USB or Bluetooth) is connected: then the on-screen keyboard stays away.
-pub fn physical_keyboard_present() -> bool {
-    std::fs::read_dir("/sys/class/input")
-        .map(|d| {
-            d.flatten().any(|e| {
-                let dir = e.path().join("device");
-                e.file_name().to_string_lossy().starts_with("event")
-                    && std::fs::read_to_string(dir.join("capabilities/key"))
-                        .is_ok_and(|m| has_key_bit(&m, KEY_A))
-            })
-        })
-        .unwrap_or(false)
-}
-
-/// KEY_UP: remotes (D-pad) and keyboards have it; the device's own buttons do not.
-const KEY_UP: u32 = 103;
-
-/// A remote or keyboard is connected (one with arrow keys or letters, other than the device's own buttons).
-pub fn remote_or_keyboard_present() -> bool {
-    let own = taunus_device::get().ok().and_then(|p| p.keys.device.clone());
-    std::fs::read_dir("/sys/class/input")
-        .map(|d| {
-            d.flatten().any(|e| {
-                let dir = e.path().join("device");
-                let name = std::fs::read_to_string(dir.join("name")).unwrap_or_default();
-                e.file_name().to_string_lossy().starts_with("event")
-                    && own.as_deref() != Some(name.trim())
-                    && std::fs::read_to_string(dir.join("capabilities/key"))
-                        .is_ok_and(|m| has_key_bit(&m, KEY_UP) || has_key_bit(&m, KEY_A))
-            })
-        })
-        .unwrap_or(false)
-}
-
-/// A mouse or touchpad is connected (relative X and Y axes; touch screens report absolute ones).
-pub fn mouse_present() -> bool {
-    std::fs::read_dir("/sys/class/input")
-        .map(|d| {
-            d.flatten().any(|e| {
-                e.file_name().to_string_lossy().starts_with("event")
-                    && std::fs::read_to_string(e.path().join("device/capabilities/rel"))
-                        .is_ok_and(|m| is_mouse(&m))
-            })
-        })
-        .unwrap_or(false)
-}
-
-/// REL_X and REL_Y in a `capabilities/rel` mask (a scroll wheel alone is no mouse).
-fn is_mouse(rel: &str) -> bool {
-    has_key_bit(rel, 0) && has_key_bit(rel, 1)
-}
-
-/// A `tdt control` session is driving this device (tdtd keeps this file with its pid while it does).
+/// A `tdt control` session is driving this device (tdtd keeps this file with its pid while it
+/// does).
 pub const REMOTE_CONTROL_FILE: &str = "/tmp/tdt-control.pid";
 
 pub fn remote_control_active() -> bool {
@@ -231,6 +179,11 @@ mod tests {
         assert_eq!(parse_wpctl_volume("Volume: 0.80 [MUTED]\n"), Some(0.0));
         assert_eq!(parse_wpctl_volume("Volume: 1.40"), Some(1.0));
         assert_eq!(parse_wpctl_volume("nothing"), None);
+    }
+    #[test]
+    fn a_missing_command_is_an_error() {
+        assert!(output(&["/nonexistent/command"]).is_err());
+        assert_eq!(run(&["/nonexistent/command"]), "");
     }
     #[test]
     fn backlight_fake_sysfs() {
@@ -252,23 +205,5 @@ mod tests {
             .unwrap()
             .ends_with("panel"));
         assert!(Backlight::named(d.path().to_str().unwrap(), Some("other")).dir.is_none());
-    }
-
-    #[test]
-    fn mouse_axes() {
-        assert!(is_mouse("103"));
-        assert!(!is_mouse("100")); // a wheel (REL_WHEEL) only
-        assert!(!is_mouse("0"));
-        assert!(!is_mouse(""));
-    }
-
-    #[test]
-    fn keyboard_bit() {
-        // 64-bit words: bit 30 is in the last word
-        assert!(has_key_bit("ffff 0 0 ffffffff", KEY_A));
-        assert!(!has_key_bit("100000 0 0 0", KEY_A));
-        assert!(!has_key_bit("", KEY_A));
-        // 32-bit words: bit 30 is in the last one too
-        assert!(has_key_bit("1 0 40000000", KEY_A));
     }
 }

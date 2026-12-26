@@ -2,7 +2,9 @@
 name = "taunus-focus"
 version = "0.1.0"
 edition = "2021"
-description = "Keyboard and remote navigation for every Taunus Slint window: spatial focus moves, default focus, modal traps, Back, scrolling"
+description = """\
+Keyboard and remote navigation for every Taunus Slint window: spatial focus moves, default focus, \
+modal traps, Back, scrolling"""
 license = "GPL-3.0-or-later"
 
 [features]
@@ -11,5 +13,6 @@ winit = ["slint/unstable-winit-030"]
 
 [dependencies]
 slint = { workspace = true }
-# the element tree is not public Slint API: pinned to exactly the Slint version of the workspace (as taunus-devtools)
+# the element tree is not public Slint API: pinned to exactly the Slint version of the workspace
+# (as taunus-devtools)
 i-slint-core = "=1.19.0"

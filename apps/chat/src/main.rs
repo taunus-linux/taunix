@@ -1,10 +1,10 @@
-//! taunus-chat: talk to a language model that runs on the device (see `llm`). One window (Slint, winit
-//! backend) in the Taunus design; the `.slint` files only describe the look and talk to this file
-//! through the `Chat` global.
+//! taunus-chat: talk to a language model that runs on the device (see `llm`). One window (Slint,
+//! winit backend) in the Taunus design; the `.slint` files only describe the look and talk to this
+//! file through the `Chat` global.
 //!
 //! The conversations are kept (`chats`) and the open one comes back when Chat is opened again;
-//! the unsent text of the input field is kept in the lifecycle state file (`taunus_core::lifecycle`), so
-//! Chat can be ended in the background at any time.
+//! the unsent text of the input field is kept in the lifecycle state file
+//! (`taunus_core::lifecycle`), so Chat can be ended in the background at any time.
 taunus_i18n::load!();
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
@@ -13,15 +13,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use taunus_theme::Look;
 
-use taunus_i18n::t;
 use taunus_llm as llm;
-use taunus_llm::text;
+mod ask;
 mod chats;
 mod model;
 mod online;
 mod steps;
 mod turns;
 mod voice;
+mod words;
 
 /// Questions go to Claude or Ollama (online.rs), not the model on the device.
 static ONLINE: AtomicBool = AtomicBool::new(false);
@@ -39,6 +39,8 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+    /// saves the window's state (set once the window exists)
+    static SAVE_UI: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
 }
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
@@ -48,13 +50,10 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
 /// The model server, shared with the worker threads (one request at a time).
 static SERVER: Mutex<Option<llm::Server>> = Mutex::new(None);
 
-thread_local! {
-    /// saves the window's state (set once the window exists)
-    static STOP_UI: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
-}
-
 fn save(s: &State) {
-    s.chats.save(&taunus_core::paths::data_dir());
+    if let Err(e) = s.chats.save(&taunus_core::paths::data_dir()) {
+        eprintln!("taunus-chat: cannot save the chats: {e}");
+    }
 }
 
 /// The list of chats and the open one's name.
@@ -89,13 +88,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     taunus_core::lifecycle::on_terminate(|| {
         let _ = slint::invoke_from_event_loop(|| {
             with(|s| save(s));
-            STOP_UI.with(|f| f.borrow().as_ref().map(|f| f()));
+            SAVE_UI.with(|f| f.borrow().as_ref().map(|f| f()));
             SERVER.lock().unwrap().take();
             taunus_core::lifecycle::exit();
         });
     });
     if std::env::args().any(|a| a == "--prefetch") {
-        // started by the session (labwc autostart): lowest CPU and I/O priority, then read the model
+        // started by the session (labwc autostart): lowest CPU and I/O priority, then read
+        // the model
         unsafe {
             libc::setpriority(libc::PRIO_PROCESS, 0, 19);
             // ioprio_set(IOPRIO_WHO_PROCESS, self, IOPRIO_CLASS_IDLE)
@@ -121,7 +121,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let weak = ui.as_weak();
     c.on_send(move |text| {
         if let Some(ui) = weak.upgrade() {
-            send(&ui, text.trim().to_string());
+            ask::send(&ui, text.trim().to_string());
         }
     });
     c.on_stop(|| {
@@ -168,7 +168,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         c.set_draft(d.into());
     }
     let weak = ui.as_weak();
-    STOP_UI.with(|f| {
+    SAVE_UI.with(|f| {
         *f.borrow_mut() = Some(Box::new(move || {
             if let Some(ui) = weak.upgrade() {
                 save_state(&ui);
@@ -203,157 +203,4 @@ fn load_look(ui: &ChatWindow) {
         let _ =
             weak.upgrade_in_event_loop(move |ui| taunus_theme::apply!(ui.global::<Theme>(), &look));
     });
-}
-
-fn send(ui: &ChatWindow, text: String) {
-    let c = ui.global::<Chat>();
-    if text.is_empty() || c.get_busy() || c.get_model_state() != "ready" {
-        return;
-    }
-    c.set_busy(true);
-    let extra = llm::installed().map(|m| m.extra).unwrap_or("");
-    let (convo, stop) = with(|s| {
-        s.chats.ask(text.clone());
-        save(s);
-        show_list(ui, s);
-        s.turns.push(turns::asked(&text));
-        s.stop.store(false, Ordering::Relaxed);
-        let mut convo = vec![("system".to_string(), llm::system_prompt())];
-        // earlier tool calls go along (the model on the device gets them too, see llm)
-        convo.extend(trimmed(s.chats.history()).iter().cloned());
-        (convo, s.stop.clone())
-    })
-    .unwrap();
-
-    let weak = ui.as_weak();
-    std::thread::spawn(move || {
-        let answer = Arc::new(Mutex::new(String::new()));
-        let work = Arc::new(Mutex::new(steps::Steps::default()));
-        let a = answer.clone();
-        // shows the answer so far and the steps taken
-        let show = {
-            let (a, work, w) = (answer.clone(), work.clone(), weak.clone());
-            move || {
-                let text = text::display(&a.lock().unwrap());
-                let rows = work.lock().unwrap().rows();
-                let _ = w.upgrade_in_event_loop(move |_| {
-                    with(|s| turns::progress(&s.turns, &text, rows));
-                });
-            }
-        };
-        let guard = SERVER.lock().unwrap();
-        let r = match guard.as_ref() {
-            _ if ONLINE.load(Ordering::Relaxed) => {
-                let r = online::ask(&convo, &mut |ev| {
-                    match ev {
-                        online::Event::Text(piece) => {
-                            work.lock().unwrap().settle();
-                            a.lock().unwrap().push_str(piece);
-                        }
-                        online::Event::Thinking(piece) => work.lock().unwrap().thinking(piece),
-                        online::Event::Tool(name, input) => work.lock().unwrap().tool(name, input),
-                        online::Event::ToolDone(text, failed) => {
-                            work.lock().unwrap().tool_done(text, failed)
-                        }
-                    }
-                    show();
-                });
-                // the final answer is the one to keep (Claude's comes only there)
-                r.map(|text| {
-                    *a.lock().unwrap() = text;
-                    None
-                })
-            }
-            Some(server) => server.chat(
-                &convo,
-                extra,
-                &stop,
-                |piece| {
-                    work.lock().unwrap().settle();
-                    a.lock().unwrap().push_str(piece);
-                    show();
-                },
-                |name, input, result| {
-                    match result {
-                        None => work.lock().unwrap().tool(name, input),
-                        Some(r) => work.lock().unwrap().tool_done(r, r.starts_with("error")),
-                    }
-                    show();
-                },
-            ),
-            None => Err(t!("chat.not-running")),
-        };
-        drop(guard);
-        work.lock().unwrap().finish();
-        let rows = work.lock().unwrap().rows();
-        let records = work.lock().unwrap().records();
-        let answer = answer.lock().unwrap().trim().to_string();
-        let stopped = stop.load(Ordering::Relaxed);
-        let _ = weak.upgrade_in_event_loop(move |ui| {
-            let note = match &r {
-                Ok(Some(tps)) if ui.global::<Chat>().get_developer() => {
-                    t!("chat.tokens-per-second", format!("{tps:.1}"))
-                }
-                Err(e) => e.clone(),
-                _ if stopped => t!("chat.stopped"),
-                _ => String::new(),
-            };
-            with(|s| {
-                turns::finish(&s.turns, &text::display(&answer), rows, &note, r.is_err());
-                // what the tools did is kept with the chat, answer or not
-                let acted = !records.is_empty();
-                records.into_iter().for_each(|t| s.chats.push("tool", t));
-                if answer.is_empty() {
-                    // keep the question, but the model saw no answer: let it try again next time
-                    if r.is_err() && !acted {
-                        s.chats.pop();
-                    }
-                } else {
-                    s.chats.push("assistant", answer);
-                }
-                save(s);
-                show_list(&ui, s);
-            });
-            ui.global::<Chat>().set_busy(false);
-        });
-    });
-}
-
-/// The newest messages that fit comfortably in the context (rough: 4 characters per token, room for
-/// the answer). Always starts with a user message.
-fn trimmed(h: &[(String, String)]) -> &[(String, String)] {
-    let budget = (llm::CONTEXT - 700) * 4; // room for the system prompt and the answer
-    let mut used = 0;
-    let mut start = h.len();
-    while start > 0 && used + h[start - 1].1.len() <= budget {
-        used += h[start - 1].1.len();
-        start -= 1;
-    }
-    while start < h.len() && h[start].0 != "user" {
-        start += 1;
-    }
-    &h[start.min(h.len().saturating_sub(1))..]
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn trimming_keeps_the_newest_from_a_user_message() {
-        let m = |r: &str, n: usize| (r.to_string(), "x".repeat(n));
-        let h = vec![
-            m("user", 3000),
-            m("assistant", 3000),
-            m("user", 10),
-            m("assistant", 10),
-            m("user", 10),
-        ];
-        let t = trimmed(&h);
-        assert_eq!(t.len(), 3);
-        assert_eq!(t[0].0, "user");
-        // one huge question still goes out (the server reports if it does not fit)
-        let h = vec![m("user", 99999)];
-        assert_eq!(trimmed(&h).len(), 1);
-    }
 }

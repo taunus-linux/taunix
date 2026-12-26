@@ -24,7 +24,7 @@ pub fn fit(win_w: f64, win_h: f64, img_w: f64, img_h: f64) -> Rect {
 
 impl Rect {
     /// Window position -> fractions of the screen; None outside the image.
-    pub fn to_fraction(&self, px: f64, py: f64) -> Option<(f64, f64)> {
+    pub fn to_fraction(self, px: f64, py: f64) -> Option<(f64, f64)> {
         let (fx, fy) = ((px - self.x) / self.w, (py - self.y) / self.h);
         ((0.0..=1.0).contains(&fx) && (0.0..=1.0).contains(&fy)).then_some((fx, fy))
     }

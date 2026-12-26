@@ -1,7 +1,9 @@
 // Taunus Clock (the "Alarm" app): alarms, a timer and a stopwatch. Laid out like Settings: the
-// sections in a sidebar, the page on the right. Everything lives in taunus-clockd; this window shows
-// it and sends changes.
-import { Theme, Focus, FocusDir, FormFactor, Icon, ListGroup, ListRow, PageHeader, Trailing } from "@taunus/index.slint";
+// sections in a sidebar, the page on the right. Everything lives in taunus-clockd; this window
+// shows it and sends changes.
+import {
+    Theme, Focus, FocusDir, FormFactor, Icon, ListGroup, ListRow, PageHeader, Trailing,
+} from "@taunus/index.slint";
 import { Clock, AlarmItem, Lap, RingtoneItem } from "model.slint";
 import { AlarmsPage, EditPage } from "alarms.slint";
 import { TimerPage } from "timer.slint";
@@ -31,9 +33,34 @@ export component AlarmWindow inherits Window {
             alignment: start;
             PageHeader { title: @tr("alarm.clock"); }
             ListGroup {
-                ListRow { divider: false; title: @tr("alarm.alarms");subtitle: Clock.next; icon: Icon.alarm; icon-color: #ffa25c; trailing: Trailing.chevron; selected: Clock.page == 0; clicked => { go(0); } }
-                ListRow { title: @tr("alarm.timer");subtitle: Clock.timer-summary; icon: Icon.hourglass; icon-color: #6aa7ff; trailing: Trailing.chevron; selected: Clock.page == 1; clicked => { go(1); } }
-                ListRow { title: @tr("alarm.stopwatch");subtitle: Clock.sw-summary; icon: Icon.timer; icon-color: #6fd49a; trailing: Trailing.chevron; selected: Clock.page == 2; clicked => { go(2); } }
+                ListRow {
+                    divider: false;
+                    title: @tr("alarm.alarms");
+                    subtitle: Clock.next;
+                    icon: Icon.alarm;
+                    icon-color: #ffa25c;
+                    trailing: Trailing.chevron;
+                    selected: Clock.page == 0;
+                    clicked => { go(0); }
+                }
+                ListRow {
+                    title: @tr("alarm.timer");
+                    subtitle: Clock.timer-summary;
+                    icon: Icon.hourglass;
+                    icon-color: #6aa7ff;
+                    trailing: Trailing.chevron;
+                    selected: Clock.page == 1;
+                    clicked => { go(1); }
+                }
+                ListRow {
+                    title: @tr("alarm.stopwatch");
+                    subtitle: Clock.sw-summary;
+                    icon: Icon.timer;
+                    icon-color: #6fd49a;
+                    trailing: Trailing.chevron;
+                    selected: Clock.page == 2;
+                    clicked => { go(2); }
+                }
             }
         }
         VerticalLayout {

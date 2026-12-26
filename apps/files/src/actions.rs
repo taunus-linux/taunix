@@ -167,7 +167,7 @@ pub fn dismiss(ui: &FilesWindow, c: &mut Control) {
 /// The chooser's Save: a new name goes at once, an existing file after a question.
 pub fn save_as(ui: &FilesWindow, c: &mut Control, then: fn(&mut Control, PathBuf)) {
     let name = ui.global::<Files>().get_name().trim().to_string();
-    if name.is_empty() || name.starts_with('.') || name.contains('/') || name.len() > 255 {
+    if name.is_empty() || name.starts_with('.') || name.contains(['/', '\0']) || name.len() > 255 {
         return show_error(ui, c, &Error::BadName);
     }
     let path = c.browser.dir.join(&name);

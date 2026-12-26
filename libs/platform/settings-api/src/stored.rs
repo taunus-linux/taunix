@@ -142,6 +142,23 @@ fn location(v: &Value) -> Result<Value, Error> {
     Ok(json!({"lat": lat, "lon": lon, "name": name}))
 }
 
+/// The app lock list with the browser in it or not.
+fn app_lock(dir: &Path, lock_browser: bool) -> Vec<String> {
+    let app = APP_LOCK_APPS[0].0;
+    let mut list = Settings::load_from(dir).app_lock();
+    list.retain(|a| a != app);
+    if lock_browser {
+        list.push(app.to_string());
+    }
+    list
+}
+
+fn app_ids(v: &Value) -> Result<Vec<&str>, Error> {
+    let list: Option<Vec<&str>> = v.as_array().and_then(|a| a.iter().map(Value::as_str).collect());
+    list.filter(|l| l.len() <= 100)
+        .ok_or_else(|| Error::invalid("launcher_apps must be a list of app ids"))
+}
+
 /// Check and write one stored setting; the command that makes the shell follow, if it needs one.
 pub fn store(dir: &Path, name: &str, v: &Value) -> Result<Option<String>, Error> {
     let save = |key: &str, v: Value| {
@@ -163,8 +180,7 @@ pub fn store(dir: &Path, name: &str, v: &Value) -> Result<Option<String>, Error>
         }
         "wallpaper_every" => save("wallpaper_every", WALLPAPER_EVERY[pick(name, v)?].into())?,
         "wallpaper_collection" => {
-            let all = choices(name);
-            save("wallpaper_collection", all[pick(name, v)?].clone())?;
+            save(name, choices(name)[pick(name, v)?].clone())?;
             // the marks and the shown picture belong to the old folder
             save("wallpaper_pictures", json!([]))?;
             save("wallpaper_picture", json!(""))?;
@@ -200,23 +216,8 @@ pub fn store(dir: &Path, name: &str, v: &Value) -> Result<Option<String>, Error>
             command = Some(format!("nav {}", if home { "home" } else { "bar" }));
         }
         "location" => save(name, location(v)?)?,
-        "browser_lock" => {
-            let app = APP_LOCK_APPS[0].0;
-            let mut list = Settings::load_from(dir).app_lock();
-            list.retain(|a| a != app);
-            if switch(name, v)? {
-                list.push(app.to_string());
-            }
-            save("app_lock", json!(list))?;
-        }
-        "launcher_apps" => {
-            let list: Option<Vec<&str>> =
-                v.as_array().and_then(|a| a.iter().map(Value::as_str).collect());
-            let list = list
-                .filter(|l| l.len() <= 100)
-                .ok_or_else(|| Error::invalid("launcher_apps must be a list of app ids"))?;
-            save(name, json!(list))?;
-        }
+        "browser_lock" => save("app_lock", json!(app_lock(dir, switch(name, v)?)))?,
+        "launcher_apps" => save(name, json!(app_ids(v)?))?,
         _ => return Err(Error::invalid(format!("unknown setting: {name}"))),
     }
     Ok(command)

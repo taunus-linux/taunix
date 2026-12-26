@@ -1,4 +1,6 @@
-import { Icon, ListGroup, ListRow, Trailing, Theme, ControlRow, TextField, Button, ButtonKind, Glass } from "@taunus/index.slint";
+import {
+    Icon, ListGroup, ListRow, Trailing, Theme, ControlRow, TextField, Button, ButtonKind, Glass,
+} from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 import { Page } from "@taunus/index.slint";
 import { NetListRow } from "rows.slint";
@@ -9,8 +11,8 @@ export global WifiRule {
     public pure function ok(n: int) -> bool { return n >= 8 && n <= 63; }
 }
 
-// The list of networks. `inline-password`: the password is asked on this page (Settings); without it the page
-// stays as it is and the caller shows a PasswordPopup (Setup).
+// The list of networks. `inline-password`: the password is asked on this page (Settings); without
+// it the page stays as it is and the caller shows a PasswordPopup (Setup).
 export component WifiPage inherits Page {
     in property <bool> inline-password: true;
     property <bool> asking: Backend.ask-password != "" && root.inline-password;
@@ -52,19 +54,37 @@ export component WifiPage inherits Page {
         VerticalLayout {
             spacing: 20px;
             padding-top: 48px;
-            Text { text: @tr("wifi.password-for", Backend.ask-password); color: Theme.text; font-size: Theme.headline; wrap: word-wrap; }
+            Text {
+                text: @tr("wifi.password-for", Backend.ask-password);
+                color: Theme.text;
+                font-size: Theme.headline;
+                wrap: word-wrap;
+            }
             pw := TextField {
                 placeholder: @tr("wifi.password");
                 password: true;
                 // from the sofa the field is typed into at once
                 init => { if Theme.tv { self.grab-focus(); } }
-                accepted(t) => { if WifiRule.ok(t.character-count) { Backend.answer-password(t, true); self.text = ""; } }
+                accepted(t) => {
+                    if WifiRule.ok(t.character-count) {
+                        Backend.answer-password(t, true);
+                        self.text = "";
+                    }
+                }
             }
             HorizontalLayout {
                 alignment: end;
                 spacing: 12px;
-                Button { text: @tr("common.cancel"); kind: ButtonKind.text; clicked => { Backend.answer-password("", false); pw.text = ""; } }
-                Button { text: @tr("wifi.connect");enabled: WifiRule.ok(pw.text.character-count); clicked => { Backend.answer-password(pw.text, true); pw.text = ""; } }
+                Button {
+                    text: @tr("common.cancel");
+                    kind: ButtonKind.text;
+                    clicked => { Backend.answer-password("", false); pw.text = ""; }
+                }
+                Button {
+                    text: @tr("wifi.connect");
+                    enabled: WifiRule.ok(pw.text.character-count);
+                    clicked => { Backend.answer-password(pw.text, true); pw.text = ""; }
+                }
             }
         }
     }
@@ -78,7 +98,10 @@ export component PasswordPopup inherits Popup {
     // Back: not now (Skip leaves Wi-Fi out altogether)
     cancelled => { field.text = ""; Backend.answer-password("", false); }
     function connect() {
-        if WifiRule.ok(field.text.character-count) { Backend.answer-password(field.text, true); field.text = ""; }
+        if WifiRule.ok(field.text.character-count) {
+            Backend.answer-password(field.text, true);
+            field.text = "";
+        }
     }
     field := TextField {
         placeholder: @tr("wifi.password");
@@ -91,7 +114,15 @@ export component PasswordPopup inherits Popup {
         alignment: end;
         spacing: 10px;
         padding-top: 8px;
-        Button { text: @tr("common.skip"); kind: ButtonKind.text; clicked => { field.text = ""; root.skip(); } }
-        Button { text: @tr("wifi.connect");enabled: WifiRule.ok(field.text.character-count); clicked => { root.connect(); } }
+        Button {
+            text: @tr("common.skip");
+            kind: ButtonKind.text;
+            clicked => { field.text = ""; root.skip(); }
+        }
+        Button {
+            text: @tr("wifi.connect");
+            enabled: WifiRule.ok(field.text.character-count);
+            clicked => { root.connect(); }
+        }
     }
 }

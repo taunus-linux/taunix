@@ -7,19 +7,23 @@ pub fn world(zoom: u8) -> f64 {
     TILE as f64 * (1u64 << zoom) as f64
 }
 
+/// World pixel x of a longitude in degrees. `zoom` must be below 64 (also for the three below).
 pub fn world_x(lon: f64, zoom: u8) -> f64 {
     (lon + 180.0) / 360.0 * world(zoom)
 }
 
+/// World pixel y of a latitude in degrees, clamped to the projection's ±85.0511°.
 pub fn world_y(lat: f64, zoom: u8) -> f64 {
     let lat = lat.clamp(-85.0511, 85.0511).to_radians();
     (1.0 - (lat.tan() + 1.0 / lat.cos()).ln() / PI) / 2.0 * world(zoom)
 }
 
+/// Longitude in degrees of a world pixel x (the inverse of [`world_x`]).
 pub fn lon_of(x: f64, zoom: u8) -> f64 {
     x / world(zoom) * 360.0 - 180.0
 }
 
+/// Latitude in degrees of a world pixel y (the inverse of [`world_y`]).
 pub fn lat_of(y: f64, zoom: u8) -> f64 {
     let n = PI * (1.0 - 2.0 * y / world(zoom));
     n.sinh().atan().to_degrees()

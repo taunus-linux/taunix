@@ -1,5 +1,6 @@
-//! System keys: labwc runs `taunus-shell --key NAME` for Home, volume, mute and power from any keyboard or remote,
-//! whatever has the focus (rc.xml). Also the apps' Back fallback (`back`) and `vkey` for `tdt key`.
+//! System keys: labwc runs `taunus-shell --key NAME` for Home, volume, mute and power from any
+//! keyboard or remote, whatever has the focus (rc.xml). Also the apps' Back fallback (`back`) and
+//! `vkey` for `tdt key`.
 use crate::*;
 use std::sync::Mutex;
 
@@ -18,8 +19,9 @@ pub fn volume_next(v: f32, up: bool) -> f32 {
     (((v + d) * 100.0).round() / 100.0).clamp(0.0, 1.0)
 }
 
-/// Step the speaker volume (the device's buttons through taunus-hwd, and the volume keys). Blocks on wpctl when
-/// the last step is old (someone else may have changed it): call it off the UI thread.
+/// Step the speaker volume (the device's buttons through taunus-hwd, and the volume keys). Blocks
+/// on wpctl when the last step is old (someone else may have changed it): call it off the UI
+/// thread.
 pub fn volume_step(up: bool) -> f32 {
     static VOL: Mutex<(f32, Option<Instant>)> = Mutex::new((0.5, None));
     let mut s = VOL.lock().unwrap();
@@ -76,8 +78,9 @@ impl Shell {
         }
     }
 
-    /// Home: wakes the screen; in an app goes home; on home starts over; twice quickly opens Recents.
-    /// Nothing while locked, in Setup, or while a system question, the app-lock passcode or an alarm is up.
+    /// Home: wakes the screen; in an app goes home; on home starts over; twice quickly opens
+    /// Recents. Nothing while locked, in Setup, or while a system question, the app-lock passcode
+    /// or an alarm is up.
     pub fn home_key(&mut self) {
         if self.nav.state == State::Off {
             self.screen_on();
@@ -101,7 +104,8 @@ impl Shell {
         }
     }
 
-    /// `open` and `settings` from a running app: remember it, so Back in the opened app returns there.
+    /// `open` and `settings` from a running app: remember it, so Back in the opened app returns
+    /// there.
     pub fn note_opener(&mut self) {
         self.opener = if self.nav.state == State::App {
             self.front().and_then(|h| self.tops.get(&h)).map(|t| t.app_id.clone())
@@ -110,7 +114,8 @@ impl Shell {
         };
     }
 
-    /// `back`: an app had nothing left to go back to. To the app that opened it, if it still runs, else home.
+    /// `back`: an app had nothing left to go back to. To the app that opened it, if it still runs,
+    /// else home.
     pub fn back_key(&mut self) {
         if self.nav.state != State::App || self.in_setup() || self.lock.locked {
             return;
@@ -128,7 +133,8 @@ impl Shell {
         self.go_home(false);
     }
 
-    /// `vkey CODE`: press and release an evdev key on the shell's virtual keyboard, as if typed (`tdt key`).
+    /// `vkey CODE`: press and release an evdev key on the shell's virtual keyboard, as if typed
+    /// (`tdt key`).
     pub fn virtual_key(&mut self, arg: &str) {
         let Ok(code) = arg.parse::<u32>() else { return };
         if let Some(p) = &self.proto {

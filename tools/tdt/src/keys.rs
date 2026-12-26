@@ -1,9 +1,9 @@
-//! ed25519 identities (this computer's, the device daemons'), the handshake signatures, key files and the
-//! computer's pinned device keys (known_hosts).
+//! ed25519 identities (this computer's, the device daemons'), the handshake signatures, key files
+//! and the computer's pinned device keys (known_hosts).
 //!
-//! Both signatures name the daemon (`u` user, `r` root) and both keys and nonces, so a signature for one
-//! daemon or one connection is worth nothing on another (a program on the device relaying the user daemon's
-//! handshake to the root daemon gets nothing).
+//! Both signatures name the daemon (`u` user, `r` root) and both keys and nonces, so a signature
+//! for one daemon or one connection is worth nothing on another (a program on the device relaying
+//! the user daemon's handshake to the root daemon gets nothing).
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use std::fs;
 use std::io::{self, Read};
@@ -38,7 +38,8 @@ pub fn host_key() -> io::Result<SigningKey> {
     key_file(&config_dir("tdt").join("key"))
 }
 
-/// A key in `path` (hex secret, mode 0600; its directory 0700 when made here), created on first use.
+/// A key in `path` (hex secret, mode 0600; its directory 0700 when made here), created on first
+/// use.
 pub fn key_file(path: &std::path::Path) -> io::Result<SigningKey> {
     if let Ok(s) = fs::read_to_string(path) {
         if let Some(b) = unhex(s.trim()).and_then(|v| <[u8; 32]>::try_from(v).ok()) {
@@ -118,8 +119,8 @@ pub fn known_hosts() -> PathBuf {
     config_dir("tdt").join("known_hosts")
 }
 
-/// Compare the device key of `host` (role `u`/`r`) with the remembered one; remember it the first time.
-/// Err: it changed (another device, a reset device, or someone in between).
+/// Compare the device key of `host` (role `u`/`r`) with the remembered one; remember it the first
+/// time. Err: it changed (another device, a reset device, or someone in between).
 pub fn pin(file: &std::path::Path, host: &str, role: u8, key: &[u8; 32]) -> Result<Pin, String> {
     let role = (role as char).to_string();
     let text = fs::read_to_string(file).unwrap_or_default();

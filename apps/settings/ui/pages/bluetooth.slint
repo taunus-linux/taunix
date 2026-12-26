@@ -1,4 +1,6 @@
-import { Icon, ListGroup, ListRow, Trailing, Button, ButtonKind, Dialog } from "@taunus/index.slint";
+import {
+    Icon, ListGroup, ListRow, Trailing, Button, ButtonKind, Dialog,
+} from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 import { Page } from "@taunus/index.slint";
 import { BtDeviceRow } from "btdevice.slint";
@@ -51,12 +53,17 @@ export component BluetoothPage inherits Page {
 // Another device asks to pair while this one is visible.
 export component PairPopup inherits Popup {
     heading: @tr("bluetooth.pair-title", Backend.pair-name);
-    note: Backend.pair-code != "" ? @tr("bluetooth.pair-code", Backend.pair-code) : @tr("bluetooth.pair-no-code");
+    note: Backend.pair-code != "" ? @tr("bluetooth.pair-code", Backend.pair-code)
+        : @tr("bluetooth.pair-no-code");
     cancelled => { Backend.answer-pair(false); }
     HorizontalLayout {
         alignment: end;
         spacing: 12px;
-        Button { text: @tr("common.cancel"); kind: ButtonKind.text; clicked => { Backend.answer-pair(false); } }
+        Button {
+            text: @tr("common.cancel");
+            kind: ButtonKind.text;
+            clicked => { Backend.answer-pair(false); }
+        }
         Button { text: @tr("bluetooth.pair"); clicked => { Backend.answer-pair(true); } }
     }
 }
@@ -66,7 +73,11 @@ export component ForgetDialog inherits Dialog {
     title: @tr("bluetooth.forget-title", Backend.bt-forget-name);
     text: @tr("bluetooth.forget-text");
     dismissed => { Backend.bt-forget = ""; }
-    Button { text: @tr("common.cancel"); kind: ButtonKind.text; clicked => { Backend.bt-forget = ""; } }
+    Button {
+        text: @tr("common.cancel");
+        kind: ButtonKind.text;
+        clicked => { Backend.bt-forget = ""; }
+    }
     Button {
         text: @tr("bluetooth.forget");
         kind: ButtonKind.danger;

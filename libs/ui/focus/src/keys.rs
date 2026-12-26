@@ -2,6 +2,7 @@
 use crate::Dir;
 use slint::platform::Key;
 
+/// The navigation meaning of a key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Class {
     Dir(Dir),
@@ -28,6 +29,7 @@ fn ch(k: Key) -> char {
     k.into()
 }
 
+/// The class of a Slint key text (more than one character: typed text).
 pub fn classify(text: &str) -> Class {
     let mut it = text.chars();
     let (Some(c), None) = (it.next(), it.next()) else {

@@ -1,7 +1,8 @@
-//! What the wallpaper is: Settings' choice (settings.json "wallpaper_mode") of a rendered shape, a plain colour or a
-//! picture from ~/Pictures/Backgrounds. Each is named by one id, the "seed" everything else passes around: shapes
-//! have small ones (the renderer's seed), a colour has [`SOLID`] set, a picture [`PICTURE`] (a hash of name, time
-//! and size, so a replaced file is a new wallpaper).
+//! What the wallpaper is: Settings' choice (settings.json "wallpaper_mode") of a rendered shape, a
+//! plain colour or a picture from ~/Pictures/Backgrounds. Each is named by one id, the "seed"
+//! everything else passes around: shapes have small ones (the renderer's seed), a colour has
+//! [`SOLID`] set, a picture [`PICTURE`] (a hash of name, time and size, so a replaced file is a new
+//! wallpaper).
 use std::path::{Path, PathBuf};
 use taunus_core::settings::Settings;
 
@@ -82,7 +83,9 @@ fn random() -> u64 {
 }
 
 fn save(key: &str, value: impl Into<serde_json::Value>) {
-    let _ = Settings::save([(key.to_string(), value.into())]);
+    if let Err(e) = Settings::save([(key.to_string(), value.into())]) {
+        eprintln!("wallpaper: save {key}: {e}");
+    }
 }
 
 fn new_shape() -> u64 {
@@ -91,7 +94,8 @@ fn new_shape() -> u64 {
     seed
 }
 
-/// The pictures marked in Settings ("wallpaper_pictures", file names); none marked, or none of them left: all.
+/// The pictures marked in Settings ("wallpaper_pictures", file names); none marked, or none of them
+/// left: all.
 fn marked(all: Vec<PathBuf>, names: &[String]) -> Vec<PathBuf> {
     let some: Vec<PathBuf> = all
         .iter()

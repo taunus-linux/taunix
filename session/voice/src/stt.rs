@@ -1,6 +1,7 @@
-//! Speech recognition: Vosk (libvosk, Kaldi) with the model of a language (taunus-speech: downloaded on the device,
-//! chosen in Settings). A loaded model is one `Stt` (dropping it frees it); a `Rec` hears one question as it is
-//! spoken and tells what it heard and how sure it is (`Heard::score`), which picks the language (`recognize`).
+//! Speech recognition: Vosk (libvosk, Kaldi) with the model of a language (taunus-speech:
+//! downloaded on the device, chosen in Settings). A loaded model is one `Stt` (dropping it frees
+//! it); a `Rec` hears one question as it is spoken and tells what it heard and how sure it is
+//! (`Heard::score`), which picks the language (`recognize`).
 use std::path::Path;
 
 #[cfg(stt)]
@@ -122,8 +123,9 @@ impl Drop for Stt {
     }
 }
 
-/// Vosk's final result (with words: `{"result":[{"conf":0.98,"start":0.6,"end":1.0,"word":"what"},..],"text":".."}`)
-/// -> "What is the time" (it writes in lower case) and its score: Σ conf × duration of the words it knew. A model
+/// Vosk's final result (with words:
+/// `{"result":[{"conf":0.98,"start":0.6,"end":1.0,"word":"what"},..],"text":".."}`) -> "What is the
+/// time" (it writes in lower case) and its score: Σ conf × duration of the words it knew. A model
 /// of the wrong language hears few words, and those unsure.
 #[cfg_attr(not(stt), allow(dead_code))]
 pub fn heard(json: &str) -> Heard {
@@ -157,7 +159,10 @@ mod tests {
     #[test]
     fn words_and_score() {
         let h = heard(
-            r#"{"result":[{"conf":1.0,"end":1.0,"start":0.5,"word":"what"},{"conf":0.5,"end":2.0,"start":1.0,"word":"time"},{"conf":0.2,"end":2.5,"start":2.0,"word":"[unk]"}],"text":"what time [unk]"}"#,
+            r#"{"result":[{"conf":1.0,"end":1.0,"start":0.5,"word":"what"},
+                {"conf":0.5,"end":2.0,"start":1.0,"word":"time"},
+                {"conf":0.2,"end":2.5,"start":2.0,"word":"[unk]"}],
+                "text":"what time [unk]"}"#,
         );
         assert_eq!(h.text, "What time");
         assert!((h.score - 1.0).abs() < 1e-6);

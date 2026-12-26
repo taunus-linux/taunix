@@ -7,9 +7,14 @@ license = "GPL-3.0-or-later"
 
 [features]
 default = ["device"]
-# files, cache and settings; without it only the pure renderer is left (the website's WebAssembly build)
+# files, cache and settings; without it only the pure renderer is left (the website's
+# WebAssembly build)
 device = ["parallel", "dep:image", "dep:png", "dep:serde_json", "dep:taunus-core"]
 parallel = ["dep:rayon"]
+
+[[bin]]
+name = "taunus-wallpaper"
+required-features = ["device"]
 
 [dependencies]
 rayon = { version = "1", optional = true }

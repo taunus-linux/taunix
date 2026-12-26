@@ -4,7 +4,8 @@ using System.Threading.Tasks;
 using Taunus;
 using Taunus.Accountsd;
 
-// Against a running taunus-accountsd (no accounts needed): state, replies with a rid, an error reply.
+// Against a running taunus-accountsd (no accounts needed): state, replies with a rid, an error
+// reply.
 static class AccountsdTest
 {
     static void Check(bool ok, string what)
@@ -24,12 +25,14 @@ static class AccountsdTest
         var state = acc.GetState().GetAwaiter().GetResult();
         Check(state.Accounts.Count == first!.Accounts.Count, "GetState answers with the state");
 
-        var list = acc.ListEvents(new TimeRange { From = 0, To = 4_000_000_000_000 }).GetAwaiter().GetResult();
+        var range = new TimeRange { From = 0, To = 4_000_000_000_000 };
+        var list = acc.ListEvents(range).GetAwaiter().GetResult();
         Check(list.Events.Count == 0, "ListEvents answers with a list");
 
         try
         {
-            acc.AddAccount(new NewAccount { Kind = "nonsense", Name = "x" }).GetAwaiter().GetResult();
+            var account = new NewAccount { Kind = "nonsense", Name = "x" };
+            acc.AddAccount(account).GetAwaiter().GetResult();
             throw new Exception("failed: a nonsense account was added");
         }
         catch (ApiException e)

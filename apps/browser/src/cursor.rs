@@ -1,6 +1,7 @@
-//! The arrow on TV: a remote has no pointer, so the D-pad moves one over the page. Held, it speeds up; pushed
-//! against an edge it scrolls the page. OK taps where it points (held while moving: drags), Back goes back a page.
-//! Up at the top of a page that no longer scrolls lets the focus leave for the toolbar.
+//! The arrow on TV: a remote has no pointer, so the D-pad moves one over the page. Held, it speeds
+//! up; pushed against an edge it scrolls the page. OK taps where it points (held while moving:
+//! drags), Back goes back a page. Up at the top of a page that no longer scrolls lets the focus
+//! leave for the toolbar.
 use crate::WebView;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -99,7 +100,8 @@ impl Cursor {
         self.0.can_back.set(back);
     }
 
-    /// A key while the page has the focus; false: not for the arrow (the focus moves on, or Back goes up).
+    /// A key while the page has the focus; false: not for the arrow (the focus moves on, or Back
+    /// goes up).
     pub fn key(&self, text: &str, pressed: bool, repeat: bool) -> bool {
         let s = &self.0;
         if let Some(d) = dir(text) {

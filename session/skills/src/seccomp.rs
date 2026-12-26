@@ -1,5 +1,6 @@
-//! The system calls a skill may not make, whatever it is (docs/SKILLS.md). Two filters: new processes are refused
-//! (threads are fine: Ruby needs them), and the kernel's tools for escaping or watching others.
+//! The system calls a skill may not make, whatever it is (docs/SKILLS.md). Two filters: new
+//! processes are refused (threads are fine: Ruby needs them), and the kernel's tools for escaping
+//! or watching others.
 use seccompiler::{
     BpfProgram, SeccompAction, SeccompCmpArgLen as Len, SeccompCmpOp as Op,
     SeccompCondition as Cond, SeccompFilter, SeccompRule, TargetArch,
@@ -88,7 +89,8 @@ pub fn apply() -> Result<(), String> {
     rules
         .insert(libc::SYS_clone, vec![SeccompRule::new(vec![process]).map_err(|e| e.to_string())?]);
     let deny = program(rules, SeccompAction::Errno(libc::EPERM as u32))?;
-    // clone3 hides its flags in memory: "not there", so the C library falls back to clone (checked above)
+    // clone3 hides its flags in memory: "not there", so the C library falls back to clone (checked
+    // above)
     let clone3 = program(
         [(libc::SYS_clone3, vec![])].into_iter().collect(),
         SeccompAction::Errno(libc::ENOSYS as u32),

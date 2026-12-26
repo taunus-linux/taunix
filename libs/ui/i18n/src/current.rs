@@ -1,5 +1,8 @@
-//! Which language: `language` in ~/.config/taunus/settings.json (read here, so that taunus-core can use this crate).
+//! Which language: `language` in ~/.config/taunus/settings.json (read here, so that taunus-core
+//! can use this crate).
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -17,12 +20,29 @@ fn settings_file() -> PathBuf {
     config.join("taunus/settings.json")
 }
 
+/// The `language` of the settings file; no file or no entry is English, a broken file is an error.
+fn parse(file: &Path) -> Result<String, String> {
+    let fail = |e: String| format!("{}: {e}", file.display());
+    let bytes = match std::fs::read(file) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(DEFAULT.into()),
+        Err(e) => return Err(fail(e.to_string())),
+    };
+    let settings: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|e| fail(e.to_string()))?;
+    let code = settings["language"].as_str().filter(|s| !s.is_empty());
+    Ok(code.unwrap_or(DEFAULT).into())
+}
+
+/// English for a broken file, saying so once: it is read again every `RECHECK`.
 fn read(file: &Path) -> String {
-    std::fs::read(file)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
-        .and_then(|v| v["language"].as_str().filter(|s| !s.is_empty()).map(str::to_string))
-        .unwrap_or_else(|| DEFAULT.into())
+    static WARNED: AtomicBool = AtomicBool::new(false);
+    parse(file).unwrap_or_else(|e| {
+        if !WARNED.swap(true, Ordering::Relaxed) {
+            eprintln!("taunus-i18n: using {DEFAULT}: {e}");
+        }
+        DEFAULT.into()
+    })
 }
 
 /// The language code in use, e.g. "en".
@@ -54,5 +74,17 @@ mod tests {
         assert_eq!(read(&f), "template");
         std::fs::write(&f, r#"{"language":""}"#).unwrap();
         assert_eq!(read(&f), "en");
+    }
+
+    #[test]
+    fn a_broken_settings_file_is_an_error() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("settings.json");
+        assert_eq!(parse(&f).unwrap(), "en");
+        std::fs::write(&f, "{").unwrap();
+        assert!(parse(&f).unwrap_err().contains("settings.json"));
+        assert_eq!(read(&f), "en");
+        // there but not readable as a file
+        assert!(parse(d.path()).is_err());
     }
 }

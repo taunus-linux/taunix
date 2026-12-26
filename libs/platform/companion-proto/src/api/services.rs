@@ -1,4 +1,5 @@
-//! accounts.* and speech.*: the shapes of taunus-accountsd and taunus-voice. Secrets go in, never out.
+//! accounts.* and speech.*: the shapes of taunus-accountsd and taunus-voice. Secrets go in, never
+//! out.
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -84,7 +85,8 @@ pub struct AccountModel {
     pub model: String,
 }
 
-/// `accounts.login`: "microsoft" or "cancel" (progress in `accounts.state`; Google is the flow `google`).
+/// `accounts.login`: "microsoft" or "cancel" (progress in `accounts.state`; Google is the flow
+/// `google`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LoginRequest {
     pub provider: String,

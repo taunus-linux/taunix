@@ -1,0 +1,203 @@
+// Adding an account: the popup asking for what the kind needs.
+import { Theme, TextField, Button, ButtonKind, Spinner, Popup } from "@taunus/index.slint";
+import { Backend } from "../backend.slint";
+import { Kinds } from "account_kinds.slint";
+
+// The fields of one kind of account. Each field is there only for the kinds that need it; the first
+// one takes typing at once, Enter moves on, and Enter in the last one adds the account.
+component FormFields inherits VerticalLayout {
+    in property <string> kind;
+    in-out property <string> name;
+    in-out property <string> url;
+    in-out property <string> user;
+    in-out property <string> secret;
+    callback submit();
+    spacing: 14px;
+
+    if root.kind == "icloud": VerticalLayout {
+        spacing: 14px;
+        TextField {
+            placeholder: @tr("accounts.apple-id");
+            text <=> root.user;
+            init => { self.grab-focus(); }
+            accepted => { icloud-pw.grab-focus(); }
+        }
+        icloud-pw := TextField {
+            placeholder: @tr("accounts.app-password");
+            password: true;
+            text <=> root.secret;
+            accepted => { root.submit(); }
+        }
+    }
+    if root.kind == "caldav": VerticalLayout {
+        spacing: 14px;
+        TextField {
+            placeholder: @tr("accounts.server-address");
+            text <=> root.url;
+            init => { self.grab-focus(); }
+            accepted => { caldav-user.grab-focus(); }
+        }
+        caldav-user := TextField {
+            placeholder: @tr("accounts.user-name");
+            text <=> root.user;
+            accepted => { caldav-pw.grab-focus(); }
+        }
+        caldav-pw := TextField {
+            placeholder: @tr("wifi.password");
+            password: true;
+            text <=> root.secret;
+            accepted => { root.submit(); }
+        }
+    }
+    if root.kind == "ics": VerticalLayout {
+        spacing: 14px;
+        TextField {
+            placeholder: @tr("accounts.ics-link");
+            text <=> root.url;
+            init => { self.grab-focus(); }
+            accepted => { ics-name.grab-focus(); }
+        }
+        ics-name := TextField {
+            placeholder: @tr("accounts.name-optional");
+            text <=> root.name;
+            accepted => { root.submit(); }
+        }
+    }
+    if root.kind == "homeassistant": VerticalLayout {
+        spacing: 14px;
+        TextField {
+            placeholder: @tr("accounts.ha-address");
+            text <=> root.url;
+            init => { self.grab-focus(); }
+            accepted => { ha-token.grab-focus(); }
+        }
+        ha-token := TextField {
+            placeholder: @tr("accounts.ha-token");
+            password: true;
+            multiline: true;
+            text <=> root.secret;
+            accepted => { root.submit(); }
+        }
+    }
+    if root.kind == "ollama": TextField {
+        placeholder: Backend.acc-debug ? @tr("accounts.ollama-address-debug")
+            : @tr("accounts.ollama-address");
+        text <=> root.url;
+        init => { self.grab-focus(); }
+        accepted => { root.submit(); }
+    }
+    if root.kind == "claude": TextField {
+        placeholder: @tr("accounts.api-key");
+        password: true;
+        text <=> root.secret;
+        init => { self.grab-focus(); }
+        accepted => { root.submit(); }
+    }
+}
+
+// Tapping a kind of account asks for what it needs in a popup over the list. (Google has its own
+// page.)
+export component AccountPopup inherits Popup {
+    property <string> k: Backend.acc-kind;
+    property <bool> code: k == "microsoft";
+    in-out property <string> v-name;
+    in-out property <string> v-url;
+    in-out property <string> v-user;
+    in-out property <string> v-secret;
+    property <bool> ready: k == "icloud" ? v-user != "" && v-secret != ""
+        : k == "caldav" ? v-url != "" && v-user != "" && v-secret != ""
+        : k == "ics" ? v-url != ""
+        : k == "homeassistant" ? v-url != "" && v-secret != ""
+        : k == "claude" ? v-secret != ""
+        : k == "ollama" ? v-url != "" || Backend.acc-debug : false;
+    function submit() {
+        if root.ready && !Backend.acc-busy {
+            Backend.acc-submit(root.v-name, root.v-url, root.v-user, root.v-secret);
+        }
+    }
+    cancelled => { Backend.acc-back(); }
+    heading: Kinds.title(root.k);
+    note: root.code ? "" : Kinds.help(root.k);
+
+    if !root.code: FormFields {
+        kind: root.k;
+        name <=> root.v-name;
+        url <=> root.v-url;
+        user <=> root.v-user;
+        secret <=> root.v-secret;
+        submit => { root.submit(); }
+    }
+
+    // Microsoft: a code to enter on the phone
+    if root.code && !Backend.acc-ms-ready: Text {
+        text: @tr("accounts.ms-needs-registration");
+        color: Theme.text-dim; font-size: Theme.body; wrap: word-wrap;
+    }
+    if root.code && Backend.acc-ms-ready && Backend.acc-login-stage == "code": VerticalLayout {
+        spacing: 12px;
+        Text { text: @tr("accounts.ms-open"); color: Theme.text-dim; font-size: Theme.body; }
+        Text { text: Backend.acc-ms-url; color: Theme.text; font-size: Theme.headline; }
+        Text { text: @tr("accounts.ms-enter-code");color: Theme.text-dim; font-size: Theme.body; }
+        Rectangle {
+            height: 100px;
+            border-radius: Theme.radius-group;
+            background: Theme.surface;
+            Text {
+                text: Backend.acc-ms-code;
+                color: Theme.accent;
+                font-size: Theme.display;
+                letter-spacing: 6px;
+                font-weight: 600;
+            }
+        }
+    }
+    if root.code && Backend.acc-ms-ready && Backend.acc-login-stage != "error"
+        && Backend.acc-login-stage != "": HorizontalLayout {
+        spacing: 12px;
+        Spinner { width: 24px; height: 24px; }
+        Text {
+            text: Backend.acc-login-stage == "code" ? @tr("accounts.waiting-sign-in")
+                : @tr("accounts.getting-code");
+            color: Theme.text-dim;
+            font-size: Theme.body;
+            vertical-alignment: center;
+        }
+    }
+
+    if Backend.acc-error != "" && !(root.code && Backend.acc-login-stage != "error"): Text {
+        text: Backend.acc-error;
+        color: Theme.danger;
+        font-size: Theme.body;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 12px;
+        padding-top: 6px;
+        if Backend.acc-busy: Spinner {
+            width: 28px;
+            height: 28px;
+            y: (parent.height - self.height) / 2;
+        }
+        if Backend.acc-busy: Text {
+            text: @tr("accounts.checking");
+            color: Theme.text-dim;
+            font-size: Theme.body;
+            vertical-alignment: center;
+        }
+        Button {
+            text: @tr("common.cancel");
+            kind: ButtonKind.text;
+            clicked => { Backend.acc-back(); }
+        }
+        if !root.code: Button {
+            text: @tr("accounts.add-button");
+            enabled: root.ready && !Backend.acc-busy;
+            clicked => { root.submit(); }
+        }
+        if root.code && Backend.acc-login-stage == "error": Button {
+            text: @tr("common.try-again");
+            clicked => { Backend.acc-choose("microsoft"); }
+        }
+    }
+}

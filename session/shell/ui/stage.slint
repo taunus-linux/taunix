@@ -1,5 +1,8 @@
 // Pill, stage (app shrinking into its card, Recents) and the launch animation.
-import { Theme, Icon, Wallpaper, WallpaperImage, Glass, IconButton, AppIcon, FpsOverlay, PasscodePrompt, Button, ButtonKind, DoubleTap, Motion } from "@taunus/index.slint";
+import {
+    Theme, Icon, Wallpaper, WallpaperImage, Glass, IconButton, AppIcon, FpsOverlay, PasscodePrompt,
+    Button, ButtonKind, DoubleTap, Motion,
+} from "@taunus/index.slint";
 
 // ------------------------------------------------------------------ navigation pill (bottom edge)
 
@@ -100,7 +103,12 @@ export component StageWindow inherits Window {
         border-radius: 24px;
         background: c.close-focus ? #ffffff : #000000.with-alpha(0.55);
         transform-scale: c.close-focus && Theme.tv ? Theme.lift-icon : 1;
-        Image { source: Icon.close; width: 26px; height: 26px; colorize: c.close-focus ? #1b1b1f : #ffffff; }
+        Image {
+            source: Icon.close;
+            width: 26px;
+            height: 26px;
+            colorize: c.close-focus ? #1b1b1f : #ffffff;
+        }
     }
     for c in root.cards: HorizontalLayout {
         x: c.x + 4px;
@@ -110,7 +118,13 @@ export component StageWindow inherits Window {
         spacing: 10px;
         opacity: c.head-alpha;
         visible: c.head-alpha > 0.01;
-        Image { source: c.icon; width: 28px; height: 28px; y: 2px; colorize: c.tint ? #ffffff : transparent; }
+        Image {
+            source: c.icon;
+            width: 28px;
+            height: 28px;
+            y: 2px;
+            colorize: c.tint ? #ffffff : transparent;
+        }
         Text {
             text: c.name;
             color: #ffffff.with-alpha(0.75);
@@ -130,7 +144,12 @@ export component StageWindow inherits Window {
         background: root.focus-row == 1 && Theme.tv ? #ffffff : Theme.surface-high;
         border-width: root.focus-row == 1 && !Theme.tv ? 3px : 0;
         border-color: #ffffff;
-        Text { text: @tr("shell.clear-all");color: root.focus-row == 1 && Theme.tv ? #1b1b1f : Theme.text; font-size: Theme.body; font-weight: 600; }
+        Text {
+            text: @tr("shell.clear-all");
+            color: root.focus-row == 1 && Theme.tv ? #1b1b1f : Theme.text;
+            font-size: Theme.body;
+            font-weight: 600;
+        }
     }
     // screenshot of the app that was in front (next to "Clear all")
     if root.recents && !root.empty: Rectangle {
@@ -140,11 +159,19 @@ export component StageWindow inherits Window {
         height: 54px;
         opacity: root.rec;
         border-radius: 27px;
-        background: root.focus-row == 2 && Theme.tv ? #ffffff : root.shot-pressed ? Theme.surface-high.mix(#ffffff, 0.9) : Theme.surface-high;
+        background: root.focus-row == 2 && Theme.tv ? #ffffff
+            : root.shot-pressed ? Theme.surface-high.mix(#ffffff, 0.9) : Theme.surface-high;
         border-width: root.focus-row == 2 && !Theme.tv ? 3px : 0;
         border-color: #ffffff;
         animate background { duration: Theme.fast; }
-        Image { source: Icon.screenshot; width: 26px; height: 26px; x: 14px; y: 14px; colorize: root.focus-row == 2 && Theme.tv ? #1b1b1f : Theme.text; }
+        Image {
+            source: Icon.screenshot;
+            width: 26px;
+            height: 26px;
+            x: 14px;
+            y: 14px;
+            colorize: root.focus-row == 2 && Theme.tv ? #1b1b1f : Theme.text;
+        }
     }
     if root.recents && root.empty: Text {
         opacity: root.rec;
@@ -154,9 +181,10 @@ export component StageWindow inherits Window {
     }
 }
 
-// ------------------------------------------------------------------ app launch
-// An app opens out of its icon: the tile grows to the whole screen and its icon turns into the app (its last
-// picture, or its icon on a plain surface); when the app is up, this fades away and the live app is underneath.
+// ------------------------------------------------------------------ app launch An app opens out of
+// its icon: the tile grows to the whole screen and its icon turns into the app (its last picture,
+// or its icon on a plain surface); when the app is up, this fades away and the live app is
+// underneath.
 
 export component LaunchWindow inherits Window {
     in property <float> p;        // 0 = the icon, 1 = the whole screen

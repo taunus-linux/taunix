@@ -1,10 +1,12 @@
-//! One Settings window: a second `taunus-settings <page>` hands the page to the running one and exits
-//! (the shell starts it with a page name to open e.g. Wi-Fi from the privacy strip).
-//! The shell also sends `@volume <0..1>` when a volume button is pressed while Settings is in front:
-//! the answer is `1` when the Sound page is open and shows the new volume (no banner needed then).
+//! One Settings window: a second `taunus-settings <page>` hands the page to the running one and
+//! exits (the shell starts it with a page name to open e.g. Wi-Fi from the privacy strip).
+//! The shell also sends `@volume <0..1>` when a volume button is pressed while Settings is in
+//! front: the answer is `1` when the Sound page is open and shows the new volume (no banner needed
+//! then).
 use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 
+use crate::report::report;
 use taunus_core::settings_ipc::socket;
 
 const PAGES: [&str; 14] = [
@@ -54,7 +56,7 @@ pub fn claim(page: &str) -> Claim {
     }
     let _ = std::fs::remove_file(socket());
     let (tx, rx) = std::sync::mpsc::channel();
-    if let Ok(listener) = UnixListener::bind(socket()) {
+    if let Some(listener) = report("instance socket", UnixListener::bind(socket())) {
         std::thread::spawn(move || {
             for mut conn in listener.incoming().flatten() {
                 let _ = conn.set_read_timeout(Some(std::time::Duration::from_secs(1)));
@@ -71,7 +73,7 @@ pub fn claim(page: &str) -> Claim {
                     }
                     let shown =
                         rrx.recv_timeout(std::time::Duration::from_millis(250)).unwrap_or(false);
-                    let _ = conn.write_all(if shown { b"1" } else { b"0" });
+                    report("volume answer", conn.write_all(if shown { b"1" } else { b"0" }));
                 } else if tx.send(Msg::Page(text)).is_err() {
                     break;
                 }

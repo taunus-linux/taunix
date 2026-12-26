@@ -1,5 +1,6 @@
-//! About › software update: asks taunus-updated (root, /run/taunus-updated.sock) and shows what it answers.
-//! A tap checks; when a version is offered, the same row installs it (the device restarts).
+//! About › software update: asks taunus-updated (root, /run/taunus-updated.sock) and shows what it
+//! answers. A tap checks; when a version is offered, the same row installs it (the device
+//! restarts).
 use crate::{worker, Backend, SettingsWindow};
 use slint::ComponentHandle;
 use std::cell::Cell;

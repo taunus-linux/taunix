@@ -1,16 +1,19 @@
-//! Setup: the first-boot flow and "what's new after an update". It is the Settings window in another
-//! mode (see ui/setup.slint); this file knows the steps, what a user has already seen, and where they are.
+//! Setup: the first-boot flow and "what's new after an update". It is the Settings window in
+//! another mode (see ui/setup.slint); this file knows the steps, what a user has already seen, and
+//! where they are.
 //!
 //! Steps are versioned. What a user has been through is kept in settings.json as `setup_seen`
-//! {id: revision}. A step whose revision is higher than the one seen (or that was never seen) is pending.
-//! To present a new setting after an update: add it to its page and bump that step's revision (and add a
-//! line to CHANGES), or add a new step. First start: everything is pending; after an update only the changes.
+//! {id: revision}. A step whose revision is higher than the one seen (or that was never seen) is
+//! pending. To present a new setting after an update: add it to its page and bump that step's
+//! revision (and add a line to CHANGES), or add a new step. First start: everything is pending;
+//! after an update only the changes.
+use crate::report::{save_setting, shell};
 use crate::{Backend, SettingsWindow};
 use serde_json::{Map, Value};
 use slint::ComponentHandle;
 use std::cell::RefCell;
 use std::rc::Rc;
-use taunus_core::{control::send, form::FormFactor, settings::Settings};
+use taunus_core::{form::FormFactor, settings::Settings};
 use taunus_i18n::t;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,7 +31,8 @@ pub const STEPS: [Step; 3] = [
     Step { id: "security", revision: 1, page: 5 },
 ];
 
-/// What changed in a revision, shown on the welcome page after an update: (step id, revision, text).
+/// What changed in a revision, shown on the welcome page after an update: (step id, revision,
+/// text).
 const CHANGES: &[(&str, i64, &str)] = &[];
 
 fn seen_map(v: Option<&Value>) -> Map<String, Value> {
@@ -78,7 +82,8 @@ impl Flow {
     fn welcome(&self) -> (String, String, String) {
         if self.first_run {
             let mut sub = t!("setup.welcome-sub");
-            // a phone with the companion app can do the whole of Setup (taunus-linkd advertises a new device)
+            // a phone with the companion app can do the whole of Setup (taunus-linkd advertises
+            // a new device)
             if phones_possible() {
                 sub = format!("{sub}\n\n{}", t!("setup.use-phone"));
             }
@@ -148,13 +153,13 @@ pub fn start(ui: &SettingsWindow, steps: Vec<Step>, first_run: bool) {
         }
         if let Some(step) = usize::try_from(f.pos).ok().and_then(|i| f.steps.get(i)).copied() {
             let seen = Settings::load().get("setup_seen").cloned();
-            let _ = Settings::save([("setup_seen".to_string(), marked(seen.as_ref(), step))]);
+            save_setting("setup_seen", marked(seen.as_ref(), step));
         }
         f.pos += 1;
         f.show(&ui);
     });
     ui.global::<Backend>().on_setup_finishing(|| {
-        send("setup-ending");
+        shell("setup-ending");
     });
     let (weak, f) = (ui.as_weak(), flow);
     ui.global::<Backend>().on_setup_back(move || {
@@ -162,7 +167,7 @@ pub fn start(ui: &SettingsWindow, steps: Vec<Step>, first_run: bool) {
         let mut f = f.borrow_mut();
         f.pos = (f.pos - 1).max(-1);
         f.show(&ui);
-        send("keyboard hide");
+        shell("keyboard hide");
     });
 }
 

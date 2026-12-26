@@ -68,7 +68,8 @@ alsa-utils
 alsa-ucm-conf
 
 # apps
-# Ruby apps (Taunus::UI windows through libtaunus_ui, the service clients); fiddle and json are in ruby-libs
+# Ruby apps (Taunus::UI windows through libtaunus_ui, the service clients); fiddle and json are in
+# ruby-libs
 ruby
 # language model (Chat) on the CPU; the Vulkan builds (~110 MB) would be pulled in automatically
 # (install_if vulkan-loader, which wlroots needs) and are never used
@@ -78,12 +79,14 @@ llama.cpp-cpu
 !libggml-vulkan
 # speech recognition (taunus-voice links libvosk; models per language are downloaded on the device)
 vosk-api
-# spoken answers (taunus-voice: espeak-ng phonemes, Piper voices run by onnxruntime; voices are downloaded)
+# spoken answers (taunus-voice: espeak-ng phonemes, Piper voices run by onnxruntime; voices are
+# downloaded)
 espeak-ng
 onnxruntime
 
-# sound: PipeWire + its PulseAudio/ALSA layers (WebKit and Firefox need a pulse server), WirePlumber links streams;
-# the sound card's routing comes from its ALSA UCM profile (alsa-ucm-conf, or the device overlay)
+# sound: PipeWire + its PulseAudio/ALSA layers (WebKit and Firefox need a pulse server), WirePlumber
+# links streams; the sound card's routing comes from its ALSA UCM profile (alsa-ucm-conf, or the
+# device overlay)
 pipewire
 pipewire-pulse
 pipewire-alsa
@@ -103,7 +106,8 @@ webkit2gtk-6.0
 htop
 nano
 less
-# testing/debug: scripted pointer input (wlrctl), camera nodes (v4l-utils), partitions (lsblk), screenshots (grim, tdt)
+# testing/debug: scripted pointer input (wlrctl), camera nodes (v4l-utils), partitions (lsblk),
+# screenshots (grim, tdt)
 wlrctl
 v4l-utils
 lsblk
@@ -111,7 +115,8 @@ grim
 # emoji in apps and web pages
 font-noto-emoji
 
-# debug images only: input (libinput-tools, evtest), Wayland globals (wayland-info), system summary, a second browser
+# debug images only: input (libinput-tools, evtest), Wayland globals (wayland-info), system summary,
+# a second browser
 libinput-tools @debug
 evtest @debug
 wayland-utils @debug

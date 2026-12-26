@@ -26,10 +26,13 @@ Sound goes through PipeWire at the device's volume. Log: `/tmp/taunus-castd.log`
   louder by connecting); after that whichever side moves is copied to the other. WirePlumber leaves the phone's
   volume alone (`bluez5.hw-volume = [ a2dp_sink bap_sink ]` in `10-taunus.conf`) and castd puts the phone's stream
   (`bluez_input.*`) at full, so the speaker is the only place the sound gets quieter. Headphones keep theirs.
-- **Now Playing** (`phones.rs`, `phone.rs`, `bluez.rs`): BlueZ's objects (transport, device, AVRCP player) go to the
+- **Now Playing** (`phones.rs`, `phone.rs`, `bluez.rs`,
+  `socket.rs`): BlueZ's objects (transport, device, AVRCP player) go to the
   shell over `$XDG_RUNTIME_DIR/taunus-cast.sock` (JSON lines): `{"phone": {device, title, artist, album, duration,
   position, status, controls, art}}` or `{"phone": null}`, and `{"volume": 0.54}` when the phone moved the level.
-  Clients send `{"control": "play"|"pause"|"next"|"previous"}`. The shell's view: `session/shell/src/media.rs`.
+  Clients send `{"control": "play"|"pause"|"next"|"previous"}`, and `{"volume": 0.54}` when the level was set on
+  the device (values outside 0..1 are clamped; anything else is logged and ignored). The shell's view:
+  `session/shell/src/media.rs`.
 - **Album art** (`cover.rs`): when the phone offers AVRCP cover art (the player shows `ObexPort`), castd opens a
   `bip-avrcp` session through obexd (`bluez-obexd`, session bus); the phone then names an `ImgHandle` per track,
   whose image goes to `$XDG_RUNTIME_DIR/taunus-cover/` and to the shell as `art` (a file). Android phones offer it

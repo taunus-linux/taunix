@@ -1,4 +1,5 @@
-//! The images: the root filesystem (build-rootfs.sh, then checked and compressed) and the kernel's boot image.
+//! The images: the root filesystem (build-rootfs.sh, then checked and compressed) and the kernel's
+//! boot image.
 use crate::config::Config;
 use crate::run::{self, say, Result};
 use crate::stamp::{Hash, Stamps};
@@ -10,7 +11,8 @@ fn techo5(c: &Config) -> PathBuf {
     c.base.join("techo5")
 }
 
-/// Whether the device has a kernel build of its own (athena); the Raspberry Pi's kernel is an Alpine package.
+/// Whether the device has a kernel build of its own (athena); the Raspberry Pi's kernel is an
+/// Alpine package.
 pub fn has_kernel(c: &Config) -> bool {
     c.devdir.join("kernel/build-kernel.sh").is_file()
 }
@@ -61,7 +63,8 @@ pub fn kernel_stale(c: &Config) -> bool {
         .any(|f| time(&c.devdir.join(f)).is_some_and(|t| t > boot))
 }
 
-/// Everything that goes into the image (Alpine's packages are only known by name: --force fetches newer ones).
+/// Everything that goes into the image (Alpine's packages are only known by name: --force fetches
+/// newer ones).
 fn inputs(c: &Config) -> Result<String> {
     let mut h = Hash::default();
     h.text(c.build_type()).text(&c.device);

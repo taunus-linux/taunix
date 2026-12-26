@@ -1,5 +1,6 @@
-//! What a skill may ask skillsd for (`taunus/*` requests), each checked against its manifest on every request:
-//! a permission it did not declare does not exist for it (docs/SKILLS.md, "Capabilities").
+//! What a skill may ask skillsd for (`taunus/*` requests), each checked against its manifest on
+//! every request: a permission it did not declare does not exist for it (docs/SKILLS.md,
+//! "Capabilities").
 use crate::manifest::Skill;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
@@ -19,7 +20,7 @@ pub fn handle(skill: &Skill, method: &str, p: &Value) -> Result<Value, String> {
                 return Err("the range must be at most 62 days".into());
             }
             let v = ask("taunus-accountsd.sock", json!({"events": {"from": from, "to": to}}))?;
-            Ok(json!({"events": v["events"]}))
+            events(v)
         }
         "taunus/timer.start" if p_.timer => {
             let ms = p["ms"]
@@ -30,7 +31,8 @@ pub fn handle(skill: &Skill, method: &str, p: &Value) -> Result<Value, String> {
             Ok(json!({"started": true}))
         }
         "taunus/location.get" if p_.location => location(&taunus_core::settings::Settings::load()),
-        // only the question: the shell shows it and acts on the user's tap, which a skill cannot give
+        // only the question: the shell shows it and acts on the user's tap, which a skill cannot
+        // give
         "taunus/power.ask" if p_.power => {
             let what = match p["action"].as_str() {
                 Some("restart") => "restart",
@@ -51,6 +53,14 @@ pub fn handle(skill: &Skill, method: &str, p: &Value) -> Result<Value, String> {
     }
 }
 
+/// The skill's answer from accountsd's reply (none within the wait is `null`).
+fn events(v: Value) -> Result<Value, String> {
+    if !v["events"].is_array() {
+        return Err("taunus-accountsd.sock: no events in the answer".into());
+    }
+    Ok(json!({"events": v["events"]}))
+}
+
 /// {lat, lon, name}, or an error the skill passes on (the model tells the user where to set it).
 fn location(s: &taunus_core::settings::Settings) -> Result<Value, String> {
     s.location()
@@ -58,8 +68,8 @@ fn location(s: &taunus_core::settings::Settings) -> Result<Value, String> {
         .ok_or_else(|| "No location is set. Choose one in Settings › Location.".into())
 }
 
-/// One request to a session daemon's socket. With `rid`, its reply; daemons that only take a command answer nothing,
-/// which is fine after a short wait.
+/// One request to a session daemon's socket. With `rid`, its reply; daemons that only take a
+/// command answer nothing, which is fine after a short wait.
 fn ask(sock: &str, mut req: Value) -> Result<Value, String> {
     let path = taunus_core::paths::runtime_dir().join(sock);
     let mut s = UnixStream::connect(&path).map_err(|_| format!("{sock}: not running"))?;
@@ -138,6 +148,13 @@ mod tests {
         assert!(handle(&net, "taunus/fetch", &json!({"url": "https://b.example/"}))
             .unwrap_err()
             .contains("not one of"));
+    }
+
+    #[test]
+    fn no_answer_from_accountsd_is_an_error() {
+        assert!(events(Value::Null).is_err());
+        assert!(events(json!({"reply": 9})).is_err());
+        assert_eq!(events(json!({"events": [], "reply": 9})), Ok(json!({"events": []})));
     }
 
     #[test]

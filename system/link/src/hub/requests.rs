@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use std::time::Instant;
 use taunus_companion_ipc::{FromLink, Request};
 use taunus_companion_proto::api::{Edit, KeyPress, Motion, PhoneId, Text, MAX_TEXT};
-use taunus_companion_proto::{role, Error, Link, ToDevice};
+use taunus_companion_proto::{role, Error, Link, Role, ToDevice};
 
 /// Requests a second, and how many may come at once (a touchpad sends many).
 const RATE: f64 = 150.0;
@@ -48,6 +48,18 @@ fn input_ok(method: &str, p: &Value) -> bool {
         }
         _ => true,
     }
+}
+
+fn to_session(
+    conn: u64,
+    id: Option<u32>,
+    role: Role,
+    link: Link,
+    method: &str,
+    p: Value,
+) -> FromLink {
+    let bluetooth = link == Link::Bluetooth;
+    FromLink::Request(Request { conn, id, role, bluetooth, m: method.into(), p })
 }
 
 impl Hub {
@@ -102,49 +114,56 @@ impl Hub {
                 }
                 Err(e) => Err(Error::invalid(e.to_string())),
             },
-            m if m.starts_with("remote.") => {
-                if !input_ok(m, &p) {
-                    Err(Error::invalid("bad input"))
-                } else if self.to_shell(FromLink::Request(Request {
-                    conn,
-                    id: None,
-                    role: who,
-                    bluetooth: link == Link::Bluetooth,
-                    m: m.into(),
-                    p,
-                })) {
-                    Ok(json!({}))
-                } else {
-                    Err(Error::failed("the device is not ready"))
-                }
-            }
+            m if m.starts_with("remote.") => self.remote_input(conn, who, link, m, p),
             "setup.passcode" => self.setup_passcode(p),
-            m => {
-                if m == "setup.finish" {
-                    if let Err(e) = self.finish_allowed() {
-                        return self.reply(conn, id, Err(e));
-                    }
-                }
-                let req = FromLink::Request(Request {
-                    conn,
-                    id,
-                    role: who,
-                    bluetooth: link == Link::Bluetooth,
-                    m: m.into(),
-                    p,
-                });
-                // flows are the shell's own screens; the rest is companiond's
-                let sent = if m.starts_with("flow.") {
-                    self.to_shell(req)
-                } else {
-                    self.to_companion(req)
-                };
-                if sent {
-                    return;
-                }
-                Err(Error::failed("the device is not ready"))
-            }
+            m => match self.forward(conn, id, who, link, m, p) {
+                // the program it went to answers
+                Ok(()) => return,
+                Err(e) => Err(e),
+            },
         };
         self.reply(conn, id, result);
+    }
+
+    /// `remote.*`: checked, passed to the shell, answered at once.
+    fn remote_input(
+        &mut self,
+        conn: u64,
+        role: Role,
+        link: Link,
+        method: &str,
+        p: Value,
+    ) -> Result<Value, Error> {
+        if !input_ok(method, &p) {
+            return Err(Error::invalid("bad input"));
+        }
+        let request = to_session(conn, None, role, link, method, p);
+        if !self.to_shell(request) {
+            return Err(Error::failed("the device is not ready"));
+        }
+        Ok(json!({}))
+    }
+
+    /// What a session program answers itself.
+    fn forward(
+        &mut self,
+        conn: u64,
+        id: Option<u32>,
+        role: Role,
+        link: Link,
+        method: &str,
+        p: Value,
+    ) -> Result<(), Error> {
+        if method == "setup.finish" {
+            self.finish_allowed()?;
+        }
+        let request = to_session(conn, id, role, link, method, p);
+        // flows are the shell's own screens; the rest is companiond's
+        let sent = if method.starts_with("flow.") {
+            self.to_shell(request)
+        } else {
+            self.to_companion(request)
+        };
+        sent.then_some(()).ok_or_else(|| Error::failed("the device is not ready"))
     }
 }

@@ -28,7 +28,8 @@ fn keys_of(v: &serde_json::Value) -> BTreeSet<String> {
 
 #[test]
 fn account_as_clients_see_it() {
-    // the optional ones (empty model, no secret) are left out by the daemon: the client's defaults stand in
+    // the optional ones (empty model, no secret) are left out by the daemon: the client's defaults
+    // stand in
     let listed = keys(&api(), "Account");
     let got = keys_of(&Account::default().public());
     assert!(

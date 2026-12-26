@@ -2,7 +2,9 @@
 name = "taunus-keyd"
 version = "0.1.0"
 edition = "2021"
-description = "Taunus key service (root): hands per-user encryption keys only to the one program each key belongs to"
+description = """\
+Taunus key service (root): hands per-user encryption keys only to the one program each key \
+belongs to"""
 license = "GPL-3.0-or-later"
 
 [dependencies]

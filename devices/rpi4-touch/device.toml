@@ -1,6 +1,7 @@
-# Device profile: Raspberry Pi 4 Model B with the official 7 inch touch display (DSI), used as a tablet.
-# Everything else (storage, audio, overlay, packages) is the same as the HDMI variant rpi4, see `extends`.
-# UNTESTED: the panel orientation and the touch controller's name below are to be measured on the device.
+# Device profile: Raspberry Pi 4 Model B with the official 7 inch touch display (DSI), used as a
+# tablet. Everything else (storage, audio, overlay, packages) is the same as the HDMI variant rpi4,
+# see `extends`. UNTESTED: the panel orientation and the touch controller's name below are to be
+# measured on the device.
 id = "rpi4-touch"
 name = "Raspberry Pi 4 (touch display)"
 form_factor = "tab"
@@ -12,7 +13,8 @@ output = "DSI-1"
 rotation = 0
 
 [touch]
-# input device name (/proc/bus/input/devices); its udev rule is overlay/etc/udev/rules.d/91-touchscreen.rules
+# input device name (/proc/bus/input/devices); its udev rule is
+# overlay/etc/udev/rules.d/91-touchscreen.rules
 name = "generic ft5x06 (79)"
 
 [storage]

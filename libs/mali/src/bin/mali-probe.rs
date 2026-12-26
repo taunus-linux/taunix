@@ -5,6 +5,9 @@ use std::io::{self, Write};
 use std::time::Duration;
 use taunus_mali::{job, AtomV2, CoreReq, Device, EventCode, MemAllocFlags, SyncSetOp};
 
+/// Test pattern written by the CPU ("GPU_OK!").
+const CPU_MAGIC: u64 = 0x4750_555F_4F4B_2100;
+
 fn main() {
     if let Err(e) = run() {
         eprintln!("mali-probe: {e}");
@@ -22,6 +25,14 @@ fn run() -> io::Result<()> {
     let path = std::env::args().nth(1).unwrap_or_else(|| "/dev/mali0".into());
     let dev = Device::open_at(&path)?;
     say("open: context created (version check + set flags)");
+    print_gpu_info(&dev)?;
+    memory_round_trip(&dev)?;
+    write_value_job(&dev)?;
+    say("ok");
+    Ok(())
+}
+
+fn print_gpu_info(dev: &Device) -> io::Result<()> {
     let (major, minor) = dev.base_version();
     say(&format!("kbase base version: {major}.{minor} (userspace wants 11.35)"));
     say(&format!("kernel driver: {}", dev.ddk_version()?));
@@ -37,14 +48,17 @@ fn run() -> io::Result<()> {
     if let Some(khz) = props.max_frequency_khz() {
         say(&format!("max frequency: {} MHz", khz / 1000));
     }
+    Ok(())
+}
 
-    // Shared memory round trip through the GPU MMU allocation path.
+/// Shared memory round trip through the GPU MMU allocation path.
+fn memory_round_trip(dev: &Device) -> io::Result<()> {
     let (gpu_va, out_flags) = dev.mem_alloc(64 * 1024, 0)?;
     say(&format!(
         "mem_alloc: cookie/gpu_va {:#x}, out flags {:#x}{}",
         gpu_va,
         out_flags,
-        if out_flags & (1 << 14) != 0 { " (needs mmap)" } else { " (same va)" }
+        if out_flags & MemAllocFlags::NEED_MMAP != 0 { " (needs mmap)" } else { " (same va)" }
     ));
     let mut mem = dev.mem_map(gpu_va, out_flags, 64 * 1024)?;
     say(&format!(
@@ -52,14 +66,12 @@ fn run() -> io::Result<()> {
         mem.as_bytes().as_ptr() as u64,
         mem.gpu_va()
     ));
-    mem.as_bytes_mut()[..8].copy_from_slice(&0x47_50_55_5F_4F_4B_21_00u64.to_le_bytes()); // "GPU_OK!"
+    mem.as_bytes_mut()[..8].copy_from_slice(&CPU_MAGIC.to_le_bytes());
     dev.sync(&mem, SyncSetOp::MSYNC)?; // clean CPU -> memory
-    dev.sync(&mem, SyncSetOp::CSYNC)?; // invalidate CPU -> memory
-    assert_eq!(&mem.as_bytes()[..8], &0x47_50_55_5F_4F_4B_21_00u64.to_le_bytes(), "readback");
+    dev.sync(&mem, SyncSetOp::CSYNC)?; // invalidate memory -> CPU
+    assert_eq!(&mem.as_bytes()[..8], &CPU_MAGIC.to_le_bytes(), "readback");
     drop(mem); // munmap frees the GPU side (SAME_VA is "freed through munmap")
     say("mem: 64 KiB alloc/map/sync/drop ok");
-    write_value_job(&dev)?;
-    say("ok");
     Ok(())
 }
 

@@ -44,7 +44,7 @@ The voice assistant still ends every app: a copy running then stops and may leav
 
 ## Not done
 
-Opening or previewing files, a trash, search, sorting options, USB sticks, browser downloads, a portal backend.
+A trash, search, sorting options, USB sticks, browser downloads, a portal backend.
 
 ## Pictures and music
 

@@ -1,7 +1,8 @@
 //! The event loop, timers, `later` from other threads, the system language and form factor.
 use super::*;
 
-/// The event loop, until the last window closes or `tui_quit`. With TAUNUS_SHOT: the picture, then back.
+/// The event loop, until the last window closes or `tui_quit`. With TAUNUS_SHOT: the picture, then
+/// back.
 #[no_mangle]
 pub extern "C" fn tui_run() -> i32 {
     let shot = STATE.with(|s| s.borrow_mut().shot.take());
@@ -11,9 +12,12 @@ pub extern "C" fn tui_run() -> i32 {
     slint::run_event_loop().map(|_| 1).unwrap_or_else(|e| fail(e.to_string()))
 }
 
+/// Makes `tui_run` return.
 #[no_mangle]
 pub extern "C" fn tui_quit() {
-    let _ = slint::quit_event_loop();
+    if let Err(e) = slint::quit_event_loop() {
+        eprintln!("taunus-ui: quit: {e}");
+    }
 }
 
 /// dispatch(user, []) after `ms`, once or every `ms`; an id for `tui_timer_stop`.
@@ -33,6 +37,7 @@ pub extern "C" fn tui_timer(ms: u64, repeat: i32, user: u64) -> u64 {
     })
 }
 
+/// Stops and drops a timer; an unknown id is ignored.
 #[no_mangle]
 pub extern "C" fn tui_timer_stop(id: u64) {
     STATE.with(|s| s.borrow_mut().timers.remove(&id));
@@ -54,6 +59,7 @@ pub extern "C" fn tui_language() -> *mut c_char {
     CString::new(taunus_i18n::current()).map(CString::into_raw).unwrap_or(std::ptr::null_mut())
 }
 
+/// 1 on a TV (remote) form factor, else 0.
 #[no_mangle]
 pub extern "C" fn tui_is_tv() -> i32 {
     (taunus_core::form::form_factor() == taunus_core::form::FormFactor::Tv) as i32

@@ -17,11 +17,13 @@
   --ifm-color-primary-lighter: #5584c5;
   --ifm-color-primary-lightest: #7099d0;
   --ifm-code-font-size: 92%;
+  --taunus-on-primary: #ffffff;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
 }
 
 [data-theme='dark'] {
   --ifm-background-color: #0f1115;
+  --taunus-on-primary: #0f1115;
   --ifm-background-surface-color: #1b1e23;
   --ifm-color-primary: #8fb3e8;
   --ifm-color-primary-dark: #74a0e2;

@@ -1,5 +1,6 @@
 //! `tdt layout`, device side: ask every Slint app of the session for the markup of its visible
-//! windows. Each app (taunus-devtools) listens on `$XDG_RUNTIME_DIR/taunus-devtools/<app>.<pid>.sock`.
+//! windows. Each app (taunus-devtools) listens on
+//! `$XDG_RUNTIME_DIR/taunus-devtools/<app>.<pid>.sock`.
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};

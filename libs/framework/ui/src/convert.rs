@@ -1,7 +1,8 @@
-//! Slint values <-> JSON, by the declared type: what crosses the C interface. Numbers, strings, bools as they are;
-//! colours and brushes as CSS-like strings ("#rrggbbaa", gradients); enums by their value name; images by path;
-//! structs as objects (missing fields get their default); arrays as arrays, or `{"$model": id}` for a live model
-//! made with `tui_model_new` (changes to it show at once, and edits in the UI land in it).
+//! Slint values <-> JSON, by the declared type: what crosses the C interface. Numbers, strings,
+//! bools as they are; colours and brushes as CSS-like strings ("#rrggbbaa", gradients); enums by
+//! their value name; images by path; structs as objects (missing fields get their default); arrays
+//! as arrays, or `{"$model": id}` for a live model made with `tui_model_new` (changes to it show at
+//! once, and edits in the UI land in it).
 use crate::model;
 use i_slint_compiler::langtype::Type;
 use serde_json::{json, Map, Value as J};
@@ -150,6 +151,7 @@ pub fn to_json(v: &Value) -> J {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::compile::spin;
 
     fn compile(src: &str) -> slint_interpreter::ComponentDefinition {
         let r = spin(
@@ -158,18 +160,6 @@ mod tests {
         r.diagnostics().for_each(|d| eprintln!("{d}"));
         let d = r.components().next().unwrap();
         d
-    }
-
-    fn spin<F: std::future::Future>(f: F) -> F::Output {
-        let mut f = std::pin::pin!(f);
-        let w = std::task::Waker::noop();
-        loop {
-            if let std::task::Poll::Ready(v) =
-                f.as_mut().poll(&mut std::task::Context::from_waker(w))
-            {
-                return v;
-            }
-        }
     }
 
     fn ty(d: &slint_interpreter::ComponentDefinition, n: &str) -> Type {

@@ -1,5 +1,8 @@
 // Home: the background layer (wallpaper, clock, app grid, power menu, voice panel).
-import { Theme, Icon, Wallpaper, Glass, IconButton, AppIcon, FpsOverlay, DoubleTap, MenuItem, FocusTrap, Focus } from "@taunus/index.slint";
+import {
+    Theme, Icon, Wallpaper, Glass, IconButton, AppIcon, FpsOverlay, DoubleTap, MenuItem, FocusTrap,
+    Focus,
+} from "@taunus/index.slint";
 import { NowPlaying, NowPlayingChip, ChipText } from "nowplaying.slint";
 
 // ------------------------------------------------------------------ home (background layer)
@@ -60,7 +63,8 @@ export component HomeWindow inherits Window {
     callback voice-quiet();
     // Now Playing: a phone plays here over Bluetooth (media.rs)
     in property <bool> np-phone;
-    // where the view is going, and where it is (0 = the chip, 1 = full screen; a spring in media.rs)
+    // where the view is going, and where it is (0 = the chip, 1 = full screen; a spring in
+    // media.rs)
     in property <bool> np-open;
     in property <float> np-t;
     in property <string> np-device;
@@ -111,8 +115,18 @@ export component HomeWindow inherits Window {
             opacity: root.clock-away ? 0 : 1;
             width: root.width - 2 * root.margin - 140px;
             height: self.preferred-height;
-            Text { text: root.time; color: #ffffff; font-size: Theme.display * 1.5; font-weight: 300; }
-            Text { text: root.date; color: #ffffff.with-alpha(0.85); font-size: Theme.headline; font-weight: 500; }
+            Text {
+                text: root.time;
+                color: #ffffff;
+                font-size: Theme.display * 1.5;
+                font-weight: 300;
+            }
+            Text {
+                text: root.date;
+                color: #ffffff.with-alpha(0.85);
+                font-size: Theme.headline;
+                font-weight: 500;
+            }
         }
 
         gear := Glass {
@@ -144,8 +158,8 @@ export component HomeWindow inherits Window {
             }
         }
 
-        // a phone plays and its view is closed: opens it again (the view grows out of it); as high as the
-        // settings and power buttons together
+        // a phone plays and its view is closed: opens it again (the view grows out of it); as high
+        // as the settings and power buttons together
         chip := NowPlayingChip {
             visible: root.np-phone && root.np-t < 0.001;
             x: root.width - root.margin - 56px - 12px - self.width;
@@ -254,14 +268,49 @@ export component HomeWindow inherits Window {
                 items := VerticalLayout {
                     padding: 8px;
                     for item in root.debug-build ? [
-                        { id: "screenoff", name: @tr("shell.screen-off"), icon: Icon.dark-mode, danger: false },
-                        { id: "reboot", name: @tr("shell.restart"), icon: Icon.restart-alt, danger: false },
-                        { id: "recovery", name: @tr("shell.restart-recovery"), icon: Icon.terminal, danger: false },
-                        { id: "off", name: @tr("shell.power-off"), icon: Icon.power-settings-new, danger: true },
+                        {
+                            id: "screenoff",
+                            name: @tr("shell.screen-off"),
+                            icon: Icon.dark-mode,
+                            danger: false
+                        },
+                        {
+                            id: "reboot",
+                            name: @tr("shell.restart"),
+                            icon: Icon.restart-alt,
+                            danger: false
+                        },
+                        {
+                            id: "recovery",
+                            name: @tr("shell.restart-recovery"),
+                            icon: Icon.terminal,
+                            danger: false
+                        },
+                        {
+                            id: "off",
+                            name: @tr("shell.power-off"),
+                            icon: Icon.power-settings-new,
+                            danger: true
+                        },
                     ] : [
-                        { id: "screenoff", name: @tr("shell.screen-off"), icon: Icon.dark-mode, danger: false },
-                        { id: "reboot", name: @tr("shell.restart"), icon: Icon.restart-alt, danger: false },
-                        { id: "off", name: @tr("shell.power-off"), icon: Icon.power-settings-new, danger: true },
+                        {
+                            id: "screenoff",
+                            name: @tr("shell.screen-off"),
+                            icon: Icon.dark-mode,
+                            danger: false
+                        },
+                        {
+                            id: "reboot",
+                            name: @tr("shell.restart"),
+                            icon: Icon.restart-alt,
+                            danger: false
+                        },
+                        {
+                            id: "off",
+                            name: @tr("shell.power-off"),
+                            icon: Icon.power-settings-new,
+                            danger: true
+                        },
                     ]: MenuItem {
                         text: item.name;
                         icon: item.icon;

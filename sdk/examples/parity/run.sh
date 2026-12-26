@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds and runs the three parity apps against the deterministic mock clockd, then diffs their output and the
-# wire traffic the mock saw. Exit 0 when all three match.
+# Builds and runs the three parity apps against the deterministic mock clockd, then diffs their
+# output and the wire traffic the mock saw. Exit 0 when all three match.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
@@ -12,7 +12,8 @@ mock="rust/target/release/mock-clockd"
 
 echo "building..."
 ( cd rust && cargo build --release -q )
-( cd csharp && dotnet build -c Release -v quiet --nologo >/dev/null )
+# dotnet prints its errors on stdout: not discarded
+( cd csharp && dotnet build -c Release -v quiet --nologo )
 
 run() { # <name> <wirelog> <command...>
   name=$1; wire=$2; shift 2

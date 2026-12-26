@@ -1,6 +1,7 @@
-// One Bluetooth device: the row (tap: connect, disconnect or pair; long press: options) and its options button.
-// The options open below it as a tray of actions. Keys: up/down go from row to row, right to the options button,
-// and from there up/down to the next device's options button (a stop of its own beside the row, not inside it).
+// One Bluetooth device: the row (tap: connect, disconnect or pair; long press: options) and its
+// options button. The options open below it as a tray of actions. Keys: up/down go from row to row,
+// right to the options button, and from there up/down to the next device's options button (a stop
+// of its own beside the row, not inside it).
 import { Icon, Theme, IconButton, Tappable } from "@taunus/index.slint";
 import { NetRow } from "../backend.slint";
 import { NetListRow } from "rows.slint";
@@ -9,7 +10,8 @@ import { NetListRow } from "rows.slint";
 component TrayAction inherits Tappable {
     in property <image> glyph;
     in property <bool> danger;
-    property <color> ink: self.inverse ? Theme.focus-on-ink : root.danger ? Theme.danger : Theme.text;
+    property <color> ink: self.inverse ? Theme.focus-on-ink : root.danger ? Theme.danger
+        : Theme.text;
     inner: true;
     radius: 12px;
     horizontal-stretch: 1;

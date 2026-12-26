@@ -14,10 +14,10 @@ pub struct Job<'a> {
 }
 
 /// Bytes of the files below `path` (for the progress bar; what cannot be read counts nothing).
-pub fn size(path: &Path) -> u64 {
+pub fn bytes_below(path: &Path) -> u64 {
     let Ok(m) = path.symlink_metadata() else { return 0 };
     if m.is_dir() {
-        std::fs::read_dir(path).map_or(0, |d| d.flatten().map(|e| size(&e.path())).sum())
+        std::fs::read_dir(path).map_or(0, |d| d.flatten().map(|e| bytes_below(&e.path())).sum())
     } else if m.is_file() {
         m.len()
     } else {
@@ -83,6 +83,7 @@ impl Job<'_> {
             });
         }
         output.set_permissions(meta.permissions()).map_err(|e| Error::io(to, e))?;
+        // the time is a nicety: a file system that cannot keep it does not fail the copy
         if let Ok(t) = meta.modified() {
             let _ = output.set_modified(t);
         }

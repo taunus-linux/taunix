@@ -1,5 +1,5 @@
-//! When taunus-datamount formats the user partition. Only ever on a first boot of a new image, or when the user
-//! asked for it (factory reset, `cargo xtask deploy --wipe-data`).
+//! When taunus-datamount formats the user partition. Only ever on a first boot of a new image, or
+//! when the user asked for it (factory reset, `cargo xtask deploy --wipe-data`).
 
 /// Before mounting: the partition has a filesystem with the profile's data label, or not.
 #[derive(Debug, PartialEq)]
@@ -19,10 +19,10 @@ pub fn before_mount(has_fs: bool, firstboot: bool) -> Before {
     }
 }
 
-/// After mounting: why to format it again, if at all.
-/// `reset`: the factory reset marker (/data/.factory-reset, only root can write /data);
-/// `wipe`: the marker `cargo xtask deploy --wipe-data` puts next to the new image, which counts only on that image's
-/// first boot (so it cannot wipe anything later).
+/// After mounting: why to format it again, if at all. `reset`: the factory reset marker
+/// (/data/.factory-reset, only root can write /data); `wipe`: the marker `cargo xtask deploy
+/// --wipe-data` puts next to the new image, which counts only on that image's first boot (so it
+/// cannot wipe anything later).
 pub fn reformat(reset: bool, wipe: bool, firstboot: bool) -> Option<&'static str> {
     if reset {
         Some("factory reset")
@@ -33,8 +33,9 @@ pub fn reformat(reset: bool, wipe: bool, firstboot: bool) -> Option<&'static str
     }
 }
 
-/// Directories bind-mounted from /data (seeded from the image on first use): kept across updates, so Wi-Fi
-/// networks and Bluetooth pairings (remotes, speakers, phones) survive reflashing the system partition.
+/// Directories bind-mounted from /data (seeded from the image on first use): kept across updates,
+/// so Wi-Fi networks and Bluetooth pairings (remotes, speakers, phones) survive reflashing the
+/// system partition.
 pub const PERSISTENT: &[&str] = &["home", "root", "var/lib/iwd", "var/lib/bluetooth", "var/log"];
 /// Of those, only root's.
 pub const PRIVATE: &[&str] = &["root", "var/lib/iwd", "var/lib/bluetooth"];

@@ -53,34 +53,17 @@ unsafe fn draw(gl: &glow::Context, rects: &[Bounds], size: (u32, u32), scale: f3
     gl.get_parameter_i32_slice(glow::SCISSOR_BOX, &mut sbox);
     gl.enable(glow::SCISSOR_TEST);
 
-    let h = size.1 as i32;
+    let frame_height = size.1 as i32;
     // a rectangle in top-left coordinates; GL counts from the bottom
-    let fill = |x: i32, y: i32, w: i32, hh: i32, c: [f32; 3]| {
-        if w > 0 && hh > 0 {
-            gl.scissor(x, h - y - hh, w, hh);
+    let fill = |x: i32, y: i32, w: i32, h: i32, c: [f32; 3]| {
+        if w > 0 && h > 0 {
+            gl.scissor(x, frame_height - y - h, w, h);
             gl.clear_color(c[0], c[1], c[2], 1.0);
             gl.clear(glow::COLOR_BUFFER_BIT);
         }
     };
-    let line = (scale.round() as i32).max(1);
     for b in rects {
-        let (x, y) = ((b.x * scale).round() as i32, (b.y * scale).round() as i32);
-        let (w, hh) = ((b.w * scale).round() as i32, (b.h * scale).round() as i32);
-        let c = if b.kind == Kind::Touch { BLUE } else { RED };
-        fill(x, y, w, line, c);
-        fill(x, y + hh - line, w, line, c);
-        fill(x, y, line, hh, c);
-        fill(x + w - line, y, line, hh, c);
-        let k = (CORNER * line).min(w / 2).min(hh / 2);
-        let t = 2 * line;
-        for (cx, cy, dx, dy) in
-            [(x, y, 1, 1), (x + w, y, -1, 1), (x, y + hh, 1, -1), (x + w, y + hh, -1, -1)]
-        {
-            let hx = if dx > 0 { cx } else { cx - k };
-            let vy = if dy > 0 { cy } else { cy - k };
-            fill(hx, if dy > 0 { cy } else { cy - t }, k, t, MAGENTA);
-            fill(if dx > 0 { cx } else { cx - t }, vy, t, k, MAGENTA);
-        }
+        outline(b, scale, &fill);
     }
 
     gl.scissor(sbox[0], sbox[1], sbox[2], sbox[3]);
@@ -88,4 +71,26 @@ unsafe fn draw(gl: &glow::Context, rects: &[Bounds], size: (u32, u32), scale: f3
         gl.disable(glow::SCISSOR_TEST);
     }
     gl.clear_color(clear[0], clear[1], clear[2], clear[3]);
+}
+
+/// One element's edges and corners, as rectangles in physical px handed to `fill`.
+fn outline(b: &Bounds, scale: f32, fill: &impl Fn(i32, i32, i32, i32, [f32; 3])) {
+    let line = (scale.round() as i32).max(1);
+    let (x, y) = ((b.x * scale).round() as i32, (b.y * scale).round() as i32);
+    let (w, h) = ((b.w * scale).round() as i32, (b.h * scale).round() as i32);
+    let c = if b.kind == Kind::Touch { BLUE } else { RED };
+    fill(x, y, w, line, c);
+    fill(x, y + h - line, w, line, c);
+    fill(x, y, line, h, c);
+    fill(x + w - line, y, line, h, c);
+    let k = (CORNER * line).min(w / 2).min(h / 2);
+    let t = 2 * line;
+    for (cx, cy, dx, dy) in
+        [(x, y, 1, 1), (x + w, y, -1, 1), (x, y + h, 1, -1), (x + w, y + h, -1, -1)]
+    {
+        let hx = if dx > 0 { cx } else { cx - k };
+        let vy = if dy > 0 { cy } else { cy - k };
+        fill(hx, if dy > 0 { cy } else { cy - t }, k, t, MAGENTA);
+        fill(if dx > 0 { cx } else { cx - t }, vy, t, k, MAGENTA);
+    }
 }

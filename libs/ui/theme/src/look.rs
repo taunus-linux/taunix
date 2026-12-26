@@ -17,7 +17,8 @@ pub struct Look {
 }
 
 impl Look {
-    /// Wallpaper of `seed` at `size` (rendered, or taken from the cache), text size from settings.json.
+    /// Wallpaper of `seed` at `size` (rendered, or taken from the cache), text size from
+    /// settings.json.
     pub fn for_seed(seed: u64, size: (usize, usize)) -> std::io::Result<Look> {
         let (w, sharp, blur) = wp::images(seed, size.0, size.1)?;
         let s = Settings::load();
@@ -47,6 +48,7 @@ impl Look {
         Look::for_seed(wp::current_seed(), size)
     }
 
+    /// A wallpaper colour (0..=1 per channel) as a Slint colour.
     pub fn color(c: wp::Rgb) -> slint::Color {
         slint::Color::from_rgb_f32(c[0], c[1], c[2])
     }

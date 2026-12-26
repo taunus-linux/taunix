@@ -1,5 +1,6 @@
-# The services that are not run here (voice, the shell, the passcode proof): each against a stand-in server that
-# speaks the same protocol, so the generated clients are checked against the wire format.
+# The services that are not run here (voice, the shell, the passcode proof): each against a
+# stand-in server that speaks the same protocol, so the generated clients are checked against the
+# wire format.
 #   ruby -Ilib test/services_smoke.rb
 require "taunus"
 require "tmpdir"
@@ -33,12 +34,15 @@ Dir.mktmpdir("tsv") do |dir|
   v.on_error { |e| seen << [:error, e.error] }
   v.start
   got = 4.times.map { Timeout.timeout(5) { seen.pop } }
-  check(got == [[:voice, "listening"], [:heard, "what time is it"], [:answer, "Half past six."], [:error, "offline"]], "voice events")
+  expected = [[:voice, "listening"], [:heard, "what time is it"], [:answer, "Half past six."],
+              [:error, "offline"]]
+  check(got == expected, "voice events")
   v.llm_ready
   v.cancel
   v.feed("/tmp/a.raw")
   lines = 3.times.map { Timeout.timeout(5) { voice_got.pop } }
-  check(lines == ['{"llm":"ready"}', '{"cancel":true}', '{"feed":"/tmp/a.raw"}'], "voice requests: #{lines}")
+  expected = ['{"llm":"ready"}', '{"cancel":true}', '{"feed":"/tmp/a.raw"}']
+  check(lines == expected, "voice requests: #{lines}")
   v.close
 
   # the shell and the passcode proof: one line of text per connection
@@ -64,7 +68,8 @@ Dir.mktmpdir("tsv") do |dir|
   shell.show_recents
   shell.go_back
   sent = 6.times.map { Timeout.timeout(5) { shell_lines.pop } }
-  check(sent == ["ping", "open org.taunus.Hello", "settings wifi", "home", "recents", "back"], "shell lines: #{sent}")
+  expected = ["ping", "open org.taunus.Hello", "settings wifi", "home", "recents", "back"]
+  check(sent == expected, "shell lines: #{sent}")
   begin
     shell.open_app("a\nlock")
     raise "failed: a line break got through"

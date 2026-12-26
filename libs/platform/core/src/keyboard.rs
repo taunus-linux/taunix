@@ -1,6 +1,6 @@
-//! Where the on-screen keyboard is, for the apps: the shell publishes the keyboard's (target) rectangle in a
-//! small file in the runtime dir and every app's text fields move out of its way (see `TextField` in the
-//! theme). Screen pixels; no file or a zero rectangle = no keyboard.
+//! Where the on-screen keyboard is, for the apps: the shell publishes the keyboard's (target)
+//! rectangle in a small file in the runtime dir and every app's text fields move out of its way
+//! (see `TextField` in the theme). Screen pixels; no file or a zero rectangle = no keyboard.
 use crate::paths::{runtime_dir, write_atomic};
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -39,7 +39,9 @@ pub fn publish(r: Option<Rect>) {
     if LAST.with(|l| l.replace(Some(key))) == Some(key) {
         return;
     }
-    let _ = write_atomic(&path(), encode(r).as_bytes(), Some(0o644));
+    if let Err(e) = write_atomic(&path(), encode(r).as_bytes(), Some(0o644)) {
+        eprintln!("taunus: keyboard position: {e}");
+    }
 }
 
 /// App side: the keyboard now, if there is one.

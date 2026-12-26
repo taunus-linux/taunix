@@ -1,9 +1,12 @@
-//! The display's rotation from the device profile (display.output, display.rotation), applied through
-//! wlr-output-management before the shell makes its surfaces, so they start at the size the user sees.
+//! The display's rotation from the device profile (display.output, display.rotation), applied
+//! through wlr-output-management before the shell makes its surfaces, so they start at the size the
+//! user sees.
 use wayland_client::protocol::{wl_output::Transform, wl_registry};
 use wayland_client::{event_created_child, Connection, Dispatch, Proxy, QueueHandle, WEnum};
 use wayland_protocols_wlr::output_management::v1::client::{
-    zwlr_output_configuration_head_v1::ZwlrOutputConfigurationHeadV1 as ConfHead,
+    zwlr_output_configuration_head_v1::{
+        self as conf_head, ZwlrOutputConfigurationHeadV1 as ConfHead,
+    },
     zwlr_output_configuration_v1::{self as conf, ZwlrOutputConfigurationV1 as Conf},
     zwlr_output_head_v1::{self as head, ZwlrOutputHeadV1 as Head},
     zwlr_output_manager_v1::{self as manager, ZwlrOutputManagerV1 as Manager},
@@ -189,7 +192,7 @@ impl Dispatch<ConfHead, ()> for St {
     fn event(
         _: &mut Self,
         _: &ConfHead,
-        _: wayland_protocols_wlr::output_management::v1::client::zwlr_output_configuration_head_v1::Event,
+        _: conf_head::Event,
         _: &(),
         _: &Connection,
         _: &QueueHandle<Self>,

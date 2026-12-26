@@ -30,7 +30,7 @@ It needs developer mode on the device (Settings > About > tap the device name 5 
 - The root daemon serves only computers listed in the authorization `taunus-authd` writes. No screenshots, input or
   remote control there. Release builds: USB only.
 
-The protocol is in `src/proto.rs`.
+The protocol is in `src/proto.rs`; the two programs are in `src/bin/tdt/` and `src/bin/tdtd/`.
 
     cargo test --release
     cargo xtask tdt        # from the repository root: build both and install

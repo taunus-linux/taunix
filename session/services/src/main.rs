@@ -1,7 +1,8 @@
-//! taunus-servicesd: runs the services installed in `/usr/share/taunus/services/<id>/` and, for this user,
-//! `~/.local/share/taunus/services/<id>/` (the user's copy of an id wins). Each folder has a `service.json`
-//! (manifest.rs); the folders are looked at every few seconds, so adding, changing or removing one starts,
-//! restarts or stops its service. Output goes to /tmp/taunus-service-<id>.log.
+//! taunus-servicesd: runs the services installed in `/usr/share/taunus/services/<id>/` and, for
+//! this user, `~/.local/share/taunus/services/<id>/` (the user's copy of an id wins). Each folder
+//! has a `service.json` (manifest.rs); the folders are looked at every few seconds, so adding,
+//! changing or removing one starts, restarts or stops its service. Output goes to
+//! /tmp/taunus-service-<id>.log.
 mod manifest;
 mod run;
 

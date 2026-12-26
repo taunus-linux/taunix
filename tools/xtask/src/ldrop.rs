@@ -1,5 +1,6 @@
-//! Quick Share: `ldropd` and the `ldrop` command from the git submodule third_party/ldrop (docs/QUICKSHARE.md), a
-//! cargo workspace of its own. The commit the repository pins is what gets built.
+//! Quick Share: `ldropd` and the `ldrop` command from the git submodule third_party/ldrop
+//! (docs/QUICKSHARE.md), a cargo workspace of its own. The commit the repository pins is what gets
+//! built.
 use crate::config::Config;
 use crate::programs::{install, TARGET};
 use crate::run::{self, say, Result};
@@ -8,8 +9,9 @@ use std::process::Command;
 pub const DIR: &str = "third_party/ldrop";
 const PROGRAMS: [&str; 2] = ["ldropd", "ldrop"];
 
-/// A clone without --recurse-submodules has an empty directory: fetch it. One that is checked out is left alone
-/// (someone may be working in it), a different commit than the pinned one is only reported.
+/// A clone without --recurse-submodules has an empty directory: fetch it. One that is checked out
+/// is left alone (someone may be working in it), a different commit than the pinned one is only
+/// reported.
 fn checkout(c: &Config) -> Result<()> {
     let git = |args: &[&str]| {
         let mut x = Command::new("git");

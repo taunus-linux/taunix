@@ -1,11 +1,13 @@
-//! Rooted debugging (tdt --root): taunus-authd (root) decides, and writes what tdtd --root reads: the
-//! authorization in /run/taunus-rootdebug (tmpfs, so gone after a restart). Anybody may read it (public keys and
-//! a time), only root writes it. One item per line:
+//! Rooted debugging (tdt --root): taunus-authd (root) decides, and writes what tdtd --root reads:
+//! the authorization in /run/taunus-rootdebug (tmpfs, so gone after a restart). Anybody may read it
+//! (public keys and a time), only root writes it. One item per line:
 //!   expires <seconds since boot (CLOCK_BOOTTIME, which nobody can set back); 0 = never>
 //!   key <hex public key>
 //!
-//! Release builds: one computer, the passcode (6+ digits), USB only, off after a restart or after LIFETIME.
-//! Debug builds (BUILD_TYPE=debug): a confirm tap, every allowed computer, Wi-Fi too, "Keep" after a restart.
+//! Release builds: one computer, the passcode (6+ digits), USB only, off after a restart or after
+//! LIFETIME.
+//! Debug builds (BUILD_TYPE=debug): a confirm tap, every allowed computer, Wi-Fi too, "Keep" after
+//! a restart.
 //! The shell asks taunus-authd (`service`); Settings only reads the state.
 use std::path::Path;
 
@@ -71,7 +73,8 @@ pub fn read_in(path: &Path) -> Option<Auth> {
     Auth::parse(&std::fs::read_to_string(path).ok()?)
 }
 
-/// Seconds since boot, suspend included: the wall clock can be stepped back (a spoofed time server).
+/// Seconds since boot, suspend included: the wall clock can be stepped back (a spoofed time
+/// server).
 pub fn boot_now() -> u64 {
     let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 };
     unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut t) };

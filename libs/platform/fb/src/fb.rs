@@ -64,6 +64,7 @@ pub struct Framebuffer {
     bytes: usize,
     shifts: [u32; 3],
     pub rotation: u16,
+    pan_failed: bool,
 }
 
 impl Framebuffer {
@@ -101,7 +102,9 @@ impl Framebuffer {
             return Err(format!("fbdev mmap failed or unsupported bpp {}", v.bits_per_pixel));
         }
         // Required on Exynos decon before FBIOPAN_DISPLAY will scan out.
-        unsafe { libc::ioctl(fd, FBIOBLANK as _, 0 as libc::c_int) };
+        if let Err(e) = check(unsafe { libc::ioctl(fd, FBIOBLANK as _, 0 as libc::c_int) }) {
+            eprintln!("taunus-fb: unblank failed: {e}");
+        }
         let rotation = taunus_device::get().map(|p| p.display.rotation).unwrap_or(0);
         Ok(Self {
             fd,
@@ -114,6 +117,7 @@ impl Framebuffer {
             bytes: (v.bits_per_pixel / 8) as usize,
             shifts: [v.red.offset, v.green.offset, v.blue.offset],
             rotation,
+            pan_failed: false,
         })
     }
 
@@ -145,11 +149,23 @@ impl Framebuffer {
                 }
             }
         }
-        unsafe { libc::ioctl(self.fd, FBIOPAN_DISPLAY as _, &self.var) };
+        self.commit();
     }
 
-    /// Blit a 32-bit Wayland shm buffer (`sw`×`sh`, `stride` bytes/row) scaled to the full logical screen.
-    /// `bgr`: true for ARGB8888/XRGB8888 (bytes B,G,R,X in little-endian), false for ABGR8888/XBGR8888 (R,G,B,X).
+    /// Ask the driver to scan out the mapping. Logs the first failure only: this runs per frame.
+    fn commit(&mut self) {
+        let rc = unsafe { libc::ioctl(self.fd, FBIOPAN_DISPLAY as _, &self.var) };
+        if let Err(e) = check(rc) {
+            if !std::mem::replace(&mut self.pan_failed, true) {
+                eprintln!("taunus-fb: FBIOPAN_DISPLAY failed: {e}");
+            }
+        }
+    }
+
+    /// Blit a 32-bit Wayland shm buffer (`sw`×`sh`, `stride` bytes/row), scaled to the full
+    /// logical screen.
+    /// `bgr`: true for ARGB8888/XRGB8888 (bytes B,G,R,X in little-endian),
+    /// false for ABGR8888/XBGR8888 (R,G,B,X).
     pub fn present_shm(&mut self, src: &[u8], sw: usize, sh: usize, stride: usize, bgr: bool) {
         if sw == 0 || sh == 0 {
             return;
@@ -178,7 +194,7 @@ impl Framebuffer {
                 }
             }
         }
-        unsafe { libc::ioctl(self.fd, FBIOPAN_DISPLAY as _, &self.var) };
+        self.commit();
     }
 }
 
@@ -211,15 +227,40 @@ pub fn logical_xy(rotation: u16, w: usize, h: usize, fx: usize, fy: usize) -> (u
     }
 }
 
+/// The result of a libc call that returns 0 on success and sets `errno` otherwise.
+fn check(rc: libc::c_int) -> std::io::Result<()> {
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+/// Unbind the kernel's framebuffer console so it stops drawing over us.
 pub fn quiet_console() {
-    if let Ok(rd) = std::fs::read_dir("/sys/class/vtconsole") {
-        for e in rd.flatten() {
-            let name = std::fs::read_to_string(e.path().join("name")).unwrap_or_default();
-            if name.contains("frame buffer") {
-                let _ = std::fs::write(e.path().join("bind"), "0");
-            }
+    for e in unbind_consoles(Path::new("/sys/class/vtconsole")) {
+        eprintln!("taunus-fb: {e}");
+    }
+}
+
+/// Returns what failed; a missing `dir` means there is no console to unbind.
+fn unbind_consoles(dir: &Path) -> Vec<String> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+        Err(e) => return vec![format!("cannot list {}: {e}", dir.display())],
+    };
+    let mut failures = Vec::new();
+    for console in entries.flatten().map(|e| e.path()) {
+        let name = std::fs::read_to_string(console.join("name")).unwrap_or_default();
+        if !name.contains("frame buffer") {
+            continue;
+        }
+        if let Err(e) = std::fs::write(console.join("bind"), "0") {
+            failures.push(format!("cannot unbind {}: {e}", console.display()));
         }
     }
+    failures
 }
 
 #[cfg(test)]
@@ -239,5 +280,16 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_console_that_cannot_be_unbound_is_reported() {
+        let dir = std::env::temp_dir().join(format!("taunus-fb-vt-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("vtcon0/bind")).unwrap();
+        std::fs::write(dir.join("vtcon0/name"), "(M) frame buffer device\n").unwrap();
+        let failures = unbind_consoles(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(failures.len(), 1, "{failures:?}");
+        assert!(unbind_consoles(&dir).is_empty());
     }
 }

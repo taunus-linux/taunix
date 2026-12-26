@@ -1,6 +1,6 @@
-//! Taunus: build, check, and install. The image is for one device (DEVICE in build.conf, default athena: Echo Show 8
-//! 2nd gen); its facts are in devices/<DEVICE>/device.toml, the programs are the same for every device.
-//! Run from the repository root: `cargo xtask <command>`.
+//! Taunus: build, check, and install. The image is for one device (DEVICE in build.conf, default
+//! athena: Echo Show 8 2nd gen); its facts are in devices/<DEVICE>/device.toml, the programs are
+//! the same for every device. Run from the repository root: `cargo xtask <command>`.
 mod check;
 mod config;
 mod device;
@@ -28,31 +28,39 @@ cargo xtask <command> [--force]
 
   kernel          build the mainline kernel -> out/boot.img (athena; speaker tuning filled in)
   rootfs [--no-test]
-                  build the root filesystem image -> out/rootfs.img (debug builds: out/rootfs-debug.img);
-                  --no-test: not the unit tests first (CI runs them in its own job)
+                  build the root filesystem image -> out/rootfs.img (debug builds:
+                  out/rootfs-debug.img); --no-test: not the unit tests first (CI runs them in
+                  its own job)
   sdcard [--no-test]
-                  the SD card image of a Raspberry Pi device (rpi4, rpi4-touch): partition table, boot partition,
-                  root filesystem, user partition -> out/sdcard-<device>.img(.gz); builds the rootfs first
+                  the SD card image of a Raspberry Pi device (rpi4, rpi4-touch): partition
+                  table, boot partition, root filesystem, user partition
+                  -> out/sdcard-<device>.img(.gz); builds the rootfs first
   all             kernel (only if missing or its inputs are newer) + rootfs
   check           sanity-check the built image without booting it
   tdt             build tdt (PC tool, symlinked into ~/.local/bin) and tdtd (device daemon)
-  sdk             generate the C# and Ruby bindings (sdk/) from the api.toml files; also run by test and rootfs
+  sdk             generate the C# and Ruby bindings (sdk/) from the api.toml files; also run by
+                  test and rootfs
   ui              build the Rust programs (apps, session, system -> work/stage)
-  test [--all]    unit tests of the crates that changed (or depend on a changed one) since they last passed;
-                  also run by rootfs
-  sync            apply image/ + programs to the RUNNING device, no reboot, restart changed programs; built
-                  fast (cargo profile \"sync\": little optimisation), without the tests
+  test [--all]    unit tests of the crates that changed (or depend on a changed one) since they
+                  last passed; also run by rootfs
+  sync            apply image/ + programs to the RUNNING device, no reboot, restart changed
+                  programs; built fast (cargo profile \"sync\": little optimisation), without
+                  the tests
   deploy [--boot] [--wipe-data]
-                  install the built image (--boot: and out/boot.img) on the running device over USB, reboot, wait for
-                  first-boot setup; --wipe-data also erases the user partition and does not wait
+                  install the built image (--boot: and out/boot.img) on the running device over
+                  USB, reboot, wait for first-boot setup; --wipe-data also erases the user
+                  partition and does not wait
   flash           install out/boot.img + the built image from TWRP (fallback)
   flash --restore <backup dir>
                   stock boot + system + vendor back, from TWRP
   status          build running on the device vs the last local build
-  skill-key       make the skill signing key (once, ~/.config/taunus) and put its public half into image/rootfs
+  skill-key       make the skill signing key (once, ~/.config/taunus) and put its public half
+                  into image/rootfs
 
-Unchanged steps are skipped; --force runs them all (rootfs: also to pick up newer Alpine packages).
-All device access goes through tdt (flash: adb in TWRP). sync and deploy need rooted debugging on the device.
+Unchanged steps are skipped; --force runs them all (rootfs: also to pick up newer Alpine
+packages).
+All device access goes through tdt (flash: adb in TWRP). sync and deploy need rooted debugging
+on the device.
 Build settings: build.conf (see build.conf.example).";
 
 /// What was asked for.
@@ -142,8 +150,14 @@ fn execute(a: &Args) -> Result<()> {
         "skill-key" => skills::key(&c),
         "test" => tests_run::all(&c, a.force),
         "sync" => sync::live(&c, a.force),
-        "deploy" | "flash" if c.device_dirs().iter().any(|d| d.join("boot/config.txt").is_file()) => {
-            Err(format!("{} boots from an SD card: write a new one (cargo xtask sdcard), there is no deploy or flash", c.device))
+        "deploy" | "flash"
+            if c.device_dirs().iter().any(|d| d.join("boot/config.txt").is_file()) =>
+        {
+            Err(format!(
+                "{} boots from an SD card: write a new one (cargo xtask sdcard), there is no \
+                 deploy or flash",
+                c.device
+            ))
         }
         "deploy" => device::deploy(&c, a.boot, a.wipe_data),
         "flash" => flash::images(&c),

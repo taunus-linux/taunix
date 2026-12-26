@@ -1,8 +1,9 @@
-//! taunus-skillsd: runs the assistant's skills (docs/SKILLS.md). Signed Ruby bundles (registry.rs) whose tools the
-//! assistants list and call over `$XDG_RUNTIME_DIR/taunus-skillsd.sock` (JSON lines, `rid` → `reply`):
-//! `{"tools":true}` → `{"tools":[{name, description, input_schema, effect, skill}]}`,
-//! `{"call":{"tool":"<skill>__<tool>","input":{..}}}` → `{"result":"<text>"}` | `{"error":".."}`.
-//! A skill runs in its sandbox (sandbox.rs) from its first call until 60 s without one.
+//! taunus-skillsd: runs the assistant's skills (docs/SKILLS.md). Signed Ruby bundles (registry.rs)
+//! whose tools the assistants list and call over `$XDG_RUNTIME_DIR/taunus-skillsd.sock` (JSON
+//! lines, `rid` → `reply`): `{"tools":true}` → `{"tools":[{name, description, input_schema, effect,
+//! skill}]}`, `{"call":{"tool":"<skill>__<tool>","input":{..}}}` → `{"result":"<text>"}` |
+//! `{"error":".."}`. A line that is not JSON → `{"error":"..","reply":null}`. A skill runs in its
+//! sandbox (sandbox.rs) from its first call until 60 s without one.
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -51,33 +52,7 @@ fn main() {
     let state: Shared = Arc::default();
     {
         let state = state.clone();
-        std::thread::spawn(move || {
-            let mut refused = Vec::new();
-            loop {
-                let skills = key
-                    .map(|k| registry::scan(&registry::roots(), &k, &mut refused))
-                    .unwrap_or_default();
-                let mut st = state.lock().unwrap();
-                if st.skills != skills {
-                    eprintln!(
-                        "taunus-skillsd: skills: {}",
-                        skills.iter().map(|s| s.id.as_str()).collect::<Vec<_>>().join(", ")
-                    );
-                    st.running.clear();
-                    st.skills = skills;
-                }
-                // idle ones end (a call in progress holds its lock: try_lock skips it)
-                for r in st.running.values() {
-                    if let Ok(mut g) = r.try_lock() {
-                        if g.as_ref().is_some_and(|r| r.used.elapsed() > IDLE) {
-                            *g = None;
-                        }
-                    }
-                }
-                drop(st);
-                std::thread::sleep(Duration::from_secs(10));
-            }
-        });
+        std::thread::spawn(move || watch(key, &state));
     }
     let path = taunus_core::paths::runtime_dir().join("taunus-skillsd.sock");
     let _ = std::fs::remove_file(&path);
@@ -88,26 +63,66 @@ fn main() {
     }
 }
 
+/// Rescans the skills every 10 s and ends the idle ones.
+fn watch(key: Option<[u8; 32]>, state: &Shared) {
+    let mut refused = Vec::new();
+    loop {
+        let skills =
+            key.map(|k| registry::scan(&registry::roots(), &k, &mut refused)).unwrap_or_default();
+        let mut st = state.lock().unwrap();
+        if st.skills != skills {
+            eprintln!(
+                "taunus-skillsd: skills: {}",
+                skills.iter().map(|s| s.id.as_str()).collect::<Vec<_>>().join(", ")
+            );
+            st.running.clear();
+            st.skills = skills;
+        }
+        // idle ones end (a call in progress holds its lock: try_lock skips it)
+        for r in st.running.values() {
+            if let Ok(mut g) = r.try_lock() {
+                if g.as_ref().is_some_and(|r| r.used.elapsed() > IDLE) {
+                    *g = None;
+                }
+            }
+        }
+        drop(st);
+        std::thread::sleep(Duration::from_secs(10));
+    }
+}
+
 fn client(s: UnixStream, state: &Shared, launch: &Launch) {
     let Ok(mut w) = s.try_clone() else { return };
     for line in BufReader::new(s).lines() {
         let Ok(line) = line else { return };
-        let Ok(req) = serde_json::from_str::<Value>(&line) else { continue };
-        let mut reply = if req["tools"] == true {
-            json!({"tools": registry::tools(&state.lock().unwrap().skills)})
-        } else if let Some(c) = req.get("call") {
-            match call(state, launch, c["tool"].as_str().unwrap_or(""), &c["input"]) {
-                Ok(r) => json!({"result": r}),
-                Err(e) => json!({"error": e}),
-            }
-        } else {
-            json!({"error": "unknown request"})
-        };
-        reply["reply"] = req["rid"].clone();
+        if line.trim().is_empty() {
+            continue;
+        }
+        let reply = answer(&line, state, launch);
         if w.write_all(format!("{reply}\n").as_bytes()).is_err() {
             return;
         }
     }
+}
+
+/// The reply to one request line. A line that is not JSON gets an error with a `null` `reply`.
+fn answer(line: &str, state: &Shared, launch: &Launch) -> Value {
+    let req = match serde_json::from_str::<Value>(line) {
+        Ok(req) => req,
+        Err(e) => return json!({"error": format!("not a JSON request: {e}"), "reply": null}),
+    };
+    let mut reply = if req["tools"] == true {
+        json!({"tools": registry::tools(&state.lock().unwrap().skills)})
+    } else if let Some(c) = req.get("call") {
+        match call(state, launch, c["tool"].as_str().unwrap_or(""), &c["input"]) {
+            Ok(r) => json!({"result": r}),
+            Err(e) => json!({"error": e}),
+        }
+    } else {
+        json!({"error": "unknown request"})
+    };
+    reply["reply"] = req["rid"].clone();
+    reply
 }
 
 fn call(state: &Shared, launch: &Launch, name: &str, input: &Value) -> Result<String, String> {
@@ -136,5 +151,24 @@ fn call(state: &Shared, launch: &Launch, name: &str, input: &Value) -> Result<St
             *running = None;
             Err(e)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_request_gets_a_reply() {
+        let state = Shared::default();
+        let launch = Launch { exe: "/nowhere".into(), sdk: "/nowhere".into() };
+        let ask = |line| answer(line, &state, &launch);
+        for bad in ["{\"rid\":1,", "tools"] {
+            let r = ask(bad);
+            assert!(r["error"].as_str().unwrap().starts_with("not a JSON request"), "{r}");
+            assert!(r["reply"].is_null());
+        }
+        assert_eq!(ask(r#"{"rid":2}"#), json!({"error": "unknown request", "reply": 2}));
+        assert_eq!(ask(r#"{"rid":3,"tools":true}"#), json!({"tools": [], "reply": 3}));
     }
 }

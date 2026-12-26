@@ -17,5 +17,10 @@ Requests:
     {"stopwatch":"start"}                also "pause", "lap", "reset"
     {"ring":"stop"}                      or "snooze"
 
-Any program that has to act at a set time can use it. `src/lib.rs` is the shared model, `src/main.rs` the daemon.
+Requests that are not valid (not JSON, not an alarm, a timer time of zero or over a year, an unknown answer to a
+ring) change nothing and are logged to stderr, as are failures to read or save the state. A state file that cannot
+be read is replaced by an empty clock on the next change.
+
+Any program that has to act at a set time can use it. `src/lib.rs` is the shared model; `src/main.rs` is the daemon's
+loop, `clients.rs` its socket, `requests.rs` the requests, `ring.rs` the ringing and `store.rs` the state file.
 Started and restarted by the session's autostart.

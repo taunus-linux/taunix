@@ -1,12 +1,13 @@
-//! What a skill's signature covers: every file of its folder (but the signature), by path and SHA-256. A file added,
-//! removed, renamed or changed gives another message, so the signature no longer matches.
+//! What a skill's signature covers: every file of its folder (but the signature), by path and
+//! SHA-256. A file added, removed, renamed or changed gives another message, so the signature no
+//! longer matches.
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
 const DOMAIN: &str = "taunus-skill-v1\n";
 
-/// The bytes that are signed: the domain line, then `<sha256 hex> <path>` per file, sorted by path. Links, devices
-/// and the like are refused (a bundle is plain files and folders).
+/// The bytes that are signed: the domain line, then `<sha256 hex> <path>` per file, sorted by path.
+/// Links, devices and the like are refused (a bundle is plain files and folders).
 pub fn message(dir: &Path) -> Result<Vec<u8>, String> {
     let mut files = Vec::new();
     walk(dir, "", &mut files)?;

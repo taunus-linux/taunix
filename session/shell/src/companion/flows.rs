@@ -1,5 +1,6 @@
-//! flow.open: a change that needs the passcode. The phone asks, the device shows its own screens, the person enters
-//! the passcode there (with the phone's remote or by touch), and the phone is told how it ended.
+//! flow.open: a change that needs the passcode. The phone asks, the device shows its own screens,
+//! the person enters the passcode there (with the phone's remote or by touch), and the phone is
+//! told how it ended.
 use crate::overlays::{Ask, RootInfo};
 use crate::*;
 use taunus_companion_ipc::{Request, ToLink};

@@ -1,7 +1,8 @@
 # Device profile: Amazon Echo Show 8 (2nd gen), codename athena (MediaTek MT8183).
 # Everything the apps and services need to know about the hardware. The image ships it as
 # /usr/share/taunus/device.toml; programs read it through taunus-device (libs/platform/device).
-# Files that must stay files (udev rules, ALSA UCM, fstab, iwd quirks) are in overlay/ next to this one.
+# Files that must stay files (udev rules, ALSA UCM, fstab, iwd quirks) are in overlay/ next to this
+# one.
 
 # short name: hostname, USB serial number when the boot loader gives none
 id = "athena"
@@ -13,19 +14,21 @@ form_factor = "tab"
 [display]
 # the DRM connector as the compositor names it
 output = "DSI-1"
-# the panel is 800x1280 portrait, the device is used landscape: wl_output transform (0, 90, 180, 270),
-# applied by taunus-shell at start; taunus-splash turns the framebuffer the same way
+# the panel is 800x1280 portrait, the device is used landscape: wl_output transform (0, 90, 180,
+# 270), applied by taunus-shell at start; taunus-splash turns the framebuffer the same way
 rotation = 270
 # /sys/class/backlight/<name>
 backlight = "backlight-lcd0"
 
-# no [display.refresh]: the panel runs at a fixed refresh rate (Settings › Developer shows the choice greyed out)
+# no [display.refresh]: the panel runs at a fixed refresh rate (Settings › Developer shows the
+# choice greyed out)
 
 [touch]
-# input device name (/proc/bus/input/devices); its udev rule is overlay/etc/udev/rules.d/91-touchscreen.rules
+# input device name (/proc/bus/input/devices); its udev rule is
+# overlay/etc/udev/rules.d/91-touchscreen.rules
 name = "generic ft5x06 (3e)"
-# LIBINPUT_CALIBRATION_MATRIX that rule sets: the controller already reports landscape, the compositor turns
-# touch by the output's rotation too, this cancels it
+# LIBINPUT_CALIBRATION_MATRIX that rule sets: the controller already reports landscape, the
+# compositor turns touch by the output's rotation too, this cancels it
 calibration = [0, -1, 1, 1, 0, 0]
 
 [keys]
@@ -37,8 +40,8 @@ volume_down = "KEY_VOLUMEDOWN"
 mute_switch = "SW_MUTE_DEVICE"
 # camera shutter: 1 = closed
 camera_cover = "SW_CAMERA_LENS_COVER"
-# no power button here: the mute button is also wired to the PMIC's power key, which would turn the screen off.
-# (On a device whose power button is on the PMIC, do not list it.)
+# no power button here: the mute button is also wired to the PMIC's power key, which would turn the
+# screen off. (On a device whose power button is on the PMIC, do not list it.)
 ignore = ["mtk-pmic-keys"]
 
 [storage]
@@ -58,7 +61,8 @@ product = "Echo Show 8 Linux"
 serial_cmdline = "androidboot.serialno"
 
 [audio]
-# ALSA card id (/proc/asound/cards); its UCM profile is overlay/usr/share/alsa/ucm2/conf.d/mt8183_athena
+# ALSA card id (/proc/asound/cards); its UCM profile is
+# overlay/usr/share/alsa/ucm2/conf.d/mt8183_athena
 card = "mt8183athena"
 # the speaker's volume control (UCM PlaybackMixer) and where it starts when the driver left it at 0
 volume_control = "Master"
@@ -68,8 +72,9 @@ initial_volume = 35
 # sensors whose runtime PM says "active" while they stream (the privacy indicator reads it)
 sensor_drivers = ["ov13855"]
 
-# the viewfinder: OV13855 → seninf → camsv, raw 10-bit Bayer at the sensor's binned mode (30 fps), no ISP
-# (pads: every sink and the seninf source; camsv's source follows its sink and refuses a format)
+# the viewfinder: OV13855 → seninf → camsv, raw 10-bit Bayer at the sensor's binned mode (30 fps),
+# no ISP (pads: every sink and the seninf source; camsv's source follows its sink and refuses a
+# format)
 [camera.capture]
 video = "1a050510.camsv video stream"
 pads = ["ov13855 2-0036:0", "1a040000.seninf:0", "1a040000.seninf:4", "1a050510.camsv:0"]

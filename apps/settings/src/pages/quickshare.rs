@@ -1,4 +1,5 @@
-//! Casting › Quick Share: whether phones see the device (taunus-quickshare). The shell asks about what they send.
+//! Casting › Quick Share: whether phones see the device (taunus-quickshare). The shell asks about
+//! what they send.
 use crate::{worker, Backend, SettingsWindow};
 use slint::ComponentHandle;
 use taunus_i18n::{t, tn};

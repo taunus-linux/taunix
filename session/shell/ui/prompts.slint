@@ -1,5 +1,8 @@
-// Lock, system dialogs, alarm ringing, screen off (blackout, always-on display) and the app-lock passcode.
-import { Theme, Icon, Wallpaper, Glass, PasscodePrompt, Button, ButtonKind, Tappable } from "@taunus/index.slint";
+// Lock, system dialogs, alarm ringing, screen off (blackout, always-on display) and the app-lock
+// passcode.
+import {
+    Theme, Icon, Wallpaper, Glass, PasscodePrompt, Button, ButtonKind, Tappable,
+} from "@taunus/index.slint";
 import { ShareCard, ShareInfo } from "share.slint";
 
 // ------------------------------------------------------------------ lock screen
@@ -12,7 +15,8 @@ export component LockWindow inherits Window {
     in property <bool> wrong;
     in property <string> message;
     in property <bool> blocked;
-    // up but not seen yet: under the always-on display while it comes in (shown when the screen wakes)
+    // up but not seen yet: under the always-on display while it comes in (shown when the screen
+    // wakes)
     in property <bool> veiled;
     // the always-on display's clock is gliding to (or from) the place of this one: leave it out
     in property <bool> clock-away;
@@ -52,15 +56,28 @@ export component LockWindow inherits Window {
         blocked: root.blocked;
         digit(d) => { root.digit(d); }
         back => { root.back(); }
-        clock := Text { text: root.time; color: #ffffff; font-size: Theme.display * 1.3; font-weight: 300; opacity: root.clock-away ? 0 : 1; }
-        Text { text: root.date; color: #ffffff.with-alpha(0.85); font-size: Theme.headline; font-weight: 500; opacity: root.clock-away ? 0 : 1; }
+        clock := Text {
+            text: root.time;
+            color: #ffffff;
+            font-size: Theme.display * 1.3;
+            font-weight: 300;
+            opacity: root.clock-away ? 0 : 1;
+        }
+        Text {
+            text: root.date;
+            color: #ffffff.with-alpha(0.85);
+            font-size: Theme.headline;
+            font-weight: 500;
+            opacity: root.clock-away ? 0 : 1;
+        }
         Rectangle { height: 28px; }
         Image { source: Icon.lock; width: 30px; height: 30px; colorize: #ffffff; }
         Rectangle { height: 8px; }
     }
 }
 
-// ------------------------------------------------------------------ dialog (questions over everything)
+// ------------------------------------------------------------------ dialog (questions over
+// everything)
 
 export struct DialogButton {
     text: string,
@@ -99,7 +116,13 @@ export component DialogWindow inherits Window {
         col := VerticalLayout {
             padding: 28px;
             spacing: 14px;
-            Text { text: root.dtitle; color: Theme.text; font-size: Theme.headline; font-weight: 700; wrap: word-wrap; }
+            Text {
+                text: root.dtitle;
+                color: Theme.text;
+                font-size: Theme.headline;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
             Text { text: root.body; color: Theme.text-dim; font-size: Theme.body; wrap: word-wrap; }
             if root.progress >= 0: VerticalLayout {
                 spacing: 8px;
@@ -125,7 +148,8 @@ export component DialogWindow inherits Window {
                 padding-top: 10px;
                 for b[i] in root.buttons: Button {
                     text: b.text;
-                    kind: b.kind == 1 ? ButtonKind.filled : b.kind == 2 ? ButtonKind.danger : ButtonKind.text;
+                    kind: b.kind == 1 ? ButtonKind.filled : b.kind == 2 ? ButtonKind.danger
+                        : ButtonKind.text;
                     clicked => { root.answer(i); }
                 }
             }
@@ -180,7 +204,14 @@ export component RingWindow inherits Window {
                 clicked => { root.snooze(); }
                 Glass {
                     radius: 36px;
-                    Text { text: @tr("shell.snooze");color: #ffffff; font-size: Theme.headline; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                    Text {
+                        text: @tr("shell.snooze");
+                        color: #ffffff;
+                        font-size: Theme.headline;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
             }
             // keys start on Stop
@@ -194,7 +225,14 @@ export component RingWindow inherits Window {
                 Rectangle {
                     border-radius: 36px;
                     background: focus-default.pressed ? Theme.accent.darker(0.15) : Theme.accent;
-                    Text { text: @tr("shell.stop");color: Theme.on-accent; font-size: Theme.headline; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    Text {
+                        text: @tr("shell.stop");
+                        color: Theme.on-accent;
+                        font-size: Theme.headline;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
             }
         }
@@ -205,10 +243,10 @@ export component BlackoutWindow inherits Window {
     background: #000000;
 }
 
-// ------------------------------------------------------------------ always-on display
-// Shown when the screen turns off (if enabled). `p` runs 0 → 1 (off) and 1 → 0 (on), driven by a spring in Rust.
-// Going to or from the home screen the clock glides between its home place (top left, same size and weight as
-// HomeWindow's) and the middle; otherwise it fades.
+// ------------------------------------------------------------------ always-on display Shown when
+// the screen turns off (if enabled). `p` runs 0 → 1 (off) and 1 → 0 (on), driven by a spring in
+// Rust. Going to or from the home screen the clock glides between its home place (top left, same
+// size and weight as HomeWindow's) and the middle; otherwise it fades.
 
 export component AodWindow inherits Window {
     in property <float> p;
@@ -245,7 +283,8 @@ export component AodWindow inherits Window {
     property <length> tx: root.lockward ? root.lock-x : root.home-x;
     property <length> ty: root.lockward ? root.lock-y : root.home-y;
     property <length> tsize: root.lockward ? Theme.display * 1.3 : root.home-size;
-    property <length> aod-size: Theme.display * (root.clock-size == 0 ? 1.1 : root.clock-size == 1 ? 1.6 : 2.2);
+    property <length> aod-size:
+        Theme.display * (root.clock-size == 0 ? 1.1 : root.clock-size == 1 ? 1.6 : 2.2);
     property <length> date-home: root.playing && root.homeward ? Theme.body : Theme.headline;
     property <length> date-aod: Theme.headline * (root.clock-size == 2 ? 1.15 : 1);
     property <length> block-h: clock.height + (root.show-date ? date.height : 0);
@@ -271,20 +310,22 @@ export component AodWindow inherits Window {
         text: root.date;
         color: #ffffff.with-alpha(0.85);
         font-weight: 500;
-        font-size: root.glide ? root.date-home + (root.date-aod - root.date-home) * root.e : root.date-aod;
+        font-size: root.glide ? root.date-home + (root.date-aod - root.date-home) * root.e
+            : root.date-aod;
         property <length> cx: (root.width - self.width) / 2 + root.shift-x;
         x: root.glide ? root.tx + (self.cx - root.tx) * root.e : self.cx;
         y: clock.y + clock.height;
         // home always shows the date; the always-on display only if chosen
         property <bool> keep: root.glide && !(root.playing && root.homeward);
-        opacity: (self.keep ? (root.show-date ? 1 : 1 - root.e) : (root.show-date ? root.e : 0)) * root.lit;
+        opacity: (self.keep ? (root.show-date ? 1 : 1 - root.e) : (root.show-date ? root.e : 0))
+            * root.lit;
     }
 
     TouchArea { clicked => { root.wake(); } }
 }
 
-// ------------------------------------------------------------------ app lock
-// Over a locked app (or before it opens): the passcode, or back. Opaque: nothing of the app shows through.
+// ------------------------------------------------------------------ app lock Over a locked app (or
+// before it opens): the passcode, or back. Opaque: nothing of the app shows through.
 
 export component AuthWindow inherits Window {
     in property <string> app-name;
@@ -311,7 +352,8 @@ export component AuthWindow inherits Window {
         animate opacity { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
         ink: #ffffff;
         title: root.heading != "" ? root.heading : @tr("shell.app-locked", root.app-name);
-        text: root.message != "" ? root.message : root.hint != "" ? root.hint : @tr("shell.enter-passcode-open");
+        text: root.message != "" ? root.message : root.hint != "" ? root.hint
+            : @tr("shell.enter-passcode-open");
         error: root.wrong || root.blocked;
         length: root.length;
         filled: root.filled;

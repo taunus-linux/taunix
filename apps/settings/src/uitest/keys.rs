@@ -1,4 +1,5 @@
-//! Keys and the remote: sidebar, pages, sub-pages, popups and Back, on a tablet with a keyboard and on TV.
+//! Keys and the remote: sidebar, pages, sub-pages, popups and Back, on a tablet with a keyboard and
+//! on TV.
 use super::*;
 use slint::{ModelRc, VecModel};
 
@@ -212,7 +213,8 @@ fn bluetooth_devices_rows_and_their_options_buttons() {
     assert_eq!(b.get_bt_forget(), "");
 }
 
-/// Search results come in order: Down from the search field is the first place, then the next, then the map.
+/// Search results come in order: Down from the search field is the first place, then the next, then
+/// the map.
 #[test]
 fn location_results_in_order() {
     let r = started(false);

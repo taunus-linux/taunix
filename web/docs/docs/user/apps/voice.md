@@ -14,5 +14,5 @@ answer as it is written.
 - With a **Claude** account (Settings › Accounts), questions go to Claude, which can also use your calendar, set
   timers and alarms, control your smart home and search the web.
 - With a **Home Assistant** account, smart-home commands ("turn off the kitchen light") go to Home Assistant.
-- Answers are shown, not spoken aloud: //2bi
+- Answers are shown and read aloud, in the language you asked in.
 - Turn the microphones off with the device's microphone switch; the assistant can't hear you then.

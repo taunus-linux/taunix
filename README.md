@@ -48,7 +48,7 @@ kept outside the repository behind the link `work`. You also need `protoc`. Clon
 | `devices/<id>/` | one device: profile, overlay, kernel |
 | `image/` | the root filesystem: packages, files, build scripts |
 | `third_party/ldrop` | git submodule: receiving files over Quick Share, [docs/QUICKSHARE.md](docs/QUICKSHARE.md) |
-| `tools/` | `xtask` (build), `tdt` (debug tool), `apigen` and `cargo-taunus` |
+| `tools/` | `xtask` (build), `tdt` (debug tool), `apigen`, `cargo-taunus` and `wallpaper-web` |
 | `sdk/` | generated bindings (C#, Ruby) for the platform's services; Ruby windows (`Taunus::UI`) on `libtaunus_ui` |
 | `docs/`, `web/` | design rules and open work; the website and documentation site |
 

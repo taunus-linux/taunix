@@ -1,5 +1,6 @@
-//! The wire contract between the Taunus phone app and a device (docs/COMPANION.md, section 1.8). Sans-IO: the
-//! caller owns the sockets and the TLS connection and passes bytes through [`frame::LineDecoder`].
+//! The wire contract between the Taunus phone app and a device (docs/COMPANION.md, section 1.8).
+//! Sans-IO: the caller owns the sockets and the TLS connection and passes bytes through
+//! [`frame::LineDecoder`].
 //!
 //! - [`message`]: the JSON lines of the control channel
 //! - [`role`]: which role may call and receive what over which link (enforced by taunus-linkd)

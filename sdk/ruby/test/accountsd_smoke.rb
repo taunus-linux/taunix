@@ -1,4 +1,5 @@
-# Talks to a running taunus-accountsd (no accounts needed): state, a reply with a rid, an error reply.
+# Talks to a running taunus-accountsd (no accounts needed): state, a reply with a rid, an error
+# reply.
 #   ruby -Ilib test/accountsd_smoke.rb
 require "taunus"
 require "timeout"

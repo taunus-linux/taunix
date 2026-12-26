@@ -1,4 +1,5 @@
-//! What the device looks like, for the phone to look the same: name, form, language, wallpaper, font.
+//! What the device looks like, for the phone to look the same: name, form, language, wallpaper,
+//! font.
 use taunus_companion_ipc::Info;
 use taunus_core::form::FormFactor;
 use taunus_core::settings::Settings;

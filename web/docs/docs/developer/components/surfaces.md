@@ -29,6 +29,11 @@ if Backend.asking: Popup {
 A centred card for a question: `title`, `text`, `icon`, `card-width`; `dismissed()`. Buttons are children.
 **The safe button comes first** (Cancel before Delete): it gets the focus, and Back answers with it.
 
+## ConfirmDialog
+
+The question before something is removed: a `Dialog` with `confirm-text` and `cancel-text` buttons; `confirmed()`
+(the only place that removes anything) and `dismissed()`.
+
 ## Menu and MenuItem
 
 A small menu (the "⋮" of a page). `Menu { closed => … }` with `MenuItem { text; icon; danger; activated => … }`

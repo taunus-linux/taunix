@@ -4,14 +4,14 @@ use crate::form::FormFactor;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
-/// Text size steps (Settings > Display): name and scale factor.
-pub const TEXT_STEPS: [(&str, f32); 5] =
-    [("Small", 1.0), ("Default", 1.2), ("Large", 1.4), ("Larger", 1.65), ("Largest", 1.9)];
-pub const DEFAULT_TEXT_STEP: usize = 1;
-/// UI fonts (Settings > Display), all bundled with the theme: family name; the first is the default.
+mod aod;
+mod text;
+pub use aod::{hhmm, Aod, AOD_CLOCK_NAMES, AOD_LIGHT};
+pub use text::{scaled, write_text_files, DEFAULT_TEXT_STEP, TEXT_STEPS, TV_TEXT_STEP};
+
+/// UI fonts (Settings > Display), all bundled with the theme: family name; the first is the
+/// default.
 pub const FONTS: [&str; 2] = ["Poppins", "Inter"];
-/// Large: a TV is seen from afar.
-pub const TV_TEXT_STEP: usize = 2;
 /// Seconds the info banner (HUD) stays.
 pub const HUD_STEPS: [u32; 6] = [1, 2, 3, 5, 8, 10];
 
@@ -26,16 +26,12 @@ impl Settings {
         dir.join("settings.json")
     }
 
-    /// Read settings from `dir` (missing or broken file = empty).
+    /// Read settings from `dir` (missing or broken file = empty; a broken one is logged).
     pub fn load_from(dir: &Path) -> Settings {
-        let map = std::fs::read(Self::file(dir))
-            .ok()
-            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-            .and_then(|v| match v {
-                Value::Object(m) => Some(m),
-                _ => None,
-            })
-            .unwrap_or_default();
+        let map = read_map(&Self::file(dir)).unwrap_or_else(|e| {
+            eprintln!("taunus: settings: {e}");
+            Map::new()
+        });
         Settings { dir: dir.to_path_buf(), map }
     }
 
@@ -59,26 +55,12 @@ impl Settings {
         self.map.get(key).and_then(Value::as_str)
     }
 
-    pub fn text_step(&self) -> usize {
-        self.text_step_for(crate::form::form_factor())
-    }
-    /// The chosen step, else the form factor's default.
-    pub fn text_step_for(&self, form: FormFactor) -> usize {
-        match self.int("text_step") {
-            Some(s) if (0..TEXT_STEPS.len() as i64).contains(&s) => s as usize,
-            _ if form == FormFactor::Tv => TV_TEXT_STEP,
-            _ => DEFAULT_TEXT_STEP,
-        }
-    }
     /// Developer › Form factor: None follows the device.
     pub fn form_factor_override(&self) -> Option<FormFactor> {
         self.str("form_factor").and_then(FormFactor::parse)
     }
     pub fn set_form_factor_override(form: Option<FormFactor>) -> std::io::Result<Settings> {
         Self::save([("form_factor".to_string(), form.map_or(Value::Null, |f| f.as_str().into()))])
-    }
-    pub fn text_scale(&self) -> f32 {
-        TEXT_STEPS[self.text_step()].1
     }
     /// The UI font family (one of `FONTS`).
     pub fn font(&self) -> &'static str {
@@ -98,8 +80,9 @@ impl Settings {
             "left"
         }
     }
-    /// The assistant (voice, Chat): "auto" (Claude, else Ollama, else Home Assistant: whichever account there
-    /// is), "claude", "ollama", or "local" (the model on the device). taunus-accountsd decides from it.
+    /// The assistant (voice, Chat): "auto" (Claude, else Ollama, else Home Assistant: whichever
+    /// account there is), "claude", "ollama", or "local" (the model on the device).
+    /// taunus-accountsd decides from it.
     pub fn assistant_backend(&self) -> &str {
         self.str("assistant_backend").unwrap_or("auto")
     }
@@ -111,7 +94,8 @@ impl Settings {
     pub fn nav_home_button(&self) -> bool {
         self.bool("nav_home_button")
     }
-    /// Casting (taunus-castd, Settings > Casting), each on unless switched off: phones play here over Bluetooth,
+    /// Casting (taunus-castd, Settings > Casting), each on unless switched off:
+    /// phones play here over Bluetooth,
     pub fn cast_bluetooth(&self) -> bool {
         self.bool_or("cast_bluetooth", true)
     }
@@ -127,19 +111,21 @@ impl Settings {
     pub fn system_bar(&self) -> bool {
         self.bool("system_bar")
     }
-    /// Developer option: outline every element of every Slint app (only while developer mode is on).
+    /// Developer option: outline every element of every Slint app (only while developer mode is
+    /// on).
     pub fn layout_bounds(&self) -> bool {
         self.developer() && self.bool("layout_bounds")
     }
     pub fn developer(&self) -> bool {
         self.bool("developer")
     }
-    /// Developer option: phones may send LDAC (an unofficial decoder, see session/cast). Off unless switched on,
-    /// and only while developer mode is on.
+    /// Developer option: phones may send LDAC (an unofficial decoder, see session/cast). Off unless
+    /// switched on, and only while developer mode is on.
     pub fn bluetooth_ldac(&self) -> bool {
         self.developer() && self.bool("bluetooth_ldac")
     }
-    /// Desktop ids of non-Taunus apps shown on the launcher anyway. Only while developer mode is on.
+    /// Desktop ids of non-Taunus apps shown on the launcher anyway. Only while developer mode is
+    /// on.
     pub fn launcher_apps(&self) -> Vec<String> {
         if !self.bool("developer") {
             return Vec::new();
@@ -149,27 +135,14 @@ impl Settings {
             .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
             .unwrap_or_default()
     }
-    /// Always-on display: shown instead of a black screen when the screen turns off.
-    pub fn aod(&self) -> Aod {
-        let step = |k: &str, d: i64| self.int(k).unwrap_or(d).clamp(0, 2) as usize;
-        Aod {
-            on: self.bool("aod"),
-            clock: step("aod_clock", 1),
-            date: self.get("aod_date").and_then(|v| v.as_bool()).unwrap_or(true),
-            wallpaper: self.bool("aod_wallpaper"),
-            light: step("aod_light", 1),
-            scheduled: self.bool("aod_sched"),
-            from: self.int("aod_from").unwrap_or(7 * 60).rem_euclid(24 * 60) as u32,
-            until: self.int("aod_until").unwrap_or(23 * 60).rem_euclid(24 * 60) as u32,
-        }
-    }
-
-    /// Settings › Security: turning the screen off also locks the device (with a passcode set). Off unless chosen.
+    /// Settings › Security: turning the screen off also locks the device (with a passcode set). Off
+    /// unless chosen.
     pub fn lock_on_screen_off(&self) -> bool {
         self.bool("lock_screen_off")
     }
 
-    /// App lock: these apps ask for the passcode every time they come to the front (shell; ids from APP_LOCK_APPS).
+    /// App lock: these apps ask for the passcode every time they come to the front (shell; ids from
+    /// APP_LOCK_APPS).
     pub fn app_lock(&self) -> Vec<String> {
         self.get("app_lock")
             .and_then(|v| v.as_array())
@@ -197,14 +170,24 @@ impl Settings {
         for (k, v) in kv {
             s.map.insert(k, v);
         }
-        let data = serde_json::to_vec(&Value::Object(s.map.clone()))?;
-        crate::paths::write_atomic(&Self::file(dir), &data, None)?;
+        let json = serde_json::to_vec(&Value::Object(s.map.clone()))?;
+        crate::paths::write_atomic(&Self::file(dir), &json, None)?;
         Ok(s)
     }
 
     pub fn save(kv: impl IntoIterator<Item = (String, Value)>) -> std::io::Result<Settings> {
         Self::save_in(&crate::paths::config_dir(), kv)
     }
+}
+
+/// The object in the settings file; a missing file is an empty one.
+fn read_map(path: &Path) -> Result<Map<String, Value>, String> {
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// See Settings::location.
@@ -222,121 +205,9 @@ impl Location {
     }
 }
 
-/// Always-on display settings (see Settings::aod).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Aod {
-    pub on: bool,
-    /// clock size: index into AOD_CLOCK_NAMES
-    pub clock: usize,
-    pub date: bool,
-    /// dimmed wallpaper behind the clock instead of black
-    pub wallpaper: bool,
-    /// brightness: index into AOD_LIGHT
-    pub light: usize,
-    /// only between `from` and `until` (minutes of the day; may pass midnight)
-    pub scheduled: bool,
-    pub from: u32,
-    pub until: u32,
-}
-
-impl Aod {
-    /// Whether the always-on display shows at `minute` of the day (0..1440).
-    pub fn shows_at(&self, minute: u32) -> bool {
-        if !self.on {
-            return false;
-        }
-        if !self.scheduled || self.from == self.until {
-            return true;
-        }
-        if self.from < self.until {
-            (self.from..self.until).contains(&minute)
-        } else {
-            minute >= self.from || minute < self.until
-        }
-    }
-}
-
-/// "07:30" for a minute of the day.
-pub fn hhmm(minute: u32) -> String {
-    format!("{:02}:{:02}", minute / 60 % 24, minute % 60)
-}
-
-pub const AOD_CLOCK_NAMES: [&str; 3] = ["Small", "Medium", "Large"];
-pub const AOD_LIGHT_NAMES: [&str; 3] = ["Dim", "Medium", "Bright"];
-/// backlight fraction while the always-on display shows
-pub const AOD_LIGHT: [f32; 3] = [0.03, 0.08, 0.18];
-
-/// Apps that can be locked: (desktop id without .desktop, name). The shell guards them by their windows,
-/// so any app can be added here.
+/// Apps that can be locked: (desktop id without .desktop, name). The shell guards them by their
+/// windows, so any app can be added here.
 pub const APP_LOCK_APPS: &[(&str, &str)] = &[("taunus-browser", "Browser")];
-
-/// Body text follows the factor fully; large display text (clock) only half as much.
-pub fn scaled(px: f32, scale: f32) -> f32 {
-    if px <= 24.0 {
-        px * scale
-    } else {
-        px * (1.0 + (scale - 1.0) * 0.5)
-    }
-}
-
-/// Persist a text-size step and the files other programs read it from (foot, GTK 3/4).
-pub fn write_text_files(step: usize) -> std::io::Result<()> {
-    let step = step.min(TEXT_STEPS.len() - 1);
-    let scale = TEXT_STEPS[step].1;
-    let font = Settings::save([
-        ("text_step".to_string(), Value::from(step)),
-        ("text_scale".to_string(), Value::from(scale as f64)),
-    ])?
-    .font();
-    let size = (14.0 * scale).round() as i32;
-    let cfg = crate::paths::config_dir();
-    crate::paths::write_atomic(
-        &cfg.join("foot-font.ini"),
-        format!("font=DejaVu Sans Mono:size={size}\n").as_bytes(),
-        None,
-    )?;
-    let gtk = format!("[Settings]\ngtk-font-name={font} {size}\ngtk-decoration-layout=\n");
-    let xdg = crate::paths::xdg_config();
-    crate::paths::write_atomic(&xdg.join("gtk-3.0/settings.ini"), gtk.as_bytes(), None)?;
-    crate::paths::write_atomic(&xdg.join("gtk-4.0/settings.ini"), gtk.as_bytes(), None)
-}
-
-#[cfg(test)]
-mod aod_tests {
-    use super::*;
-    fn aod(from: u32, until: u32) -> Aod {
-        Aod {
-            on: true,
-            clock: 1,
-            date: true,
-            wallpaper: false,
-            light: 1,
-            scheduled: true,
-            from,
-            until,
-        }
-    }
-    #[test]
-    fn schedule_window() {
-        let day = aod(7 * 60, 23 * 60);
-        assert!(
-            day.shows_at(7 * 60)
-                && day.shows_at(12 * 60)
-                && !day.shows_at(23 * 60)
-                && !day.shows_at(3 * 60)
-        );
-        let night = aod(22 * 60, 6 * 60);
-        assert!(
-            night.shows_at(23 * 60)
-                && night.shows_at(0)
-                && night.shows_at(5 * 60 + 59)
-                && !night.shows_at(12 * 60)
-        );
-        assert!(Aod { scheduled: false, ..aod(1, 2) }.shows_at(600));
-        assert!(!Aod { on: false, ..aod(0, 1440) }.shows_at(600));
-        assert_eq!(hhmm(7 * 60 + 5), "07:05");
-    }
-}
 
 #[cfg(test)]
 mod tests {
@@ -356,6 +227,17 @@ mod tests {
         let s = Settings::load_from(d.path());
         assert!(s.developer());
         assert_eq!(s.get("other_program_key"), Some(&serde_json::json!([1, 2])));
+    }
+
+    #[test]
+    fn a_broken_file_is_an_error_and_a_missing_one_is_not() {
+        let d = tempfile::tempdir().unwrap();
+        let p = Settings::file(d.path());
+        assert!(read_map(&p).unwrap().is_empty());
+        for broken in ["{", "[1]"] {
+            std::fs::write(&p, broken).unwrap();
+            assert!(read_map(&p).is_err());
+        }
     }
 
     #[test]
@@ -403,11 +285,5 @@ mod tests {
         )
         .unwrap();
         assert_eq!(Settings::load_from(d.path()).location(), None);
-    }
-
-    #[test]
-    fn scaling() {
-        assert_eq!(scaled(20.0, 1.4), 28.0);
-        assert_eq!(scaled(72.0, 1.4), 72.0 * 1.2);
     }
 }

@@ -1,4 +1,5 @@
 //! Language: the system-wide `language` setting; every program follows it by itself (taunus-i18n).
+use crate::report::save_setting;
 use crate::{worker, Backend, SettingsWindow};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use taunus_core::settings::Settings;
@@ -6,7 +7,8 @@ use taunus_i18n::LANGUAGES;
 
 type Language = (&'static str, &'static str);
 
-/// The languages to offer, and which one is chosen. The template only for developers (or while it is chosen).
+/// The languages to offer, and which one is chosen. The template only for developers (or while it
+/// is chosen).
 fn choices(developer: bool, chosen: &str) -> (Vec<Language>, usize) {
     let offered: Vec<Language> = LANGUAGES
         .iter()
@@ -35,7 +37,7 @@ pub fn connect(ui: &SettingsWindow) {
     ui.global::<Backend>().on_set_language(|i| {
         let Some(&(code, _)) = available().0.get(i as usize) else { return };
         worker::spawn(move || {
-            let _ = Settings::save([("language".to_string(), code.into())]);
+            save_setting("language", code);
         });
     });
 }

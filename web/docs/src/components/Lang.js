@@ -11,7 +11,10 @@ export default function Lang({for: langs, inline = false, children}) {
   const list = Array.isArray(langs) ? langs : [langs];
   const Tag = inline ? 'span' : 'div';
   return (
-    <Tag className={inline ? 'lang-inline' : 'lang-block'} data-langs={list.join(' ')} data-label={list.map(labelOf).join(' / ')}>
+    <Tag
+      className={inline ? 'lang-inline' : 'lang-block'}
+      data-langs={list.join(' ')}
+      data-label={list.map(labelOf).join(' / ')}>
       {children}
     </Tag>
   );

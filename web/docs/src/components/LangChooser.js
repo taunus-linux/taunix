@@ -10,7 +10,12 @@ export default function LangChooser() {
   return (
     <div className={styles.row}>
       {LANGUAGES.map((l) => (
-        <button key={l.id} type="button" className={clsx(styles.card, lang === l.id && styles.chosen)} onClick={() => setLang(l.id)}>
+        <button
+          key={l.id}
+          type="button"
+          className={clsx(styles.card, lang === l.id && styles.chosen)}
+          aria-pressed={lang === l.id}
+          onClick={() => setLang(l.id)}>
           <strong>{l.label}</strong>
           <span>{l.blurb}</span>
         </button>

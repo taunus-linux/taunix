@@ -15,17 +15,48 @@ export component ManageBar inherits FocusGroup {
         if Files.selecting: HorizontalLayout {
             spacing: 8px;
             Note { text: Files.selected-text; }
-            Button { text: @tr("files.select-all"); kind: ButtonKind.text; clicked => { Files.select-all(); } }
-            Button { text: @tr("files.copy"); kind: ButtonKind.tonal; enabled: Files.selected > 0; clicked => { Files.copy(); } }
-            Button { text: @tr("files.move"); kind: ButtonKind.tonal; enabled: Files.selected > 0; clicked => { Files.move(); } }
-            Button { text: @tr("files.rename"); kind: ButtonKind.tonal; enabled: Files.selected == 1; clicked => { Files.rename(); } }
-            Button { text: @tr("files.delete"); kind: ButtonKind.danger; enabled: Files.selected > 0; clicked => { Files.delete(); } }
+            Button {
+                text: @tr("files.select-all");
+                kind: ButtonKind.text;
+                clicked => { Files.select-all(); }
+            }
+            Button {
+                text: @tr("files.copy");
+                kind: ButtonKind.tonal;
+                enabled: Files.selected > 0;
+                clicked => { Files.copy(); }
+            }
+            Button {
+                text: @tr("files.move");
+                kind: ButtonKind.tonal;
+                enabled: Files.selected > 0;
+                clicked => { Files.move(); }
+            }
+            Button {
+                text: @tr("files.rename");
+                kind: ButtonKind.tonal;
+                enabled: Files.selected == 1;
+                clicked => { Files.rename(); }
+            }
+            Button {
+                text: @tr("files.delete");
+                kind: ButtonKind.danger;
+                enabled: Files.selected > 0;
+                clicked => { Files.delete(); }
+            }
         }
         if !Files.selecting && Files.paste-text != "": HorizontalLayout {
             spacing: 8px;
             Note { text: Files.paste-text; }
-            Button { text: @tr("files.cancel"); kind: ButtonKind.text; clicked => { Files.drop-paste(); } }
-            Button { text: Files.paste-moves ? @tr("files.paste-move") : @tr("files.paste-copy"); clicked => { Files.paste(); } }
+            Button {
+                text: @tr("files.cancel");
+                kind: ButtonKind.text;
+                clicked => { Files.drop-paste(); }
+            }
+            Button {
+                text: Files.paste-moves ? @tr("files.paste-move") : @tr("files.paste-copy");
+                clicked => { Files.paste(); }
+            }
         }
     }
 }
@@ -40,8 +71,19 @@ export component ChooserBar inherits FocusGroup {
         }
         if Files.kind != Kind.save: Rectangle { horizontal-stretch: 1; }
         Button { text: @tr("files.cancel"); kind: ButtonKind.text; clicked => { Files.cancel(); } }
-        if Files.kind == Kind.save: Button { text: @tr("files.save"); enabled: Files.name != ""; clicked => { Files.accept(); } }
-        if Files.kind == Kind.folder: Button { text: @tr("files.choose-folder"); clicked => { Files.accept(); } }
-        if Files.kind == Kind.open-many: Button { text: Files.selected-text; enabled: Files.selected > 0; clicked => { Files.accept(); } }
+        if Files.kind == Kind.save: Button {
+            text: @tr("files.save");
+            enabled: Files.name != "";
+            clicked => { Files.accept(); }
+        }
+        if Files.kind == Kind.folder: Button {
+            text: @tr("files.choose-folder");
+            clicked => { Files.accept(); }
+        }
+        if Files.kind == Kind.open-many: Button {
+            text: Files.selected-text;
+            enabled: Files.selected > 0;
+            clicked => { Files.accept(); }
+        }
     }
 }

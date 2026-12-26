@@ -1,5 +1,6 @@
-//! Local trees onto the running device, only what differs. Same type, mode, size and modification time = the same
-//! file (rsync's rule; tar carries the time over), so the device only has to `stat`. Links are always sent.
+//! Local trees onto the running device, only what differs. Same type, mode, size and modification
+//! time = the same file (rsync's rule; tar carries the time over), so the device only has to
+//! `stat`. Links are always sent.
 use crate::device::root;
 use crate::run::Result;
 use std::collections::{BTreeMap, HashMap};
@@ -23,8 +24,8 @@ struct Entry {
     mode: u32,
 }
 
-/// What the trees hold together, by path below them: a later tree's entry wins (the device overlay).
-/// `plain`: modes as for data (`u=rwX,go=rX`), whatever the checkout has.
+/// What the trees hold together, by path below them: a later tree's entry wins (the device
+/// overlay). `plain`: modes as for data (`u=rwX,go=rX`), whatever the checkout has.
 fn collect(trees: &[PathBuf], plain: bool) -> Result<BTreeMap<String, Entry>> {
     fn walk(
         tree: &Path,
@@ -94,7 +95,10 @@ fn differing<'a>(all: &'a BTreeMap<String, Entry>, there: &str) -> Vec<(&'a Stri
 
 fn ask(to: &str, paths: &[&String]) -> Result<String> {
     // the list on standard input: too long for a command line
-    let line = format!("mkdir -p '{to}' && cd '{to}' && tr '\\n' '\\0' | xargs -0 stat -c '%a|%F|%s|%Y|%n' 2>/dev/null; true");
+    let line = format!(
+        "mkdir -p '{to}' && cd '{to}' && tr '\\n' '\\0' | \
+         xargs -0 stat -c '%a|%F|%s|%Y|%n' 2>/dev/null; true"
+    );
     let mut child = root()
         .args(["shell", &line])
         .stdin(Stdio::piped())
@@ -113,8 +117,8 @@ fn ask(to: &str, paths: &[&String]) -> Result<String> {
         .ok_or_else(|| "asking the device for its files failed".into())
 }
 
-/// Bring `to` on the device up to date with `trees` (files only added or replaced). `progress` gets the share
-/// sent so far (0 to 1). Returns the paths sent.
+/// Bring `to` on the device up to date with `trees` (files only added or replaced). `progress` gets
+/// the share sent so far (0 to 1). Returns the paths sent.
 pub fn send(
     trees: &[PathBuf],
     to: &str,
@@ -177,7 +181,8 @@ pub fn send(
         .ok_or_else(|| "tar failed".into())
 }
 
-/// `total`: roughly what comes (the files; tar adds a little). Reports at most 20 steps, each costs a moment.
+/// `total`: roughly what comes (the files; tar adds a little). Reports at most 20 steps, each costs
+/// a moment.
 fn copy(
     from: &mut impl Read,
     to: &mut impl Write,
@@ -221,7 +226,10 @@ mod tests {
             differing(&all, there).iter().map(|(p, _)| p.as_str()).collect::<Vec<_>>()
         };
         assert_eq!(paths(""), ["etc", "etc/l", "etc/x"]);
-        let same = format!("755|directory|40|1|etc\n777|symbolic link|1|1|etc/l\n644|regular file|{size}|{mtime}|etc/x\n");
+        let same = format!(
+            "755|directory|40|1|etc\n777|symbolic link|1|1|etc/l\n\
+             644|regular file|{size}|{mtime}|etc/x\n"
+        );
         assert_eq!(paths(&same), ["etc/l"]);
         assert_eq!(paths(&same.replace("644|", "600|")), ["etc/l", "etc/x"]);
         assert_eq!(paths(&same.replace(&format!("|{mtime}|"), "|0|")), ["etc/l", "etc/x"]);

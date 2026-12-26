@@ -3,6 +3,11 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+mod exec;
+mod icons;
+pub use exec::exec_argv;
+pub use icons::{icon_path, icon_path_in};
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct App {
     /// desktop id, e.g. "org.mozilla.firefox.desktop"
@@ -21,14 +26,16 @@ impl App {
         self.shown && !crate::HIDDEN_APPS.contains(&self.id.as_str())
     }
 
-    /// A Taunus app (Clock, Calendar, Browser, ...): its desktop id or the program it starts is `taunus-...`.
+    /// A Taunus app (Clock, Calendar, Browser, ...): its desktop id or the program it starts is
+    /// `taunus-...`.
     pub fn is_taunus(&self) -> bool {
         let prog = self.argv().into_iter().next().unwrap_or_default();
         let prog = prog.rsplit('/').next().unwrap_or("");
         self.id.starts_with("taunus-") || prog.starts_with("taunus-")
     }
 
-    /// On the launcher: Taunus apps, and other apps only when `enabled` (Settings > Developer > Launcher apps) lists them.
+    /// On the launcher: Taunus apps, and other apps only when `enabled` (Settings > Developer >
+    /// Launcher apps) lists them.
     pub fn in_launcher(&self, enabled: &[String]) -> bool {
         self.should_show() && (self.is_taunus() || enabled.contains(&self.id))
     }
@@ -76,11 +83,12 @@ impl App {
     }
 }
 
-/// Settings has no desktop entry: this stands in for it where an `App` is needed (the launch animation).
+/// Settings has no desktop entry: this stands in for it where an `App` is needed (the launch
+/// animation).
 pub fn settings_app() -> App {
     App {
         id: crate::SETTINGS_APP_ID.into(),
-        name: taunus_i18n::t!("apps.settings").into(),
+        name: taunus_i18n::t!("apps.settings"),
         icon: None,
         exec: "taunus-settings".into(),
         wm_class: Some(crate::SETTINGS_APP_ID.into()),
@@ -219,137 +227,6 @@ fn which(prog: &str) -> Option<PathBuf> {
         .find(|p| p.exists())
 }
 
-/// Split Exec= into argv: double quotes group, `\` escapes inside them, field codes dropped
-/// (%f %F %u %U and the deprecated ones), %c = name, %i = --icon <icon>, %k = file, %% = %.
-pub fn exec_argv(exec: &str, name: &str, icon: Option<&str>, file: &Path) -> Vec<String> {
-    let mut args: Vec<String> = Vec::new();
-    let mut cur = String::new();
-    let mut quoted = false;
-    let mut have = false;
-    let mut chars = exec.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '"' => {
-                quoted = !quoted;
-                have = true;
-            }
-            '\\' if quoted => {
-                if let Some(n) = chars.next() {
-                    cur.push(n);
-                }
-            }
-            ' ' | '\t' if !quoted => {
-                if have || !cur.is_empty() {
-                    args.push(std::mem::take(&mut cur));
-                    have = false;
-                }
-            }
-            _ => cur.push(c),
-        }
-    }
-    if have || !cur.is_empty() {
-        args.push(cur);
-    }
-    let mut out = Vec::new();
-    for a in args {
-        match a.as_str() {
-            "%f" | "%F" | "%u" | "%U" | "%d" | "%D" | "%n" | "%N" | "%v" | "%m" => {}
-            "%i" => {
-                if let Some(i) = icon {
-                    out.push("--icon".into());
-                    out.push(i.into());
-                }
-            }
-            "%c" => out.push(name.into()),
-            "%k" => out.push(file.to_string_lossy().into_owned()),
-            _ => {
-                let s = a
-                    .replace("%%", "\u{0}")
-                    .replace("%c", name)
-                    .replace("%k", &file.to_string_lossy());
-                let s: String = {
-                    let mut r = String::new();
-                    let mut it = s.chars().peekable();
-                    while let Some(c) = it.next() {
-                        if c == '%' && it.peek().is_some_and(|n| n.is_ascii_alphabetic()) {
-                            it.next();
-                        } else {
-                            r.push(c);
-                        }
-                    }
-                    r
-                };
-                out.push(s.replace('\u{0}', "%"));
-            }
-        }
-    }
-    out
-}
-
-/// Find an icon file (PNG or SVG) for a themed icon name or an absolute path.
-/// Looks in `themes` (then hicolor) at the size closest to `size`, then /usr/share/pixmaps.
-pub fn icon_path(name: &str, size: u32, themes: &[&str]) -> Option<PathBuf> {
-    icon_path_in(name, size, themes, &data_dirs())
-}
-
-pub fn icon_path_in(name: &str, size: u32, themes: &[&str], dirs: &[PathBuf]) -> Option<PathBuf> {
-    if name.starts_with('/') {
-        return Path::new(name).exists().then(|| PathBuf::from(name));
-    }
-    let mut chain: Vec<&str> = themes.to_vec();
-    if !chain.contains(&"hicolor") {
-        chain.push("hicolor");
-    }
-    for theme in chain {
-        let mut best: Option<(u32, PathBuf)> = None;
-        for d in dirs {
-            let base = d.join("icons").join(theme);
-            let Ok(rd) = std::fs::read_dir(&base) else { continue };
-            for e in rd.flatten() {
-                let dir_name = e.file_name().to_string_lossy().into_owned();
-                // "48x48", "scalable", "symbolic", "48x48@2"
-                let dsize = if dir_name == "scalable" {
-                    Some(0)
-                } else {
-                    dir_name.split(['x', '@']).next().and_then(|s| s.parse::<u32>().ok())
-                };
-                let Some(dsize) = dsize else { continue };
-                let Ok(cats) = std::fs::read_dir(e.path()) else { continue };
-                for cat in cats.flatten() {
-                    for ext in ["svg", "png"] {
-                        let f = cat.path().join(format!("{name}.{ext}"));
-                        if f.exists() {
-                            // scalable fits every size; otherwise prefer the smallest size >= wanted
-                            let score = if dsize == 0 {
-                                1
-                            } else if dsize >= size {
-                                dsize - size + 2
-                            } else {
-                                10_000 + size - dsize
-                            };
-                            if best.as_ref().is_none_or(|(s, _)| score < *s) {
-                                best = Some((score, f));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if let Some((_, p)) = best {
-            return Some(p);
-        }
-    }
-    for d in dirs.iter().map(|d| d.join("pixmaps")).chain([PathBuf::from("/usr/share/pixmaps")]) {
-        for ext in ["svg", "png"] {
-            let f = d.join(format!("{name}.{ext}"));
-            if f.exists() {
-                return Some(f);
-            }
-        }
-    }
-    None
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -381,36 +258,38 @@ mod tests {
     }
 
     #[test]
-    fn exec_parsing() {
-        let f = Path::new("/a/b.desktop");
-        assert_eq!(exec_argv("firefox %u", "Firefox", None, f), ["firefox"]);
-        assert_eq!(
-            exec_argv(r#"sh -c "echo \"hi there\"" %F"#, "x", None, f),
-            ["sh", "-c", "echo \"hi there\""]
-        );
-        assert_eq!(
-            exec_argv("app %i --name=%c 100%%", "My App", Some("ic"), f),
-            ["app", "--icon", "ic", "--name=My App", "100%"]
-        );
-        assert_eq!(
-            exec_argv(r#"/usr/bin/env --unset=X prog --mode=full @@u %U @@"#, "B", None, f),
-            ["/usr/bin/env", "--unset=X", "prog", "--mode=full", "@@u", "@@"]
-        );
-        assert_eq!(exec_argv(r#"prog """#, "x", None, f), ["prog", ""]);
-    }
-
-    #[test]
     fn listing_and_matching() {
         let d = tempfile::tempdir().unwrap();
         let user = d.path().join("user");
         let sys = d.path().join("sys");
         for (dir, file, body) in [
-            (&sys, "org.mozilla.firefox.desktop", "[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox %u\nIcon=firefox\nStartupWMClass=firefox\n[Desktop Action new]\nName=New Window\n"),
-            (&sys, "hidden.desktop", "[Desktop Entry]\nType=Application\nName=Hidden\nExec=x\nNoDisplay=true\n"),
-            (&sys, "foot-server.desktop", "[Desktop Entry]\nType=Application\nName=Foot Server\nExec=foot --server\n"),
+            (
+                &sys,
+                "org.mozilla.firefox.desktop",
+                "[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox %u\nIcon=firefox\n\
+                 StartupWMClass=firefox\n[Desktop Action new]\nName=New Window\n",
+            ),
+            (
+                &sys,
+                "hidden.desktop",
+                "[Desktop Entry]\nType=Application\nName=Hidden\nExec=x\nNoDisplay=true\n",
+            ),
+            (
+                &sys,
+                "foot-server.desktop",
+                "[Desktop Entry]\nType=Application\nName=Foot Server\nExec=foot --server\n",
+            ),
             (&sys, "link.desktop", "[Desktop Entry]\nType=Link\nName=Link\n"),
-            (&sys, "alpha.desktop", "[Desktop Entry]\nType=Application\nName=alpha\nExec=a\nTryExec=/nonexistent/a\n"),
-            (&user, "org.mozilla.firefox.desktop", "[Desktop Entry]\nType=Application\nName=Firefox (mine)\nExec=firefox --mine\n"),
+            (
+                &sys,
+                "alpha.desktop",
+                "[Desktop Entry]\nType=Application\nName=alpha\nExec=a\nTryExec=/nonexistent/a\n",
+            ),
+            (
+                &user,
+                "org.mozilla.firefox.desktop",
+                "[Desktop Entry]\nType=Application\nName=Firefox (mine)\nExec=firefox --mine\n",
+            ),
         ] {
             std::fs::create_dir_all(dir.join("applications")).unwrap();
             std::fs::write(dir.join("applications").join(file), body).unwrap();
@@ -423,39 +302,5 @@ mod tests {
         );
         let ff = apps.iter().find(|a| a.id == "org.mozilla.firefox.desktop").unwrap();
         assert!(ff.matches("org.mozilla.firefox") && ff.matches("firefox") && !ff.matches("fire"));
-    }
-
-    #[test]
-    fn icons() {
-        let d = tempfile::tempdir().unwrap();
-        for p in [
-            "icons/hicolor/48x48/apps/a.png",
-            "icons/hicolor/128x128/apps/a.png",
-            "icons/hicolor/scalable/apps/b.svg",
-            "icons/Papirus/64x64/apps/a.svg",
-            "pixmaps/c.png",
-        ] {
-            let f = d.path().join(p);
-            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-            std::fs::write(f, "").unwrap();
-        }
-        let dirs = [d.path().to_path_buf()];
-        let rel = |p: Option<PathBuf>| {
-            p.map(|p| p.strip_prefix(d.path()).unwrap().to_string_lossy().into_owned())
-        };
-        assert_eq!(
-            rel(icon_path_in("a", 96, &[], &dirs)).as_deref(),
-            Some("icons/hicolor/128x128/apps/a.png")
-        );
-        assert_eq!(
-            rel(icon_path_in("a", 96, &["Papirus"], &dirs)).as_deref(),
-            Some("icons/Papirus/64x64/apps/a.svg")
-        );
-        assert_eq!(
-            rel(icon_path_in("b", 96, &[], &dirs)).as_deref(),
-            Some("icons/hicolor/scalable/apps/b.svg")
-        );
-        assert_eq!(rel(icon_path_in("c", 96, &[], &dirs)).as_deref(), Some("pixmaps/c.png"));
-        assert_eq!(icon_path_in("zzz", 96, &[], &dirs), None);
     }
 }

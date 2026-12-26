@@ -1,4 +1,5 @@
-// Scenes for the focus engine's tests (src/focus_tests.rs): plain FocusScopes; of the theme only FocusTrap and TimePicker.
+// Scenes for the focus engine's tests (src/focus_tests.rs): plain FocusScopes; of the theme only
+// FocusTrap and TimePicker.
 import { FocusTrap, TimePicker } from "@taunus/index.slint";
 
 component Stop inherits FocusScope {
@@ -75,7 +76,14 @@ export component FocusModal inherits Window {
     height: 800px;
     in-out property <bool> open;
     Stop { name: "x"; x: 0; y: 0; width: 100px; height: 100px; }
-    Stop { name: "open"; x: 120px; y: 0; width: 100px; height: 100px; clicked => { root.open = true; } }
+    Stop {
+        name: "open";
+        x: 120px;
+        y: 0;
+        width: 100px;
+        height: 100px;
+        clicked => { root.open = true; }
+    }
     if root.open: FocusTrap {
         x: 300px;
         y: 200px;
@@ -129,7 +137,12 @@ export component FocusTime inherits Window {
     in-out property <int> second;
     VerticalLayout {
         alignment: start;
-        TimePicker { seconds: true; hour <=> root.hour; minute <=> root.minute; second <=> root.second; }
+        TimePicker {
+            seconds: true;
+            hour <=> root.hour;
+            minute <=> root.minute;
+            second <=> root.second;
+        }
         Stop { name: "after"; height: 60px; }
     }
 }

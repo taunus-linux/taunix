@@ -1,5 +1,5 @@
-//! {title} ({app_id}): a Taunus service. Clients connect to $XDG_RUNTIME_DIR/{socket} and exchange one JSON object
-//! per line: requests in, answers and state out.
+//! {title} ({app_id}): a Taunus service. Clients connect to $XDG_RUNTIME_DIR/{socket} and exchange
+//! one JSON object per line: requests in, answers and state out.
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;

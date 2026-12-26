@@ -21,9 +21,13 @@ pub fn bind(path: &Path) -> std::io::Result<UnixListener> {
 /// `uid`: the only user taken (the session user).
 pub async fn serve(shared: Shared, l: UnixListener, uid: u32) {
     loop {
-        let Ok((s, _)) = l.accept().await else {
-            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-            continue;
+        let s = match l.accept().await {
+            Ok((s, _)) => s,
+            Err(e) => {
+                eprintln!("taunus-linkd: local accept: {e}");
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                continue;
+            }
         };
         if !s.peer_cred().is_ok_and(|c| c.uid() == uid) {
             continue;
@@ -38,10 +42,13 @@ async fn line(r: &mut BufReader<OwnedReadHalf>) -> Option<ToLink> {
     if n == 0 || l.last() != Some(&b'\n') {
         return None;
     }
-    serde_json::from_slice(&l).ok()
+    serde_json::from_slice(&l)
+        .inspect_err(|e| eprintln!("taunus-linkd: a session program sent a bad line: {e}"))
+        .ok()
 }
 
-/// The first line byte by byte: after `Transfer` the stream carries file bytes that must not be read ahead.
+/// The first line byte by byte: after `Transfer` the stream carries file bytes that must not be
+/// read ahead.
 async fn first_line(s: &mut UnixStream) -> Option<ToLink> {
     let mut l = Vec::new();
     while l.len() < 256 {

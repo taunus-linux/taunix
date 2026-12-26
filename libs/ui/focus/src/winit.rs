@@ -1,5 +1,6 @@
-//! Apps on winit: remote keys Slint does not know (Back, Select, OK) become Escape and Return, every key passes
-//! `pre_key`, and touch and mouse presses reach `pointer` (Slint's event hook never sees touch).
+//! Apps on winit: remote keys Slint does not know (Back, Select, OK) become Escape and Return,
+//! every key passes `pre_key`, and touch and mouse presses reach `pointer` (Slint's event hook
+//! never sees touch).
 use crate::{pointer, pre_key, release, KeyKind, Verdict};
 use slint::platform::{Key, WindowEvent};
 use slint::winit_030::winit::event::{ElementState, KeyEvent, TouchPhase, WindowEvent as W};
@@ -7,7 +8,8 @@ use slint::winit_030::winit::keyboard::{Key as WKey, NamedKey};
 use slint::winit_030::winit::platform::scancode::PhysicalKeyExtScancode;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 
-/// Remote keys that Slint would drop: what they mean. (evdev 158 KEY_BACK, 174 KEY_EXIT, 352 KEY_OK, 353 KEY_SELECT)
+/// Remote keys that Slint would drop: what they mean. (evdev 158 KEY_BACK, 174 KEY_EXIT, 352
+/// KEY_OK, 353 KEY_SELECT)
 fn remote(e: &KeyEvent) -> Option<Key> {
     match &e.logical_key {
         WKey::Named(NamedKey::BrowserBack | NamedKey::GoBack | NamedKey::Exit) => Some(Key::Escape),
@@ -50,6 +52,7 @@ fn logical(
     slint::LogicalPosition::new(p.x, p.y)
 }
 
+/// Hook the window's winit events (replaces an earlier winit event handler).
 pub fn install(w: &slint::Window) {
     let mut cursor = slint::LogicalPosition::default();
     let mut shift = false;

@@ -1,5 +1,5 @@
-//! Files for Taunus programs (docs/FILES.md): browsing and changing what is below one folder, normally the home,
-//! and asking the user for a file (`chooser`).
+//! Files for Taunus programs (docs/FILES.md): browsing and changing what is below one folder,
+//! normally the home, and asking the user for a file (`chooser`).
 pub mod chooser;
 pub mod open;
 mod ops;

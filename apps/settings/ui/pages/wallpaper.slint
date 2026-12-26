@@ -1,18 +1,21 @@
 import { Icon, ListGroup, ListRow, Trailing } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
+import { Tint } from "../tints.slint";
 
-// What the wallpaper is: a rendered shape, a plain colour, or the pictures in Pictures › Backgrounds.
+// What the wallpaper is: a rendered shape, a plain colour, or the pictures in Pictures ›
+// Backgrounds.
 export component WallpaperGroup inherits ListGroup {
     // offer the page that picks the pictures (Settings; Setup has no pages)
     in property <bool> choose;
     title: @tr("display.wallpaper");
-    footer: !root.choose && Backend.wallpaper-mode == 2 && Backend.picture-count == 0 ? @tr("display.pictures-empty") : "";
+    footer: !root.choose && Backend.wallpaper-mode == 2 && Backend.picture-count == 0
+        ? @tr("display.pictures-empty") : "";
     ListRow {
         divider: false;
         title: @tr("setup.random-shape");
         subtitle: @tr("setup.random-shape-sub");
         icon: Icon.wallpaper;
-        icon-color: #6aa7ff;
+        icon-color: Tint.blue;
         trailing: Trailing.radio;
         checked: Backend.wallpaper-mode == 1;
         clicked => { Backend.wallpaper-mode = 1; Backend.set-setting("wallpaper_mode", 1); }
@@ -21,7 +24,7 @@ export component WallpaperGroup inherits ListGroup {
         title: @tr("setup.solid");
         subtitle: @tr("setup.solid-sub");
         icon: Icon.palette;
-        icon-color: #ffb35c;
+        icon-color: Tint.orange;
         trailing: Trailing.radio;
         checked: Backend.wallpaper-mode == 0;
         clicked => { Backend.wallpaper-mode = 0; Backend.set-setting("wallpaper_mode", 0); }
@@ -30,7 +33,7 @@ export component WallpaperGroup inherits ListGroup {
         title: @tr("setup.pictures");
         subtitle: @tr("setup.pictures-sub");
         icon: Icon.grid-view;
-        icon-color: #6fd49a;
+        icon-color: Tint.green;
         trailing: Trailing.radio;
         checked: Backend.wallpaper-mode == 2;
         clicked => { Backend.wallpaper-mode = 2; Backend.set-setting("wallpaper_mode", 2); }
@@ -38,12 +41,14 @@ export component WallpaperGroup inherits ListGroup {
     if root.choose && Backend.wallpaper-mode == 2: ListRow {
         title: @tr("display.choose-pictures");
         value: Backend.picture-count == 0 ? @tr("display.pictures-none")
-            : Backend.pictures-marked == 0 ? @tr("display.pictures-all") : @tr("display.pictures-marked", Backend.pictures-marked);
+            : Backend.pictures-marked == 0 ? @tr("display.pictures-all")
+                : @tr("display.pictures-marked", Backend.pictures-marked);
         trailing: Trailing.chevron;
         clicked => { Backend.pictures-opened(); Backend.display-view = "pictures"; }
     }
     if Backend.wallpaper-mode != 2 || Backend.picture-count > 1: ListRow {
-        title: Backend.wallpaper-mode == 2 ? @tr("display.next-picture") : @tr("display.new-wallpaper");
+        title: Backend.wallpaper-mode == 2 ? @tr("display.next-picture")
+            : @tr("display.new-wallpaper");
         subtitle: @tr("display.wallpaper-sub");
         trailing: Backend.wallpaper-busy ? Trailing.busy : Trailing.chevron;
         clicked => { Backend.new-wallpaper(); }

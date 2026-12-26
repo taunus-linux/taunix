@@ -4,8 +4,8 @@ import { Glass } from "surfaces.slint";
 import { Focus, FocusTrap } from "focus.slint";
 import { Button, ButtonKind } from "buttons.slint";
 
-// Centered dialog over a scrim. Put the buttons in as children (laid out in a row, right aligned), the safe one
-// first: it has the focus first. A modal focus scope; Back dismisses it.
+// Centered dialog over a scrim. Put the buttons in as children (laid out in a row, right aligned),
+// the safe one first: it has the focus first. A modal focus scope; Back dismisses it.
 export component Dialog inherits FocusTrap {
     in property <string> title;
     in property <string> text;
@@ -65,8 +65,9 @@ export component Dialog inherits FocusTrap {
     }
 }
 
-// "Remove X?": a Dialog with Cancel (the safe one, focused first) and the danger button. `confirmed` is the only
-// place that removes anything; Cancel, Back and a tap outside call `dismissed`. Used for swiped rows (ListRow.swiped).
+// "Remove X?": a Dialog with Cancel (the safe one, focused first) and the danger button.
+// `confirmed` is the only place that removes anything; Cancel, Back and a tap outside call
+// `dismissed`. Used for swiped rows (ListRow.swiped).
 export component ConfirmDialog inherits Dialog {
     in property <string> confirm-text;
     in property <string> cancel-text;
@@ -75,10 +76,10 @@ export component ConfirmDialog inherits Dialog {
     Button { text: root.confirm-text; kind: ButtonKind.danger; clicked => { root.confirmed(); } }
 }
 
-// A card over the dimmed window with a heading, a note and whatever is put inside it (the children).
-// It sits high up: the on-screen keyboard comes from the bottom and must not cover it. Taps outside do
-// nothing (the popup has to be answered with its buttons); Back calls `cancelled` (wire it to the Cancel
-// button's action). A modal focus scope.
+// A card over the dimmed window with a heading, a note and whatever is put inside it (the
+// children). It sits high up: the on-screen keyboard comes from the bottom and must not cover it.
+// Taps outside do nothing (the popup has to be answered with its buttons); Back calls `cancelled`
+// (wire it to the Cancel button's action). A modal focus scope.
 //
 // Text fields in it that should take typing at once call `self.grab-focus()` from their `init`.
 export component Popup inherits FocusTrap {
@@ -107,8 +108,19 @@ export component Popup inherits FocusTrap {
         col := VerticalLayout {
             padding: 28px;
             spacing: 14px;
-            Text { text: root.heading; color: Theme.text; font-size: Theme.headline; font-weight: 700; wrap: word-wrap; }
-            if root.note != "": Text { text: root.note; color: Theme.text-dim; font-size: Theme.body; wrap: word-wrap; }
+            Text {
+                text: root.heading;
+                color: Theme.text;
+                font-size: Theme.headline;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+            if root.note != "": Text {
+                text: root.note;
+                color: Theme.text-dim;
+                font-size: Theme.body;
+                wrap: word-wrap;
+            }
             @children
         }
     }

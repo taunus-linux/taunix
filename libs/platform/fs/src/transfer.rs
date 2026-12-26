@@ -1,5 +1,6 @@
-//! Copy and move. Everything is checked before the first byte; a copy is written beside its target under a hidden
-//! name and renamed when it is complete, so a failed or cancelled one leaves nothing behind.
+//! Copy and move. Everything is checked before the first byte; a copy is written beside its target
+//! under a hidden name and renamed when it is complete, so a failed or cancelled one leaves nothing
+//! behind.
 mod copy;
 #[cfg(test)]
 mod tests;
@@ -49,7 +50,8 @@ fn check(root: &Root, sources: &[PathBuf], dest: &Path) -> Result<(Vec<PathBuf>,
     Ok((sources, dest))
 }
 
-/// What the user has to be asked about before `transfer`.
+/// What the user has to be asked about before `transfer`. Fails like it on a bad source or
+/// destination.
 pub fn clashes(root: &Root, sources: &[PathBuf], dest: &Path) -> Result<Vec<Clash>> {
     let (sources, dest) = check(root, sources, dest)?;
     Ok(sources
@@ -83,7 +85,75 @@ fn part_name(dest: &Path) -> PathBuf {
     dest.join(format!(".taunus-part-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)))
 }
 
-/// Copy (or with `mv` move) `sources` into the folder `dest`.
+/// Where `source` goes in `dest`, and whether it replaces what is there; None: nothing to do.
+fn target_for(
+    dest: &Path,
+    source: &Path,
+    mv: bool,
+    on_clash: OnClash,
+) -> Result<Option<(PathBuf, bool)>> {
+    let Some(name) = source.file_name() else { return Ok(None) };
+    let target = dest.join(name);
+    if target == source {
+        return if mv { Ok(None) } else { Ok(Some((free_name(dest, source)?, false))) };
+    }
+    if target.symlink_metadata().is_err() {
+        return Ok(Some((target, false)));
+    }
+    match on_clash {
+        OnClash::Skip => Ok(None),
+        OnClash::KeepBoth => Ok(Some((free_name(dest, source)?, false))),
+        OnClash::Replace if !is_dir(source) && !is_dir(&target) => Ok(Some((target, true))),
+        OnClash::Replace | OnClash::Fail => Err(Error::Exists(name.to_string_lossy().into_owned())),
+    }
+}
+
+/// Removes an unfinished copy. The caller reports why it is unfinished; this only says what stayed.
+fn discard(part: &Path) {
+    match remove(part) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            eprintln!("left behind {}: {e}", part.display())
+        }
+        _ => {}
+    }
+}
+
+/// Move or copy one checked source to `target`.
+fn put(job: &mut copy::Job, source: &Path, target: &Path, replace: bool, mv: bool) -> Result<()> {
+    let publish = |from: &Path| {
+        if replace {
+            std::fs::rename(from, target)
+        } else {
+            rename_new(from, target)
+        }
+    };
+    if mv {
+        match publish(source) {
+            Ok(()) => return Ok(()),
+            // another file system: copy, then remove the source
+            Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
+                job.total += copy::bytes_below(source)
+            }
+            Err(e) => return Err(Error::io(target, e)),
+        }
+    }
+    let Some(dest) = target.parent() else { return Err(Error::Outside) };
+    let part = part_name(dest);
+    let copied =
+        job.copy(source, &part).and_then(|()| publish(&part).map_err(|e| Error::io(target, e)));
+    if let Err(e) = copied {
+        discard(&part);
+        return Err(e);
+    }
+    if mv {
+        remove(source).map_err(|e| Error::io(source, e))?;
+    }
+    Ok(())
+}
+
+/// Copy (or with `mv` move) `sources` into the folder `dest`. `progress` is called while bytes are
+/// copied. Stops at the first failure (also `Error::Cancelled` once `cancel` is set): what was done
+/// before it stays.
 pub fn transfer(
     root: &Root,
     sources: &[PathBuf],
@@ -94,55 +164,14 @@ pub fn transfer(
     progress: &mut dyn FnMut(Progress),
 ) -> Result<()> {
     let (sources, dest) = check(root, sources, dest)?;
-    let total = if mv { 0 } else { sources.iter().map(|s| copy::size(s)).sum() };
+    let total = if mv { 0 } else { sources.iter().map(|s| copy::bytes_below(s)).sum() };
     let mut job = copy::Job { cancel, progress, done: 0, total };
     for source in &sources {
         if cancel.load(Ordering::Relaxed) {
             return Err(Error::Cancelled);
         }
-        let Some(name) = source.file_name() else { continue };
-        let mut target = dest.join(name);
-        let mut replace = false;
-        if target == *source {
-            if mv {
-                continue;
-            }
-            target = free_name(&dest, source)?;
-        } else if target.symlink_metadata().is_ok() {
-            match on_clash {
-                OnClash::Skip => continue,
-                OnClash::KeepBoth => target = free_name(&dest, source)?,
-                OnClash::Replace if !is_dir(source) && !is_dir(&target) => replace = true,
-                OnClash::Replace | OnClash::Fail => {
-                    return Err(Error::Exists(name.to_string_lossy().into_owned()))
-                }
-            }
-        }
-        let publish = |from: &Path| {
-            if replace {
-                std::fs::rename(from, &target)
-            } else {
-                rename_new(from, &target)
-            }
-        };
-        if mv {
-            match publish(source) {
-                Ok(()) => continue,
-                // another file system: copy, then remove the source
-                Err(e) if e.raw_os_error() == Some(libc::EXDEV) => job.total += copy::size(source),
-                Err(e) => return Err(Error::io(&target, e)),
-            }
-        }
-        let part = part_name(&dest);
-        let copied = job
-            .copy(source, &part)
-            .and_then(|()| publish(&part).map_err(|e| Error::io(&target, e)));
-        if let Err(e) = copied {
-            let _ = remove(&part);
-            return Err(e);
-        }
-        if mv {
-            remove(source).map_err(|e| Error::io(source, e))?;
+        if let Some((target, replace)) = target_for(&dest, source, mv, on_clash)? {
+            put(&mut job, source, &target, replace, mv)?;
         }
     }
     Ok(())

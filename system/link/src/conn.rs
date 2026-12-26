@@ -1,23 +1,24 @@
 //! One phone connection over any byte stream: TLS, then either lines (control) or a file transfer.
+mod transfer;
+
 use crate::hub::{Hub, Out, QUEUE};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use taunus_companion_proto::tls;
-use taunus_companion_proto::transfer::{Header, Reply};
+use taunus_companion_proto::transfer::Header;
 use taunus_companion_proto::{Code, Error, LineDecoder, Link, ToDevice, ToPhone, VERSION};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::UnixStream;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
 use tokio_rustls::TlsAcceptor;
+use transfer::transfer;
 
 const HANDSHAKE: Duration = Duration::from_secs(15);
 const WRITE: Duration = Duration::from_secs(15);
 /// A phone that says nothing this long is gone.
 const IDLE: Duration = Duration::from_secs(90);
-/// Long: the checksum of a large file is taken before `ok` or `done`, and nothing moves meanwhile.
-const TRANSFER_IDLE: Duration = Duration::from_secs(600);
 /// A connection that proves nothing does not stay.
 const UNPROVEN: Duration = Duration::from_secs(600);
 
@@ -52,6 +53,22 @@ async fn send<S: AsyncWrite + Unpin>(s: &mut S, data: &[u8]) -> std::io::Result<
     .await?
 }
 
+/// The hello or the transfer header; what came with it stays in `lines`. None: closed or too long.
+async fn first_line<S: AsyncRead + Unpin>(s: &mut S, lines: &mut LineDecoder) -> Option<String> {
+    let mut buf = [0u8; 4096];
+    loop {
+        match lines.next_line() {
+            Ok(Some(l)) => return Some(l),
+            Ok(None) => {}
+            Err(_) => return None,
+        }
+        match s.read(&mut buf).await {
+            Ok(n) if n > 0 => lines.push(&buf[..n]),
+            _ => return None,
+        }
+    }
+}
+
 /// Serve one connection to its end.
 pub async fn run<S: AsyncRead + AsyncWrite + Unpin>(shared: Shared, io: S, link: Link) {
     let Ok(Ok(mut stream)) = timeout(HANDSHAKE, shared.tls.accept(io)).await else { return };
@@ -59,21 +76,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Unpin>(shared: Shared, io: S, link:
     let (Some(fp), Ok(exporter)) = (tls::peer(session), tls::exporter(session)) else { return };
 
     let mut lines = LineDecoder::default();
-    let mut buf = [0u8; 4096];
-    let first = timeout(HANDSHAKE, async {
-        loop {
-            match lines.next_line() {
-                Ok(Some(l)) => return Some(l),
-                Ok(None) => {}
-                Err(_) => return None,
-            }
-            match stream.read(&mut buf).await {
-                Ok(n) if n > 0 => lines.push(&buf[..n]),
-                _ => return None,
-            }
-        }
-    })
-    .await;
+    let first = timeout(HANDSHAKE, first_line(&mut stream, &mut lines)).await;
     let Ok(Some(first)) = first else { return };
 
     let (tx, rx) = mpsc::channel(QUEUE);
@@ -158,71 +161,4 @@ async fn drain<S: AsyncWrite + Unpin>(stream: &mut S, rx: &mut mpsc::Receiver<Ou
             return;
         }
     }
-}
-
-/// Hand a transfer to companiond and pass the bytes both ways until it is done or the phone is removed.
-async fn transfer<S: AsyncRead + AsyncWrite + Unpin>(
-    shared: &Shared,
-    mut phone: S,
-    conn: u64,
-    header: Header,
-    early: Vec<u8>,
-    mut rx: mpsc::Receiver<Out>,
-) {
-    let refuse = |e: Error| Reply::Err(e).to_line();
-    let (tx, unix) = oneshot::channel();
-    shared.transfers.lock().unwrap_or_else(|e| e.into_inner()).insert(conn, tx);
-    let refused = {
-        let mut hub = shared.hub();
-        if !hub.may_transfer(conn) {
-            Some(Error::forbidden())
-        } else if !hub.transfer_wanted(conn, header) {
-            Some(Error::failed("the device is not ready"))
-        } else {
-            None
-        }
-    };
-    if let Some(e) = refused {
-        let _ = send(&mut phone, refuse(e).as_bytes()).await;
-        let _ = phone.shutdown().await;
-        return;
-    }
-    let Ok(Ok(mut daemon)) = timeout(HANDSHAKE, unix).await else {
-        let _ = send(&mut phone, refuse(Error::busy()).as_bytes()).await;
-        return;
-    };
-    if daemon.write_all(&early).await.is_err() {
-        return;
-    }
-    let (mut up, mut down) = (vec![0u8; 32 * 1024], vec![0u8; 32 * 1024]);
-    loop {
-        tokio::select! {
-            r = phone.read(&mut up) => match r {
-                Ok(n) if n > 0 => {
-                    if !matches!(timeout(TRANSFER_IDLE, daemon.write_all(&up[..n])).await, Ok(Ok(()))) {
-                        // it gave up (disk full, say): the phone still gets to hear why
-                        while let Ok(Ok(n @ 1..)) = timeout(Duration::from_secs(2), daemon.read(&mut down)).await {
-                            if send(&mut phone, &down[..n]).await.is_err() {
-                                break;
-                            }
-                        }
-                        break;
-                    }
-                }
-                _ => break,
-            },
-            r = daemon.read(&mut down) => match r {
-                Ok(n) if n > 0 => {
-                    if send(&mut phone, &down[..n]).await.is_err() {
-                        break;
-                    }
-                }
-                _ => break,
-            },
-            // removed, or phone access off
-            _ = rx.recv() => break,
-            _ = tokio::time::sleep(TRANSFER_IDLE) => break,
-        }
-    }
-    let _ = timeout(Duration::from_secs(2), phone.shutdown()).await;
 }

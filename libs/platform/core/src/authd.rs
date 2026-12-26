@@ -1,9 +1,10 @@
-//! Client of taunus-authd, the only holder of the device passcode (it answers only the shell and Settings). The
-//! passcode is set, changed and removed only in the window authd opens (`open_passcode_window`).
+//! Client of taunus-authd, the only holder of the device passcode (it answers only the shell and
+//! Settings). The passcode is set, changed and removed only in the window authd opens
+//! (`open_passcode_window`).
 //!
-//! One request per connection: the service checks who connected, says `ready`, then takes one line. Writing
-//! before `ready` is refused (that is how it tells a program that connected and then turned into the shell apart
-//! from the shell itself).
+//! One request per connection: the service checks who connected, says `ready`, then takes one line.
+//! Writing before `ready` is refused (that is how it tells a program that connected and then turned
+//! into the shell apart from the shell itself).
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
@@ -79,14 +80,15 @@ pub fn status() -> Result<Status, String> {
     Status::parse(&r).ok_or(r)
 }
 
-/// Check a code against the passcode (counts toward the wrong-code delay): `ok`, `wrong`, `wait SECONDS`,
-/// `nopasscode`.
+/// Check a code against the passcode (counts toward the wrong-code delay): `ok`, `wrong`, `wait
+/// SECONDS`, `nopasscode`.
 pub fn check(code: &str) -> Result<String, String> {
     request(&format!("check {code}"))
 }
 
-/// Ask the service to open the passcode window (`kind`: "on", "change" or "off"): `ok`, `busy` or `refused`. The
-/// passcode is only set, changed or removed in that window, never by the program that asks.
+/// Ask the service to open the passcode window (`kind`: "on", "change" or "off"): `ok`, `busy` or
+/// `refused`. The passcode is only set, changed or removed in that window, never by the program
+/// that asks.
 pub fn open_passcode_window(kind: &str) -> Result<String, String> {
     request(&format!("passcode open {kind}"))
 }

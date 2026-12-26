@@ -1,5 +1,7 @@
 // The timer.
-import { Theme, Icon, Button, ButtonKind, ListGroup, ListRow, Trailing, TimePicker } from "@taunus/index.slint";
+import {
+    Theme, Icon, Button, ButtonKind, ListGroup, ListRow, Trailing, TimePicker,
+} from "@taunus/index.slint";
 import { Clock } from "model.slint";
 import { ClockPage, Card } from "widgets.slint";
 
@@ -31,7 +33,12 @@ export component TimerPage inherits ClockPage {
     }
     if Clock.timer-state == "idle": HorizontalLayout {
         alignment: center;
-        Button { text: @tr("common.start");icon: Icon.timer; enabled: root.ms > 0; clicked => { Clock.timer("start", root.ms); } }
+        Button {
+            text: @tr("common.start");
+            icon: Icon.timer;
+            enabled: root.ms > 0;
+            clicked => { Clock.timer("start", root.ms); }
+        }
     }
 
     if Clock.timer-state != "idle": Card {
@@ -62,8 +69,16 @@ export component TimerPage inherits ClockPage {
     if Clock.timer-state != "idle": HorizontalLayout {
         spacing: 12px;
         alignment: center;
-        Button { text: @tr("common.cancel"); kind: ButtonKind.text; clicked => { Clock.timer("cancel", 0); } }
-        Button { text: @tr("alarm.add-minute");kind: ButtonKind.tonal; clicked => { Clock.timer("add", 60000); } }
+        Button {
+            text: @tr("common.cancel");
+            kind: ButtonKind.text;
+            clicked => { Clock.timer("cancel", 0); }
+        }
+        Button {
+            text: @tr("alarm.add-minute");
+            kind: ButtonKind.tonal;
+            clicked => { Clock.timer("add", 60000); }
+        }
         Button {
             text: Clock.timer-state == "running" ? @tr("common.pause") : @tr("common.resume");
             clicked => { Clock.timer(Clock.timer-state == "running" ? "pause" : "resume", 0); }

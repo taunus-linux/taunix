@@ -1,5 +1,5 @@
-//! On the device: stream N frames (default 90) through the profile's pipeline and the ISP, print timing,
-//! exposure and white balance. Saves no pictures.
+//! On the device: stream N frames (default 90) through the profile's pipeline and the ISP, print
+//! timing, exposure and white balance. Saves no pictures.
 use std::time::Instant;
 use taunus_camera::{exposure::Exposure, isp, pipeline, v4l2};
 
@@ -50,8 +50,13 @@ fn main() -> Result<(), String> {
         if i % 15 == 14 {
             let fps = 15.0 / last.elapsed().as_secs_f32();
             last = Instant::now();
-            println!("{i:3}: {fps:4.1} fps, isp {:.1} ms, rgb {:.3} {:.3} {:.3} clip {:.2}, exp {} gain {}, wb {:.2} {:.2}",
-                busy as f32 / 1000.0 / (i + 1) as f32, s.r, s.g, s.b, s.clipped, ae.exposure, ae.gain_now, isp.gains[0], isp.gains[2]);
+            let ms = busy as f32 / 1000.0 / (i + 1) as f32;
+            let (exp, gain, wb) = (ae.exposure, ae.gain_now, isp.gains);
+            println!(
+                "{i:3}: {fps:4.1} fps, isp {ms:.1} ms, rgb {:.3} {:.3} {:.3} clip {:.2}, \
+                 exp {exp} gain {gain}, wb {:.2} {:.2}",
+                s.r, s.g, s.b, s.clipped, wb[0], wb[2]
+            );
         }
     }
     Ok(())

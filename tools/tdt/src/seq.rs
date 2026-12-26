@@ -3,6 +3,9 @@
 //! down X Y | move X Y [MS] | up | wait MS | tap X Y [HOLD_MS] | swipe X1 Y1 X2 Y2 [MS]
 //! Steps are separated by `;` or newlines, `#` starts a comment.
 
+/// Larger than any coordinate or useful duration in ms (31 years).
+const MAX_NUMBER: f64 = 1e12;
+
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Step {
     Down(f64, f64),
@@ -14,7 +17,7 @@ pub enum Step {
 
 pub fn parse(text: &str) -> Result<Vec<Step>, String> {
     let mut out = Vec::new();
-    for raw in text.split(|c| c == ';' || c == '\n') {
+    for raw in text.split([';', '\n']) {
         let line = raw.split('#').next().unwrap_or("").trim();
         if line.is_empty() {
             continue;
@@ -23,6 +26,10 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
         let op = it.next().unwrap();
         let nums: Result<Vec<f64>, _> = it.map(|v| v.parse::<f64>()).collect();
         let n = nums.map_err(|_| format!("bad number in `{line}`"))?;
+        // the player turns these into durations: a huge one, inf or NaN would abort the daemon
+        if n.iter().any(|v| !v.is_finite() || v.abs() > MAX_NUMBER) {
+            return Err(format!("bad number in `{line}`"));
+        }
         let need = |k: usize| {
             if n.len() >= k {
                 Ok(())
@@ -37,7 +44,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             }
             "move" => {
                 need(2)?;
-                out.push(Step::Move(n[0], n[1], n.get(2).copied().unwrap_or(0.0)));
+                out.push(Step::Move(n[0], n[1], n.get(2).copied().unwrap_or(0.0).max(0.0)));
             }
             "up" => out.push(Step::Up),
             "wait" => {
@@ -56,7 +63,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
                 need(4)?;
                 out.extend([
                     Step::Down(n[0], n[1]),
-                    Step::Move(n[2], n[3], n.get(4).copied().unwrap_or(250.0)),
+                    Step::Move(n[2], n[3], n.get(4).copied().unwrap_or(250.0).max(0.0)),
                     Step::Up,
                 ]);
             }
@@ -84,6 +91,15 @@ mod tests {
             vec![Step::Down(1.0, 2.0), Step::Move(3.0, 4.0, 100.0), Step::Up]
         );
         assert_eq!(parse("down 5 5\nmove 6 6\nup").unwrap().len(), 3);
+    }
+
+    #[test]
+    fn numbers_that_would_panic_the_player_are_refused_or_clamped() {
+        for bad in ["wait inf", "wait 1e30", "move 1 1 1e30", "tap 1 nan", "down -inf 0"] {
+            assert!(parse(bad).unwrap_err().contains("bad number"), "{bad}");
+        }
+        assert_eq!(parse("move 1 2 -5").unwrap(), vec![Step::Move(1.0, 2.0, 0.0)]);
+        assert_eq!(parse("swipe 1 2 3 4 -5").unwrap()[1], Step::Move(3.0, 4.0, 0.0));
     }
 
     #[test]

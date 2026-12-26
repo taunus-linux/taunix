@@ -42,7 +42,10 @@ async fn tcp(shared: Shared, open: Arc<AtomicUsize>) {
                 let _ = s.set_nodelay(true);
                 spawn(&shared, &open, s, Link::Wifi);
             }
-            Err(_) => tokio::time::sleep(Duration::from_millis(500)).await,
+            Err(e) => {
+                eprintln!("taunus-linkd: TCP accept: {e}");
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
         }
     }
 }

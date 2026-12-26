@@ -1,5 +1,5 @@
-//! /data/link: the device's certificate and key, the companions, whether the device was claimed, and whether phone
-//! access is on. Only taunus-linkd reads or writes it.
+//! /data/link: the device's certificate and key, the companions, whether the device was claimed,
+//! and whether phone access is on. Only taunus-linkd reads or writes it.
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
@@ -43,10 +43,27 @@ fn write(path: &Path, data: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, path)
 }
 
+/// None when there is no such file. Any other failure is an error: what cannot be read must not be
+/// taken for absent and then replaced.
+fn read(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    match std::fs::read(path) {
+        Ok(b) => Ok(Some(b)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+/// Whether a flag file is there; an error must not count as "no".
+fn flag(path: &Path) -> Result<bool, String> {
+    path.try_exists().map_err(|e| format!("{}: {e}", path.display()))
+}
+
 fn identity(dir: &Path) -> Result<Identity, String> {
     let (cert, key) = (dir.join("cert.der"), dir.join("key.der"));
-    match (std::fs::read(&cert), std::fs::read(&key)) {
-        (Ok(cert), Ok(key)) if !cert.is_empty() && !key.is_empty() => Ok(Identity { cert, key }),
+    match (read(&cert)?, read(&key)?) {
+        (Some(cert), Some(key)) if !cert.is_empty() && !key.is_empty() => {
+            Ok(Identity { cert, key })
+        }
         _ => {
             let id = Identity::generate().map_err(|e| format!("making the device key: {e}"))?;
             write(&key, &id.key)
@@ -60,13 +77,12 @@ fn identity(dir: &Path) -> Result<Identity, String> {
 impl Store {
     pub fn open(dir: &Path) -> Result<Store, String> {
         let identity = identity(dir)?;
-        let companions = match std::fs::read(dir.join("phones.json")) {
-            // a broken list must not silently become an empty one that is then saved over it
-            Ok(b) => serde_json::from_slice(&b).map_err(|e| format!("phones.json: {e}"))?,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-            Err(e) => return Err(format!("phones.json: {e}")),
+        // a broken list must not silently become an empty one that is then saved over it
+        let companions = match read(&dir.join("phones.json"))? {
+            Some(b) => serde_json::from_slice(&b).map_err(|e| format!("phones.json: {e}"))?,
+            None => Vec::new(),
         };
-        let (claimed, access) = (dir.join("claimed").exists(), !dir.join("off").exists());
+        let (claimed, access) = (flag(&dir.join("claimed"))?, !flag(&dir.join("off"))?);
         Ok(Store { dir: dir.to_path_buf(), identity, companions, claimed, access })
     }
 
@@ -213,5 +229,26 @@ mod tests {
         Store::open(d.path()).unwrap();
         std::fs::write(d.path().join("phones.json"), "{").unwrap();
         assert!(Store::open(d.path()).is_err());
+    }
+
+    #[test]
+    fn an_unreadable_certificate_does_not_replace_the_key() {
+        let d = tempfile::tempdir().unwrap();
+        Store::open(d.path()).unwrap();
+        let key = std::fs::read(d.path().join("key.der")).unwrap();
+        std::fs::remove_file(d.path().join("cert.der")).unwrap();
+        std::fs::create_dir(d.path().join("cert.der")).unwrap();
+        assert!(Store::open(d.path()).is_err());
+        assert_eq!(std::fs::read(d.path().join("key.der")).unwrap(), key);
+    }
+
+    #[test]
+    fn an_unreadable_flag_is_an_error() {
+        for flag in ["claimed", "off"] {
+            let d = tempfile::tempdir().unwrap();
+            // a link to itself: there, but it cannot be looked at
+            std::os::unix::fs::symlink(flag, d.path().join(flag)).unwrap();
+            assert!(Store::open(d.path()).is_err(), "{flag}");
+        }
     }
 }

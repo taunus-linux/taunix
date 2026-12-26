@@ -1,11 +1,12 @@
 //! Windowless remote control: this computer's mouse and keyboard are read straight from /dev/input,
-//! grabbed (so the PC stops reacting) and forwarded to the device. Needs read access to /dev/input/event*
-//! (group `input`). Ctrl+Alt+Esc hands the devices back to the PC and takes them again.
+//! grabbed (so the PC stops reacting) and forwarded to the device. Needs read access to
+//! /dev/input/event* (group `input`). Ctrl+Alt+Esc hands the devices back to the PC and takes them
+//! again.
 use super::client::Sender;
 use super::command::Command;
+use super::forwarder::{Forwarder, BTN_LEFT, EV_KEY, EV_REL, REL_X, REL_Y};
 use super::layout::host_layout;
 use crate::proto::{read_frame, Kind};
-use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::Read;
 use std::net::TcpStream;
@@ -15,19 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
 
-const EV_SYN: u16 = 0;
-const EV_KEY: u16 = 1;
-const EV_REL: u16 = 2;
-const REL_X: u16 = 0;
-const REL_Y: u16 = 1;
-const REL_HWHEEL: u16 = 6;
-const REL_WHEEL: u16 = 8;
-const KEY_ESC: u16 = 1;
-const KEY_LEFTCTRL: u16 = 29;
 const KEY_A: usize = 30;
-const KEY_LEFTALT: u16 = 56;
-const BTN_LEFT: u16 = 0x110;
-const BTN_LAST: u16 = 0x117;
 
 const EVIOCGRAB: u64 = 0x4004_4590;
 /// EVIOCGBIT(ev, len): read the bitmask of event codes the device can send.
@@ -85,7 +74,9 @@ fn find_devices() -> Result<Vec<Dev>, String> {
     }
     if found.is_empty() {
         return Err(if denied {
-            "cannot read /dev/input/event*: add yourself to the `input` group (and log in again), or use `tdt mirror`".into()
+            "cannot read /dev/input/event*: add yourself to the `input` group (and log in again), \
+             or use `tdt mirror`"
+                .into()
         } else {
             "no keyboard or mouse found in /dev/input".into()
         });
@@ -96,81 +87,6 @@ fn find_devices() -> Result<Vec<Dev>, String> {
 fn set_grab(devs: &[Dev], on: bool) {
     for d in devs {
         unsafe { libc::ioctl(d.file.as_raw_fd(), EVIOCGRAB as _, on as libc::c_int) };
-    }
-}
-
-/// What the grabbed devices have done so far, as commands for the Show.
-#[derive(Default)]
-struct Forwarder {
-    grabbed: bool,
-    down: BTreeSet<u16>,
-    sent_keys: BTreeSet<u16>,
-    sent_buttons: BTreeSet<u16>,
-    dx: i32,
-    dy: i32,
-}
-
-impl Forwarder {
-    /// One input event; returns the commands to send and whether the grab should be toggled.
-    fn event(&mut self, kind: u16, code: u16, value: i32) -> (Vec<Command>, bool) {
-        let mut out = Vec::new();
-        match kind {
-            EV_KEY if value != 2 => {
-                let on = value != 0;
-                if on {
-                    self.down.insert(code);
-                } else {
-                    self.down.remove(&code);
-                }
-                if on
-                    && code == KEY_ESC
-                    && self.down.contains(&KEY_LEFTCTRL)
-                    && self.down.contains(&KEY_LEFTALT)
-                {
-                    return (out, true);
-                }
-                if self.grabbed {
-                    if (BTN_LEFT..=BTN_LAST).contains(&code) {
-                        if on {
-                            self.sent_buttons.insert(code)
-                        } else {
-                            self.sent_buttons.remove(&code)
-                        };
-                        out.push(Command::Button(code as u32, on));
-                    } else {
-                        if on {
-                            self.sent_keys.insert(code)
-                        } else {
-                            self.sent_keys.remove(&code)
-                        };
-                        out.push(Command::Key(code as u32, on));
-                    }
-                }
-            }
-            EV_REL if self.grabbed => match code {
-                REL_X => self.dx += value,
-                REL_Y => self.dy += value,
-                REL_WHEEL => out.push(Command::Axis(-value as f64, 0.0)),
-                REL_HWHEEL => out.push(Command::Axis(0.0, value as f64)),
-                _ => {}
-            },
-            EV_SYN if (self.dx, self.dy) != (0, 0) => {
-                out.push(Command::Rel(self.dx as f64, self.dy as f64));
-                (self.dx, self.dy) = (0, 0);
-            }
-            _ => {}
-        }
-        (out, false)
-    }
-
-    /// Lift everything the device still thinks is held.
-    fn release_all(&mut self) -> Vec<Command> {
-        let keys =
-            std::mem::take(&mut self.sent_keys).into_iter().map(|c| Command::Key(c as u32, false));
-        let buttons = std::mem::take(&mut self.sent_buttons)
-            .into_iter()
-            .map(|c| Command::Button(c as u32, false));
-        keys.chain(buttons).collect()
     }
 }
 
@@ -200,8 +116,11 @@ pub fn run(stream: TcpStream, layout: Option<&str>) -> Result<(), String> {
     for d in &devs {
         eprintln!("  {}", d.name);
     }
-    eprintln!("tdt: Ctrl+Alt+Esc gives mouse and keyboard back to this computer / takes them again; Ctrl+C quits");
-    let mut f = Forwarder { grabbed: true, ..Default::default() };
+    eprintln!(
+        "tdt: Ctrl+Alt+Esc gives mouse and keyboard back to this computer / takes them again; \
+         Ctrl+C quits"
+    );
+    let mut f = Forwarder::grabbing();
     set_grab(&devs, true);
 
     let mut fds: Vec<libc::pollfd> = devs
@@ -256,43 +175,4 @@ pub fn run(stream: TcpStream, layout: Option<&str>) -> Result<(), String> {
     set_grab(&devs, false);
     tx.close();
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn feed(f: &mut Forwarder, evs: &[(u16, u16, i32)]) -> Vec<String> {
-        evs.iter().flat_map(|&(t, c, v)| f.event(t, c, v).0).map(|c| c.to_string()).collect()
-    }
-
-    #[test]
-    fn motion_is_batched_per_sync() {
-        let mut f = Forwarder { grabbed: true, ..Default::default() };
-        let out = feed(
-            &mut f,
-            &[(EV_REL, REL_X, 3), (EV_REL, REL_Y, -2), (EV_SYN, 0, 0), (EV_SYN, 0, 0)],
-        );
-        assert_eq!(out, vec!["r 3 -2"]);
-    }
-
-    #[test]
-    fn buttons_keys_and_wheel() {
-        let mut f = Forwarder { grabbed: true, ..Default::default() };
-        let out = feed(
-            &mut f,
-            &[(EV_KEY, BTN_LEFT, 1), (EV_KEY, 30, 1), (EV_KEY, 30, 2), (EV_REL, REL_WHEEL, 1)],
-        );
-        assert_eq!(out, vec!["b 272 1", "k 30 1", "a -1 0"]);
-        assert_eq!(f.release_all().len(), 2);
-    }
-
-    #[test]
-    fn combo_toggles_and_nothing_flows_while_released() {
-        let mut f = Forwarder { grabbed: true, ..Default::default() };
-        feed(&mut f, &[(EV_KEY, KEY_LEFTCTRL, 1), (EV_KEY, KEY_LEFTALT, 1)]);
-        assert!(f.event(EV_KEY, KEY_ESC, 1).1);
-        f.grabbed = false;
-        assert!(feed(&mut f, &[(EV_KEY, 30, 1), (EV_REL, REL_X, 5), (EV_SYN, 0, 0)]).is_empty());
-    }
 }

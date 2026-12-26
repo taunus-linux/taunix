@@ -1,10 +1,12 @@
-//! One service's process: start it in its folder, notice when it ends, restart it with growing pauses, stop it.
+//! One service's process: start it in its folder, notice when it ends, restart it with growing
+//! pauses, stop it.
 use crate::manifest::Manifest;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// Running this long counts as a good start: the pause before the next restart is back at its shortest.
+/// Running this long counts as a good start: the pause before the next restart is back at its
+/// shortest.
 const HEALTHY: Duration = Duration::from_secs(60);
 const STOP_GRACE: Duration = Duration::from_secs(3);
 
@@ -71,24 +73,27 @@ impl Service {
 
     /// Called about once a second: notices an end, starts when it is time.
     pub fn tick(&mut self) {
-        if let Some((c, since)) = &mut self.child {
-            if let Ok(Some(status)) = c.try_wait() {
-                let ran = since.elapsed();
-                eprintln!(
-                    "taunus-servicesd: {} ended ({status}) after {}s",
-                    self.manifest.id,
-                    ran.as_secs()
-                );
-                self.child = None;
-                if ran >= HEALTHY {
-                    self.failures = 0;
-                }
-                self.failed();
-            }
-        }
+        self.reap();
         if self.child.is_none() && self.next_start.is_some_and(|t| Instant::now() >= t) {
             self.start();
         }
+    }
+
+    /// Notices that the process has ended, or that it can no longer be waited for.
+    fn reap(&mut self) {
+        let Some((c, since)) = &mut self.child else { return };
+        let end = match c.try_wait() {
+            Ok(None) => return,
+            Ok(Some(status)) => format!("ended ({status})"),
+            Err(e) => format!("lost ({e})"),
+        };
+        let ran = since.elapsed();
+        eprintln!("taunus-servicesd: {} {end} after {}s", self.manifest.id, ran.as_secs());
+        self.child = None;
+        if ran >= HEALTHY {
+            self.failures = 0;
+        }
+        self.failed();
     }
 
     #[cfg(test)]
@@ -165,6 +170,18 @@ mod tests {
         s.stop();
         assert!(t0.elapsed() < STOP_GRACE);
         assert_ne!(unsafe { libc::kill(pid, 0) }, 0, "gone");
+    }
+
+    #[test]
+    fn a_process_that_cannot_be_waited_for_counts_as_ended() {
+        let t = tempfile::tempdir().unwrap();
+        let mut s = service(t.path(), "exit 0\n", false);
+        s.tick();
+        let pid = s.pid().unwrap() as i32;
+        // reaped behind the supervisor's back: try_wait then fails with ECHILD
+        assert_eq!(unsafe { libc::waitpid(pid, std::ptr::null_mut(), 0) }, pid);
+        s.tick();
+        assert!(s.pid().is_none());
     }
 
     #[test]

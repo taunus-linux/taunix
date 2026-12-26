@@ -1,49 +1,6 @@
-//! PNG files, the per-seed cache and the chosen seed (device only).
+//! The per-seed cache of rendered wallpapers (device only).
 use crate::*;
 use std::path::{Path, PathBuf};
-
-pub fn write_png(img: &Image, path: &Path) -> std::io::Result<()> {
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let f = std::io::BufWriter::new(std::fs::File::create(&tmp)?);
-    let mut e = png::Encoder::new(f, img.w as u32, img.h as u32);
-    e.set_color(png::ColorType::Rgb);
-    e.set_depth(png::BitDepth::Eight);
-    e.set_compression(png::Compression::Fast);
-    e.set_adaptive_filter(png::AdaptiveFilterType::NonAdaptive);
-    e.set_filter(png::FilterType::Sub);
-    let mut wr = e.write_header().map_err(std::io::Error::other)?;
-    wr.write_image_data(&img.rgb).map_err(std::io::Error::other)?;
-    wr.finish().map_err(std::io::Error::other)?;
-    std::fs::rename(&tmp, path)
-}
-
-/// Read a PNG written by `write_png` (or any 8-bit RGB/RGBA PNG) as RGB8.
-pub fn read_png(path: &Path) -> std::io::Result<Image> {
-    let mut dec = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(path)?));
-    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
-    let mut r = dec.read_info().map_err(std::io::Error::other)?;
-    let mut buf = vec![0; r.output_buffer_size()];
-    let info = r.next_frame(&mut buf).map_err(std::io::Error::other)?;
-    let (w, h) = (info.width as usize, info.height as usize);
-    let rgb = match info.color_type {
-        png::ColorType::Rgb => {
-            buf.truncate(w * h * 3);
-            buf
-        }
-        png::ColorType::Rgba => {
-            buf.chunks_exact(4).take(w * h).flat_map(|p| [p[0], p[1], p[2]]).collect()
-        }
-        png::ColorType::Grayscale => buf.iter().take(w * h).flat_map(|v| [*v, *v, *v]).collect(),
-        png::ColorType::GrayscaleAlpha => {
-            buf.chunks_exact(2).take(w * h).flat_map(|p| [p[0], p[0], p[0]]).collect()
-        }
-        png::ColorType::Indexed => return Err(std::io::Error::other("indexed PNG not expanded")),
-    };
-    Ok(Image { w, h, rgb })
-}
-
-// ---------------------------------------------------------------- cache
 
 /// Blur strength of the glass twin (full-size px).
 pub const BLUR_SIGMA: f32 = 44.0;
@@ -63,7 +20,8 @@ pub fn cache_dir() -> PathBuf {
 
 fn palette_json(p: &Palette, s: &Scheme) -> serde_json::Value {
     serde_json::json!({
-        "hue": p.hue, "bg": hex(p.bg), "trio": p.trio.iter().map(|c| hex(*c)).collect::<Vec<_>>(), "weights": p.weights,
+        "hue": p.hue, "bg": hex(p.bg), "weights": p.weights,
+        "trio": p.trio.iter().map(|c| hex(*c)).collect::<Vec<_>>(),
         "accent": hex(s.accent), "on_accent": hex(s.on_accent), "background": hex(s.background),
         "surface": hex(s.surface), "surface_high": hex(s.surface_high),
     })
@@ -221,7 +179,8 @@ pub fn rendered(seed: u64) -> bool {
         .unwrap_or(false)
 }
 
-/// [`prune`] once the cache files of `keep` are written (they are written after [`images`] returns).
+/// [`prune`] once the cache files of `keep` are written (they are written after [`images`]
+/// returns).
 pub fn prune_later(keep: u64) {
     std::thread::spawn(move || {
         for _ in 0..100 {
@@ -243,7 +202,9 @@ pub fn prune(keep: u64) {
         for e in rd.flatten() {
             let name = e.file_name().to_string_lossy().into_owned();
             if !prefixes.iter().any(|p| name.starts_with(p)) {
-                let _ = std::fs::remove_file(e.path());
+                if let Err(err) = std::fs::remove_file(e.path()) {
+                    eprintln!("wallpaper: prune {name}: {err}");
+                }
             }
         }
     }
@@ -252,39 +213,6 @@ pub fn prune(keep: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn deterministic_per_seed() {
-        let (a, pa) = render(7, 160, 100);
-        let (b, pb) = render(7, 160, 100);
-        let (c, _) = render(8, 160, 100);
-        assert!(a.rgb == b.rgb && pa == pb);
-        assert!(a.rgb != c.rgb);
-    }
-
-    #[test]
-    fn scheme_contrast() {
-        for seed in 0..200 {
-            let p = palette(&mut Rng::new(seed));
-            let s = scheme(&p);
-            assert!(contrast(s.accent, s.surface_high) >= 4.5, "seed {seed}: {}", hex(s.accent));
-            assert!(contrast(s.on_accent, s.accent) >= 4.5, "seed {seed}");
-        }
-    }
-
-    #[test]
-    fn blur_keeps_flat_planes_and_mass() {
-        let (w, h) = (50, 40);
-        let mut a = vec![0.7f32; w * h];
-        gauss(&mut a, w, h, 6.0);
-        assert!(a.iter().all(|v| (v - 0.7).abs() < 1e-5));
-        let mut d = vec![0.0f32; w * h];
-        d[20 * w + 25] = 1.0;
-        gauss(&mut d, w, h, 3.0);
-        let s: f32 = d.iter().sum();
-        assert!((s - 1.0).abs() < 1e-3, "{s}");
-        assert!(d[20 * w + 25] > d[20 * w + 30] && d[20 * w + 30] > 0.0);
-    }
 
     #[test]
     fn cache_round_trip() {

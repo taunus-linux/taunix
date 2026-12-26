@@ -59,7 +59,8 @@ impl Codes {
         Ok((d, LIFETIME))
     }
 
-    /// A MAC made with code `generation` was checked. True when the code is gone (right, or tries used up).
+    /// A MAC made with code `generation` was checked. True when the code is gone (right, or tries
+    /// used up).
     pub fn tried(&mut self, right: bool, now: Instant) -> bool {
         if right {
             self.live = None;

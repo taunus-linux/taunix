@@ -1,13 +1,15 @@
 // Embeddable web page for Taunus apps.
 //
-//   build.rs:  taunus_theme::build::compile_with("ui/app.slint", &[("browser", taunus_browser::SLINT_DIR)])
+//   build.rs:  taunus_theme::build::compile_with(
+//                  "ui/app.slint", &[("browser", taunus_browser::SLINT_DIR)])
 //              (or the path "../browser/ui" in this workspace)
 //   .slint:    import { WebView, WebPage } from "@browser/webview.slint";   export { WebPage }
 //              ... WebView { }   // anywhere, any size
-//   Rust:      let web = taunus_browser::WebView::new("https://…")?;  taunus_browser::bind!(ui, web);
+//   Rust:      let web = taunus_browser::WebView::new("https://…")?;
+//              taunus_browser::bind!(ui, web);
 //
-// One WebView per window: WebPage is its state (read it for title, url, loading, …) and its controls.
-// On TV the D-pad moves an arrow over the page (src/cursor.rs).
+// One WebView per window: WebPage is its state (read it for title, url, loading, …) and its
+// controls. On TV the D-pad moves an arrow over the page (src/cursor.rs).
 
 import { Theme } from "@taunus/index.slint";
 
@@ -29,7 +31,10 @@ export global WebPage {
     callback reload();
     callback stop();
     // input (wired by WebView itself)
-    callback pointer(int /* 0 down, 1 up, 2 drag, 3 cancel, 4 hover */, int /* 0 left/touch, 1 right, 2 middle */, length, length);
+    callback pointer(
+        int /* 0 down, 1 up, 2 drag, 3 cancel, 4 hover */,
+        int /* 0 left/touch, 1 right, 2 middle */,
+        length, length);
     callback scroll(length, length, length, length);
     callback key(string, bool);
     callback text(string);
@@ -44,7 +49,8 @@ export component WebView inherits Rectangle {
     background: #fff;
     clip: true;
     property <bool> editing: WebPage.editing;
-    // a text field on the page wants text: focus the hidden input so the on-screen keyboard comes up
+    // a text field on the page wants text: focus the hidden input so the on-screen keyboard comes
+    // up
     changed editing => {
         if editing { ime.focus(); } else if ime.has-focus { fs.focus(); }
     }
@@ -67,12 +73,18 @@ export component WebView inherits Rectangle {
         height: 100%;
         // keys go to the page, also while the hidden input has focus
         capture-key-pressed(e) => {
-            if arrow { return WebPage.cursor-key(e.text, true, e.repeat) ? EventResult.accept : EventResult.reject; }
+            if arrow {
+                return WebPage.cursor-key(e.text, true, e.repeat)
+                    ? EventResult.accept : EventResult.reject;
+            }
             WebPage.key(e.text, true);
             accept
         }
         capture-key-released(e) => {
-            if arrow { return WebPage.cursor-key(e.text, false, false) ? EventResult.accept : EventResult.reject; }
+            if arrow {
+                return WebPage.cursor-key(e.text, false, false)
+                    ? EventResult.accept : EventResult.reject;
+            }
             WebPage.key(e.text, false);
             accept
         }
@@ -84,7 +96,8 @@ export component WebView inherits Rectangle {
                 if e.kind != PointerEventKind.move {
                     WebPage.pointer(
                         e.kind == PointerEventKind.down ? 0 : e.kind == PointerEventKind.up ? 1 : 3,
-                        e.button == PointerEventButton.right ? 1 : e.button == PointerEventButton.middle ? 2 : 0,
+                        e.button == PointerEventButton.right ? 1
+                            : e.button == PointerEventButton.middle ? 2 : 0,
                         self.mouse-x, self.mouse-y);
                 }
             }

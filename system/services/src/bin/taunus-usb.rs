@@ -1,11 +1,11 @@
-//! taunus-usb [start|stop]: the USB device-mode gadget (configfs): CDC ACM (serial console, /dev/ttyGS0) + CDC NCM
-//! (network, 172.16.42.1/24; the host gets .2-.9 from udhcpd). Strings and serial number from the device profile.
-//! Run by /init before OpenRC.
+//! taunus-usb [start|stop]: the USB device-mode gadget (configfs): CDC ACM (serial console,
+//! /dev/ttyGS0) + CDC NCM (network, 172.16.42.1/24; the host gets .2-.9 from udhcpd). Strings and
+//! serial number from the device profile. Run by /init before OpenRC.
 use std::fs;
 use std::os::fd::AsRawFd;
 use std::path::Path;
 use std::time::Duration;
-use taunus_system::log;
+use taunus_system::{log, log_failure};
 
 const TAG: &str = "taunus-usb";
 const G: &str = "/sys/kernel/config/usb_gadget/taunus";
@@ -17,19 +17,9 @@ fn w(rel: &str, v: &str) -> std::io::Result<()> {
         .map_err(|e| std::io::Error::new(e.kind(), format!("{rel}: {e}")))
 }
 
-fn start() -> Result<(), String> {
-    let p = taunus_system::profile(TAG);
-    let cfs = Path::new("/sys/kernel/config");
-    if !taunus_system::mountpoint(cfs) {
-        taunus_system::mount(Some("none"), "/sys/kernel/config", Some("configfs"), 0, None)
-            .map_err(|e| format!("configfs: {e}"))?;
-    }
-    if fs::read_to_string(Path::new(G).join("UDC")).is_ok_and(|u| !u.trim().is_empty()) {
-        return Ok(()); // already up
-    }
+/// The gadget's descriptors, strings and functions; binding it to a controller comes after.
+fn configure(p: &taunus_device::Profile, net_fn: &str, net_inst: &str) -> Result<(), String> {
     let e = |e: std::io::Error| e.to_string();
-    let net_fn = p.usb.net_function.as_deref().unwrap_or("ncm");
-    let net_inst = format!("{net_fn}.usb0");
     let net_dir = format!("functions/{net_inst}");
     for d in ["strings/0x409", "configs/c.1/strings/0x409", "functions/acm.gs0", net_dir.as_str()] {
         fs::create_dir_all(Path::new(G).join(d)).map_err(|err| format!("{d}: {err}"))?;
@@ -48,13 +38,18 @@ fn start() -> Result<(), String> {
     w("configs/c.1/strings/0x409/configuration", &format!("ACM+{}", net_fn.to_ascii_uppercase()))
         .map_err(e)?;
     w("configs/c.1/MaxPower", "250").map_err(e)?;
-    for f in ["acm.gs0", net_inst.as_str()] {
+    for f in ["acm.gs0", net_inst] {
         let link = Path::new(G).join("configs/c.1").join(f);
         if fs::symlink_metadata(&link).is_err() {
             std::os::unix::fs::symlink(Path::new(G).join("functions").join(f), &link)
                 .map_err(|err| format!("{f}: {err}"))?;
         }
     }
+    Ok(())
+}
+
+/// The device controller to bind to; it may take a moment to appear.
+fn first_udc() -> Option<String> {
     let mut udc = None;
     for _ in 0..50 {
         udc = fs::read_dir("/sys/class/udc").ok().and_then(|d| {
@@ -68,17 +63,38 @@ fn start() -> Result<(), String> {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    w("UDC", &udc.ok_or("no UDC")?).map_err(e)?;
+    udc
+}
+
+/// The network function's interface.
+fn interface_name(net_inst: &str) -> String {
+    fs::read_to_string(Path::new(G).join("functions").join(net_inst).join("ifname"))
+        .map(|s| s.trim().to_string())
+        .ok()
+        .filter(|s| !s.is_empty() && !s.contains('('))
+        .unwrap_or_else(|| "usb0".into())
+}
+
+fn start() -> Result<(), String> {
+    let p = taunus_system::profile(TAG);
+    let cfs = Path::new("/sys/kernel/config");
+    if !taunus_system::mountpoint(cfs) {
+        taunus_system::mount(Some("none"), "/sys/kernel/config", Some("configfs"), 0, None)
+            .map_err(|e| format!("configfs: {e}"))?;
+    }
+    if fs::read_to_string(Path::new(G).join("UDC")).is_ok_and(|u| !u.trim().is_empty()) {
+        return Ok(()); // already up
+    }
+    let net_fn = p.usb.net_function.as_deref().unwrap_or("ncm");
+    let net_inst = format!("{net_fn}.usb0");
+    configure(p, net_fn, &net_inst)?;
+    w("UDC", &first_udc().ok_or("no UDC")?).map_err(|e| e.to_string())?;
     if net_fn == "rndis" {
         // Samsung 4.14 f_rndis stalls TX if the interface is brought up before host enumeration
         std::thread::sleep(Duration::from_secs(1));
     }
-    let ifc = fs::read_to_string(Path::new(G).join(&net_dir).join("ifname"))
-        .map(|s| s.trim().to_string())
-        .ok()
-        .filter(|s| !s.is_empty() && !s.contains('('));
-    let ifc = ifc.unwrap_or_else(|| "usb0".into());
-    let _ = fs::write("/run/taunus-usb.if", format!("{ifc}\n"));
+    let ifc = interface_name(&net_inst);
+    log_failure(TAG, "/run/taunus-usb.if", fs::write("/run/taunus-usb.if", format!("{ifc}\n")));
     net_up(&ifc).map_err(|err| format!("{ifc}: {err}"))
 }
 
@@ -136,7 +152,7 @@ fn main() {
             }
         }
         "stop" => {
-            let _ = w("UDC", "\n");
+            log_failure(TAG, "stop", w("UDC", "\n"));
         }
         _ => {
             eprintln!("usage: taunus-usb [start|stop]");

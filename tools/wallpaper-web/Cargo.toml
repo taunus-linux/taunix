@@ -2,7 +2,9 @@
 name = "taunus-wallpaper-web"
 version = "0.1.0"
 edition = "2021"
-description = "The device's wallpaper renderer as WebAssembly for taunus-linux.org (web/www/wallpaper.wasm)"
+description = """\
+The device's wallpaper renderer as WebAssembly for taunus-linux.org \
+(web/www/wallpaper.wasm)"""
 license = "GPL-3.0-or-later"
 publish = false
 

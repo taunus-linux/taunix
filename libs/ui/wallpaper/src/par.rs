@@ -1,4 +1,5 @@
-//! Rayon where there are threads; the same calls run in order without the `parallel` feature (the web build).
+//! Rayon where there are threads; the same calls run in order without the `parallel` feature (the
+//! web build).
 #[cfg(feature = "parallel")]
 pub use rayon::prelude::*;
 

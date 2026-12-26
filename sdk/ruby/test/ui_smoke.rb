@@ -1,5 +1,6 @@
-# Taunus::UI against libtaunus_ui (the PC build, `cargo build --release -p taunus-ui`), in shot mode: no window is
-# shown. Checks values, structs, enums, live models (both ways), functions, callbacks and errors.
+# Taunus::UI against libtaunus_ui (the PC build, `cargo build --release -p taunus-ui`), in shot
+# mode: no window is shown. Checks values, structs, enums, live models (both ways), functions,
+# callbacks and errors.
 #   ruby -Ilib test/ui_smoke.rb
 require "stringio"
 require "tmpdir"
@@ -56,6 +57,10 @@ m = UI::ListModel.new([{ title: "one" }])
 store.items = m
 m << { title: "two", mood: :calm }
 check store.done_count == 2, "the UI sees a pushed row"
+# -1 means "every row" to the library, so it must not get there as an index
+fails("reading row -1") { m[-1] }
+fails("removing row -1") { m.delete_at(-1) }
+check m.length == 2, "a refused removal keeps the rows"
 check ui.title_of(1) == "two", "row read by the UI"
 m[0] = { title: "uno" }
 check ui.title_of(0) == "uno", "a changed row"

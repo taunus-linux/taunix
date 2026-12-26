@@ -96,7 +96,11 @@ fn exec(p: &Plan) -> Vec<String> {
 fn run_pc(p: &Plan) -> &'static str {
     match (p.kind, p.lang) {
         (Kind::Skill, _) => {
-            r#"echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{fn_name}","arguments":{"who":"Ada"}}}' | ruby -I {sdk_ruby_lib} main.rb"#
+            concat!(
+                r#"echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":"#,
+                r#"{"name":"{fn_name}","arguments":{"who":"Ada"}}}'"#,
+                " | ruby -I {sdk_ruby_lib} main.rb"
+            )
         }
         (_, Lang::Rust) => "cargo run --release &",
         (_, Lang::Ruby) => "ruby service.rb &",
@@ -106,9 +110,15 @@ fn run_pc(p: &Plan) -> &'static str {
 
 fn device_build(p: &Plan) -> &'static str {
     match p.lang {
-        Lang::Rust => "Build it for the device (aarch64, musl: `cargo build --release --target aarch64-unknown-linux-musl`) and put the binary next to `service.json`.",
+        Lang::Rust => {
+            "Build it for the device (aarch64, musl: `cargo build --release --target \
+             aarch64-unknown-linux-musl`) and put the binary next to `service.json`."
+        }
         Lang::Ruby => "Ruby is part of the system: the folder is all it needs.",
-        Lang::CSharp => "Publish it for the device (`dotnet publish -r linux-musl-arm64`) and put the binary next to `service.json`.",
+        Lang::CSharp => {
+            "Publish it for the device (`dotnet publish -r linux-musl-arm64`) and put the binary \
+             next to `service.json`."
+        }
     }
 }
 
@@ -194,6 +204,27 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn ruby_service_answers_requests_that_are_no_object() {
+        let p = Plan::example(Kind::Service, Lang::Ruby);
+        let files = files(p.kind, p.lang);
+        let (_, text, _) = files.iter().find(|f| f.0 == "service.rb").unwrap();
+        // everything before the socket is opened
+        let code = fill(&p, text);
+        let code = code.split("File.unlink").next().unwrap();
+        let check = r#"
+            ['[1]', '5', 'null', '"hi"', '{"hello":1}'].each do |line|
+              abort line unless answer(JSON.parse(line)) == { error: "unknown request" }
+            end"#;
+        let Ok(status) =
+            std::process::Command::new("ruby").args(["-e", &format!("{code}{check}")]).status()
+        else {
+            eprintln!("no ruby here, not checked");
+            return;
+        };
+        assert!(status.success());
     }
 
     #[test]

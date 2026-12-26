@@ -19,7 +19,10 @@ export component KeyboardPage inherits Page {
         title: @tr("keyboard.try");
         ControlRow {
             divider: false;
-            TextField { placeholder: Theme.tv ? @tr("keyboard.try-placeholder.tv") : @tr("keyboard.try-placeholder"); }
+            TextField {
+                placeholder: Theme.tv ? @tr("keyboard.try-placeholder.tv")
+                    : @tr("keyboard.try-placeholder");
+            }
         }
     }
 }

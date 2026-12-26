@@ -1,103 +1,24 @@
-//! Bluetooth LE L2CAP connection-oriented channels as an ordinary byte stream (what is above it does not know it is
-//! Bluetooth). No bonding: security is TLS inside. The kernel keeps packet boundaries (SOCK_SEQPACKET), so reads
-//! take a whole packet into a buffer and writes are cut to what the other side takes.
+//! Bluetooth LE L2CAP connection-oriented channels as an ordinary byte stream (what is above it
+//! does not know it is Bluetooth). No bonding: security is TLS inside. The kernel keeps packet
+//! boundaries (SOCK_SEQPACKET), so reads take a whole packet into a buffer and writes are cut to
+//! what the other side takes.
 //!
 //! UNTESTED ON HARDWARE (docs/COMPANION.md 1.2, the spike): see system/link/README.md.
+mod sys;
+
 use std::io::{self, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::pin::Pin;
 use std::task::{ready, Context, Poll};
+use sys::{
+    address, bind, check, nonblocking, options, receive_mtu, socket, SockaddrL2, BT_SNDMTU,
+    MIN_MTU, PSM_RANGE, SOL_BLUETOOTH,
+};
+pub use sys::{BDADDR_LE_PUBLIC, BDADDR_LE_RANDOM};
 use tokio::io::unix::AsyncFd;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
-const AF_BLUETOOTH: i32 = 31;
-const BTPROTO_L2CAP: i32 = 0;
-const SOL_BLUETOOTH: i32 = 274;
-const BT_SECURITY: i32 = 4;
-const BT_SECURITY_LOW: u8 = 1;
-const BT_SNDMTU: i32 = 12;
-const BT_RCVMTU: i32 = 13;
-pub const BDADDR_LE_PUBLIC: u8 = 1;
-pub const BDADDR_LE_RANDOM: u8 = 2;
-/// Dynamic LE PSMs (0x80..=0xff) need no privilege.
-const PSM_RANGE: std::ops::RangeInclusive<u16> = 0x00c0..=0x00ff;
-const RCV_MTU: u16 = 4096;
-const MIN_MTU: usize = 23;
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct SockaddrL2 {
-    family: u16,
-    /// little endian
-    psm: u16,
-    /// the address, last byte first
-    bdaddr: [u8; 6],
-    cid: u16,
-    bdaddr_type: u8,
-}
-
-fn address(bdaddr: [u8; 6], bdaddr_type: u8, psm: u16) -> SockaddrL2 {
-    SockaddrL2 { family: AF_BLUETOOTH as u16, psm: psm.to_le(), bdaddr, cid: 0, bdaddr_type }
-}
-
-fn check(r: i32) -> io::Result<i32> {
-    if r < 0 {
-        Err(io::Error::last_os_error())
-    } else {
-        Ok(r)
-    }
-}
-
-fn socket() -> io::Result<OwnedFd> {
-    let fd = check(unsafe {
-        libc::socket(AF_BLUETOOTH, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, BTPROTO_L2CAP)
-    })?;
-    Ok(unsafe { OwnedFd::from_raw_fd(fd) })
-}
-
-fn set<T>(fd: RawFd, option: i32, value: &T) -> io::Result<()> {
-    check(unsafe {
-        libc::setsockopt(
-            fd,
-            SOL_BLUETOOTH,
-            option,
-            value as *const T as *const libc::c_void,
-            std::mem::size_of::<T>() as u32,
-        )
-    })?;
-    Ok(())
-}
-
-fn bind(fd: RawFd, a: &SockaddrL2) -> io::Result<()> {
-    check(unsafe {
-        libc::bind(
-            fd,
-            a as *const SockaddrL2 as *const libc::sockaddr,
-            std::mem::size_of::<SockaddrL2>() as u32,
-        )
-    })?;
-    Ok(())
-}
-
-fn nonblocking(fd: RawFd) -> io::Result<()> {
-    let flags = check(unsafe { libc::fcntl(fd, libc::F_GETFL) })?;
-    check(unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) })?;
-    Ok(())
-}
-
-fn options(fd: RawFd) -> io::Result<()> {
-    // struct bt_security { level, key_size }: no pairing asked for
-    set(fd, BT_SECURITY, &[BT_SECURITY_LOW, 0u8])
-}
-
-/// Only on a socket already bound to an LE address (EINVAL before); older kernels do not have it.
-fn receive_mtu(fd: RawFd) {
-    if let Err(e) = set(fd, BT_RCVMTU, &RCV_MTU) {
-        eprintln!("taunus-linkd: L2CAP receive MTU: {e}");
-    }
-}
-
-// the fd is owned by the AsyncFd for its whole life, which is what the newer unsafe `register` asks for
+// the fd is owned by the AsyncFd for its whole life, which the newer unsafe `register` asks for
 #[allow(deprecated)]
 fn async_fd<T: AsRawFd>(fd: T) -> io::Result<AsyncFd<T>> {
     AsyncFd::new(fd)

@@ -1,5 +1,5 @@
-//! The experimental refresh rate (the profile's display.refresh): the session reads the control file and asks
-//! taunus-hwd (root) to change it. Not stored: a restart brings the normal rate back.
+//! The experimental refresh rate (the profile's display.refresh): the session reads the control
+//! file and asks taunus-hwd (root) to change it. Not stored: a restart brings the normal rate back.
 use crate::hwd::Request;
 use taunus_device::Refresh;
 

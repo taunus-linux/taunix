@@ -29,4 +29,5 @@ devices/<id>/
    on its branch).
 5. **Form factor**: `tab` or `tv`. Everything else follows.
 
-Existing ports: `athena` (Echo Show 8 2nd gen, MT8183) and `tabs6lite` (Galaxy Tab S6 Lite, in progress).
+Existing ports: `athena` (Echo Show 8 2nd gen, MT8183), `tabs6lite` (Galaxy Tab S6 Lite, in progress) and `rpi4` /
+`rpi4-touch` (Raspberry Pi 4, experimental).

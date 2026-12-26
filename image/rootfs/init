@@ -12,7 +12,8 @@ mountpoint -q /run || mount -t tmpfs -o mode=755,nosuid,nodev tmpfs /run
 mount -o remount,rw / 2>/dev/null
 install -d -m 1777 /run/user   # per-user XDG_RUNTIME_DIRs (/run is a fresh tmpfs every boot)
 
-# the boot screen, as early as there is a framebuffer: covers first-boot setup too (it follows /run/taunus-progress)
+# the boot screen, as early as there is a framebuffer: covers first-boot setup too
+# (it follows /run/taunus-progress)
 if [ -x /usr/local/sbin/taunus-splash ]; then
 	/usr/local/sbin/taunus-splash >/run/taunus-splash.log 2>&1 &
 fi
@@ -34,18 +35,25 @@ fi
 /usr/local/sbin/taunus-datamount || log "persistent /data not available"
 if [ -e /etc/.firstboot ]; then
 	log "first boot setup"
-	timeout 1800 /usr/local/sbin/taunus-firstboot > /var/log/firstboot.log 2>&1 && rm -f /etc/.firstboot \
+	timeout 1800 /usr/local/sbin/taunus-firstboot > /var/log/firstboot.log 2>&1 \
+		&& rm -f /etc/.firstboot \
 		|| log "first boot setup failed, see /var/log/firstboot.log"
 fi
 rm -f /run/taunus-progress
 
 [ -x /sbin/init ] && exec /sbin/init "$@"
-# no usable init. Debug builds: a root shell on the USB serial console; release builds give no root without the
-# passcode, so only a message (recovery: TWRP)
+# no usable init. Debug builds: a root shell on the USB serial console; release builds give no root
+# without the passcode, so only a message (recovery: TWRP)
 case $(cat /etc/taunus-build 2>/dev/null) in
 *-debug)
 	log "no /sbin/init, rescue shell on ttyGS0"
-	while :; do setsid sh -c 'exec sh -l </dev/ttyGS0 >/dev/ttyGS0 2>&1'; sleep 1; done ;;
+	while :; do
+		setsid sh -c 'exec sh -l </dev/ttyGS0 >/dev/ttyGS0 2>&1'
+		sleep 1
+	done ;;
 esac
 log "no /sbin/init: the system is broken, reflash it (TWRP)"
-while :; do echo "Taunus: no /sbin/init, reflash the system (TWRP)" >/dev/ttyGS0 2>/dev/null; sleep 60; done
+while :; do
+	echo "Taunus: no /sbin/init, reflash the system (TWRP)" >/dev/ttyGS0 2>/dev/null
+	sleep 60
+done

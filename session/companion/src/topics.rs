@@ -1,5 +1,5 @@
-//! `subscribe`: which phone wants which state, and telling it when that changes. Nothing broadcasts changes on the
-//! device, so they are looked up, and only while somebody listens.
+//! `subscribe`: which phone wants which state, and telling it when that changes. Nothing broadcasts
+//! changes on the device, so they are looked up, and only while somebody listens.
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use taunus_companion_ipc::{Sender, ToLink};
@@ -39,32 +39,43 @@ impl Subscriptions {
             if last.as_ref() == Some(now) {
                 continue;
             }
-            match topic {
-                "settings" => {
-                    // one event for each setting that changed
-                    let empty = Map::new();
-                    let before = last.as_ref().and_then(Value::as_object).unwrap_or(&empty);
-                    for (name, value) in now.as_object().into_iter().flatten() {
-                        if before.get(name) != Some(value) {
-                            out.push((
-                                conn,
-                                "settings.changed",
-                                json!({"name": name, "value": value}),
-                            ));
-                        }
-                    }
-                }
-                "audio" => out.push((conn, "audio.changed", now.clone())),
-                "wifi" => out.push((conn, "wifi.state", now.clone())),
-                "bt" => out.push((conn, "bt.state", now.clone())),
-                "accounts" => out.push((conn, "accounts.state", now.clone())),
-                "speech" => out.push((conn, "speech.state", now.clone())),
-                "update" => out.push((conn, "update.state", now.clone())),
-                _ => {}
+            if topic == "settings" {
+                setting_events(conn, last.as_ref(), now, &mut out);
+            } else if let Some(name) = event_name(topic) {
+                out.push((conn, name, now.clone()));
             }
             *last = Some(now.clone());
         }
         out
+    }
+}
+
+/// The event that carries all of a topic's state.
+fn event_name(topic: &str) -> Option<&'static str> {
+    match topic {
+        "audio" => Some("audio.changed"),
+        "wifi" => Some("wifi.state"),
+        "bt" => Some("bt.state"),
+        "accounts" => Some("accounts.state"),
+        "speech" => Some("speech.state"),
+        "update" => Some("update.state"),
+        _ => None,
+    }
+}
+
+/// One `settings.changed` for each setting that differs from what `conn` was last told.
+fn setting_events(
+    conn: u64,
+    before: Option<&Value>,
+    now: &Value,
+    out: &mut Vec<(u64, &'static str, Value)>,
+) {
+    let empty = Map::new();
+    let before = before.and_then(Value::as_object).unwrap_or(&empty);
+    for (name, value) in now.as_object().into_iter().flatten() {
+        if before.get(name) != Some(value) {
+            out.push((conn, "settings.changed", json!({"name": name, "value": value})));
+        }
     }
 }
 
@@ -73,7 +84,7 @@ const SLOW: [&str; 5] = ["wifi", "bluetooth", "quick_share", "rooted_debugging",
 
 fn settings(round: u32, known: &mut Map<String, Value>) -> Value {
     for name in taunus_settings_api::names() {
-        if round % 5 == 0 || !SLOW.contains(&name) || !known.contains_key(name) {
+        if round.is_multiple_of(5) || !SLOW.contains(&name) || !known.contains_key(name) {
             // volume and mute come from one look each
             if let Some(v) = taunus_settings_api::get(name) {
                 known.insert(name.to_string(), v);
@@ -100,14 +111,14 @@ fn look(topic: &str, round: u32, known: &mut Map<String, Value>) -> Option<Value
 /// One round (once a second).
 pub fn tell(
     tx: &Sender,
-    subs: &std::sync::Mutex<crate::State>,
+    state: &std::sync::Mutex<crate::State>,
     round: u32,
     known: &mut Map<String, Value>,
 ) {
-    let wanted = subs.lock().unwrap().subs.wanted();
+    let wanted = state.lock().unwrap().subs.wanted();
     for topic in wanted {
         let Some(now) = look(topic, round, known) else { continue };
-        let events = subs.lock().unwrap().subs.changed(topic, &now);
+        let events = state.lock().unwrap().subs.changed(topic, &now);
         for (conn, name, p) in events {
             let _ = tx.send(&ToLink::Event { name: name.into(), p, conn: Some(conn) });
         }

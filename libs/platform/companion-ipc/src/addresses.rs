@@ -15,11 +15,35 @@ fn usable(ip: IpAddr) -> bool {
     }
 }
 
-/// IPv4 first.
+/// More are not told to a phone.
+const MAX_ADDRESSES: usize = 4;
+
+/// The IP address in an interface's socket address; `None` for other families.
+///
+/// # Safety
+/// `addr` must point to a socket address as `getifaddrs` returns it.
+unsafe fn ip_of(addr: *const libc::sockaddr) -> Option<IpAddr> {
+    match unsafe { (*addr).sa_family } as i32 {
+        libc::AF_INET => {
+            let s = unsafe { *(addr as *const libc::sockaddr_in) };
+            Some(IpAddr::V4(Ipv4Addr::from(u32::from_be(s.sin_addr.s_addr))))
+        }
+        libc::AF_INET6 => {
+            let s = unsafe { *(addr as *const libc::sockaddr_in6) };
+            Some(IpAddr::V6(Ipv6Addr::from(s.sin6_addr.s6_addr)))
+        }
+        _ => None,
+    }
+}
+
+/// The usable addresses of the interfaces that are up, IPv4 first, at most [`MAX_ADDRESSES`].
+/// Empty (and logged) when the interfaces cannot be listed.
 pub fn addresses() -> Vec<String> {
     let mut out: Vec<IpAddr> = Vec::new();
     let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
     if unsafe { libc::getifaddrs(&mut list) } != 0 {
+        let e = std::io::Error::last_os_error();
+        eprintln!("companion-ipc: listing the interfaces: {e}");
         return Vec::new();
     }
     let mut at = list;
@@ -30,16 +54,8 @@ pub fn addresses() -> Vec<String> {
         if a.ifa_addr.is_null() || !up || skip(&name) {
             continue;
         }
-        let ip = match unsafe { (*a.ifa_addr).sa_family } as i32 {
-            libc::AF_INET => {
-                let s = unsafe { *(a.ifa_addr as *const libc::sockaddr_in) };
-                IpAddr::V4(Ipv4Addr::from(u32::from_be(s.sin_addr.s_addr)))
-            }
-            libc::AF_INET6 => {
-                let s = unsafe { *(a.ifa_addr as *const libc::sockaddr_in6) };
-                IpAddr::V6(Ipv6Addr::from(s.sin6_addr.s6_addr))
-            }
-            _ => continue,
+        let Some(ip) = (unsafe { ip_of(a.ifa_addr) }) else {
+            continue;
         };
         if usable(ip) && !out.contains(&ip) {
             out.push(ip);
@@ -47,7 +63,7 @@ pub fn addresses() -> Vec<String> {
     }
     unsafe { libc::freeifaddrs(list) };
     out.sort_by_key(|ip| ip.is_ipv6());
-    out.truncate(4);
+    out.truncate(MAX_ADDRESSES);
     out.iter().map(IpAddr::to_string).collect()
 }
 

@@ -1,9 +1,14 @@
-//! The Rust programs: build (cargo rebuilds what changed) and put into the stage directory (only what differs).
+//! The Rust programs: build (cargo rebuilds what changed) and put into the stage directory (only
+//! what differs).
 use crate::config::Config;
 use crate::run::{self, say, Result};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
+
+mod tdt;
+
+pub use tdt::tdt;
 
 pub const TARGET: &str = "aarch64-unknown-linux-musl";
 
@@ -23,18 +28,21 @@ const PROGRAMS: &[(&str, &str, &str, u32)] = &[
     ("taunus-services", "taunus-servicesd", "bin", 0o755),
     ("taunus-skills", "taunus-skillsd", "bin", 0o755),
     ("taunus-browser", "taunus-browser", "bin", 0o755),
-    // 0711: readable by no user program, so the kernel keeps it non-dumpable (taunus-keyd gives it the login key)
+    // 0711: readable by no user program, so the kernel keeps it non-dumpable (taunus-keyd gives it
+    // the login key)
     ("taunus-browser", "taunus-webview", "bin", 0o711),
     ("taunus-keyd", "taunus-keyd", "sbin", 0o755),
     ("taunus-keyd", "taunus-authd", "sbin", 0o755),
-    // the passcode window authd starts (its own user, input from the grabbed touchscreen and remote)
+    // the passcode window authd starts (its own user, input from the grabbed touchscreen and
+    // remote)
     ("taunus-pinpad", "taunus-pinpad", "sbin", 0o755),
     // the companion app: the link (its own user) and the device side of the API (session)
     ("taunus-link", "taunus-linkd", "sbin", 0o755),
     ("taunus-companion", "taunus-companiond", "bin", 0o755),
     ("taunus-splash", "taunus-splash", "sbin", 0o755),
     ("taunus-fb", "taunus-fb-bridge", "sbin", 0o755),
-    // system services (system/services), root: hardware keys and power, USB gadget, /data, first boot, resolvconf for iwd
+    // system services (system/services), root: hardware keys and power, USB gadget, /data, first
+    // boot, resolvconf for iwd
     ("taunus-system", "taunus-hwd", "sbin", 0o755),
     ("taunus-system", "taunus-updated", "sbin", 0o755),
     ("taunus-system", "taunus-usb", "sbin", 0o755),
@@ -82,7 +90,8 @@ fn link(target: &Path, at: &Path) -> Result<()> {
     std::os::unix::fs::symlink(target, at).map_err(|e| format!("{}: {e}", at.display()))
 }
 
-/// The aarch64 sysroot every device program links against (image/build-sysroot.sh), built when it is missing.
+/// The aarch64 sysroot every device program links against (image/build-sysroot.sh), built when it
+/// is missing.
 pub fn sysroot(c: &Config) -> Result<()> {
     // the newest package it needs: older sysroots are built again
     if c.base.join("sysroot-aarch64/usr/include/espeak-ng/speak_lib.h").is_file() {
@@ -92,45 +101,8 @@ pub fn sysroot(c: &Config) -> Result<()> {
     run::run(&mut Command::new(c.root.join("image/build-sysroot.sh")))
 }
 
-/// tdt (PC, with the `control` window) and tdtd (device: no GUI crates).
-pub fn tdt(c: &Config) -> Result<()> {
-    sysroot(c)?;
-    let dir = c.root.join("tools/tdt");
-    let target = c.base.join("cargo-target/tdt");
-    say(&format!("tdt (PC) + tdtd (device, aarch64 musl, {} build)", c.build_type()));
-    let jobs = run::jobs();
-    let cargo = || {
-        let mut x = run::cargo(&dir);
-        x.env("CARGO_TARGET_DIR", &target).args(["build", "--release", &jobs]);
-        x
-    };
-    run::run(&mut cargo())?;
-    let features: &[&str] = if c.debug { &["--features", "debug-build"] } else { &[] };
-    // the root's .cargo/config.toml (dynamic linking) applies here too: tdtd is static, no flags
-    run::run(
-        cargo()
-            .env("RUSTFLAGS", "")
-            .arg("--no-default-features")
-            .args(features)
-            .args(["--target", TARGET, "--bin", "tdtd"]),
-    )?;
-    if install(&target.join(TARGET).join("release/tdtd"), &c.stage("usr/local/bin/tdtd"), 0o755)? {
-        eprintln!("  new: tdtd");
-    }
-    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-    let local = Path::new(&home).join(".local/bin");
-    std::fs::create_dir_all(&local).map_err(|e| format!("{}: {e}", local.display()))?;
-    link(&target.join("release/tdt"), &local.join("tdt"))
-}
-
-/// The Rust UI workspace (aarch64 linker in .cargo/config.toml, sysroot: image/build-sysroot.sh).
-/// `profile`: the cargo profile, "release" for images, "sync" for the live device.
-pub fn ui(c: &Config, profile: &str) -> Result<()> {
-    sysroot(c)?;
-    say(&format!(
-        "ui (shell, apps, daemons, system services, device aarch64 musl, {} build)",
-        c.build_type()
-    ));
+/// One cargo build of every program (and libtaunus_ui), so features are resolved once.
+fn build_workspace(c: &Config, profile: &str) -> Result<()> {
     let dir = &c.root;
     let mut crates: Vec<&str> = PROGRAMS.iter().map(|p| p.0).collect();
     crates.dedup();
@@ -155,20 +127,19 @@ pub fn ui(c: &Config, profile: &str) -> Result<()> {
         }
     }
     if c.debug {
-        // compiled in: taunus-authd (rooted debugging), Settings and the lock screen (they say "Debug build")
+        // compiled in: taunus-authd (rooted debugging), Settings and the lock screen (they say
+        // "Debug build")
         cargo.args(["--features", "taunus-core/debug-build"]);
     }
-    run::run(&mut cargo)?;
+    run::run(&mut cargo)
+}
 
-    let built = c.base.join("cargo-target/ui").join(TARGET).join(profile);
+/// Debug builds get their apps (program, .desktop, icon); release builds lose them. The names of
+/// the programs that changed.
+fn stage_debug_apps(c: &Config, built: &Path) -> Result<Vec<&'static str>> {
     let mut new = Vec::new();
-    for (_, program, to, mode) in PROGRAMS {
-        if install(&built.join(program), &c.stage(&format!("usr/local/{to}/{program}")), *mode)? {
-            new.push(*program);
-        }
-    }
     for (program, source) in DEBUG_APPS {
-        let data = dir.join(source).join("data");
+        let data = c.root.join(source).join("data");
         let files = [
             (built.join(program), c.stage(&format!("usr/local/bin/{program}")), 0o755),
             (
@@ -190,6 +161,26 @@ pub fn ui(c: &Config, profile: &str) -> Result<()> {
             }
         }
     }
+    Ok(new)
+}
+
+/// The Rust UI workspace (aarch64 linker in .cargo/config.toml, sysroot: image/build-sysroot.sh).
+/// `profile`: the cargo profile, "release" for images, "sync" for the live device.
+pub fn ui(c: &Config, profile: &str) -> Result<()> {
+    sysroot(c)?;
+    say(&format!(
+        "ui (shell, apps, daemons, system services, device aarch64 musl, {} build)",
+        c.build_type()
+    ));
+    build_workspace(c, profile)?;
+    let built = c.base.join("cargo-target/ui").join(TARGET).join(profile);
+    let mut new = Vec::new();
+    for (_, program, to, mode) in PROGRAMS {
+        if install(&built.join(program), &c.stage(&format!("usr/local/{to}/{program}")), *mode)? {
+            new.push(*program);
+        }
+    }
+    new.extend(stage_debug_apps(c, &built)?);
     new.extend(crate::runtimes::stage(c, &built)?);
     new.extend(crate::ldrop::build(c)?);
     if crate::skills::stage(c)? {
@@ -208,13 +199,15 @@ pub fn ui(c: &Config, profile: &str) -> Result<()> {
     Ok(())
 }
 
-/// taunus-flash runs its second phase while the root filesystem is overwritten: static (crt-static), so it needs no
-/// loader or library from there. Own target dir: other RUSTFLAGS would rebuild the whole workspace.
+/// taunus-flash runs its second phase while the root filesystem is overwritten: static
+/// (crt-static), so it needs no loader or library from there. Own target dir: other RUSTFLAGS would
+/// rebuild the whole workspace.
 fn flash_program(c: &Config, profile: &str) -> Result<bool> {
     let sysroot = c.base.join("sysroot-aarch64");
     let target = c.base.join("cargo-target/ui-static");
     let flags = format!(
-        "-C target-feature=+crt-static -C link-arg=--target=aarch64-alpine-linux-musl -C link-arg=--sysroot={} -C link-arg=-fuse-ld=lld",
+        "-C target-feature=+crt-static -C link-arg=--target=aarch64-alpine-linux-musl \
+         -C link-arg=--sysroot={} -C link-arg=-fuse-ld=lld",
         sysroot.display()
     );
     run::run(run::cargo(&c.root).env("CARGO_TARGET_DIR", &target).env("RUSTFLAGS", flags).args([

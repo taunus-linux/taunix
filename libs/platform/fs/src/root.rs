@@ -39,11 +39,12 @@ pub(crate) fn valid_name(name: &str) -> bool {
 }
 
 impl Root {
+    /// The folder to confine to; fails when it does not exist.
     pub fn new(path: &Path) -> Result<Root> {
         Ok(Root { path: path.canonicalize().map_err(|e| Error::io(path, e))? })
     }
 
-    /// The user's home folder.
+    /// The user's home folder; fails without `HOME`.
     pub fn home() -> Result<Root> {
         let home = std::env::var_os("HOME").ok_or_else(|| Error::Io("HOME is not set".into()))?;
         Root::new(Path::new(&home))
@@ -61,6 +62,7 @@ impl Root {
     }
 
     /// An existing folder that may be browsed and written to, as its real path.
+    /// `Error::Outside` when it is not below the root or hidden.
     pub fn dir(&self, path: &Path) -> Result<PathBuf> {
         let real = path.canonicalize().map_err(|e| Error::io(path, e))?;
         if !self.inside(&real) {
@@ -72,8 +74,8 @@ impl Root {
         Ok(real)
     }
 
-    /// An existing item that may be changed: its real folder and its own name (a link stays a link). The root
-    /// itself is not one.
+    /// An existing item that may be changed: its real folder and its own name (a link stays a
+    /// link). The root itself is not one.
     pub fn item(&self, path: &Path) -> Result<PathBuf> {
         let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
             return Err(Error::Outside);
@@ -89,7 +91,30 @@ impl Root {
         Ok(item)
     }
 
+    /// One item of a listed folder; None when it is gone again meanwhile.
+    fn entry(&self, e: &std::fs::DirEntry) -> Option<Entry> {
+        let path = e.path();
+        let meta = path.symlink_metadata().ok()?;
+        let link = meta.file_type().is_symlink();
+        let target = if link { path.canonicalize().ok().filter(|t| self.inside(t)) } else { None };
+        let seen = target.as_ref().and_then(|t| t.metadata().ok()).unwrap_or_else(|| meta.clone());
+        Some(Entry {
+            name: e.file_name().to_string_lossy().into_owned(),
+            path,
+            dir: seen.is_dir(),
+            link,
+            closed: link && target.is_none(),
+            size: seen.len(),
+            modified: seen
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_secs() as i64),
+        })
+    }
+
     /// Folders first, then by name without regard to case. Hidden names are left out.
+    /// Fails like `dir`, or when the folder cannot be read.
     pub fn list(&self, path: &Path) -> Result<Vec<Entry>> {
         let dir = self.dir(path)?;
         let mut all = Vec::new();
@@ -98,26 +123,7 @@ impl Root {
             if hidden(&e.file_name()) {
                 continue;
             }
-            // gone again meanwhile: not listed
-            let Ok(meta) = e.path().symlink_metadata() else { continue };
-            let link = meta.file_type().is_symlink();
-            let target =
-                if link { e.path().canonicalize().ok().filter(|t| self.inside(t)) } else { None };
-            let seen =
-                target.as_ref().and_then(|t| t.metadata().ok()).unwrap_or_else(|| meta.clone());
-            all.push(Entry {
-                path: e.path(),
-                name: e.file_name().to_string_lossy().into_owned(),
-                dir: seen.is_dir(),
-                link,
-                closed: link && target.is_none(),
-                size: seen.len(),
-                modified: seen
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                    .map_or(0, |d| d.as_secs() as i64),
-            });
+            all.extend(self.entry(&e));
         }
         all.sort_by_cached_key(|e| (!e.dir, e.name.to_lowercase(), e.name.clone()));
         Ok(all)

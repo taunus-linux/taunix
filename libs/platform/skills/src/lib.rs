@@ -1,6 +1,7 @@
-//! Skills: Ruby programs the assistant may call (docs/SKILLS.md). This crate holds what more than one program needs:
-//! the bundle digest that is signed (`bundle`, also used by xtask to sign), its check (`verify`), and the client of
-//! taunus-skillsd that the assistants use to list and call tools (`client`).
+//! Skills: Ruby programs the assistant may call (docs/SKILLS.md). This crate holds what more than
+//! one program needs: the bundle digest that is signed (`bundle`, also used by xtask to sign), its
+//! check (`verify`), the client of taunus-skillsd that the assistants use to list and call tools
+//! (`client`), and their check of claims no tool backs up (`honest`).
 pub mod bundle;
 #[cfg(feature = "client")]
 pub mod client;

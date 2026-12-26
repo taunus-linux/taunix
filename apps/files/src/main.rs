@@ -1,4 +1,5 @@
-// Files (docs/FILES.md): the file manager, and with the name taunus-filechooser the chooser other programs open.
+// Files (docs/FILES.md): the file manager, and with the name taunus-filechooser the chooser other
+// programs open.
 // No `//!`: src/bin/taunus-filechooser.rs includes this file.
 use taunus_app::{App, ComponentHandle as _, Context};
 
@@ -37,7 +38,9 @@ impl App for FilesApp {
             Request::parse(&arg).unwrap_or_else(|e| fail(&e))
         });
         let busy = request.is_some().then(|| {
-            let _ = taunus_app::set_xdg_app_id(CHOOSER_APP_ID);
+            if let Err(e) = taunus_app::set_xdg_app_id(CHOOSER_APP_ID) {
+                eprintln!("{}: app id: {e}", env!("CARGO_BIN_NAME"));
+            }
             taunus_core::lifecycle::busy()
         });
         // `taunus-files <folder>`: shown by the Files that runs already, if one does
@@ -75,7 +78,9 @@ impl App for FilesApp {
         // the chooser always starts where it is asked to
         if let (None, Some(folder)) = (&c.browser.request, state["folder"].as_str()) {
             // gone meanwhile: stay at home
-            let _ = c.browser.go(std::path::Path::new(folder));
+            if let Err(e) = c.browser.go(std::path::Path::new(folder)) {
+                eprintln!("taunus-files: {folder}: {e:?}");
+            }
             view::render(ui, &c.browser);
         }
     }

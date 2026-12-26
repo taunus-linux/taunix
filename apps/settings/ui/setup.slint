@@ -1,86 +1,15 @@
-import { WallpaperGroup } from "pages/wallpaper.slint";
-import { Theme, Icon, Button, ButtonKind, Glass, Wallpaper, ListGroup, ListRow, ControlRow, Slider, StepSlider, Trailing, Focus, FocusTrap } from "@taunus/index.slint";
+import { SetupDisplay, SetupSecurity } from "setup_steps.slint";
+import {
+    Theme, Icon, Button, ButtonKind, Glass, Wallpaper, ListRow, ControlRow, StepSlider, Trailing, 
+    Focus, FocusTrap,
+} from "@taunus/index.slint";
 import { Backend } from "backend.slint";
 import { WifiPage, PasswordPopup } from "pages/wifi.slint";
-import { Page } from "@taunus/index.slint";
-
-// ------------------------------------------------------------------ the steps
-
-// Brightness and wallpaper. (Sound, the info banner and "turn screen off" are not part of Setup.)
-component SetupDisplay inherits Page {
-    title: @tr("settings.display");
-    subtitle: @tr("setup.display-sub");
-    if Backend.has-backlight: ListGroup {
-        title: @tr("display.brightness");
-        ControlRow {
-            Slider {
-                value: Backend.brightness;
-                minimum: 0.03;
-                icon: Icon.light-mode;
-                moved(v) => { Backend.set-brightness(v); }
-            }
-        }
-        ListRow {
-            divider: false;
-            title: @tr("display.adaptive");
-            subtitle: @tr("display.adaptive-sub");
-            trailing: Trailing.switch;
-            checked: Backend.adaptive-brightness;
-            toggled(on) => { Backend.adaptive-brightness = on; Backend.set-setting("adaptive_brightness", on ? 1 : 0); }
-        }
-    }
-    WallpaperGroup { }
-}
-
-// The passcode is not optional: it has to be set to go on.
-component SetupSecurity inherits Rectangle {
-    // the code itself is typed in authd's window, over this one
-    VerticalLayout {
-        alignment: center;
-        spacing: 18px;
-        width: min(640px, parent.width);
-        x: (parent.width - self.width) / 2;
-        HorizontalLayout {
-            alignment: center;
-            Rectangle {
-                width: 84px;
-                height: 84px;
-                border-radius: 42px;
-                background: (Backend.pc-enabled ? Theme.accent : Theme.surface-high).with-alpha(Backend.pc-enabled ? 0.25 : 1);
-                Image { source: Backend.pc-enabled ? Icon.check : Icon.lock; width: 40px; height: 40px; colorize: Backend.pc-enabled ? Theme.accent : Theme.text; }
-            }
-        }
-        Text {
-            horizontal-alignment: center;
-            text: Backend.pc-enabled ? @tr("setup.passcode-set") : @tr("setup.choose-passcode");
-            color: Theme.text;
-            font-size: Theme.title;
-            font-weight: 700;
-        }
-        Text {
-            horizontal-alignment: center;
-            text: Backend.pc-enabled
-                ? @tr("setup.passcode-asked")
-                : @tr("setup.passcode-protects");
-            color: Theme.text-dim;
-            font-size: Theme.body;
-            wrap: word-wrap;
-        }
-        HorizontalLayout {
-            alignment: center;
-            padding-top: 8px;
-            Button {
-                text: Backend.pc-enabled ? @tr("setup.change-passcode") : @tr("setup.choose-passcode-button");
-                kind: Backend.pc-enabled ? ButtonKind.tonal : ButtonKind.filled;
-                clicked => { Backend.pc-start(Backend.pc-enabled ? "change" : "on"); }
-            }
-        }
-    }
-}
 
 // ------------------------------------------------------------------ the flow
 
-// First start (and "Set up again"): welcome, the steps one at a time (Wi-Fi, display, security), "You're all set".
+// First start (and "Set up again"): welcome, the steps one at a time (Wi-Fi, display, security),
+// "You're all set".
 export component SetupFlow inherits FocusTrap {
     property <bool> welcome: Backend.setup-pos < 0;
     property <bool> done: Backend.setup-pos >= Backend.setup-count;
@@ -90,7 +19,8 @@ export component SetupFlow inherits FocusTrap {
     property <float> leave: root.finishing ? 1 : 0;
     animate leave { duration: 700ms; easing: cubic-bezier(0.2, 0, 0, 1); }
     // steps that may be skipped say so until they are done
-    property <string> next-label: Backend.setup-page == 0 && Backend.wifi-status != "Connected" ? @tr("common.skip") : @tr("common.next");
+    property <string> next-label: Backend.setup-page == 0 && Backend.wifi-status != "Connected"
+        ? @tr("common.skip") : @tr("common.next");
     property <bool> can-next: !root.busy && (Backend.setup-page != 5 || Backend.pc-enabled);
     // Back (the remote's, Esc): one step back
     function step-back() {
@@ -130,8 +60,20 @@ export component SetupFlow inherits FocusTrap {
                 vertical-stretch: 1;
                 alignment: center;
                 spacing: 18px;
-                Text { horizontal-alignment: center; text: Backend.setup-title; color: Theme.text; font-size: Theme.display * 0.6; font-weight: 700; }
-                Text { horizontal-alignment: center; text: Backend.setup-sub; color: Theme.text-dim; font-size: Theme.headline; wrap: word-wrap; }
+                Text {
+                    horizontal-alignment: center;
+                    text: Backend.setup-title;
+                    color: Theme.text;
+                    font-size: Theme.display * 0.6;
+                    font-weight: 700;
+                }
+                Text {
+                    horizontal-alignment: center;
+                    text: Backend.setup-sub;
+                    color: Theme.text-dim;
+                    font-size: Theme.headline;
+                    wrap: word-wrap;
+                }
             }
             HorizontalLayout {
                 height: 56px;
@@ -147,7 +89,11 @@ export component SetupFlow inherits FocusTrap {
                     text: Backend.setup-next-label;
                     enabled: !root.finishing;
                     clicked => {
-                        if root.done { root.finishing = true; Backend.setup-finishing(); } else { Backend.setup-next(); }
+                        if root.done {
+                            root.finishing = true;
+                            Backend.setup-finishing();
+                            } else { Backend.setup-next();
+                        }
                     }
                 }
             }
@@ -159,9 +105,19 @@ export component SetupFlow inherits FocusTrap {
             spacing: 12px;
             Rectangle {
                 vertical-stretch: 1;
-                if Backend.setup-page == 0: WifiPage { inline-password: false; width: parent.width; height: parent.height; }
-                if Backend.setup-page == 2: SetupDisplay { width: parent.width; height: parent.height; }
-                if Backend.setup-page == 5: SetupSecurity { width: parent.width; height: parent.height; }
+                if Backend.setup-page == 0: WifiPage {
+                    inline-password: false;
+                    width: parent.width;
+                    height: parent.height;
+                }
+                if Backend.setup-page == 2: SetupDisplay {
+                    width: parent.width;
+                    height: parent.height;
+                }
+                if Backend.setup-page == 5: SetupSecurity {
+                    width: parent.width;
+                    height: parent.height;
+                }
             }
             HorizontalLayout {
                 height: 56px;
@@ -185,13 +141,19 @@ export component SetupFlow inherits FocusTrap {
                         width: i == Backend.setup-pos ? 28px : 10px;
                         height: 10px;
                         border-radius: 5px;
-                        background: i == Backend.setup-pos ? Theme.accent : i < Backend.setup-pos ? Theme.accent.with-alpha(0.55) : Theme.text.with-alpha(0.25);
+                        background: i == Backend.setup-pos ? Theme.accent : i < Backend.setup-pos
+                            ? Theme.accent.with-alpha(0.55) : Theme.text.with-alpha(0.25);
                         animate width { duration: Theme.fast; }
                     }
                 }
                 Rectangle {
                     width: 180px;
-                    Button { text: root.next-label;enabled: root.can-next; width: parent.width; clicked => { Backend.setup-next(); } }
+                    Button {
+                        text: root.next-label;
+                        enabled: root.can-next;
+                        width: parent.width;
+                        clicked => { Backend.setup-next(); }
+                    }
                 }
             }
         }
@@ -204,7 +166,8 @@ export component SetupFlow inherits FocusTrap {
         skip => { Backend.answer-password("", false); Backend.setup-next(); }
     }
 
-    // the phone that sets the device up has the steps; the passcode window (authd's) comes over this
+    // the phone that sets the device up has the steps; the passcode window (authd's) comes over
+    // this
     if Backend.setup-on-phone: FocusTrap {
         init => { Focus.settle(); }
         TouchArea { }
@@ -213,10 +176,21 @@ export component SetupFlow inherits FocusTrap {
             alignment: center;
             spacing: 18px;
             padding: 44px;
-            Text { horizontal-alignment: center; text: @tr("setup.on-phone"); color: Theme.text; font-size: Theme.headline; font-weight: 700; wrap: word-wrap; }
+            Text {
+                horizontal-alignment: center;
+                text: @tr("setup.on-phone");
+                color: Theme.text;
+                font-size: Theme.headline;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
             HorizontalLayout {
                 alignment: center;
-                Button { text: @tr("setup.here-instead"); kind: ButtonKind.tonal; clicked => { Backend.setup-lead-here(); } }
+                Button {
+                    text: @tr("setup.here-instead");
+                    kind: ButtonKind.tonal;
+                    clicked => { Backend.setup-lead-here(); }
+                }
             }
         }
     }
@@ -243,7 +217,12 @@ export component SetupFlow inherits FocusTrap {
             a11y-col := VerticalLayout {
                 padding: 28px;
                 spacing: 8px;
-                Text { text: @tr("setup.accessibility"); color: Theme.text; font-size: Theme.headline; font-weight: 700; }
+                Text {
+                    text: @tr("setup.accessibility");
+                    color: Theme.text;
+                    font-size: Theme.headline;
+                    font-weight: 700;
+                }
                 ControlRow {
                     title: @tr("display.text-size");
                     value: Backend.text-step-names[Backend.text-step];
@@ -261,7 +240,10 @@ export component SetupFlow inherits FocusTrap {
                     divider: false;
                     trailing: Trailing.switch;
                     checked: Backend.high-contrast;
-                    toggled(on) => { Backend.high-contrast = on; Backend.set-setting("high_contrast", on ? 1 : 0); }
+                    toggled(on) => {
+                        Backend.high-contrast = on;
+                        Backend.set-setting("high_contrast", on ? 1 : 0);
+                    }
                 }
                 HorizontalLayout {
                     alignment: end;

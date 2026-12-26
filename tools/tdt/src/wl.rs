@@ -20,7 +20,8 @@ pub fn millis() -> u32 {
 
 pub struct State {
     size: Option<(i32, i32)>,
-    /// the output is rotated by 90/270 degrees: the pointer's coordinate space is the mode with width and height swapped
+    /// the output is rotated by 90/270 degrees: the pointer's coordinate space is the mode with
+    /// width and height swapped
     rotated: bool,
 }
 
@@ -50,10 +51,15 @@ impl Dispatch<wl_output::WlOutput, ()> for State {
                 s.size.get_or_insert((width, height));
             }
             wl_output::Event::Geometry { transform, .. } => {
-                use wl_output::Transform::*;
+                use wl_output::Transform;
                 s.rotated = matches!(
                     transform,
-                    wayland_client::WEnum::Value(_90 | _270 | Flipped90 | Flipped270)
+                    wayland_client::WEnum::Value(
+                        Transform::_90
+                            | Transform::_270
+                            | Transform::Flipped90
+                            | Transform::Flipped270
+                    )
                 );
             }
             _ => {}
@@ -64,7 +70,15 @@ impl Dispatch<wl_output::WlOutput, ()> for State {
 macro_rules! ignore_events {
     ($($t:ty),* $(,)?) => {$(
         impl Dispatch<$t, ()> for State {
-            fn event(_: &mut Self, _: &$t, _: <$t as Proxy>::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+            fn event(
+                _: &mut Self,
+                _: &$t,
+                _: <$t as Proxy>::Event,
+                _: &(),
+                _: &Connection,
+                _: &QueueHandle<Self>,
+            ) {
+            }
         }
     )*};
 }
@@ -100,7 +114,9 @@ impl Wl {
         queue.roundtrip(&mut state).map_err(|e| e.to_string())?;
         let (mut w, mut h) = state.size.unwrap_or((1280, 800));
         if state.rotated {
-            (w, h) = (h, w); // a turned output (the profile's display.rotation): the mode is the panel's, not what the user sees
+            // a turned output (the profile's display.rotation): the mode is the panel's, not what
+            // the user sees
+            (w, h) = (h, w);
         }
         Ok(Wl { conn, queue, state, qh, globals, seat, size: (w as u32, h as u32) })
     }

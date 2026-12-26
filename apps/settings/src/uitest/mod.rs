@@ -32,7 +32,8 @@ thread_local! {
     /// the platform can be set once per thread: every window of a test thread is this one
     static WIN: Rc<MinimalSoftwareWindow> = {
         let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-        slint::platform::set_platform(Box::new(P(win.clone()))).map_err(|e| format!("{e:?}")).unwrap();
+        let platform = Box::new(P(win.clone()));
+        slint::platform::set_platform(platform).map_err(|e| format!("{e:?}")).unwrap();
         win
     };
 }

@@ -1,0 +1,99 @@
+// One account: status, the assistant's switch and model, calendars, remove.
+import { Theme, Icon, ListGroup, ListRow, Trailing, Button, ButtonKind } from "@taunus/index.slint";
+import { Backend } from "../backend.slint";
+import { Kinds } from "account_kinds.slint";
+
+export component AccountDetail inherits VerticalLayout {
+    property <bool> confirm-remove;
+    spacing: 24px;
+    if Backend.acc-detail-info != "": Text {
+        text: Backend.acc-detail-info;
+        color: Backend.acc-detail.error ? Theme.danger : Theme.text-dim;
+        font-size: Theme.body;
+        wrap: word-wrap;
+    }
+    if Backend.acc-detail.kind == "claude" || Backend.acc-detail.kind == "ollama": VerticalLayout {
+        property <string> k: Backend.acc-detail.kind;
+        property <bool> on: Backend.acc-assistant == k;
+        spacing: 8px;
+        ListGroup {
+            ListRow {
+                title: k == "claude" ? @tr("accounts.use-claude") : @tr("accounts.use-ollama");
+                icon: Kinds.icon(k);
+                icon-color: Kinds.tint(k);
+                trailing: Trailing.switch;
+                checked: on;
+                toggled(v) => { Backend.acc-set-assistant(v ? k : "local"); }
+            }
+        }
+        Text {
+            text: !on ? @tr("accounts.use-claude-off") : k == "claude"
+                ? @tr("accounts.use-claude-on") : @tr("accounts.use-ollama-on");
+            color: Theme.text-faint;
+            font-size: Theme.caption;
+            wrap: word-wrap;
+        }
+    }
+    if Backend.acc-detail.kind == "ollama": VerticalLayout {
+        spacing: 8px;
+        ListGroup {
+            title: @tr("accounts.ollama-model");
+            for m[i] in Backend.acc-models: ListRow {
+                divider: i > 0;
+                title: m.name;
+                subtitle: m.tools ? "" : @tr("accounts.ollama-no-tools");
+                icon: Icon.computer;
+                icon-color: Kinds.tint("ollama");
+                trailing: Trailing.radio;
+                checked: m.name == Backend.acc-detail-model;
+                clicked => { Backend.acc-set-model(m.name); }
+            }
+            if Backend.acc-models-busy: ListRow {
+                divider: Backend.acc-models.length > 0;
+                title: @tr("accounts.ollama-loading");
+                trailing: Trailing.busy;
+                enabled: false;
+            }
+        }
+        if Backend.acc-models-error != "": Text {
+            text: Backend.acc-models-error;
+            color: Theme.danger;
+            font-size: Theme.caption;
+            wrap: word-wrap;
+        }
+    }
+    if Backend.acc-cals.length > 0: ListGroup {
+        title: @tr("accounts.calendars");
+        for c[i] in Backend.acc-cals: ListRow {
+            divider: i > 0;
+            title: c.name;
+            icon: Icon.event;
+            icon-color: c.color;
+            trailing: Trailing.switch;
+            checked: c.on;
+            toggled(on) => { Backend.acc-cal(Backend.acc-detail.id, c.id, on); }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 12px;
+        if Backend.acc-cals.length > 0: Button {
+            text: Backend.acc-syncing ? @tr("accounts.syncing") : @tr("accounts.sync-now");
+            icon: Icon.sync;
+            kind: ButtonKind.tonal;
+            enabled: !Backend.acc-syncing;
+            clicked => { Backend.acc-sync(); }
+        }
+        Button {
+            text: !root.confirm-remove ? @tr("accounts.remove") : Theme.tv
+                ? @tr("accounts.tap-again-remove.tv") : @tr("accounts.tap-again-remove");
+            kind: ButtonKind.danger;
+            clicked => {
+                if root.confirm-remove {
+                    Backend.acc-remove(Backend.acc-detail.id);
+                    } else { root.confirm-remove = true;
+                }
+            }
+        }
+    }
+}

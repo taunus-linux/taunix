@@ -1,13 +1,13 @@
-//! The window's element tree as navigation sees it: focus stops, modal traps and marker elements, in reading
-//! order, with what is reachable (on screen, or only scrolled out of a Flickable).
+//! The window's element tree as navigation sees it: focus stops, modal traps and marker elements,
+//! in reading order, with what is reachable (on screen, or only scrolled out of a Flickable).
 use crate::pick::Rect;
 use i_slint_core::accessibility::AccessibleStringProperty;
 use i_slint_core::item_tree::{ItemRc, ParentItemTraversalMode};
 use i_slint_core::items::{Clip, Flickable, FocusScope, Opacity, TextInput};
 use i_slint_core::window::WindowInner;
 
-/// Element ids the engine looks for (`focus-trap := Rectangle { … }`; `_` and `-` count alike), and the theme's
-/// FocusTrap / FocusPane components (for a component root, which has no id).
+/// Element ids the engine looks for (`focus-trap := Rectangle { … }`; `_` and `-` count alike), and
+/// the theme's FocusTrap / FocusPane components (for a component root, which has no id).
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct Marks {
     /// a modal scope: only stops inside the topmost one count
@@ -58,30 +58,25 @@ pub fn parent(item: &ItemRc) -> Option<ItemRc> {
     item.parent_item(ParentItemTraversalMode::StopAtPopups)
 }
 
+/// `item` and then its ancestors, innermost first.
+pub fn ancestors(item: &ItemRc) -> impl Iterator<Item = ItemRc> {
+    std::iter::successors(Some(item.clone()), parent)
+}
+
 /// The outermost group or pane around `item` that is not around `from`.
 pub fn entered_group(item: &ItemRc, from: &ItemRc) -> Option<ItemRc> {
-    let mut found = None;
-    let mut cur = parent(item);
-    while let Some(c) = cur {
-        let m = marks(&c);
-        if (m.group || m.pane) && !within(from, &c) {
-            found = Some(c.clone());
-        }
-        cur = parent(&c);
-    }
-    found
+    ancestors(item)
+        .skip(1)
+        .filter(|c| {
+            let m = marks(c);
+            (m.group || m.pane) && !within(from, c)
+        })
+        .last()
 }
 
 /// `item` itself or one of its ancestors is `anc`.
 pub fn within(item: &ItemRc, anc: &ItemRc) -> bool {
-    let mut cur = Some(item.clone());
-    while let Some(c) = cur {
-        if c == *anc {
-            return true;
-        }
-        cur = parent(&c);
-    }
-    false
+    ancestors(item).any(|c| c == *anc)
 }
 
 /// The element's rectangle in window coordinates.
@@ -178,19 +173,12 @@ impl Scan {
 
     /// The stop that is `item` or contains it.
     pub fn stop_of(&self, item: &ItemRc) -> Option<usize> {
-        let mut cur = Some(item.clone());
-        while let Some(c) = cur {
-            if let Some(i) = self.stops.iter().position(|s| s.item == c) {
-                return Some(i);
-            }
-            cur = parent(&c);
-        }
-        None
+        ancestors(item).find_map(|c| self.stops.iter().position(|s| s.item == c))
     }
 }
 
-/// `clip`: the area children of non-Flickable clipping ancestors must overlap (None inside a Flickable, which
-/// can scroll them into view). `in_stop`: an ancestor is already a stop.
+/// `clip`: the area children of non-Flickable clipping ancestors must overlap (None inside a
+/// Flickable, which can scroll them into view). `in_stop`: an ancestor is already a stop.
 fn walk(item: &ItemRc, clip: Option<Rect>, in_stop: bool, s: &mut Scan) {
     if gone(item) {
         return;
@@ -231,12 +219,8 @@ fn walk(item: &ItemRc, clip: Option<Rect>, in_stop: bool, s: &mut Scan) {
 
 /// `item` is shown as far as its own ancestors tell (no window clip test).
 pub fn reachable_cheap(item: &ItemRc) -> bool {
-    let mut cur = Some(item.clone());
-    while let Some(c) = cur {
-        if gone(&c) {
-            return false;
-        }
-        cur = parent(&c);
+    if ancestors(item).any(|c| gone(&c)) {
+        return false;
     }
     let g = item.geometry();
     g.size.width > 0.0 && g.size.height > 0.0
@@ -245,12 +229,7 @@ pub fn reachable_cheap(item: &ItemRc) -> bool {
 /// `item` is still in the tree, shown, and not clipped away (scrolled out of a Flickable is fine).
 pub fn reachable(w: &slint::Window, item: &ItemRc) -> bool {
     let size = w.size().to_logical(w.scale_factor());
-    let mut chain = vec![item.clone()];
-    let mut cur = parent(item);
-    while let Some(c) = cur {
-        cur = parent(&c);
-        chain.push(c);
-    }
+    let chain: Vec<ItemRc> = ancestors(item).collect();
     if chain.last().is_none_or(|r| *r != root(w)) {
         return false; // detached (an `if` removed it) or in a popup
     }

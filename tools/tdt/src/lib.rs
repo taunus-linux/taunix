@@ -1,4 +1,5 @@
-//! Shared parts of tdt (host CLI) and tdtd (device daemon): wire protocol, keys, touch sequences, remote control.
+//! Shared parts of tdt (host CLI) and tdtd (device daemon): wire protocol, keys, touch sequences,
+//! remote control.
 pub mod control;
 pub mod inject;
 pub mod keys;

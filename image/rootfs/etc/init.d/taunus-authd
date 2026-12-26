@@ -1,7 +1,8 @@
 #!/sbin/openrc-run
-# The passcode proof service: checks the passcode (only from the shell) and signs a proof any program can verify
-# with the public key in /run/taunus-authd.pub. Also decides rooted debugging and starts/stops tdtd-root. Its
-# signing key and its own copy of the passcode live in /data/keys/authd (root only).
+# The passcode proof service: checks the passcode (only from the shell) and signs a proof any
+# program can verify with the public key in /run/taunus-authd.pub. Also decides rooted debugging and
+# starts/stops tdtd-root. Its signing key and its own copy of the passcode live in /data/keys/authd
+# (root only).
 description="Taunus auth service"
 command=/usr/local/sbin/taunus-authd
 command_background=true

@@ -17,6 +17,7 @@ device; apps only see the account's name and its calendars.
 | Microsoft | Outlook / Exchange Online calendars | Sign in on another device with the code shown |
 | Home Assistant | Smart home, voice commands | Server address and a long-lived access token |
 | Claude | The [voice assistant](../apps/voice) | An Anthropic API key |
+| Ollama | The voice assistant and Chat, with your own model server | Its address |
 
 Calendars sync every 15 minutes, and right away when you add an account. Tap an account to choose its calendars or
 remove it.

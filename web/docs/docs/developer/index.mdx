@@ -61,7 +61,7 @@ Windows with the Taunus look are written in Rust or Ruby for now, so those parts
 ```text
 labwc (Wayland compositor)
 ├── taunus-shell        one process, many layer-shell surfaces: home, recents, lock, keyboard, dialogs
-├── apps                normal windows (Settings, Clock, Calendar, Chat, Browser) through a sandbox socket
+├── apps                normal windows (Settings, Clock, Calendar, Chat, Browser, Files) through a sandbox socket
 └── user daemons        taunus-clockd · taunus-accountsd · taunus-voice · taunus-castd   (JSON over Unix sockets)
 root services           taunus-keyd · taunus-authd · taunus-hwd · taunus-datamount · taunus-flash · …
 ```

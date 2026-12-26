@@ -1,9 +1,10 @@
-// Taunus buttons. Touch first: at least 48 px. Pressed buttons shrink a little (0.96) and spring back.
+// Taunus buttons. Touch first: at least 48 px. Pressed buttons shrink a little (0.96) and spring
+// back.
 //
 // Every focusable widget follows this recipe: it is a FocusScope that a tap does not focus
-// (`focus-on-click: false`); OK (Return) or Space arms on press and fires on release, so a press that opened
-// a new surface never fires that surface's button; other keys are rejected and bubble to containers and the
-// focus engine. `form-factor` pins the look (auto: the window's).
+// (`focus-on-click: false`); OK (Return) or Space arms on press and fires on release, so a press
+// that opened a new surface never fires that surface's button; other keys are rejected and bubble
+// to containers and the focus engine. `form-factor` pins the look (auto: the window's).
 import { Theme, FormFactor } from "theme.slint";
 import { Focus, FocusRing } from "focus.slint";
 
@@ -26,9 +27,11 @@ export component Button inherits FocusScope {
     accessible-action-default => { root.clicked(); }
 
     property <bool> tv: Theme.is-tv(root.form-factor);
-    property <bool> focused: (root.has-focus && Focus.visible) || (Focus.preview-all && root.enabled);
+    property <bool> focused: (root.has-focus && Focus.visible)
+        || (Focus.preview-all && root.enabled);
     // TV: the focused button turns inverse (a danger button keeps its red and gets a ring)
-    property <bool> inverse: root.tv && root.focused && root.enabled && root.kind != ButtonKind.danger;
+    property <bool> inverse: root.tv && root.focused && root.enabled
+        && root.kind != ButtonKind.danger;
     property <bool> armed;
     key-pressed(e) => {
         if e.text == Key.Return || e.text == Key.Space {
@@ -61,7 +64,8 @@ export component Button inherits FocusScope {
             : root.kind == ButtonKind.danger ? Theme.danger
             : root.kind == ButtonKind.tonal ? Theme.surface-high : transparent;
         animate background { duration: Theme.fast; }
-        transform-scale: touch.pressed || root.armed ? 0.96 : root.tv && root.focused ? Theme.lift-button : 1;
+        transform-scale: touch.pressed || root.armed ? 0.96
+            : root.tv && root.focused ? Theme.lift-button : 1;
         animate transform-scale { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
 
         Rectangle {
@@ -121,7 +125,8 @@ export component IconButton inherits FocusScope {
     accessible-action-default => { root.clicked(); }
 
     property <bool> tv: Theme.is-tv(root.form-factor);
-    property <bool> focused: (root.has-focus && Focus.visible) || (Focus.preview-all && root.enabled);
+    property <bool> focused: (root.has-focus && Focus.visible)
+        || (Focus.preview-all && root.enabled);
     property <bool> inverse: root.tv && root.focused;
     property <bool> armed;
     key-pressed(e) => {
@@ -143,7 +148,9 @@ export component IconButton inherits FocusScope {
 
     Rectangle {
         border-radius: self.height / 2;
-        background: root.inverse ? Theme.focus-ink : touch.pressed ? Theme.pressed : root.filled ? Theme.surface-high : transparent;
+        background: root.inverse ? Theme.focus-ink
+            : touch.pressed ? Theme.pressed
+            : root.filled ? Theme.surface-high : transparent;
         animate background { duration: Theme.fast; }
         transform-scale: touch.pressed || root.armed ? 0.92 : root.inverse ? Theme.lift-icon : 1;
         animate transform-scale { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }

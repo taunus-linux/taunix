@@ -1,7 +1,7 @@
 import { Theme, PasscodePrompt, Icon } from "@taunus/index.slint";
 
-// The passcode window taunus-authd starts. Opaque: it covers everything, and what is typed here comes from the
-// touchscreen and remote directly (main.rs), never from the compositor.
+// The passcode window taunus-authd starts. Opaque: it covers everything, and what is typed here
+// comes from the touchscreen and remote directly (typed.rs), never from the compositor.
 export component PinpadWindow inherits Window {
     in property <string> heading;
     in property <string> prompt;

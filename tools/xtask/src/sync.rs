@@ -1,12 +1,15 @@
-//! image/rootfs, the built programs and packages.txt onto the running device, without a reboot (fast path for programs, config, packages).
+//! image/rootfs, the built programs and packages.txt onto the running device, without a reboot
+//! (fast path for programs, config, packages).
 use crate::config::Config;
 use crate::device::{self, root_output, root_script, root_shell};
 use crate::run::{say, Result};
 use crate::{programs, progress, sdk, send};
 use std::collections::BTreeSet;
 
-/// packages gone from packages.txt (doas, Flatpak, portals, macropad's gcompat, weston of old images)
-const GONE: &str = "doas flatpak bazaar xdg-desktop-portal xdg-desktop-portal-gtk gcompat weston weston-backend-drm weston-shell-desktop weston-terminal";
+/// packages gone from packages.txt (doas, Flatpak, portals, macropad's gcompat, weston of old
+/// images)
+const GONE: &str = "doas flatpak bazaar xdg-desktop-portal xdg-desktop-portal-gtk gcompat weston \
+    weston-backend-drm weston-shell-desktop weston-terminal";
 const DEBUG_TOOLS: &str =
     "libinput-tools evtest wayland-utils fastfetch wlr-randr firefox spotifyd spotifyd-openrc";
 const RINGTONES: &str = "/usr/share/taunus/ringtones";
@@ -25,30 +28,44 @@ pub fn extra(world: &str, wanted: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Wanted packages the device's world does not name yet (`!name` entries included): none, no apk run (it would
-/// fetch the repositories' indexes over the device's network for nothing).
+/// Wanted packages the device's world does not name yet (`!name` entries included): none, no apk
+/// run (it would fetch the repositories' indexes over the device's network for nothing).
 pub fn missing(world: &str, wanted: &[String]) -> Vec<String> {
     let names: BTreeSet<&str> =
         world.split_whitespace().filter_map(|w| w.split(['<', '>', '=', '~']).next()).collect();
     wanted.iter().filter(|w| !names.contains(w.as_str())).cloned().collect()
 }
 
-pub fn live(c: &Config, force: bool) -> Result<()> {
-    sdk::generate(c, force)?;
-    programs::tdt(c)?;
-    programs::ui(c, "sync")?;
-    device::need_root()?;
-    device::same_device(c)?;
-    // the packages (alpine-base vs busybox-suid), ssh and su differ: change the build type with an image
+/// The packages (alpine-base vs busybox-suid), ssh and su differ between build types.
+fn check_same_build(c: &Config) -> Result<()> {
+    // change the build type with an image
     let running = root_output("cat /etc/taunus-build 2>/dev/null || true")?;
     // programs and paths were renamed (taunix → taunus): an older image only takes a new image
     if running.is_empty() {
-        return Err("the device runs an image from before the rename to Taunus Linux (or without a build id): deploy an image first (cargo xtask rootfs, then cargo xtask deploy)".into());
+        return Err(
+            "the device runs an image from before the rename to Taunus Linux (or without a \
+                    build id): deploy an image first (cargo xtask rootfs, then cargo xtask deploy)"
+                .into(),
+        );
     }
     if running.ends_with("-debug") != c.debug {
-        return Err(format!("the device runs build '{running}', this is a {} build: deploy a {0} image first (cargo xtask rootfs, then cargo xtask deploy)", c.build_type()));
+        return Err(format!(
+            "the device runs build '{running}', this is a {} build: deploy a {0} image \
+             first (cargo xtask rootfs, then cargo xtask deploy)",
+            c.build_type()
+        ));
     }
-    say(&format!("rootfs files + programs + {} overlay + profile + ringtones -> device (changed files; no deletes but ringtones)", c.device));
+    Ok(())
+}
+
+/// The changed files onto the device, and the build type's ways in. The progress screen, started
+/// here, and whether the shell is among what was sent.
+fn send_files(c: &Config) -> Result<(progress::Screen, bool)> {
+    say(&format!(
+        "rootfs files + programs + {} overlay + profile + ringtones -> device (changed files; no \
+         deletes but ringtones)",
+        c.device
+    ));
     // one pass, so the overlay's files do not alternate with those it replaces
     let mut trees = vec![c.root.join("image/rootfs"), c.stage("")];
     if c.devdir.join("overlay").is_dir() {
@@ -69,11 +86,18 @@ pub fn live(c: &Config, force: bool) -> Result<()> {
     device::push(&[&c.devdir.join("device.toml")], "/usr/share/taunus/device.toml")?;
     root_script(include_str!("../scripts/sync-cleanup.sh"))?;
     if c.debug {
-        root_shell("grep -q '^ttyGS0:' /etc/inittab || echo 'ttyGS0::respawn:/sbin/agetty --autologin root -L 115200 ttyGS0 vt100' >> /etc/inittab")?;
+        root_shell(
+            "grep -q '^ttyGS0:' /etc/inittab || echo 'ttyGS0::respawn:/sbin/agetty \
+             --autologin root -L 115200 ttyGS0 vt100' >> /etc/inittab",
+        )?;
     } else {
         root_script(include_str!("../scripts/sync-release.sh"))?;
     }
-    screen.set(80);
+    Ok((screen, new_shell))
+}
+
+/// Make the device's packages those of packages.txt.
+fn sync_packages(c: &Config) -> Result<()> {
     say("packages");
     // before the new set goes in
     let gone = if c.debug { GONE.to_string() } else { format!("{GONE} {DEBUG_TOOLS}") };
@@ -90,8 +114,11 @@ pub fn live(c: &Config, force: bool) -> Result<()> {
         })?;
     }
     if !c.debug {
-        root_shell("for f in /bin/bbsuid /usr/sbin/sshd /root/.ssh/authorized_keys; do [ ! -e $f ] || { echo \"$f is still there\"; exit 1; }; done")
-            .map_err(|_| "debug access is still on the device")?;
+        root_shell(
+            "for f in /bin/bbsuid /usr/sbin/sshd /root/.ssh/authorized_keys; do [ ! -e $f ] || \
+             { echo \"$f is still there\"; exit 1; }; done",
+        )
+        .map_err(|_| "debug access is still on the device")?;
     }
     let extra = extra(&root_output("cat /etc/apk/world")?, &wanted);
     if !extra.is_empty() {
@@ -100,13 +127,27 @@ pub fn live(c: &Config, force: bool) -> Result<()> {
             extra.join(" ")
         );
     }
+    Ok(())
+}
+
+pub fn live(c: &Config, force: bool) -> Result<()> {
+    sdk::generate(c, force)?;
+    programs::tdt(c)?;
+    programs::ui(c, "sync")?;
+    device::need_root()?;
+    device::same_device(c)?;
+    check_same_build(c)?;
+    let (screen, new_shell) = send_files(c)?;
+    screen.set(80);
+    sync_packages(c)?;
     screen.set(90);
     say("reload udev rules + labwc config");
     root_shell(
         "udevadm control --reload; udevadm trigger -s input -c change; pkill -HUP -x labwc || true",
     )?;
-    // Programs still running an older binary than the one now installed are stopped: the session's own (shell,
-    // daemons) come back by themselves (labwc autostart loops), apps when opened again. Root services need a reboot.
+    // Programs still running an older binary than the one now installed are stopped: the session's
+    // own (shell, daemons) come back by themselves (labwc autostart loops), apps when opened again.
+    // Root services need a reboot.
     screen.set(95);
     say("restart changed programs");
     root_script(include_str!("../scripts/restart-changed.sh"))?;

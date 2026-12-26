@@ -52,7 +52,7 @@ fn types_have_the_listed_keys() {
 
 #[test]
 fn state_event_has_the_listed_keys() {
-    // what clockd sends after every change (main.rs `broadcast`)
+    // what clockd sends after every change (clients.rs `send_state`)
     let line = serde_json::json!({ "clock": Clock::default(), "now": now_ms() });
     let got: BTreeSet<String> = line.as_object().unwrap().keys().cloned().collect();
     assert_eq!(got, keys(&api(), "events", "State"));

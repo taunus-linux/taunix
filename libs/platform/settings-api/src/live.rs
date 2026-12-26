@@ -1,5 +1,5 @@
-//! The settings that are not in settings.json: radios, Quick Share, sound, brightness, refresh rate, and rooted
-//! debugging.
+//! The settings that are not in settings.json: radios, Quick Share, sound, brightness, refresh
+//! rate, and rooted debugging.
 use crate::stored::switch;
 use serde_json::{json, Value};
 use taunus_companion_proto::api::AudioSet;
@@ -15,6 +15,12 @@ const QUICK_SHARE: [(&str, Choice); 3] =
 fn rates() -> Vec<u32> {
     let profile = taunus_device::get().ok().and_then(|p| p.display.refresh.as_ref());
     profile.map(refresh::choices).unwrap_or_default()
+}
+
+/// The requested refresh rate, if it is one the display offers.
+fn rate(v: &Value, rates: &[u32]) -> Option<u32> {
+    let hz = u32::try_from(v.as_u64()?).ok()?;
+    rates.contains(&hz).then_some(hz)
 }
 
 fn radio_of(name: &str) -> Option<Radio> {
@@ -99,9 +105,9 @@ pub fn set(name: &str, v: &Value) -> Result<(), Error> {
             tell("developer root off")
         }
         "refresh_rate" => {
-            let hz = v.as_u64().map(|n| n as u32).filter(|n| rates().contains(n));
-            refresh::ask(hz.ok_or_else(|| Error::invalid("not a rate of this display"))?)
-                .map_err(Error::failed)
+            let hz =
+                rate(v, &rates()).ok_or_else(|| Error::invalid("not a rate of this display"))?;
+            refresh::ask(hz).map_err(Error::failed)
         }
         _ => Err(Error::invalid(format!("unknown setting: {name}"))),
     }
@@ -123,4 +129,18 @@ pub fn tell_voice(request: Value) -> bool {
     std::os::unix::net::UnixStream::connect(socket)
         .and_then(|mut s| writeln!(s, "{request}"))
         .is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_offered_rates() {
+        assert_eq!(rate(&json!(60), &[60, 90]), Some(60));
+        assert_eq!(rate(&json!(75), &[60, 90]), None);
+        assert_eq!(rate(&json!("60"), &[60, 90]), None);
+        // must not wrap around to 60
+        assert_eq!(rate(&json!((1u64 << 32) + 60), &[60, 90]), None);
+    }
 }

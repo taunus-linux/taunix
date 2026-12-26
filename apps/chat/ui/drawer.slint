@@ -1,5 +1,7 @@
 // The saved chats, sliding in from the left over the conversation.
-import { Theme, Focus, FocusTrap, Icon, IconButton, Button, ButtonKind, ListRow, Scroller, Trailing } from "@taunus/index.slint";
+import {
+    Theme, Focus, FocusTrap, Icon, IconButton, Button, ButtonKind, ListRow, Scroller, Trailing,
+} from "@taunus/index.slint";
 import { Chat } from "data.slint";
 
 export component Drawer inherits FocusTrap {
@@ -30,7 +32,11 @@ export component Drawer inherits FocusTrap {
             spacing: 12px;
             HorizontalLayout {
                 spacing: 12px;
-                IconButton { icon: Icon.close; label: @tr("chat.close"); clicked => { root.closed(); } }
+                IconButton {
+                    icon: Icon.close;
+                    label: @tr("chat.close");
+                    clicked => { root.closed(); }
+                }
                 Text {
                     text: @tr("chat.chats");
                     color: Theme.text;

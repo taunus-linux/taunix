@@ -48,8 +48,15 @@ mod tests {
 
     #[test]
     fn markdown_to_plain() {
-        let md = "## Fun fact\n\nOctopuses have **three** hearts.\n\n\n\n- one\n* two\n  - nested\n---\n`x = 1`\n```\nfn main() {}\n```";
-        assert_eq!(display(md), "Fun fact\n\nOctopuses have three hearts.\n\n• one\n• two\n  • nested\nx = 1\nfn main() {}");
+        let md = concat!(
+            "## Fun fact\n\nOctopuses have **three** hearts.\n\n\n\n",
+            "- one\n* two\n  - nested\n---\n`x = 1`\n```\nfn main() {}\n```"
+        );
+        let plain = concat!(
+            "Fun fact\n\nOctopuses have three hearts.\n\n",
+            "• one\n• two\n  • nested\nx = 1\nfn main() {}"
+        );
+        assert_eq!(display(md), plain);
         assert_eq!(display("2 * 3 = 6"), "2 * 3 = 6");
         assert_eq!(display(""), "");
     }

@@ -3,7 +3,9 @@ name = "taunus-voice"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Voice daemon: wake word (openWakeWord models), speech recognition (Vosk, two languages at once), talks to Chat"
+description = """\
+    Voice daemon: wake word (openWakeWord models), speech recognition \
+    (Vosk, two languages at once), talks to Chat"""
 
 [[bin]]
 name = "taunus-voice"

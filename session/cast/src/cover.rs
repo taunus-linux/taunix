@@ -1,7 +1,8 @@
-//! The phone's album art: AVRCP 1.6 cover art, BIP over OBEX. When the phone's player shows an `ObexPort`, a
-//! session to it goes through obexd (org.bluez.obex, session bus; package bluez-obexd); only while it is open does
-//! the phone put an `ImgHandle` into the track, and the image of that handle is fetched into a file.
-//! All D-Bus waiting happens on this module's thread; `art` answers at once from what it has.
+//! The phone's album art: AVRCP 1.6 cover art, BIP over OBEX. When the phone's player shows an
+//! `ObexPort`, a session to it goes through obexd (org.bluez.obex, session bus; package
+//! bluez-obexd); only while it is open does the phone put an `ImgHandle` into the track, and the
+//! image of that handle is fetched into a file. All D-Bus waiting happens on this module's thread;
+//! `art` answers at once from what it has.
 use crate::phone::Phone;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -48,7 +49,8 @@ impl Cover {
         Cover { tx, done, last: None }
     }
 
-    /// The cover file for the phone's track ("" none yet); asks for the session and the image as needed.
+    /// The cover file for the phone's track ("" none yet); asks for the session and the image as
+    /// needed.
     pub fn art(&mut self, p: Option<&Phone>) -> String {
         let want = p.and_then(|p| {
             Some(Want {
@@ -76,58 +78,96 @@ struct Session {
     path: OwnedObjectPath,
 }
 
+impl Session {
+    fn is_for(&self, w: &Want) -> bool {
+        self.address == w.address && self.port == w.port
+    }
+}
+
+/// The cover thread's state.
+#[derive(Default)]
+struct Fetcher {
+    conn: Option<Connection>,
+    session: Option<Session>,
+    /// the last session that did not open: address, port, when
+    failed: Option<(String, u16, Instant)>,
+}
+
+impl Fetcher {
+    /// Ends the session when it is not the one wanted. True when it did.
+    fn close_unless(&mut self, want: Option<&Want>) -> bool {
+        let Some(s) = self.session.take_if(|s| !want.is_some_and(|w| s.is_for(w))) else {
+            return false;
+        };
+        if let Some(c) = &self.conn {
+            let removed = c.call_method(
+                Some(OBEX),
+                "/org/bluez/obex",
+                Some("org.bluez.obex.Client1"),
+                "RemoveSession",
+                &(&s.path,),
+            );
+            if let Err(e) = removed {
+                eprintln!("taunus-castd: cover art: close session: {e}");
+            }
+        }
+        true
+    }
+
+    /// Opens the session to the phone if there is none (not right after a failure).
+    fn connect(&mut self, w: &Want) {
+        let just_failed = self
+            .failed
+            .as_ref()
+            .is_some_and(|(a, p, t)| *a == w.address && *p == w.port && t.elapsed() < RETRY);
+        if self.session.is_some() || just_failed {
+            return;
+        }
+        if self.conn.is_none() {
+            self.conn = Connection::session()
+                .map_err(|e| eprintln!("taunus-castd: cover art: session bus: {e}"))
+                .ok();
+        }
+        let Some(c) = &self.conn else { return };
+        match open(c, w) {
+            Ok(path) => {
+                eprintln!("taunus-castd: cover art: session to {} open", w.address);
+                remove_covers();
+                self.session = Some(Session { address: w.address.clone(), port: w.port, path });
+            }
+            Err(e) => {
+                eprintln!("taunus-castd: cover art: {e}");
+                self.failed = Some((w.address.clone(), w.port, Instant::now()));
+            }
+        }
+    }
+}
+
+/// The covers of an earlier session.
+fn remove_covers() {
+    match std::fs::remove_dir_all(dir()) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            eprintln!("taunus-castd: cover art: {}: {e}", dir().display());
+        }
+        _ => {}
+    }
+}
+
 fn run(rx: Receiver<Option<Want>>, done: Done, fetched: impl Fn()) {
-    let mut session: Option<Session> = None;
-    let mut failed: Option<(String, u16, Instant)> = None;
-    let mut conn: Option<Connection> = None;
+    let mut f = Fetcher::default();
     while let Ok(first) = rx.recv() {
         // only the newest wish counts
         let want = rx.try_iter().last().unwrap_or(first);
-        let same = |s: &Session, w: &Want| s.address == w.address && s.port == w.port;
-        if let Some(s) = session.take_if(|s| !want.as_ref().is_some_and(|w| same(s, w))) {
-            if let Some(c) = &conn {
-                let _ = c.call_method(
-                    Some(OBEX),
-                    "/org/bluez/obex",
-                    Some("org.bluez.obex.Client1"),
-                    "RemoveSession",
-                    &(&s.path,),
-                );
-            }
+        if f.close_unless(want.as_ref()) {
             done.lock().unwrap().clear();
         }
         let Some(w) = want else { continue };
-        if session.is_none() {
-            if failed
-                .as_ref()
-                .is_some_and(|(a, p, t)| *a == w.address && *p == w.port && t.elapsed() < RETRY)
-            {
-                continue;
-            }
-            if conn.is_none() {
-                conn = Connection::session()
-                    .map_err(|e| eprintln!("taunus-castd: cover art: session bus: {e}"))
-                    .ok();
-            }
-            let Some(c) = &conn else { continue };
-            match open(c, &w) {
-                Ok(path) => {
-                    eprintln!("taunus-castd: cover art: session to {} open", w.address);
-                    let _ = std::fs::remove_dir_all(dir());
-                    session = Some(Session { address: w.address.clone(), port: w.port, path });
-                }
-                Err(e) => {
-                    eprintln!("taunus-castd: cover art: {e}");
-                    failed = Some((w.address.clone(), w.port, Instant::now()));
-                    continue;
-                }
-            }
-        }
+        f.connect(&w);
         let key = (w.address.clone(), w.handle.clone());
         if w.handle.is_empty() || done.lock().unwrap().contains_key(&key) {
             continue;
         }
-        let (Some(c), Some(s)) = (&conn, &session) else { continue };
+        let (Some(c), Some(s)) = (&f.conn, &f.session) else { continue };
         match fetch(c, &s.path, &w.handle) {
             Ok(file) => {
                 done.lock().unwrap().insert(key, file);
@@ -152,7 +192,8 @@ fn open(c: &Connection, w: &Want) -> zbus::Result<OwnedObjectPath> {
     reply.body().deserialize()
 }
 
-/// The image of `handle` into a file of its own (the full image; the thumbnail if the phone refuses that).
+/// The image of `handle` into a file of its own (the full image; the thumbnail if the phone refuses
+/// that).
 fn fetch(c: &Connection, session: &OwnedObjectPath, handle: &str) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
     let file = dir().join(format!("{}.jpg", handle.replace(['/', '.'], "_")));
@@ -166,13 +207,18 @@ fn fetch(c: &Connection, session: &OwnedObjectPath, handle: &str) -> Result<Path
         .map_err(|e| e.to_string())?;
     let (transfer, _): (OwnedObjectPath, HashMap<String, OwnedValue>) =
         reply.body().deserialize().map_err(|e| e.to_string())?;
+    wait(c, &transfer, file)
+}
+
+/// Waits for obexd's transfer into `file` to end.
+fn wait(c: &Connection, transfer: &OwnedObjectPath, file: PathBuf) -> Result<PathBuf, String> {
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(20) {
         std::thread::sleep(Duration::from_millis(100));
         let status = c
             .call_method(
                 Some(OBEX),
-                &transfer,
+                transfer,
                 Some("org.freedesktop.DBus.Properties"),
                 "Get",
                 &("org.bluez.obex.Transfer1", "Status"),

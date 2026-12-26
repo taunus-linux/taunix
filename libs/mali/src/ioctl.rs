@@ -21,18 +21,8 @@ const fn ioc(dir: u32, ty: u32, nr: u32, size: usize) -> u32 {
         | (nr << NR_SHIFT)
         | (((size as u32) & ((1 << SIZE_BITS) - 1)) << SIZE_SHIFT)
 }
-// Direction helpers kept for the ioctls added later (fences, disjoint query…).
-#[allow(dead_code)]
-const fn io(ty: u32, nr: u32) -> u32 {
-    ioc(0, ty, nr, 0)
-}
-#[allow(dead_code)]
 const fn iow<T>(ty: u32, nr: u32) -> u32 {
     ioc(IOC_WRITE, ty, nr, size_of::<T>())
-}
-#[allow(dead_code)]
-const fn ior<T>(ty: u32, nr: u32) -> u32 {
-    ioc(IOC_READ, ty, nr, size_of::<T>())
 }
 const fn iowr<T>(ty: u32, nr: u32) -> u32 {
     ioc(IOC_WRITE | IOC_READ, ty, nr, size_of::<T>())

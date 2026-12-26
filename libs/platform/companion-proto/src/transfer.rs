@@ -1,8 +1,10 @@
-//! A file transfer connection (Wi-Fi, companions): the first line is a header instead of `hello`, raw bytes follow.
+//! A file transfer connection (Wi-Fi, companions): the first line is a header instead of `hello`,
+//! raw bytes follow.
 //!
-//! put: `{"put":{..}}` → `{"ok":{"offset":N}}` → the phone sends `size - N` bytes → `{"done":{"path":".."}}`.
-//!      With `conflict: "skip"` and a file of that name: `{"done":{"path":"..","skipped":true}}` at once; with
-//!      `"ask"`: `{"err":{"code":"exists",..}}`.
+//! put: `{"put":{..}}` → `{"ok":{"offset":N}}` → the phone sends `size - N` bytes →
+//!      `{"done":{"path":".."}}`. With `conflict: "skip"` and a file of that name:
+//!      `{"done":{"path":"..","skipped":true}}` at once; with `"ask"`:
+//!      `{"err":{"code":"exists",..}}`.
 //! get: `{"get":{..}}` → `{"ok":{"size":S,"sha256":".."}}` → `S - offset` bytes.
 //! Any failure: `{"err":{..}}` and the device closes.
 use crate::error::Error;
@@ -106,7 +108,10 @@ mod tests {
             )
         };
         for l in [
-            r#"{"put":{"dir":"Downloads","name":"a.jpg","size":123,"sha256":"..","conflict":"keep_both"}}"#,
+            concat!(
+                r#"{"put":{"dir":"Downloads","name":"a.jpg","size":123,"#,
+                r#""sha256":"..","conflict":"keep_both"}}"#,
+            ),
             r#"{"get":{"path":"Pictures/a.jpg","offset":0}}"#,
         ] {
             same(&Header::parse(l).unwrap().to_line(), l);

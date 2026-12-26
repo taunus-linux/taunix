@@ -92,7 +92,7 @@ fn chooser_save_asks_before_replacing() {
     r.files().invoke_confirm();
     let answer = r.control.borrow().answer.clone().unwrap();
     assert!(answer[0].ends_with("notes.txt"));
-    for bad in ["../x", ".profile", "Documents"] {
+    for bad in ["../x", ".profile", "Documents", "a\0b"] {
         r.files().set_name(bad.into());
         r.files().invoke_accept();
         assert_eq!(r.files().get_ask(), Ask::Error, "{bad}");

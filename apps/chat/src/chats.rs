@@ -1,5 +1,5 @@
-//! The saved chats: ~/.local/share/taunus/chats.json (the single conversation of earlier versions, chat.json,
-//! becomes the first one).
+//! The saved chats: ~/.local/share/taunus/chats.json (the single conversation of earlier versions,
+//! chat.json, becomes the first one).
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -18,13 +18,30 @@ pub struct Chats {
 }
 
 fn history(v: &Value) -> History {
-    let mut h: History = serde_json::from_value(v.clone()).unwrap_or_default();
+    let mut h: History = serde_json::from_value(v.clone()).unwrap_or_else(|e| {
+        eprintln!("taunus-chat: unreadable saved chat, left out: {e}");
+        History::new()
+    });
     h.retain(|(r, _)| r == "user" || r == "assistant" || r == "tool");
     h
 }
 
+/// None: there is no such file. Err: it is there but cannot be read.
+fn try_read(path: &Path) -> Result<Option<Value>, String> {
+    let fail = |e: String| format!("{}: {e}", path.display());
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(fail(e.to_string())),
+    };
+    serde_json::from_slice(&bytes).map(Some).map_err(|e| fail(e.to_string()))
+}
+
 fn read(path: &Path) -> Option<Value> {
-    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+    try_read(path).unwrap_or_else(|e| {
+        eprintln!("taunus-chat: {e}");
+        None
+    })
 }
 
 impl Chats {
@@ -45,16 +62,14 @@ impl Chats {
         c
     }
 
-    pub fn save(&self, dir: &Path) {
+    /// The old chat.json goes only once chats.json is written.
+    pub fn save(&self, dir: &Path) -> std::io::Result<()> {
         let v = json!({ "current": self.current, "chats": self.saved });
-        if taunus_core::paths::write_atomic(
-            &dir.join("chats.json"),
-            v.to_string().as_bytes(),
-            Some(0o600),
-        )
-        .is_ok()
-        {
-            let _ = std::fs::remove_file(dir.join("chat.json"));
+        let path = dir.join("chats.json");
+        taunus_core::paths::write_atomic(&path, v.to_string().as_bytes(), Some(0o600))?;
+        match std::fs::remove_file(dir.join("chat.json")) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
         }
     }
 
@@ -147,7 +162,7 @@ mod tests {
             (c.titles(), c.current),
             (vec!["old one".to_string(), "second".to_string()], Some(0))
         );
-        c.save(&dir);
+        c.save(&dir).unwrap();
         assert!(!dir.join("chat.json").exists());
         let mut c = Chats::load(&dir);
         c.delete();
@@ -155,6 +170,21 @@ mod tests {
         c.ask("unanswered".into());
         c.pop();
         assert_eq!((c.titles(), c.current), (vec!["second".to_string()], None));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn failures_are_reported() {
+        let dir = std::env::temp_dir().join(format!("taunus-chats-bad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(try_read(&dir.join("chats.json")).unwrap().is_none());
+        std::fs::write(dir.join("chats.json"), "{broken").unwrap();
+        assert!(try_read(&dir.join("chats.json")).unwrap_err().contains("chats.json"));
+        // a folder that cannot be written to (it is a file): the old chat stays
+        std::fs::write(dir.join("chat.json"), "[]").unwrap();
+        std::fs::write(dir.join("file"), "").unwrap();
+        assert!(Chats::default().save(&dir.join("file")).is_err());
+        assert!(dir.join("chat.json").exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

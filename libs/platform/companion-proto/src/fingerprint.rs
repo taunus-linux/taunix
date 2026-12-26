@@ -42,3 +42,14 @@ impl std::fmt::Debug for Fingerprint {
         f.write_str(&self.hex())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hex_round_trip() {
+        let f = Fingerprint::of(b"x");
+        assert_eq!(Fingerprint::from_hex(&f.hex()), Some(f));
+    }
+}

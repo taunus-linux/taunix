@@ -62,14 +62,12 @@ fn accounts_rig(kind: &str) -> (Rig, Sent) {
     (r, sent)
 }
 
-fn shots() -> Option<String> {
-    std::env::var("TAUNUS_UITEST_SHOTS").ok()
-}
+/// (kind, what is typed with Enter after each, what is sent)
+type Case<'a> = (&'a str, &'a [&'a str], (&'a str, &'a str, &'a str, &'a str));
 
 #[test]
 fn account_popups_take_typing_at_once_and_enter_moves_on() {
-    // (kind, what is typed with Enter after each, what is sent)
-    let cases: &[(&str, &[&str], (&str, &str, &str, &str))] = &[
+    let cases: &[Case] = &[
         ("claude", &["sk-ant-x1"], ("", "", "", "sk-ant-x1")),
         ("icloud", &["me@icloud.com", "abcd-efgh"], ("", "", "me@icloud.com", "abcd-efgh")),
         ("caldav", &["cal.example.org", "me", "pw"], ("", "cal.example.org", "me", "pw")),

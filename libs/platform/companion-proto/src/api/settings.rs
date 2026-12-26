@@ -18,8 +18,8 @@ pub struct Status {
     pub developer: bool,
 }
 
-/// `subscribe`: the state events to send from now on (replaces the earlier list): "settings", "wifi", "bt",
-/// "accounts", "speech", "update", "audio". The current state of each comes at once.
+/// `subscribe`: the state events to send from now on (replaces the earlier list): "settings",
+/// "wifi", "bt", "accounts", "speech", "update", "audio". The current state of each comes at once.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Subscribe {
     pub topics: Vec<String>,
@@ -45,7 +45,8 @@ pub enum Kind {
     Text,
 }
 
-/// Whether the app writes at once, asks first, or the passcode is entered on the device (`flow.open`).
+/// Whether the app writes at once, asks first, or the passcode is entered on the device
+/// (`flow.open`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Tier {

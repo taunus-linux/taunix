@@ -1,340 +1,18 @@
 // Every Taunus widget, arranged like the real screens, to review the look.
 import {
-    Theme, Icon, Button, ButtonKind, IconButton, Switch, Slider, StepSlider, Segmented, TextField, Spinner, Chip,
-    ListGroup, ListRow, ControlRow, PageHeader, Trailing, Glass, Wallpaper, Dialog, Hud, Toast, NavPill, AppIcon,
-    PasscodePrompt, FpsOverlay, Scroller, CameraView, CameraState, MapView, MapTile, TimeStepper, TimePicker, Focus, FocusDir, FormFactor
+    Theme, Icon, IconButton, Segmented, Spinner, Glass, FpsOverlay, CameraState, MapTile, Focus,
+    FocusDir, FormFactor
 } from "@taunus/index.slint";
+import { HomePage } from "pages/home.slint";
+import { SettingsPage } from "pages/settings.slint";
+import { LockPage } from "pages/lock.slint";
+import { ControlsPage } from "pages/controls.slint";
+import { OverlaysPage } from "pages/overlays.slint";
+import { CameraPage, MapPage } from "pages/live.slint";
 export { Theme, CameraState, Focus, FocusDir, FormFactor }
-export { FocusGrid, FocusPanes, FocusModal, FocusRows, FocusText, FocusTime } from "focus-test.slint";
-
-component HomePage {
-    in property <string> time;
-    in property <string> date;
-    Wallpaper { dim: 0.18; }
-    VerticalLayout {
-        x: 64px;
-        y: 72px;
-        width: 600px;
-        height: self.preferred-height;
-        spacing: 0;
-        Text { text: root.time; color: #ffffff; font-size: Theme.display * 1.5; font-weight: 300; }
-        Text { text: root.date; color: #ffffff.with-alpha(0.85); font-size: Theme.headline; font-weight: 500; }
-    }
-    GridLayout {
-        x: (parent.width - self.preferred-width) / 2;
-        y: parent.height - self.preferred-height - 64px;
-        spacing-horizontal: 16px;
-        spacing-vertical: 8px;
-        Row {
-            AppIcon { name: "Firefox"; icon: Icon.language; tile: #e66000; }
-            AppIcon { name: "Phone"; icon: Icon.dialpad; tile: #6a5acd; }
-            AppIcon { name: "Terminal"; icon: Icon.terminal; tile: #2b2f36; }
-            AppIcon { name: "Music"; icon: Icon.headphones; tile: #e0405e; }
-            AppIcon { name: "Camera"; icon: Icon.videocam; tile: #3a8f6b; }
-            AppIcon { name: "Settings"; icon: Icon.settings; tile: #5f6873; }
-        }
-    }
-    if !Theme.tv: NavPill { x: (parent.width - self.width) / 2; y: parent.height - 16px; }
-}
-
-component SettingsPage {
-    callback new-wallpaper();
-    in-out property <int> text-step;
-    callback text-step-changed(int);
-    property <int> hud: 2;
-    property <int> sel: 2;
-    property <[string]> steps: [@tr("gallery.size-small"), @tr("gallery.size-default"), @tr("gallery.size-large"), @tr("gallery.size-larger"), @tr("gallery.size-largest")];
-    property <[string]> huds: [@tr("gallery.seconds", 1), @tr("gallery.seconds", 2), @tr("gallery.seconds", 3), @tr("gallery.seconds", 5), @tr("gallery.seconds", 8), @tr("gallery.seconds", 10)];
-    Rectangle { background: Theme.background; }
-    HorizontalLayout {
-        padding: 24px;
-        padding-top: 72px;
-        spacing: 24px;
-        Scroller {
-            width: 380px;
-            content-height: nav.preferred-height;
-            nav := VerticalLayout {
-                width: parent.width;
-                spacing: 20px;
-                alignment: start;
-                PageHeader { title: @tr("gallery.settings"); }
-                ListGroup {
-                    ListRow { divider: false; title: @tr("gallery.wifi"); icon: Icon.wifi; icon-color: #6aa7ff; trailing: chevron; value: "TV"; selected: sel == 0; clicked => { sel = 0; } }
-                    ListRow { title: @tr("gallery.bluetooth"); icon: Icon.bluetooth; icon-color: #6aa7ff; trailing: chevron; value: @tr("common.off"); selected: sel == 1; clicked => { sel = 1; } }
-                }
-                ListGroup {
-                    ListRow { divider: false; title: @tr("gallery.display"); icon: Icon.light-mode; icon-color: #ffb35c; trailing: chevron; selected: sel == 2; clicked => { sel = 2; } }
-                    ListRow { title: @tr("gallery.sound"); icon: Icon.volume-up; icon-color: #ff7a8a; trailing: chevron; selected: sel == 3; clicked => { sel = 3; } }
-                    ListRow { title: @tr("gallery.keyboard"); icon: Icon.keyboard; icon-color: #a8b0bd; trailing: chevron; selected: sel == 4; clicked => { sel = 4; } }
-                }
-                ListGroup {
-                    ListRow { divider: false; title: @tr("gallery.security"); icon: Icon.lock; icon-color: #6aa7ff; trailing: chevron; selected: sel == 5; clicked => { sel = 5; } }
-                    ListRow { title: @tr("gallery.power"); icon: Icon.power-settings-new; icon-color: #6fd49a; trailing: chevron; selected: sel == 6; clicked => { sel = 6; } }
-                    ListRow { title: @tr("gallery.about"); icon: Icon.info; icon-color: #c39bff; trailing: chevron; selected: sel == 7; clicked => { sel = 7; } }
-                    ListRow { title: @tr("gallery.developer");icon: Icon.code; icon-color: #a8b0bd; trailing: chevron; selected: sel == 8; clicked => { sel = 8; } }
-                }
-            }
-        }
-        Scroller {
-            content-height: page.preferred-height;
-            page := VerticalLayout {
-                width: parent.width;
-                spacing: 24px;
-                alignment: start;
-                padding-right: 8px;
-                PageHeader { title: @tr("gallery.display"); subtitle: @tr("gallery.display-sub"); }
-                ListGroup {
-                    title: @tr("gallery.brightness");
-                    ControlRow { divider: false; Slider { value: 0.6; minimum: 0.03; icon: Icon.light-mode; } }
-                }
-                ListGroup {
-                    title: @tr("gallery.text");
-                    footer: @tr("gallery.text-footer");
-                    ControlRow {
-                        divider: false;
-                        title: @tr("gallery.text-size");
-                        value: steps[root.text-step];
-                        StepSlider {
-                            steps: 5;
-                            step: root.text-step;
-                            preview(s) => { root.text-step-changed(s); }
-                            changed(s) => { root.text-step = s; root.text-step-changed(s); }
-                        }
-                    }
-                }
-                ListGroup {
-                    title: @tr("gallery.wallpaper");
-                    ListRow { divider: false; title: @tr("gallery.new-wallpaper"); subtitle: @tr("gallery.wallpaper-sub"); icon: Icon.wallpaper; trailing: chevron; clicked => { root.new-wallpaper(); } }
-                    ControlRow {
-                        title: @tr("gallery.info-banner");
-                        value: huds[root.hud];
-                        StepSlider { steps: 6; step <=> root.hud; }
-                    }
-                    ListRow { title: @tr("gallery.system-bar-right"); icon: Icon.swap-horiz; trailing: switch; }
-                    ListRow { title: @tr("gallery.turn-screen-off");icon: Icon.power-settings-new; icon-color: #6fd49a; }
-                }
-                ListGroup {
-                    title: @tr("gallery.wifi");
-                    ListRow { divider: false; title: @tr("gallery.wifi"); trailing: switch; checked: true; }
-                    ListRow { title: "TV"; subtitle: @tr("gallery.connected"); icon: Icon.signal-wifi-4-bar; trailing: check; checked: true; }
-                    ListRow { title: "Elefant"; subtitle: @tr("gallery.secured"); icon: Icon.network-wifi-3-bar; icon-color: Theme.text-dim; trailing: chevron; }
-                    ListRow { title: "MagentaWLAN-ZPZI"; subtitle: @tr("gallery.connecting"); icon: Icon.network-wifi-2-bar; icon-color: Theme.text-dim; trailing: busy; }
-                    ListRow { title: @tr("gallery.forget-network"); danger: true; }
-                }
-            }
-        }
-    }
-}
-
-component LockPage {
-    in property <string> time;
-    in property <string> date;
-    property <int> typed: 0;
-    property <bool> wrong: false;
-    Wallpaper { blurred: true; dim: 0.35; }
-    PasscodePrompt {
-        ink: #ffffff;
-        text: root.wrong ? @tr("gallery.wrong-passcode") : @tr("gallery.enter-passcode");
-        error: root.wrong;
-        length: 4;
-        filled: root.typed;
-        wrong: root.wrong;
-        digit(d) => {
-            root.wrong = false;
-            root.typed += 1;
-            if root.typed == 4 { root.typed = 0; root.wrong = true; }
-        }
-        back => { root.typed = max(0, root.typed - 1); }
-        Text { text: root.time; color: #ffffff; font-size: Theme.display * 1.3; font-weight: 300; }
-        Text { text: root.date; color: #ffffff.with-alpha(0.85); font-size: Theme.headline; font-weight: 500; }
-        Rectangle { height: 28px; }
-        Image { source: Icon.lock; width: 30px; height: 30px; colorize: #ffffff; }
-        Rectangle { height: 8px; }
-    }
-}
-
-component ControlsPage {
-    property <int> seg: 0;
-    property <int> alarm: 7 * 60 + 30;
-    Wallpaper { blurred: true; dim: 0.15; }
-    HorizontalLayout {
-        padding: 32px;
-        padding-top: 88px;
-        spacing: 24px;
-        Glass {
-            opaque: true;
-            VerticalLayout {
-                padding: 28px;
-                spacing: 18px;
-                alignment: start;
-                Text { text: @tr("gallery.opaque");color: Theme.text-dim; font-size: Theme.caption; font-weight: 600; }
-                HorizontalLayout {
-                    spacing: 10px;
-                    alignment: start;
-                    Button { text: @tr("gallery.connect"); }
-                    Button { text: @tr("common.cancel"); kind: tonal; }
-                    Button { text: @tr("gallery.details"); kind: text; }
-                    Button { text: @tr("gallery.forget"); kind: danger; icon: Icon.delete; }
-                }
-                HorizontalLayout {
-                    spacing: 10px;
-                    alignment: start;
-                    Button { text: @tr("gallery.add"); icon: Icon.add; kind: tonal; }
-                    IconButton { icon: Icon.arrow-back; filled: true; }
-                    IconButton { icon: Icon.search; }
-                    IconButton { icon: Icon.more-vert; }
-                    Button { text: @tr("gallery.disabled"); enabled: false; }
-                }
-                HorizontalLayout {
-                    spacing: 16px;
-                    alignment: start;
-                    Switch { checked: true; }
-                    Switch { checked: false; }
-                    Spinner { y: (parent.height - self.height) / 2; }
-                    Chip { text: @tr("gallery.connected"); y: (parent.height - self.height) / 2; }
-                    Chip { text: @tr("gallery.root"); color: Theme.danger; y: (parent.height - self.height) / 2; }
-                }
-                Segmented { options: [@tr("gallery.left"), @tr("gallery.right")]; selected <=> root.seg; }
-                TextField { placeholder: @tr("gallery.network-name"); }
-                TextField { placeholder: @tr("gallery.password"); password: true; }
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: 32px;
-                    VerticalLayout { alignment: center; TimeStepper { minutes <=> root.alarm; } }
-                    TimePicker { hour: 7; minute: 30; }
-                }
-            }
-        }
-        Glass {
-            VerticalLayout {
-                padding: 28px;
-                spacing: 18px;
-                alignment: start;
-                Text { text: @tr("gallery.glass");color: Theme.text-dim; font-size: Theme.caption; font-weight: 600; }
-                Slider { value: 0.7; icon: Icon.volume-up; }
-                Slider { value: 0.3; icon: Icon.light-mode; minimum: 0.03; }
-                StepSlider { steps: 6; step: 2; }
-                Segmented { options: [@tr("gallery.size-small"), @tr("gallery.size-default"), @tr("gallery.size-large")]; selected: 1; }
-                HorizontalLayout {
-                    spacing: 10px;
-                    alignment: start;
-                    Button { text: @tr("gallery.restart"); icon: Icon.restart-alt; kind: tonal; }
-                    Button { text: @tr("gallery.power-off");icon: Icon.power-settings-new; }
-                }
-                // the type scale (DESIGN.md)
-                Text { text: "14:42"; color: Theme.text; font-size: Theme.display; font-weight: 300; }
-                Text { text: @tr("gallery.title-sample"); color: Theme.text; font-size: Theme.title; font-weight: 700; }
-                Text { text: @tr("gallery.headline-sample");color: Theme.text; font-size: Theme.headline; font-weight: 600; }
-                Text {
-                    text: "Body: the quick brown fox jumps over the lazy dog. 0123456789";
-                    color: Theme.text;
-                    font-size: Theme.body;
-                    wrap: word-wrap;
-                }
-                Text { text: @tr("gallery.caption-sample");color: Theme.text-dim; font-size: Theme.caption; }
-            }
-        }
-    }
-}
-
-component CameraPage {
-    in property <image> frame;
-    in property <CameraState> state;
-    in property <string> message;
-    Wallpaper { blurred: true; dim: 0.15; }
-    HorizontalLayout {
-        padding: 32px;
-        padding-top: 88px;
-        spacing: 24px;
-        // the device's camera (taunus-camera); "No camera" on the PC
-        CameraView { width: 720px; frame: root.frame; state: root.state; message: root.message; }
-        VerticalLayout {
-            spacing: 16px;
-            for st in [CameraState.idle, CameraState.starting, CameraState.covered, CameraState.disabled, CameraState.error]:
-                CameraView { state: st; message: @tr("gallery.camera-message"); radius: Theme.radius-group; }
-        }
-    }
-}
-
-// an OpenStreetMap map (taunus-map): drag, double tap, + and −
-component MapPage {
-    in property <[MapTile]> tiles;
-    in property <bool> loading;
-    in property <string> error;
-    in property <string> where;
-    callback pan(length, length);
-    callback zoom(int);
-    callback resized(length, length);
-    Wallpaper { blurred: true; dim: 0.15; }
-    VerticalLayout {
-        padding: 32px;
-        padding-top: 88px;
-        spacing: 12px;
-        MapView {
-            tiles: root.tiles;
-            loading: root.loading;
-            error: root.error;
-            pan(dx, dy) => { root.pan(dx, dy); }
-            zoom(by) => { root.zoom(by); }
-            resized(w, h) => { root.resized(w, h); }
-        }
-        Text { text: root.where; color: Theme.text-dim; font-size: Theme.caption; }
-    }
-}
-
-component OverlaysPage {
-    in-out property <bool> over-wallpaper: false;
-    property <bool> dialog: true;
-    // a fake app behind the overlays
-    if !root.over-wallpaper: Rectangle {
-        background: #ecebe8;
-        VerticalLayout {
-            padding: 48px;
-            padding-top: 96px;
-            spacing: 14px;
-            alignment: start;
-            Text { text: "Some app"; color: #202124; font-size: 34px; font-weight: 700; }
-            for i in 9: Rectangle { height: 18px; width: 300px + mod(i * 137, 600) * 1px; border-radius: 9px; background: #d5d3cf; }
-        }
-    }
-    if root.over-wallpaper: Wallpaper { dim: 0.18; }
-    Hud {
-        x: (parent.width - self.width) / 2;
-        y: 84px;
-        icon: Icon.volume-up;
-        level: 0.62;
-        label: "62";
-        opaque: !root.over-wallpaper;
-    }
-    Toast {
-        x: (parent.width - self.width) / 2;
-        y: parent.height - 96px;
-        icon: Icon.wifi;
-        text: @tr("gallery.connected-to-tv");
-        opaque: !root.over-wallpaper;
-    }
-    HorizontalLayout {
-        x: 32px;
-        y: parent.height - 72px;
-        width: 360px;
-        height: 48px;
-        spacing: 12px;
-        Switch { checked <=> root.over-wallpaper; }
-        Text { text: @tr("gallery.over-wallpaper"); color: root.over-wallpaper ? #ffffff : #202124; font-size: Theme.body; vertical-alignment: center; }
-        Button { text: @tr("gallery.dialog");kind: tonal; clicked => { root.dialog = true; } }
-    }
-    if root.dialog: Dialog {
-        width: 100%;
-        height: 100%;
-        icon: Icon.wifi-lock;
-        title: @tr("gallery.password-for", "Elefant");
-        text: @tr("gallery.secured-text");
-        opaque: !root.over-wallpaper;
-        dismissed => { root.dialog = false; }
-        Button { text: @tr("common.cancel"); kind: text; clicked => { root.dialog = false; } }
-        Button { text: @tr("gallery.connect"); clicked => { root.dialog = false; } }
-    }
-}
+export {
+    FocusGrid, FocusPanes, FocusModal, FocusRows, FocusText, FocusTime
+} from "focus-test.slint";
 
 export component Gallery inherits Window {
     title: @tr("gallery.window-title");
@@ -431,7 +109,11 @@ export component Gallery inherits Window {
             Segmented {
                 width: 650px;
                 form-factor: FormFactor.tab;
-                options: [@tr("gallery.home"), @tr("gallery.settings"), @tr("gallery.lock"), @tr("gallery.controls"), @tr("gallery.overlays"), @tr("gallery.camera"), @tr("gallery.map")];
+                options: [
+                    @tr("gallery.home"), @tr("gallery.settings"), @tr("gallery.lock"),
+                    @tr("gallery.controls"), @tr("gallery.overlays"), @tr("gallery.camera"),
+                    @tr("gallery.map")
+                ];
                 selected <=> root.page;
             }
             IconButton {
@@ -450,7 +132,13 @@ export component Gallery inherits Window {
                 }
             }
             if root.busy: Spinner { y: (parent.height - self.height) / 2; }
-            Text { text: root.info; color: Theme.text-dim; font-size: 12px; vertical-alignment: center; overflow: elide; }
+            Text {
+                text: root.info;
+                color: Theme.text-dim;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
         }
     }
 

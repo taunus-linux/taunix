@@ -26,9 +26,13 @@ fn main() {
                 std::process::exit(1)
             }
         }
-        Cmd::Delete(i) => {
-            let _ = std::fs::remove_file(dir.join(i));
-        }
+        Cmd::Delete(i) => match std::fs::remove_file(dir.join(i)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                eprintln!("resolvconf: {e}");
+                std::process::exit(1)
+            }
+            _ => {}
+        },
         Cmd::Update => {}
     }
     let entries: Vec<(String, String)> = std::fs::read_dir(dir)

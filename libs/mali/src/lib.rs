@@ -21,10 +21,12 @@ mod base;
 mod device;
 pub mod ioctl;
 pub mod job;
+mod mem;
 mod props;
 
 pub use base::{
     AtomV2, CoreReq, Dep, Dependency, EventCode, EventV2, MemAllocFlags, Prio, SyncSetOp,
 };
-pub use device::{Device, GpuMem};
+pub use device::Device;
+pub use mem::GpuMem;
 pub use props::GpuProps;

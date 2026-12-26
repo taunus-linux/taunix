@@ -1,8 +1,10 @@
-# The wire protocol of taunus-voice (JSON lines on $XDG_RUNTIME_DIR/taunus-voice.sock). The language bindings
-# (sdk/) are generated from this file.
+# The wire protocol of taunus-voice (JSON lines on $XDG_RUNTIME_DIR/taunus-voice.sock). The language
+# bindings (sdk/) are generated from this file.
 service = "Voice"
 socket = "taunus-voice.sock"
-doc = "The voice assistant: what it is doing, what it heard and its answer. Every client gets every event."
+doc = """\
+    The voice assistant: what it is doing, what it heard and its answer. Every client gets \
+    every event."""
 
 [[events]]
 name = "Voice"
@@ -10,7 +12,9 @@ doc = "What the assistant is doing."
 [[events.fields]]
 name = "voice"
 type = "string"
-doc = "listening, transcribing, thinking, answering, speaking (the answer is read out), done or idle."
+doc = """\
+    listening, transcribing, thinking, answering, speaking (the answer is read out), done or \
+    idle."""
 
 [[events]]
 name = "Heard"
@@ -54,7 +58,9 @@ const = { quiet = true }
 
 [[requests]]
 name = "Feed"
-doc = "For tests: this audio (16 kHz, signed 16 bit, mono, raw) goes into the pipeline in place of the microphones."
+doc = """\
+    For tests: this audio (16 kHz, signed 16 bit, mono, raw) goes into the pipeline in place \
+    of the microphones."""
 [[requests.fields]]
 name = "feed"
 param = "path"

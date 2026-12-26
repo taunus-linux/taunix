@@ -1,7 +1,7 @@
-//! Unit tests of what changed: a crate is tested again when its files, those of a crate it depends on, or the
-//! workspace's (Cargo.toml, lock file, compiler) differ from when its tests last passed.
-//! The whole workspace is compiled (so features, and with them the build cache, stay the same every time), but only
-//! the changed crates' tests run.
+//! Unit tests of what changed: a crate is tested again when its files, those of a crate it depends
+//! on, or the workspace's (Cargo.toml, lock file, compiler) differ from when its tests last passed.
+//! The whole workspace is compiled (so features, and with them the build cache, stay the same every
+//! time), but only the changed crates' tests run.
 use crate::config::Config;
 use crate::run::{self, say, Result};
 use crate::stamp::{Hash, Stamps};
@@ -22,6 +22,11 @@ const EXTRA: &[(&str, &str)] = &[
     // the Ruby binding and its smoke test, the hello app it compiles
     ("taunus-ui", "sdk/ruby"),
     ("taunus-ui", "apps/hello"),
+    // the settings names are those the companion spec lists
+    ("taunus-settings-api", "docs/COMPANION.md"),
+    // the sandbox tests run a shipped skill against the Ruby SDK
+    ("taunus-skills", "sdk/ruby"),
+    ("taunus-skills", "skills"),
 ];
 
 pub struct Package {
@@ -120,7 +125,28 @@ fn test_programs(messages: &str) -> Vec<(String, PathBuf)> {
         .collect()
 }
 
-fn ui(c: &Config, force: bool) -> Result<()> {
+/// Run a crate's test programs: did all succeed, and how many tests passed.
+fn run_crate(p: &Package, programs: &[(String, PathBuf)]) -> Result<(bool, u64)> {
+    let (mut good, mut count) = (true, 0);
+    for (_, exe) in programs.iter().filter(|(id, _)| *id == p.id) {
+        let o = Command::new(exe)
+            .current_dir(&p.dir)
+            .env("CARGO_MANIFEST_DIR", &p.dir)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("{}: {e}", exe.display()))?;
+        let text = String::from_utf8_lossy(&o.stdout);
+        count += passed(&text);
+        if !o.status.success() {
+            good = false;
+            eprintln!("{text}{}", String::from_utf8_lossy(&o.stderr));
+        }
+    }
+    Ok((good, count))
+}
+
+/// The crates of the root workspace.
+fn workspace(c: &Config, force: bool) -> Result<()> {
     let dir = &c.root;
     let all = parse_metadata(&run::output(run::cargo(dir).args([
         "metadata",
@@ -152,23 +178,7 @@ fn ui(c: &Config, force: bool) -> Result<()> {
     let mut failed = Vec::new();
     let mut ok = Vec::new();
     for name in changed {
-        let p = &all[name];
-        let mut count = 0;
-        let mut good = true;
-        for (_, exe) in programs.iter().filter(|(id, _)| *id == p.id) {
-            let o = Command::new(exe)
-                .current_dir(&p.dir)
-                .env("CARGO_MANIFEST_DIR", &p.dir)
-                .stdin(Stdio::null())
-                .output()
-                .map_err(|e| format!("{}: {e}", exe.display()))?;
-            let text = String::from_utf8_lossy(&o.stdout);
-            count += passed(&text);
-            if !o.status.success() {
-                good = false;
-                eprintln!("{text}{}", String::from_utf8_lossy(&o.stderr));
-            }
-        }
+        let (good, count) = run_crate(&all[name], &programs)?;
         if good {
             if count > 0 {
                 eprintln!("  {name}: {count} passed");
@@ -225,7 +235,7 @@ fn tool(c: &Config, force: bool, name: &str, extra: &[&str]) -> Result<()> {
 
 pub fn all(c: &Config, force: bool) -> Result<()> {
     crate::sdk::generate(c, force)?;
-    ui(c, force)?;
+    workspace(c, force)?;
     TOOLS.iter().try_for_each(|(name, extra)| tool(c, force, name, extra))
 }
 
@@ -236,9 +246,12 @@ mod tests {
     #[test]
     fn dependants_follow() {
         let json = r#"{"packages":[
-            {"name":"a","id":"ia","manifest_path":"/w/a/Cargo.toml","dependencies":[{"name":"serde"}]},
-            {"name":"b","id":"ib","manifest_path":"/w/b/Cargo.toml","dependencies":[{"name":"a","path":"/w/a"}]},
-            {"name":"c","id":"ic","manifest_path":"/w/c/Cargo.toml","dependencies":[{"name":"b","path":"/w/b"}]}]}"#;
+            {"name":"a","id":"ia","manifest_path":"/w/a/Cargo.toml",
+             "dependencies":[{"name":"serde"}]},
+            {"name":"b","id":"ib","manifest_path":"/w/b/Cargo.toml",
+             "dependencies":[{"name":"a","path":"/w/a"}]},
+            {"name":"c","id":"ic","manifest_path":"/w/c/Cargo.toml",
+             "dependencies":[{"name":"b","path":"/w/b"}]}]}"#;
         let m = parse_metadata(json).unwrap();
         assert_eq!(m["a"].dir, Path::new("/w/a"));
         assert!(m["a"].deps.is_empty());
@@ -248,10 +261,18 @@ mod tests {
 
     #[test]
     fn cargo_output() {
-        assert_eq!(passed("test x ... ok\ntest result: ok. 3 passed; 0 failed\ntest result: ok. 2 passed; 0\n"), 5);
-        let m = r#"{"reason":"compiler-artifact","package_id":"ia","profile":{"test":true},"executable":"/t/a"}
-{"reason":"compiler-artifact","package_id":"ia","profile":{"test":false},"executable":"/t/bin"}
-{"reason":"build-finished"}"#;
+        let out = "test x ... ok\ntest result: ok. 3 passed; 0 failed\n\
+            test result: ok. 2 passed; 0\n";
+        assert_eq!(passed(out), 5);
+        let m = concat!(
+            r#"{"reason":"compiler-artifact","package_id":"ia","#,
+            r#""profile":{"test":true},"executable":"/t/a"}"#,
+            "\n",
+            r#"{"reason":"compiler-artifact","package_id":"ia","#,
+            r#""profile":{"test":false},"executable":"/t/bin"}"#,
+            "\n",
+            r#"{"reason":"build-finished"}"#,
+        );
         assert_eq!(test_programs(m), [("ia".to_string(), PathBuf::from("/t/a"))]);
     }
 }

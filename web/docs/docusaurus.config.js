@@ -1,8 +1,20 @@
 // @ts-check
 // The Taunus Linux documentation (docs.taunus-linux.org). Content: docs/ (Markdown).
 import {themes as prismThemes} from 'prism-react-renderer';
+import {LANGUAGES, STORAGE_KEY} from './src/languages';
 
 const repo = 'https://github.com/taunus-linux/taunix';
+
+const langScript = `(function () {
+  var d = document.documentElement, k = '${STORAGE_KEY}', l;
+  var ids = ${JSON.stringify(LANGUAGES.map((x) => x.id))};
+  var known = function (id) { return ids.indexOf(id) >= 0; };
+  try {
+    l = new URLSearchParams(location.search).get('lang');
+    if (known(l)) localStorage.setItem(k, l); else l = localStorage.getItem(k);
+  } catch (e) {}
+  d.setAttribute('data-lang', known(l) ? l : 'all');
+})()`;
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
@@ -16,15 +28,10 @@ const config = {
   // .md is plain CommonMark (no JSX), .mdx is MDX
   markdown: {format: 'detect', hooks: {onBrokenMarkdownLinks: 'throw'}},
   i18n: {defaultLocale: 'en', locales: ['en']},
-  // The chosen programming language goes on <html data-lang> before the first paint (no flash of the wrong language).
-  // ?lang=ruby in a link chooses it too. Read by src/css/lang.css and src/langStore.js; the ids are src/languages.js.
-  headTags: [
-    {
-      tagName: 'script',
-      attributes: {},
-      innerHTML: `(function(){var d=document.documentElement,k='taunus-docs-lang',l;try{l=new URLSearchParams(location.search).get('lang');if(l==='rust'||l==='csharp'||l==='ruby'){localStorage.setItem(k,l)}else{l=localStorage.getItem(k)}}catch(e){}d.setAttribute('data-lang',l==='rust'||l==='csharp'||l==='ruby'?l:'all')})()`,
-    },
-  ],
+  // The chosen programming language goes on <html data-lang> before the first paint (no flash of
+  // the wrong language). ?lang=ruby in a link chooses it too. Read by src/css/lang.css and
+  // src/langStore.js; the ids are src/languages.js.
+  headTags: [{tagName: 'script', attributes: {}, innerHTML: langScript}],
   presets: [
     [
       'classic',
@@ -59,13 +66,37 @@ const config = {
       footer: {
         style: 'dark',
         links: [
-          {title: 'Docs', items: [{label: 'Devices', to: '/devices'}, {label: 'User guide', to: '/user'}, {label: 'Developers', to: '/developer'}]},
-          {title: 'Project', items: [{label: 'Website', href: 'https://taunus-linux.org'}, {label: 'GitHub', href: repo}]},
-          {title: 'Built with', items: [{label: 'Slint', href: 'https://slint.dev'}, {label: 'Alpine Linux', href: 'https://alpinelinux.org'}]},
+          {
+            title: 'Docs',
+            items: [
+              {label: 'Devices', to: '/devices'},
+              {label: 'User guide', to: '/user'},
+              {label: 'Developers', to: '/developer'},
+            ],
+          },
+          {
+            title: 'Project',
+            items: [
+              {label: 'Website', href: 'https://taunus-linux.org'},
+              {label: 'GitHub', href: repo},
+            ],
+          },
+          {
+            title: 'Built with',
+            items: [
+              {label: 'Slint', href: 'https://slint.dev'},
+              {label: 'Alpine Linux', href: 'https://alpinelinux.org'},
+            ],
+          },
         ],
-        copyright: `Copyright © ${new Date().getFullYear()} the Taunus Linux authors. GPL-3.0-or-later.`,
+        copyright:
+          `Copyright © ${new Date().getFullYear()} the Taunus Linux authors. GPL-3.0-or-later.`,
       },
-      prism: {theme: prismThemes.github, darkTheme: prismThemes.dracula, additionalLanguages: ['rust', 'toml', 'bash', 'json']},
+      prism: {
+        theme: prismThemes.github,
+        darkTheme: prismThemes.dracula,
+        additionalLanguages: ['rust', 'toml', 'bash', 'json'],
+      },
     }),
 };
 

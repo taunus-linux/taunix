@@ -41,7 +41,8 @@ component Key inherits FocusScope {
     accessible-label: root.name;
     accessible-action-default => { root.pressed(); }
     property <bool> tv: Theme.is-tv(root.form-factor);
-    property <bool> focused: (root.has-focus && Focus.visible) || (Focus.preview-all && root.enabled);
+    property <bool> focused: (root.has-focus && Focus.visible)
+        || (Focus.preview-all && root.enabled);
     property <bool> inverse: root.tv && root.focused;
     property <bool> down;
     key-pressed(e) => {
@@ -62,7 +63,9 @@ component Key inherits FocusScope {
     focus-lost(_) => { root.down = false; }
     Rectangle {
         border-radius: self.height / 2;
-        background: root.inverse ? Theme.focus-ink : t.pressed || root.down ? Theme.text.with-alpha(0.28) : root.plain ? transparent : Theme.text.with-alpha(0.10);
+        background: root.inverse ? Theme.focus-ink
+            : t.pressed || root.down ? Theme.text.with-alpha(0.28)
+            : root.plain ? transparent : Theme.text.with-alpha(0.10);
         animate background { duration: Theme.fast; }
         transform-scale: root.inverse ? Theme.lift-icon : 1;
         animate transform-scale { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
@@ -72,14 +75,21 @@ component Key inherits FocusScope {
             font-size: 32px;
             font-weight: 400;
         }
-        if icon.width > 0: Image { source: root.icon; width: 28px; height: 28px; colorize: root.inverse ? Theme.focus-on-ink : Theme.text; }
+        if icon.width > 0: Image {
+            source: root.icon;
+            width: 28px;
+            height: 28px;
+            colorize: root.inverse ? Theme.focus-on-ink : Theme.text;
+        }
         FocusRing {
             show: root.focused && !root.inverse;
             tv: root.tv;
             radius: parent.border-radius;
         }
     }
-    t := TouchArea { pointer-event(e) => { if e.kind == PointerEventKind.down { root.pressed(); } } }
+    t := TouchArea {
+        pointer-event(e) => { if e.kind == PointerEventKind.down { root.pressed(); } }
+    }
 }
 
 export component Keypad {

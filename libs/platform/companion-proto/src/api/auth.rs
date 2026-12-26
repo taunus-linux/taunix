@@ -26,8 +26,8 @@ pub struct PairRequest {
     pub name: String,
 }
 
-/// Event `role`: after the hello of a known phone, after every change of role, and again when something in it
-/// changes (a new wallpaper, another language).
+/// Event `role`: after the hello of a known phone, after every change of role, and again when
+/// something in it changes (a new wallpaper, another language).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RoleInfo {
     pub role: Role,

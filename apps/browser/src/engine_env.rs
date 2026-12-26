@@ -1,6 +1,6 @@
-//! The environment the engine may run with (shared by the app, which starts it, and the engine, which enforces it).
-//! Anything else could load foreign code into it (LD_PRELOAD, LD_LIBRARY_PATH, GTK/GIO/GStreamer module paths, ...),
-//! and the engine holds the key to the saved logins.
+//! The environment the engine may run with (shared by the app, which starts it, and the engine,
+//! which enforces it). Anything else could load foreign code into it (LD_PRELOAD, LD_LIBRARY_PATH,
+//! GTK/GIO/GStreamer module paths, ...), and the engine holds the key to the saved logins.
 
 const KEEP: &[&str] = &[
     "WAYLAND_DISPLAY",

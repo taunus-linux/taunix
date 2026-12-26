@@ -12,13 +12,14 @@
 //! - `Off`      screen off, waiting for a tap
 //!
 //! Home vs App is not decided by the shell: the compositor says whether an app window is visible
-//! (events `AppShown` / `AppGone`, sent after the window list settled). Apps are never the launcher,
-//! the launcher is never an app. While an overlay state is active, `under` is the base state
-//! (Home or App) the overlay returns to.
+//! (events `AppShown` / `AppGone`, sent after the window list settled). Apps are never the
+//! launcher, the launcher is never an app. While an overlay state is active, `under` is the base
+//! state (Home or App) the overlay returns to.
 #![no_std]
 
 use core::ffi::CStr;
 
+/// What is on screen (see the module docs).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 #[repr(u8)]
 pub enum State {
@@ -29,6 +30,7 @@ pub enum State {
     Off,
 }
 
+/// Something that wants to change what is on screen.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 #[repr(u8)]
 pub enum Event {
@@ -52,6 +54,7 @@ impl State {
     pub const ALL: [State; 5] = [State::Home, State::App, State::Drag, State::Recents, State::Off];
     pub const BASE: [State; 2] = [State::Home, State::App];
 
+    /// Home or App, i.e. not an overlay.
     pub fn is_base(self) -> bool {
         matches!(self, State::Home | State::App)
     }
@@ -166,6 +169,7 @@ pub struct Fired {
     pub changed: bool,
 }
 
+/// Current state plus the base state below an overlay (equal to `state` in Home and App).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Nav {
     pub state: State,
@@ -179,6 +183,7 @@ impl Default for Nav {
 }
 
 impl Nav {
+    /// Whether [`Nav::fire`] would accept `e` now.
     pub fn can(&self, e: Event) -> bool {
         target(self.state, e).is_some()
     }

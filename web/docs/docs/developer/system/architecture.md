@@ -10,10 +10,12 @@ title: Architecture
 1. The boot loader starts the kernel with the system partition as root.
 2. `/init` brings up the USB gadget, mounts the user partition at `/data` (`taunus-datamount`), runs the first-boot
    setup once after an install (`taunus-firstboot`, with a progress bar from `taunus-splash`), then starts OpenRC.
-3. OpenRC starts the root services (`taunus-keyd`, `taunus-authd`, `taunus-hwd`, iwd, BlueZ, `tdtd`).
+3. OpenRC starts the root services (`taunus-keyd`, `taunus-authd`, `taunus-hwd`, `taunus-linkd`,
+   `taunus-updated`, iwd, BlueZ, `tdtd`).
 4. `pad`, the session user, is logged in on tty1: `dbus-run-session labwc`.
 5. labwc's autostart starts `taunus-shell` (restarted if it dies), PipeWire and WirePlumber, Setup if needed, and
-   the user daemons `taunus-clockd`, `taunus-accountsd`, `taunus-voice`, `taunus-castd`.
+   the user daemons `taunus-clockd`, `taunus-accountsd`, `taunus-voice`, `taunus-castd`, `taunus-companiond`,
+   `taunus-servicesd`, `taunus-skillsd` and `ldropd` (Quick Share).
 
 ## The session
 

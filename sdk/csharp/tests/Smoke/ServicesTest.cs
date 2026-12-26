@@ -8,8 +8,9 @@ using Taunus.Auth;
 using Taunus.Shell;
 using Taunus.Voice;
 
-// The services that are not run here (voice, the shell, the passcode proof): each against a stand-in server that
-// speaks the same protocol, so the generated clients are checked against the wire format.
+// The services that are not run here (voice, the shell, the passcode proof): each against a
+// stand-in server that speaks the same protocol, so the generated clients are checked against the
+// wire format.
 static class ServicesTest
 {
     static void Check(bool ok, string what)
@@ -34,7 +35,8 @@ static class ServicesTest
             while (true)
             {
                 using var c = server.Accept();
-                using var r = new StreamReader(new NetworkStream(c, ownsSocket: false), new UTF8Encoding(false));
+                using var stream = new NetworkStream(c, ownsSocket: false);
+                using var r = new StreamReader(stream, new UTF8Encoding(false));
                 lines.Add(r.ReadToEnd().Trim());
                 if (answer.Length > 0) c.Send(Encoding.UTF8.GetBytes(answer));
             }
@@ -44,7 +46,8 @@ static class ServicesTest
 
     static string Take(BlockingCollection<string> q)
     {
-        if (!q.TryTake(out var s, TimeSpan.FromSeconds(5))) throw new Exception("failed: nothing arrived");
+        if (!q.TryTake(out var s, TimeSpan.FromSeconds(5)))
+            throw new Exception("failed: nothing arrived");
         return s;
     }
 
@@ -61,8 +64,11 @@ static class ServicesTest
             new Thread(() =>
             {
                 using var s = voiceServer.Accept();
-                s.Send(Encoding.UTF8.GetBytes("{\"voice\":\"listening\"}\n{\"heard\":\"what time is it\"}\n{\"answer\":\"Half past six.\"}\n{\"error\":\"offline\"}\n"));
-                using var r = new StreamReader(new NetworkStream(s, ownsSocket: false), new UTF8Encoding(false));
+                s.Send(Encoding.UTF8.GetBytes(
+                    "{\"voice\":\"listening\"}\n{\"heard\":\"what time is it\"}\n"
+                    + "{\"answer\":\"Half past six.\"}\n{\"error\":\"offline\"}\n"));
+                using var stream = new NetworkStream(s, ownsSocket: false);
+                using var r = new StreamReader(stream, new UTF8Encoding(false));
                 while (r.ReadLine() is { } line) fromClient.Add(line);
             }) { IsBackground = true }.Start();
 
@@ -74,12 +80,18 @@ static class ServicesTest
             voice.ErrorReceived += e => seen.Add("error " + e.Error);
             voice.Start();
             var events = new[] { Take(seen), Take(seen), Take(seen), Take(seen) };
-            Check(string.Join("|", events) == "voice listening|heard what time is it|answer Half past six.|error offline", "voice events: " + string.Join("|", events));
+            var got = string.Join("|", events);
+            const string Expected =
+                "voice listening|heard what time is it|answer Half past six.|error offline";
+            Check(got == Expected, "voice events: " + got);
             voice.LlmReady();
             voice.Cancel();
             voice.Feed("/tmp/a.raw");
             var lines = new[] { Take(fromClient), Take(fromClient), Take(fromClient) };
-            Check(string.Join("|", lines) == "{\"llm\":\"ready\"}|{\"cancel\":true}|{\"feed\":\"/tmp/a.raw\"}", "voice requests: " + string.Join("|", lines));
+            var requests = string.Join("|", lines);
+            const string Requests =
+                "{\"llm\":\"ready\"}|{\"cancel\":true}|{\"feed\":\"/tmp/a.raw\"}";
+            Check(requests == Requests, "voice requests: " + requests);
 
             // the shell
             var shellLines = ServeText(Listen(dir, "taunus-shell.sock"), "pong");
@@ -92,7 +104,9 @@ static class ServicesTest
             shell.GoBack();
             var sent = new string[6];
             for (var i = 0; i < sent.Length; i++) sent[i] = Take(shellLines);
-            Check(string.Join("|", sent) == "ping|open org.taunus.Hello|settings wifi|home|recents|back", "shell lines: " + string.Join("|", sent));
+            var shellSent = string.Join("|", sent);
+            Check(shellSent == "ping|open org.taunus.Hello|settings wifi|home|recents|back",
+                "shell lines: " + shellSent);
             try
             {
                 shell.OpenApp("a\nlock");
@@ -101,7 +115,8 @@ static class ServicesTest
             catch (ArgumentException) { }
 
             // the passcode proof
-            var authLines = ServeText(Listen(dir, "taunus-auth.sock"), "taunus-auth-v1.1000.test.00.1.2.ff");
+            var authServer = Listen(dir, "taunus-auth.sock");
+            var authLines = ServeText(authServer, "taunus-auth-v1.1000.test.00.1.2.ff");
             var token = new AuthClient().RequestProof("test", new string('a', 32));
             Check(token.StartsWith("taunus-auth-v1.", StringComparison.Ordinal), "auth token");
             Check(Take(authLines) == "test " + new string('a', 32), "auth line");

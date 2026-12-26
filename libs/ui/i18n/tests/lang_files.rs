@@ -1,11 +1,31 @@
 //! The language files of every crate against what its sources use (`@tr`, `t!`, `tn!`).
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use taunus_i18n::generate::read_file;
+use taunus_i18n::generate::{read_file, Forms, Languages};
+
+/// One translation call in a source file.
+struct Use {
+    file: PathBuf,
+    key: String,
+    plural: bool,
+    call: String,
+}
+
+/// The entries of a folder; one that cannot be listed fails the test instead of passing unchecked.
+fn entries(dir: &Path) -> Vec<PathBuf> {
+    let fail = |e: std::io::Error| -> ! { panic!("{}: {e}", dir.display()) };
+    std::fs::read_dir(dir)
+        .unwrap_or_else(|e| fail(e))
+        .map(|e| e.unwrap_or_else(|e| fail(e)).path())
+        .collect()
+}
 
 fn files(dir: &Path, out: &mut Vec<PathBuf>) {
-    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let p = e.path();
+    // not every crate has every source folder
+    if !dir.is_dir() {
+        return;
+    }
+    for p in entries(dir) {
         if p.is_dir() {
             files(&p, out);
         } else if p.extension().is_some_and(|x| x == "rs" || x == "slint") {
@@ -49,45 +69,45 @@ fn uses(source: &str, slint: bool) -> Vec<(String, bool, String)> {
     found
 }
 
-fn check(krate: &Path, problems: &mut Vec<String>) {
-    let name = krate.display();
+/// Every translation call in the crate's sources.
+fn translations(krate: &Path) -> Vec<Use> {
     let mut sources = Vec::new();
     for sub in ["src", "ui", "slint"] {
         files(&krate.join(sub), &mut sources);
     }
-    let used: Vec<(PathBuf, String, bool, String)> = sources
-        .iter()
-        .flat_map(|f| {
-            let text = std::fs::read_to_string(f).unwrap_or_default();
-            uses(&text, f.extension().is_some_and(|x| x == "slint"))
-                .into_iter()
-                .map(|(k, p, s)| (f.clone(), k, p, s))
-        })
-        .collect();
-    let dir = krate.join("lang");
-    if !dir.is_dir() {
-        if let Some((f, ..)) = used.first() {
-            problems.push(format!("{}: translates, but {name} has no lang/ folder", f.display()));
+    let mut used = Vec::new();
+    for file in &sources {
+        let text =
+            std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+        let slint = file.extension().is_some_and(|x| x == "slint");
+        for (key, plural, call) in uses(&text, slint) {
+            used.push(Use { file: file.clone(), key, plural, call });
         }
-        return;
     }
-    let mut languages = BTreeMap::new();
-    for e in std::fs::read_dir(&dir)
-        .unwrap()
-        .flatten()
-        .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
-    {
-        match read_file(&e.path()) {
+    used
+}
+
+fn read_languages(dir: &Path, problems: &mut Vec<String>) -> Languages {
+    let mut languages = Languages::new();
+    for file in entries(dir).iter().filter(|f| f.extension().is_some_and(|x| x == "json")) {
+        match read_file(file) {
             Ok(m) => {
-                languages.insert(e.path().file_stem().unwrap().to_string_lossy().into_owned(), m);
+                languages.insert(file.file_stem().unwrap().to_string_lossy().into_owned(), m);
             }
             Err(e) => problems.push(e),
         }
     }
-    let (Some(en), Some(template)) = (languages.get("en"), languages.get("template")) else {
-        problems.push(format!("{name}/lang needs en.json and template.json"));
-        return;
-    };
+    languages
+}
+
+/// Every English key: in the template, well formed and used.
+fn check_keys(
+    name: &str,
+    en: &BTreeMap<String, Forms>,
+    template: &BTreeMap<String, Forms>,
+    used: &[Use],
+    problems: &mut Vec<String>,
+) {
     for (key, forms) in en {
         match template.get(key) {
             None => problems.push(format!("{name}: {key} is missing in template.json")),
@@ -104,11 +124,22 @@ fn check(krate: &Path, problems: &mut Vec<String>) {
         {
             problems.push(format!("{name}: {key} is not a key (<area>.<name>, lower case)"));
         }
-        if !used.iter().any(|(_, k, ..)| k == key) {
+        if !used.iter().any(|u| u.key == *key) {
             problems.push(format!("{name}: {key} is in en.json but nothing uses it"));
         }
+        // the count of a plural is `{n}`; `{}` is only for further arguments, so alone it would
+        // show as it stands
+        if forms.len() == 2 && forms.iter().any(|f| f.contains("{}") && !f.contains("{n}")) {
+            problems
+                .push(format!("{name}/lang/en.json: {key}: a plural's number is {{n}}, not {{}}"));
+        }
     }
-    for (code, lang) in &languages {
+}
+
+/// Every language can be chosen and has no key English lacks.
+fn check_languages(name: &str, languages: &Languages, problems: &mut Vec<String>) {
+    let en = &languages[taunus_i18n::DEFAULT];
+    for (code, lang) in languages {
         if !taunus_i18n::LANGUAGES.iter().any(|(c, _)| c == code) {
             problems.push(format!(
                 "{name}: {code}.json is not in taunus_i18n::LANGUAGES, so it cannot be chosen"
@@ -118,18 +149,15 @@ fn check(krate: &Path, problems: &mut Vec<String>) {
             problems.push(format!("{name}: {key} is in {code}.json but not in en.json"));
         }
     }
-    // the count of a plural is `{n}`; `{}` is only for further arguments, so alone it would show as it stands
-    for (key, forms) in en.iter() {
-        if forms.len() == 2 && forms.iter().any(|f| f.contains("{}") && !f.contains("{n}")) {
-            problems
-                .push(format!("{name}/lang/en.json: {key}: a plural's number is {{n}}, not {{}}"));
-        }
-    }
-    for (file, key, plural, shown) in &used {
+}
+
+/// Every call has an English entry of the matching kind.
+fn check_uses(name: &str, en: &BTreeMap<String, Forms>, used: &[Use], problems: &mut Vec<String>) {
+    for Use { file, key, plural, call } in used {
         let at = file.display();
         match en.get(key) {
             None => {
-                problems.push(format!("{at}: key {key:?} is not in {name}/lang/en.json: {shown}"))
+                problems.push(format!("{at}: key {key:?} is not in {name}/lang/en.json: {call}"))
             }
             Some(forms) if (forms.len() == 2) != *plural => problems
                 .push(format!("{at}: {key}: plural use and [one, other] entry must go together")),
@@ -138,18 +166,39 @@ fn check(krate: &Path, problems: &mut Vec<String>) {
     }
 }
 
+fn check(krate: &Path, problems: &mut Vec<String>) {
+    let name = krate.display().to_string();
+    let used = translations(krate);
+    let dir = krate.join("lang");
+    if !dir.is_dir() {
+        if let Some(Use { file, .. }) = used.first() {
+            problems
+                .push(format!("{}: translates, but {name} has no lang/ folder", file.display()));
+        }
+        return;
+    }
+    let languages = read_languages(&dir, problems);
+    let (Some(en), Some(template)) = (languages.get("en"), languages.get("template")) else {
+        problems.push(format!("{name}/lang needs en.json and template.json"));
+        return;
+    };
+    check_keys(&name, en, template, &used, problems);
+    check_languages(&name, &languages, problems);
+    check_uses(&name, en, &used, problems);
+}
+
 #[test]
 fn language_files_match_the_sources() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let mut problems = Vec::new();
     // libs/ has a level of groups (platform, ui, ...) above its crates
     let mut groups = vec![root.join("apps"), root.join("session"), root.join("system")];
-    groups.extend(std::fs::read_dir(root.join("libs")).unwrap().flatten().map(|e| e.path()));
+    groups.extend(entries(&root.join("libs")).into_iter().filter(|p| p.is_dir()));
     for group in groups {
-        for e in std::fs::read_dir(&group).unwrap().flatten() {
+        for krate in entries(&group) {
             // this crate's sources only hold examples
-            if e.path().is_dir() && e.file_name() != "i18n" {
-                check(&e.path(), &mut problems);
+            if krate.is_dir() && krate.file_name().is_some_and(|n| n != "i18n") {
+                check(&krate, &mut problems);
             }
         }
     }

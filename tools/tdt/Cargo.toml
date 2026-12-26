@@ -11,11 +11,11 @@ path = "src/lib.rs"
 
 [[bin]]
 name = "tdt"
-path = "src/bin/tdt.rs"
+path = "src/bin/tdt/main.rs"
 
 [[bin]]
 name = "tdtd"
-path = "src/bin/tdtd.rs"
+path = "src/bin/tdtd/main.rs"
 
 [features]
 # `tdt control` (live view + mouse/keyboard window on the PC). The device daemon is built without it.

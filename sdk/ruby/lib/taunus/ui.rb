@@ -1,6 +1,7 @@
-# Taunus windows in Ruby: the app's .slint file, run by libtaunus_ui exactly as a Rust app's window is run (the
-# design system, wallpaper colours, keys and remote, on-screen keyboard, translations). Properties, callbacks and
-# functions of the window and its globals read like Ruby: `ui.count += 1`, `ui.on_greet { ... }`, `ui.reset(3)`.
+# Taunus windows in Ruby: the app's .slint file, run by libtaunus_ui exactly as a Rust app's window
+# is run (the design system, wallpaper colours, keys and remote, on-screen keyboard, translations).
+# Properties, callbacks and functions of the window and its globals read like Ruby:
+# `ui.count += 1`, `ui.on_greet { ... }`, `ui.reset(3)`.
 #
 #   app = Taunus::UI.load("ui/app.slint", app_id: "org.example.Hello", lang: "lang")
 #   hello = app.global(:Hello)
@@ -11,7 +12,8 @@ require_relative "ui/model"
 
 module Taunus
   module UI
-    # Ruby values -> what crosses the library (JSON): models by id, symbols as enum names, structs as Hashes.
+    # Ruby values -> what crosses the library (JSON): models by id, symbols as enum names,
+    # structs as Hashes.
     def self.to_wire(v)
       case v
       when ListModel then v.to_wire
@@ -66,7 +68,10 @@ module Taunus
       end
 
       # Invoke a callback or a public function.
-      def call(name, *args) = UI.from_wire(Native.json(Native.tui_call(@h, @g, slint(name), JSON.generate(UI.to_wire(args)))))
+      def call(name, *args)
+        json = JSON.generate(UI.to_wire(args))
+        UI.from_wire(Native.json(Native.tui_call(@h, @g, slint(name), json)))
+      end
 
       def method_missing(m, *args, &block)
         n = m.to_s
@@ -80,7 +85,8 @@ module Taunus
 
       def respond_to_missing?(m, priv = false)
         n = m.to_s.delete_suffix("=")
-        @props.key?(n) || @functions.key?(n) || @callbacks.key?(n) || (n.start_with?("on_") && @callbacks.key?(n[3..])) || super
+        @props.key?(n) || @functions.key?(n) || @callbacks.key?(n) ||
+          (n.start_with?("on_") && @callbacks.key?(n[3..])) || super
       end
 
       private
@@ -90,10 +96,13 @@ module Taunus
 
     # One window of the app.
     class Window < Scope
-      # `component`: the exported window to use (else the file's last one); `lang`: the app's translations folder.
+      # `component`: the exported window to use (else the file's last one); `lang`: the app's
+      # translations folder.
       def initialize(path, app_id:, component: nil, lang: nil)
         Native.install
-        h = Native.check(Native.tui_load(File.expand_path(path), Native.str(component), lang && File.expand_path(lang), app_id))
+        translations = lang && File.expand_path(lang)
+        file = File.expand_path(path)
+        h = Native.check(Native.tui_load(file, Native.str(component), translations, app_id))
         @names = Native.json(Native.tui_describe(h))
         super(h, nil, @names)
         @globals = {}
@@ -101,7 +110,8 @@ module Taunus
 
       def global(name)
         n = name.to_s
-        names = @names["globals"][n] or raise Error, "no global #{n} (#{@names['globals'].keys.join(', ')})"
+        globals = @names["globals"]
+        names = globals[n] or raise Error, "no global #{n} (#{globals.keys.join(', ')})"
         @globals[n] ||= Scope.new(@h, n, names)
       end
 

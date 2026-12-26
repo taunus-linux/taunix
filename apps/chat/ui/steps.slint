@@ -6,51 +6,59 @@ export component StepRow inherits VerticalLayout {
     in property <Step> s;
     property <bool> open;
     HorizontalLayout {
-    alignment: start;
-    Rectangle {
-        // a tool's row is a small badge: the device saying what was done, apart from the model's words.
-        // The whole badge is the target.
-        property <bool> badge: root.s.kind != "think";
-        height: s.detail != "" ? max(Theme.touch, line.preferred-height) : line.preferred-height + (badge ? 12px : 0px);
-        border-radius: Theme.radius-input;
-        background: badge ? Theme.surface : transparent;
-        line := HorizontalLayout {
-            spacing: 10px;
-            padding-left: parent.badge ? 14px : 0px;
-            padding-right: parent.badge ? 14px : 0px;
-            if !root.s.done: Spinner { width: 20px; height: 20px; y: (parent.height - self.height) / 2; }
-            if root.s.done: Image {
-                width: 20px;
-                height: 20px;
-                y: (parent.height - self.height) / 2;
-                colorize: root.s.failed ? Theme.danger : Theme.accent;
-                source: root.s.failed ? Icon.error : root.s.kind == "search" ? Icon.search : root.s.kind == "calendar" ? Icon.event
-                    : root.s.kind == "timer" ? Icon.timer : root.s.kind == "alarm" ? Icon.alarm
-                    : root.s.kind == "home" ? Icon.home : root.s.kind == "skill" ? Icon.apps : Icon.check;
+        alignment: start;
+        Rectangle {
+            // a tool's row is a small badge: the device saying what was done,
+            // apart from the model's words. The whole badge is the target.
+            property <bool> badge: root.s.kind != "think";
+            height: s.detail != "" ? max(Theme.touch, line.preferred-height)
+                : line.preferred-height + (badge ? 12px : 0px);
+            border-radius: Theme.radius-input;
+            background: badge ? Theme.surface : transparent;
+            line := HorizontalLayout {
+                spacing: 10px;
+                padding-left: parent.badge ? 14px : 0px;
+                padding-right: parent.badge ? 14px : 0px;
+                if !root.s.done: Spinner {
+                    width: 20px;
+                    height: 20px;
+                    y: (parent.height - self.height) / 2;
+                }
+                if root.s.done: Image {
+                    width: 20px;
+                    height: 20px;
+                    y: (parent.height - self.height) / 2;
+                    colorize: root.s.failed ? Theme.danger : Theme.accent;
+                    source: root.s.failed ? Icon.error
+                        : root.s.kind == "search" ? Icon.search
+                        : root.s.kind == "calendar" ? Icon.event
+                        : root.s.kind == "timer" ? Icon.timer : root.s.kind == "alarm" ? Icon.alarm
+                        : root.s.kind == "home" ? Icon.home : root.s.kind == "skill" ? Icon.apps
+                        : Icon.check;
+                }
+                Text {
+                    text: root.s.text;
+                    color: Theme.text-dim;
+                    font-size: Theme.body;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+                if root.s.detail != "": Image {
+                    width: 22px;
+                    height: 22px;
+                    y: (parent.height - self.height) / 2;
+                    colorize: Theme.text-faint;
+                    source: root.open ? Icon.keyboard-arrow-up : Icon.keyboard-arrow-down;
+                }
             }
-            Text {
-                text: root.s.text;
-                color: Theme.text-dim;
-                font-size: Theme.body;
-                vertical-alignment: center;
-                wrap: word-wrap;
-            }
-            if root.s.detail != "": Image {
-                width: 22px;
-                height: 22px;
-                y: (parent.height - self.height) / 2;
-                colorize: Theme.text-faint;
-                source: root.open ? Icon.keyboard-arrow-up : Icon.keyboard-arrow-down;
+            if root.s.detail != "": Tappable {
+                width: 100%;
+                height: 100%;
+                radius: Theme.radius-input;
+                label: root.s.text;
+                clicked => { root.open = !root.open; }
             }
         }
-        if root.s.detail != "": Tappable {
-            width: 100%;
-            height: 100%;
-            radius: Theme.radius-input;
-            label: root.s.text;
-            clicked => { root.open = !root.open; }
-        }
-    }
     }
     if root.open: Text {
         text: root.s.detail;

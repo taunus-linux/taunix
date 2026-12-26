@@ -5,14 +5,16 @@
 #   require "taunus/skill"
 #
 #   Taunus::Skill.tool "forecast" do |args, host|
-#     host.fetch_json("https://api.open-meteo.com/v1/forecast?latitude=52.5&longitude=13.4&current=temperature_2m")
+#     host.fetch_json("https://api.open-meteo.com/v1/forecast" \
+#                     "?latitude=52.5&longitude=13.4&current=temperature_2m")
 #   end
 #   Taunus::Skill.run
 #
-# The tools' descriptions and input schemas are in skill.json (the model reads them from there); a tool gets its
-# arguments as a Hash and returns a Hash, Array or String (the model's tool result), or raises (the model is told
-# the error). The skill runs in a sandbox without network, files or devices: what its permissions allow goes through
-# `host`, the connection to taunus-skillsd. The protocol is MCP's (JSON-RPC 2.0, one message per line).
+# The tools' descriptions and input schemas are in skill.json (the model reads them from there); a
+# tool gets its arguments as a Hash and returns a Hash, Array or String (the model's tool result),
+# or raises (the model is told the error). The skill runs in a sandbox without network, files or
+# devices: what its permissions allow goes through `host`, the connection to taunus-skillsd. The
+# protocol is MCP's (JSON-RPC 2.0, one message per line).
 require "json"
 
 module Taunus
@@ -28,8 +30,8 @@ module Taunus
         @next = 0
       end
 
-      # net: {status:, content_type:, body:, location:}; only https:// URLs of the hosts in skill.json, no redirects
-      # followed (a 3xx comes back with its location).
+      # net: {status:, content_type:, body:, location:}; only https:// URLs of the hosts in
+      # skill.json, no redirects followed (a 3xx comes back with its location).
       def fetch(url, method: "GET", body: nil, content_type: nil)
         params = { url: url, method: method }
         params[:body] = body if body
@@ -47,7 +49,8 @@ module Taunus
 
       # calendar: the events from `from` to `to` (Time; at most 62 days).
       def calendar_events(from:, to:)
-        request("taunus/calendar.events", { from_ms: (from.to_f * 1000).to_i, to_ms: (to.to_f * 1000).to_i })["events"]
+        range = { from_ms: (from.to_f * 1000).to_i, to_ms: (to.to_f * 1000).to_i }
+        request("taunus/calendar.events", range)["events"]
       end
 
       # clock: start the timer.
@@ -55,8 +58,8 @@ module Taunus
         request("taunus/timer.start", { ms: (seconds * 1000).to_i })
       end
 
-      # location: where the device is, {"lat" => .., "lon" => .., "name" => ..} (Settings › Location); nil when the
-      # user has not chosen one.
+      # location: where the device is, {"lat" => .., "lon" => .., "name" => ..}
+      # (Settings › Location); nil when the user has not chosen one.
       def location
         request("taunus/location.get", {})
       rescue HostError => e
@@ -75,8 +78,8 @@ module Taunus
         request("taunus/settings.set", { name: name, value: value })
       end
 
-      # power: ask the user, on the screen, to restart (:restart) or turn off (:power_off) the device. Returns once
-      # the question is up; it happens only if they tap Yes.
+      # power: ask the user, on the screen, to restart (:restart) or turn off (:power_off) the
+      # device. Returns once the question is up; it happens only if they tap Yes.
       def ask_power(action)
         request("taunus/power.ask", { action: action.to_s })
       end
@@ -93,7 +96,8 @@ module Taunus
       def request(method, params)
         @next += 1
         id = "h#{@next}"
-        @out.puts(JSON.generate({ jsonrpc: "2.0", id: id, method: method, params: params }))
+        message = { jsonrpc: "2.0", id: id, method: method, params: params }
+        @out.puts(JSON.generate(message))
         while (line = @in.gets)
           msg = JSON.parse(line)
           next unless msg["id"] == id
@@ -120,7 +124,9 @@ module Taunus
       while (line = input.gets)
         msg = begin
           JSON.parse(line)
-        rescue JSON::ParserError
+        rescue JSON::ParserError => e
+          # stderr: stdout is the protocol
+          warn "taunus-skill: not a JSON line: #{e.message}"
           next
         end
         result = handle(msg, host)
@@ -134,7 +140,8 @@ module Taunus
       case msg["method"]
       when "initialize"
         version = msg.dig("params", "protocolVersion") || "2025-06-18"
-        { result: { protocolVersion: version, capabilities: { tools: {} }, serverInfo: { name: "taunus-skill", version: "1" } } }
+        info = { name: "taunus-skill", version: "1" }
+        { result: { protocolVersion: version, capabilities: { tools: {} }, serverInfo: info } }
       when "tools/list"
         { result: { tools: @tools.keys.map { |n| { name: n, inputSchema: { type: "object" } } } } }
       when "tools/call"
@@ -147,7 +154,9 @@ module Taunus
     end
 
     def self.call(name, args, host)
-      block = @tools[name] or return { content: [{ type: "text", text: "no tool #{name}" }], isError: true }
+      block = @tools[name]
+      return { content: [{ type: "text", text: "no tool #{name}" }], isError: true } unless block
+
       value = block.call(args, host)
       text = value.is_a?(String) ? value : JSON.generate(value)
       out = { content: [{ type: "text", text: text }], isError: false }

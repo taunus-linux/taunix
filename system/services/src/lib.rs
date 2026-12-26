@@ -1,6 +1,7 @@
-//! Taunus system services, run as root (one binary each, src/bin): taunus-hwd (hardware keys, power),
-//! taunus-usb (USB gadget), taunus-datamount (/data), taunus-firstboot, taunus-flash (system update), taunus-updated (over-the-air updates), resolvconf,
-//! and the poweroff / reboot commands. The logic worth testing lives here; device facts come from taunus-device.
+//! Taunus system services, run as root (one binary each, src/bin): taunus-hwd (hardware keys,
+//! power), taunus-usb (USB gadget), taunus-datamount (/data), taunus-firstboot, taunus-flash
+//! (system update), taunus-updated (over-the-air updates), resolvconf, and the poweroff / reboot
+//! commands. The logic worth testing lives here; device facts come from taunus-device.
 pub mod block;
 pub mod datamount;
 pub mod flash;
@@ -108,6 +109,7 @@ pub fn mount(
     }
 }
 
+/// umount(2).
 pub fn umount(target: &str) -> std::io::Result<()> {
     let t = std::ffi::CString::new(target)
         .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
@@ -118,10 +120,36 @@ pub fn umount(target: &str) -> std::io::Result<()> {
     }
 }
 
-/// Run a program, its output to ours; true when it succeeded. Logged like `set -x`.
+/// Run a program, its output to ours; true when it succeeded. Logged like `set -x`, failures too.
 pub fn run(argv: &[&str]) -> bool {
     println!("+ {}", argv.join(" "));
-    std::process::Command::new(argv[0]).args(&argv[1..]).status().is_ok_and(|s| s.success())
+    match status(argv) {
+        Ok(()) => true,
+        Err(why) => {
+            println!("{why}");
+            false
+        }
+    }
+}
+
+/// Why running `argv` did not succeed: it did not start, or how it ended.
+fn status(argv: &[&str]) -> Result<(), String> {
+    match std::process::Command::new(argv[0]).args(&argv[1..]).status() {
+        Ok(s) if s.success() => Ok(()),
+        Ok(s) => Err(format!("{}: {s}", argv[0])),
+        Err(e) => Err(format!("{}: {e}", argv[0])),
+    }
+}
+
+/// For a step the program goes on without: log what failed and why.
+pub fn log_failure<T>(tag: &str, what: &str, result: std::io::Result<T>) {
+    if let Some(msg) = failure(what, result) {
+        log(tag, &msg);
+    }
+}
+
+fn failure<T>(what: &str, result: std::io::Result<T>) -> Option<String> {
+    result.err().map(|e| format!("{what}: {e}"))
 }
 
 /// Write `text` to a file, the whole of it or nothing (tmp + rename).
@@ -152,6 +180,16 @@ mod tests {
         assert_eq!(passwd_entry(p, "pad"), Some((1000, 1000, "/home/pad".into())));
         assert_eq!(passwd_entry(p, "pa"), None);
         assert_eq!(passwd_entry("pad:x:a:1000::/h:/bin/sh", "pad"), None);
+    }
+
+    #[test]
+    fn failures_say_what_and_why() {
+        assert_eq!(status(&["true"]), Ok(()));
+        assert!(status(&["false"]).unwrap_err().starts_with("false: exit status"));
+        assert!(status(&["/nonexistent/x"]).unwrap_err().starts_with("/nonexistent/x: "));
+        assert_eq!(failure("a", Ok(())), None);
+        let err: std::io::Result<()> = Err(std::io::Error::other("no"));
+        assert_eq!(failure("a", err), Some("a: no".into()));
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! The remembered phones: listing, removal, phone access, expiry.
 use super::*;
+use crate::store;
 
 impl Hub {
     /// Companions and the guests of this run, for Settings and `phones.list`.

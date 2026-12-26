@@ -1,5 +1,6 @@
-// The languages the developer docs speak. `all` (nothing chosen yet) shows every language, each labelled.
-// Adding a language: add it here, add its three CSS rules in src/css/lang.css, and use <Lang for="…"> in the docs.
+// The languages the developer docs speak. `all` (nothing chosen yet) shows every language, each
+// labelled. Adding a language: add it here, add its three CSS rules in src/css/lang.css, and use
+// <Lang for="…"> in the docs.
 export const LANGUAGES = [
   {id: 'rust', label: 'Rust', blurb: 'Apps with a window, the whole platform'},
   {id: 'csharp', label: 'C#', blurb: 'Service clients, Native AOT'},

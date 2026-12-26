@@ -37,11 +37,15 @@ fn a_new_device_gives_the_setup_phone_companion_when_setup_ends() {
     e.state(true, true);
     assert_eq!(e.hub.peers()[0].role, Role::Companion);
     assert!(e.hub.store.claimed() && e.hub.wanted().borrow().wifi);
-    assert!(p.drain().iter().any(|m| matches!(m, ToPhone::Event { name, params } if name == "role" && params["role"] == "companion" && params["port"] == 5790)));
+    assert!(p.drain().iter().any(|m| matches!(
+        m,
+        ToPhone::Event { name, params }
+            if name == "role" && params["role"] == "companion" && params["port"] == 5790
+    )));
 }
 
-/// Set up by touch: the device is claimed, and no later phone gets anything for free, not even after every phone
-/// was removed.
+/// Set up by touch: the device is claimed, and no later phone gets anything for free, not even
+/// after every phone was removed.
 #[test]
 fn claimed_stays_claimed() {
     let mut e = env();
@@ -111,7 +115,11 @@ fn pairing_times_out() {
     let mut p = guest(&mut e);
     e.call(&mut p, "pair.request", json!({"name": "a"})).unwrap();
     e.hub.tick(Instant::now() + Duration::from_secs(121));
-    assert!(p.drain().iter().any(|m| matches!(m, ToPhone::Event { name, params } if name == "pair.failed" && params["reason"] == "timeout")));
+    assert!(p.drain().iter().any(|m| matches!(
+        m,
+        ToPhone::Event { name, params }
+            if name == "pair.failed" && params["reason"] == "timeout"
+    )));
 }
 
 #[test]

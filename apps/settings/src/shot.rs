@@ -27,12 +27,16 @@ pub fn setup(dir: &str) -> Result<(), Box<dyn std::error::Error>> {
     b.set_wifi_on(true);
     b.set_wifi_status("Not connected".into());
     b.set_setup_title("Welcome to Taunus".into());
-    b.set_setup_sub("Let’s get your device ready: Wi-Fi, the screen and a passcode. It only takes a minute. All of it can be changed later in Settings.".into());
+    b.set_setup_sub(
+        "Let’s get your device ready: Wi-Fi, the screen and a passcode. It only takes a minute. \
+         All of it can be changed later in Settings."
+            .into(),
+    );
     b.set_setup_next_label("Set Up".into());
     b.set_text_step(1);
     b.set_brightness(0.6);
     ui.show()?;
-    let snap = |name: &str, ui: &SettingsWindow| -> Result<(), Box<dyn std::error::Error>> {
+    let snap = |name: &str| -> Result<(), Box<dyn std::error::Error>> {
         for _ in 0..8 {
             slint::platform::update_timers_and_animations();
         }
@@ -42,7 +46,6 @@ pub fn setup(dir: &str) -> Result<(), Box<dyn std::error::Error>> {
             r.render(&mut buf, w as usize);
         });
         let rgb: Vec<u8> = buf.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
-        let _ = ui;
         std::fs::create_dir_all(dir)?;
         taunus_wallpaper::write_png(
             &taunus_wallpaper::Image { w: w as usize, h: h as usize, rgb },
@@ -50,9 +53,9 @@ pub fn setup(dir: &str) -> Result<(), Box<dyn std::error::Error>> {
         )?;
         Ok(())
     };
-    snap("1-welcome", &ui)?;
+    snap("1-welcome")?;
     b.set_setup_a11y(true);
-    snap("1b-accessibility", &ui)?;
+    snap("1b-accessibility")?;
     b.set_setup_a11y(false);
     b.set_setup_pos(0);
     b.set_setup_page(0);
@@ -100,23 +103,27 @@ pub fn setup(dir: &str) -> Result<(), Box<dyn std::error::Error>> {
         ]))
         .into(),
     );
-    snap("2-wifi", &ui)?;
+    snap("2-wifi")?;
     b.set_ask_password("Home".into());
-    snap("2b-wifi-password", &ui)?;
+    snap("2b-wifi-password")?;
     b.set_ask_password("".into());
     b.set_setup_pos(1);
     b.set_setup_page(2);
-    snap("3-display", &ui)?;
+    snap("3-display")?;
     b.set_setup_pos(2);
     b.set_setup_page(5);
-    snap("4-security", &ui)?;
+    snap("4-security")?;
     b.set_pc_enabled(true);
-    snap("4c-passcode-set", &ui)?;
+    snap("4c-passcode-set")?;
     b.set_setup_pos(3);
     b.set_setup_page(-1);
     b.set_setup_title("You’re all set".into());
-    b.set_setup_sub("Swipe up from the bottom edge to go home. Settings are behind the gear on the home screen.".into());
+    b.set_setup_sub(
+        "Swipe up from the bottom edge to go home. Settings are behind the gear on the home \
+         screen."
+            .into(),
+    );
     b.set_setup_next_label("Let’s go".into());
-    snap("5-done", &ui)?;
+    snap("5-done")?;
     Ok(())
 }

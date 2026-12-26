@@ -1,8 +1,10 @@
-//! Always-on display: when the screen turns off (and it is enabled in Settings › Display), a clock on black (or
-//! the dimmed wallpaper) at low brightness instead of a dark screen. A tap brings the screen back.
+//! Always-on display: when the screen turns off (and it is enabled in Settings › Display), a clock
+//! on black (or the dimmed wallpaper) at low brightness instead of a dark screen. A tap brings the
+//! screen back.
 //!
-//! The change is animated both ways by one spring (`p`: 0 = screen on, 1 = always-on): the background darkens,
-//! the backlight follows, and when the home screen is underneath, the home clock glides to the middle (and back).
+//! The change is animated both ways by one spring (`p`: 0 = screen on, 1 = always-on): the
+//! background darkens, the backlight follows, and when the home screen is underneath, the home
+//! clock glides to the middle (and back).
 use crate::Shell;
 use slint::ComponentHandle;
 use taunus_core::motion::{lerp, Spring};
@@ -60,8 +62,8 @@ impl Shell {
         let playing = homeward && self.media.open;
         // the screen is locked already: the clock comes from where the lock screen has it
         let from_lock = self.lock.locked && !self.w.lock.get_veiled();
-        // the lock screen goes up first, unseen (the home screen shows through it while the clock glides);
-        // the always-on display maps after it, so it is on top without restacking
+        // the lock screen goes up first, unseen (the home screen shows through it while the clock
+        // glides); the always-on display maps after it, so it is on top without restacking
         if !self.lock.locked && Settings::load().lock_on_screen_off() {
             self.w.lock.set_veiled(true);
             self.lock_now();
@@ -94,7 +96,8 @@ impl Shell {
         self.animate();
     }
 
-    /// Tap or alarm: back to the screen. Called after Ev::ScreenOn; true if the always-on display handles it.
+    /// Tap or alarm: back to the screen. Called after Ev::ScreenOn; true if the always-on display
+    /// handles it.
     pub fn aod_leave(&mut self) -> bool {
         if !self.aod.active {
             return false;
@@ -104,8 +107,9 @@ impl Shell {
         self.w.aod.set_dark(false);
         let locked = self.lock.locked;
         let homeward = self.nav.under == State::Home && !locked;
-        // the glide needs both ends: switching mode mid-way would jump, so only switch at the far end
-        // (passcode next: the clock glides to the lock screen's clock; else home's, else it just fades)
+        // the glide needs both ends: switching mode mid-way would jump, so only switch at the far
+        // end (passcode next: the clock glides to the lock screen's clock; else home's, else it
+        // just fades)
         if self.aod.p.value > 0.98 {
             let ui = &self.w.aod;
             ui.set_homeward(homeward);
@@ -156,7 +160,8 @@ impl Shell {
         false
     }
 
-    /// Once a minute while the screen is off: follow the schedule (always-on display ⇄ dark screen).
+    /// Once a minute while the screen is off: follow the schedule (always-on display ⇄ dark
+    /// screen).
     pub fn aod_schedule(&mut self) {
         if self.nav.state != State::Off {
             return;
@@ -170,7 +175,8 @@ impl Shell {
         }
     }
 
-    /// Schedule over: the clock fades out, then the screen is dark as without the always-on display.
+    /// Schedule over: the clock fades out, then the screen is dark as without the always-on
+    /// display.
     fn aod_sleep(&mut self) {
         self.w.aod.set_dark(true);
         slint::Timer::single_shot(std::time::Duration::from_millis(1000), || {
@@ -195,7 +201,8 @@ impl Shell {
         });
     }
 
-    /// Schedule begins while the screen is dark: the clock fades in (no glide: the screen was black).
+    /// Schedule begins while the screen is dark: the clock fades in (no glide: the screen was
+    /// black).
     fn aod_from_dark(&mut self, s: &taunus_core::settings::Aod) {
         let ui = &self.w.aod;
         ui.set_show_date(s.date);

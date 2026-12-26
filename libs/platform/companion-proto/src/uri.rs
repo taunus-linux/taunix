@@ -1,4 +1,5 @@
-//! The QR code on the device's code card: `taunus://code?v=1&c=482913&k=<base64url SHA-256 of its certificate>`.
+//! The QR code on the device's code card: `taunus://code?v=1&c=482913&k=<base64url SHA-256 of its
+//! certificate>`.
 use crate::{code_ok, Fingerprint, VERSION};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -50,9 +51,5 @@ mod tests {
         ] {
             assert_eq!(CodeUri::parse(bad), None, "{bad}");
         }
-        assert_eq!(
-            Fingerprint::from_hex(&Fingerprint::of(b"x").hex()),
-            Some(Fingerprint::of(b"x"))
-        );
     }
 }

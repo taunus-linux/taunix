@@ -1,4 +1,5 @@
-# Read by the Raspberry Pi firmware before the kernel starts (see the Raspberry Pi documentation: config.txt)
+# Read by the Raspberry Pi firmware before the kernel starts (see the Raspberry Pi documentation:
+# config.txt)
 arm_64bit=1
 kernel=vmlinuz-rpi
 # no rainbow splash and no firmware banner; the kernel and taunus-splash draw the screen

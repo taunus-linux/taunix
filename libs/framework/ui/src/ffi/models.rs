@@ -14,11 +14,13 @@ pub unsafe extern "C" fn tui_model_new(rows: *const c_char) -> u64 {
     }
 }
 
+/// The program is done with the model; an unknown id is ignored.
 #[no_mangle]
 pub extern "C" fn tui_model_free(id: u64) {
     model::free(id);
 }
 
+/// The number of rows, -1 for an unknown model.
 #[no_mangle]
 pub extern "C" fn tui_model_len(id: u64) -> i64 {
     model::get(id).map(|m| m.len() as i64).unwrap_or_else(|e| {
@@ -31,16 +33,17 @@ pub extern "C" fn tui_model_len(id: u64) -> i64 {
 #[no_mangle]
 pub extern "C" fn tui_model_get(id: u64, i: i64) -> *mut c_char {
     let r = model::get(id).and_then(|m| {
-        if i < 0 {
+        if i == -1 {
             Ok(m.all())
         } else {
-            m.row(i as usize).ok_or_else(|| format!("no row {i}"))
+            usize::try_from(i).ok().and_then(|i| m.row(i)).ok_or_else(|| format!("no row {i}"))
         }
     });
     r.map(|j| out(&j)).unwrap_or_else(fail)
 }
 
-/// `op`: 0 set row `i`, 1 insert at `i`, 2 remove `i` (row ignored), 3 replace all (row is an array).
+/// `op`: 0 set row `i`, 1 insert at `i`, 2 remove `i` (row ignored), 3 replace all (row is an
+/// array).
 ///
 /// # Safety
 /// `row` is JSON or NULL.

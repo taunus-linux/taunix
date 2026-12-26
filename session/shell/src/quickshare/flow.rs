@@ -1,5 +1,6 @@
-//! What the shell does with a share: when its card is up and what its buttons do. The shares are kept in
-//! `Dialogs::shares`; `Ask::Share` only names one, so a card that was put away can come back with the result.
+//! What the shell does with a share: when its card is up and what its buttons do. The shares are
+//! kept in `Dialogs::shares`; `Ask::Share` only names one, so a card that was put away can come
+//! back with the result.
 use super::bus::{call, Call};
 use super::card::{Phase, Share};
 use crate::overlays::Ask;

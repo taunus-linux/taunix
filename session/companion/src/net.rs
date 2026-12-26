@@ -1,4 +1,5 @@
-//! wifi.* and bt.*: libs/platform/net, the same as Settings uses, with agents of our own for what a phone starts.
+//! wifi.* and bt.*: libs/platform/net, the same as Settings uses, with agents of our own for what a
+//! phone starts.
 use crate::methods::{ok, params};
 use crate::State;
 use serde_json::{json, Value};
@@ -121,7 +122,8 @@ fn path_of(ssid: &str) -> Option<String> {
     seen(|s| s.wifi.as_ref()?.networks.iter().find(|n| n.name == ssid).map(|n| n.path.clone()))
 }
 
-/// Whether the phone that asked is there again: over Bluetooth, or on a connection made after the one it asked on.
+/// Whether the phone that asked is there again: over Bluetooth, or on a connection made after the
+/// one it asked on.
 pub fn came_back(peers: &[taunus_companion_ipc::Peer], id: &str, asked_on: u64) -> bool {
     peers.iter().any(|p| p.id == id && (p.bluetooth || p.conn > asked_on))
 }

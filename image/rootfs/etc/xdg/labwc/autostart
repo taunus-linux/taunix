@@ -1,12 +1,14 @@
 # labwc session start (runs as the "pad" user on tty1)
 # the display's rotation (the device profile) is applied by taunus-shell before it draws
-# sound: PipeWire; WirePlumber finds the sound card (its ALSA UCM profile names speaker and mic) and links
-# streams to it; pipewire-pulse is what the browser talks to
+# sound: PipeWire; WirePlumber finds the sound card (its ALSA UCM profile names speaker and mic)
+# and links streams to it; pipewire-pulse is what the browser talks to
 pipewire >/tmp/pipewire.log 2>&1 &
-# restarted when it ends: taunus-castd does that to switch the Bluetooth speaker and LDAC (its plugin directory)
+# restarted when it ends: taunus-castd does that to switch the Bluetooth speaker and LDAC
+# (its plugin directory)
 (while :; do
 	spa=$(taunus-castd --spa-dir 2>/dev/null)
-	if [ -n "$spa" ]; then SPA_PLUGIN_DIR=$spa wireplumber; else wireplumber; fi >/tmp/wireplumber.log 2>&1
+	if [ -n "$spa" ]; then SPA_PLUGIN_DIR=$spa wireplumber; else wireplumber; fi \
+		>/tmp/wireplumber.log 2>&1
 	sleep 1
 done) &
 pipewire-pulse >/tmp/pipewire-pulse.log 2>&1 &
@@ -17,25 +19,29 @@ pipewire-pulse >/tmp/pipewire-pulse.log 2>&1 &
 	cp /tmp/taunus-shell.log /tmp/taunus-shell.crash.log
 	sleep 1
 done) &
-# onboarding on first start / new settings after an update (exits at once when there is nothing to show)
+# onboarding on first start / new settings after an update
+# (exits at once when there is nothing to show)
 (taunus-setup --if-needed >/tmp/taunus-setup.log 2>&1) &
-# Chat's language model into the page cache once the session has settled: reading it from flash is ~6 s
-# of Chat's start. Page cache is reclaimable, so this only uses RAM nothing else wants.
+# Chat's language model into the page cache once the session has settled: reading it from flash is
+# ~6 s of Chat's start. Page cache is reclaimable, so this only uses RAM nothing else wants.
 (sleep 20; exec taunus-chat --prefetch) &
-# voice: wake word ("Hey Jarvis") + speech recognition, hands questions to Chat (session/voice).
 # Alarms, timer, stopwatch: rings also while the Clock app is closed
 (while :; do taunus-clockd >/tmp/taunus-clockd.log 2>&1; sleep 2; done) &
-# accounts: calendar sync, Home Assistant, Claude (sockets only; secrets in ~/.config/taunus/accounts.json)
+# accounts: calendar sync, Home Assistant, Claude
+# (sockets only; secrets in ~/.config/taunus/accounts.json)
 (while :; do taunus-accountsd >/tmp/taunus-accountsd.log 2>&1; sleep 5; done) &
 # the companion app: what a phone asks of this session (taunus-linkd is the link, a system service)
 (while :; do taunus-companiond >/tmp/taunus-companiond.log 2>&1; sleep 5; done) &
-# casting: speaker for phones (Bluetooth, AirPlay; Spotify in debug builds) as set in Settings > Casting (session/cast)
+# casting: speaker for phones (Bluetooth, AirPlay; Spotify in debug builds)
+# as set in Settings > Casting (session/cast)
 (while :; do taunus-castd >/tmp/taunus-castd.log 2>&1; sleep 5; done) &
-# services of apps (session/services): runs ~/.local/share/taunus/services/<id>/ and /usr/share/taunus/services/<id>/
+# services of apps (session/services): runs ~/.local/share/taunus/services/<id>/
+# and /usr/share/taunus/services/<id>/
 (while :; do taunus-servicesd >/tmp/taunus-servicesd.log 2>&1; sleep 5; done) &
 # the assistant's skills (signed Ruby bundles in their sandbox; docs/SKILLS.md)
 (while :; do taunus-skillsd >/tmp/taunus-skillsd.log 2>&1; sleep 5; done) &
 # Quick Share: files from phones into ~/Downloads, only while made visible (docs/QUICKSHARE.md)
 (while :; do ldropd >/tmp/ldropd.log 2>&1; sleep 5; done) &
+# voice: wake word ("Hey Jarvis") + speech recognition, hands questions to Chat (session/voice).
 # Restarted if it dies (e.g. while PipeWire restarts)
 (sleep 3; while :; do taunus-voice >/tmp/taunus-voice.log 2>&1; sleep 2; done) &

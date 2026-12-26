@@ -1,5 +1,5 @@
-//! The progress screen of `cargo xtask sync`: `--sync <0-100>` shows it, `--sync done` fills the bar and
-//! leaves, `--sync off` leaves at once.
+//! The progress screen of `cargo xtask sync`: `--sync <0-100>` shows it, `--sync done` fills the
+//! bar and leaves, `--sync off` leaves at once.
 use crate::*;
 
 /// Gone by itself when the computer says nothing more (unplugged, interrupted).

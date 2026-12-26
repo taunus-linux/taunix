@@ -1,6 +1,6 @@
 #!/sbin/openrc-run
-# The hardware service: the device's buttons and switches (from the device profile) for the session on
-# /run/taunus-hwd.sock, poweroff/reboot for the session user, the speaker's first volume.
+# The hardware service: the device's buttons and switches (from the device profile) for the session
+# on /run/taunus-hwd.sock, poweroff/reboot for the session user, the speaker's first volume.
 description="Taunus hardware service"
 command=/usr/local/sbin/taunus-hwd
 command_background=true

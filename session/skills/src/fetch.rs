@@ -1,6 +1,7 @@
-//! `taunus/fetch` for skills with the `net` permission: skillsd fetches, the skill never has a network. HTTPS only,
-//! only the hosts in its manifest (exactly; no other port, no user info), no redirects followed (the skill gets the
-//! 3xx and may ask again, checked again), no cookies or device credentials, 10 s, 1 MB.
+//! `taunus/fetch` for skills with the `net` permission: skillsd fetches, the skill never has a
+//! network. HTTPS only, only the hosts in its manifest (exactly; no other port, no user info), no
+//! redirects followed (the skill gets the 3xx and may ask again, checked again), no cookies or
+//! device credentials, 10 s, 1 MB.
 use serde_json::{json, Value};
 use std::time::Duration;
 
@@ -28,7 +29,16 @@ pub fn allowed(url: &str, hosts: &[String]) -> Result<(), String> {
     }
 }
 
-/// `{url, method?: GET|POST, body?: string, content_type?}` → `{status, content_type, location?, body}`.
+/// The string at `key`, `default` when absent; anything else is refused.
+fn text<'a>(params: &'a Value, key: &str, default: &'a str) -> Result<&'a str, String> {
+    match &params[key] {
+        Value::Null => Ok(default),
+        v => v.as_str().ok_or_else(|| format!("\"{key}\" must be a string")),
+    }
+}
+
+/// `{url, method?: GET|POST, body?: string, content_type?}` → `{status, content_type, location?,
+/// body}`.
 pub fn fetch(params: &Value, hosts: &[String]) -> Result<Value, String> {
     let url = params["url"].as_str().ok_or("\"url\" is missing")?;
     allowed(url, hosts)?;
@@ -40,14 +50,14 @@ pub fn fetch(params: &Value, hosts: &[String]) -> Result<Value, String> {
         .user_agent("Taunus-Skill/1.0")
         .build()
         .into();
-    let r = match params["method"].as_str().unwrap_or("GET") {
+    let r = match text(params, "method", "GET")? {
         "GET" => agent.get(url).call(),
         "POST" => {
-            let body = params["body"].as_str().unwrap_or("");
+            let body = text(params, "body", "")?;
             if body.len() > MAX_SEND {
                 return Err("the body is longer than 64 KB".into());
             }
-            let ct = params["content_type"].as_str().unwrap_or("application/json");
+            let ct = text(params, "content_type", "application/json")?;
             agent.post(url).header("Content-Type", ct).send(body)
         }
         m => return Err(format!("method {m} is not offered (GET or POST)")),
@@ -63,7 +73,8 @@ pub fn fetch(params: &Value, hosts: &[String]) -> Result<Value, String> {
         .limit(MAX_BODY)
         .read_to_vec()
         .map_err(|e| format!("reading the answer: {e}"))?;
-    let mut out = json!({"status": status, "content_type": content_type, "body": String::from_utf8_lossy(&body)});
+    let body = String::from_utf8_lossy(&body);
+    let mut out = json!({"status": status, "content_type": content_type, "body": body});
     if !location.is_empty() {
         out["location"] = json!(location);
     }
@@ -97,5 +108,16 @@ mod tests {
             fetch(&json!({"url": "https://evil.example/"}), &hosts).is_err(),
             "refused before any request"
         );
+    }
+
+    #[test]
+    fn fields_of_the_wrong_type_are_refused() {
+        let hosts = vec!["a.example".to_string()];
+        for (key, v) in [("method", json!(1)), ("body", json!({})), ("content_type", json!([]))] {
+            let mut p = json!({"url": "https://a.example/", "method": "POST"});
+            p[key] = v;
+            let e = fetch(&p, &hosts).unwrap_err();
+            assert!(e.contains(&format!("\"{key}\" must be a string")), "{e}");
+        }
     }
 }

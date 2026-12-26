@@ -2,7 +2,8 @@
 name = "taunus-accounts"
 version = "0.1.0"
 edition = "2021"
-description = "Taunus accounts: calendars (Microsoft, iCloud/CalDAV, iCal links), Home Assistant, external AI"
+description = """\
+Taunus accounts: calendars (Microsoft, iCloud/CalDAV, iCal links), Home Assistant, external AI"""
 license = "GPL-3.0-or-later"
 
 [lib]
@@ -18,7 +19,6 @@ libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { workspace = true }
 taunus-core = { path = "../../libs/platform/core" }
-taunus-skills-api = { path = "../../libs/platform/skills", default-features = false, features = ["client"] }
 taunus-device = { path = "../../libs/platform/device" }
 ureq = { version = "3", default-features = false, features = ["rustls", "gzip", "json"] }
 icalendar = { version = "0.17", features = ["parser", "recurrence"] }
@@ -27,6 +27,11 @@ chrono-tz = "0.10"
 roxmltree = "0.21"
 sha2 = "0.10"
 getrandom = "0.2"
+
+[dependencies.taunus-skills-api]
+path = "../../libs/platform/skills"
+default-features = false
+features = ["client"]
 
 [dev-dependencies]
 toml = { version = "1", default-features = false, features = ["parse", "std"] }

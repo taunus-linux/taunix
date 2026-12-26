@@ -1,5 +1,6 @@
-//! The skills that may run: signed by us (taunus-skills-api `verify`) with a valid manifest. The image's skills, and
-//! in debug builds also the user's (`~/.local/share/taunus/skills/<id>/`, for development; signed all the same).
+//! The skills that may run: signed by us (taunus-skills-api `verify`) with a valid manifest. The
+//! image's skills, and in debug builds also the user's (`~/.local/share/taunus/skills/<id>/`, for
+//! development; signed all the same).
 use crate::manifest::{self, Skill};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -20,7 +21,8 @@ pub fn load(dir: &Path, key: &[u8; 32]) -> Result<Skill, String> {
     manifest::parse(dir, &text)
 }
 
-/// Every loadable skill in `roots` (the first of an id wins); the refused ones are logged once per change.
+/// Every loadable skill in `roots` (the first of an id wins); the refused ones are logged once per
+/// change.
 pub fn scan(roots: &[PathBuf], key: &[u8; 32], refused: &mut Vec<String>) -> Vec<Skill> {
     let mut out: Vec<Skill> = Vec::new();
     let mut now_refused = Vec::new();
@@ -52,8 +54,8 @@ pub fn tools(skills: &[Skill]) -> Vec<Value> {
         .iter()
         .flat_map(|s| {
             s.tools.iter().map(move |t| {
-                json!({"name": format!("{}__{}", s.short, t.name), "description": t.description, "input_schema": t.input_schema,
-                    "effect": t.effect, "skill": s.name})
+                json!({"name": format!("{}__{}", s.short, t.name), "description": t.description,
+                    "input_schema": t.input_schema, "effect": t.effect, "skill": s.name})
             })
         })
         .collect()

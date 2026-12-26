@@ -2,7 +2,9 @@
 name = "taunus-ui"
 version = "0.1.0"
 edition = "2021"
-description = "libtaunus_ui: Taunus windows for other languages (Ruby, C#) through a C interface over the Slint interpreter, set up exactly like taunus-app does for Rust"
+description = """\
+libtaunus_ui: Taunus windows for other languages (Ruby, C#) through a C interface over the \
+Slint interpreter, set up exactly like taunus-app does for Rust"""
 license = "GPL-3.0-or-later"
 
 [lib]
@@ -11,9 +13,8 @@ name = "taunus_ui"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-slint = { workspace = true, features = ["backend-winit", "backend-winit-wayland", "backend-winit-x11", "renderer-software"] }
-# the same Slint as the compiled apps: =1.19.0, bumped together with i-slint-core in libs/ui/focus and devtools
-slint-interpreter = { version = "=1.19.0", default-features = false, features = ["std", "compat-1-2", "internal", "internal-json", "bundle-translations"] }
+# the same Slint as the compiled apps: =1.19.0, bumped together with i-slint-core in libs/ui/focus
+# and devtools
 i-slint-compiler = { version = "=1.19.0", default-features = false }
 i-slint-core = { version = "=1.19.0" }
 serde_json = { workspace = true }
@@ -23,6 +24,15 @@ taunus-theme = { path = "../../ui/theme", features = ["winit", "shot"] }
 taunus-focus = { path = "../../ui/focus" }
 taunus-devtools = { path = "../../platform/devtools" }
 taunus-wallpaper = { path = "../../ui/wallpaper" }
+
+[dependencies.slint]
+workspace = true
+features = ["backend-winit", "backend-winit-wayland", "backend-winit-x11", "renderer-software"]
+
+[dependencies.slint-interpreter]
+version = "=1.19.0"
+default-features = false
+features = ["std", "compat-1-2", "internal", "internal-json", "bundle-translations"]
 
 [dev-dependencies]
 tempfile = "3"

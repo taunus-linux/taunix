@@ -1,6 +1,7 @@
 #!/sbin/openrc-run
-# The companion app's way in (system/link): Bluetooth and Wi-Fi listeners, TLS, code and pairing, roles. Runs as
-# its own user: the device key and the list of phones in /data/link are out of reach of the session user's programs.
+# The companion app's way in (system/link): Bluetooth and Wi-Fi listeners, TLS, code and pairing,
+# roles. Runs as its own user: the device key and the list of phones in /data/link are out of reach
+# of the session user's programs.
 description="Taunus companion link"
 supervisor=supervise-daemon
 command=/usr/local/sbin/taunus-linkd

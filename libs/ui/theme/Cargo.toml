@@ -2,15 +2,19 @@
 name = "taunus-theme"
 version = "0.1.0"
 edition = "2021"
-description = "Global Taunus theming for Slint: the design system (@taunus/index.slint), the Look from the wallpaper, and apply! for every app's Theme"
+description = """\
+Global Taunus theming for Slint: the design system (@taunus/index.slint), the Look from the \
+wallpaper, and apply! for every app's Theme"""
 license = "GPL-3.0-or-later"
 
 [features]
-# for build.rs of an app: `taunus_theme::build::compile("ui/app.slint")` makes `@taunus/...` imports work
+# for build.rs of an app: `taunus_theme::build::compile("ui/app.slint")` makes `@taunus/...` imports
+# work
 build = ["dep:slint-build"]
 # apps on winit: remote keys and touch reach the focus engine (`attach!`)
 winit = ["taunus-focus/winit"]
-# TAUNUS_SHOT=<png>: a window drawn once with the software renderer instead of shown (taunus-app, libtaunus_ui)
+# TAUNUS_SHOT=<png>: a window drawn once with the software renderer instead of shown (taunus-app,
+# libtaunus_ui)
 shot = ["slint/renderer-software"]
 
 [dependencies]

@@ -1,5 +1,8 @@
 // On-screen keyboard: keys laid out in Rust (osk.rs), drawn here.
-import { Theme, Icon, Wallpaper, WallpaperImage, Glass, IconButton, AppIcon, FpsOverlay, PasscodePrompt, Button, ButtonKind, DoubleTap, Motion } from "@taunus/index.slint";
+import {
+    Theme, Icon, Wallpaper, WallpaperImage, Glass, IconButton, AppIcon, FpsOverlay, PasscodePrompt,
+    Button, ButtonKind, DoubleTap, Motion,
+} from "@taunus/index.slint";
 
 // ------------------------------------------------------------------ on-screen keyboard
 
@@ -99,11 +102,23 @@ export component KeyboardWindow inherits Window {
         height: k.h;
         opacity: k.alpha;
         border-radius: min(14px, k.h * 0.22);
-        background: k.focus ? Theme.focus-ink : k.style == 2 ? Theme.accent : k.style == 3 ? Theme.accent.with-alpha(0.9) : k.style == 1 ? Theme.surface : Theme.surface-high;
+        background: k.focus ? Theme.focus-ink : k.style == 2 ? Theme.accent
+            : k.style == 3 ? Theme.accent.with-alpha(0.9) : k.style == 1 ? Theme.surface
+            : Theme.surface-high;
         animate background { duration: Theme.fast; }
-        property <color> fg: k.focus ? Theme.focus-on-ink : k.fg == 3 ? Theme.on-accent : k.fg == 2 ? Theme.accent : k.fg == 1 ? Theme.text-dim : Theme.text;
-        if k.icon.width > 0: Image { source: k.icon; width: k.h * 0.42; height: k.h * 0.42; colorize: parent.fg; }
-        if k.icon.width == 0 && k.label != "": Text { text: k.label; color: parent.fg; font-size: k.font; }
+        property <color> fg: k.focus ? Theme.focus-on-ink : k.fg == 3 ? Theme.on-accent
+            : k.fg == 2 ? Theme.accent : k.fg == 1 ? Theme.text-dim : Theme.text;
+        if k.icon.width > 0: Image {
+            source: k.icon;
+            width: k.h * 0.42;
+            height: k.h * 0.42;
+            colorize: parent.fg;
+        }
+        if k.icon.width == 0 && k.label != "": Text {
+            text: k.label;
+            color: parent.fg;
+            font-size: k.font;
+        }
     }
     for p in root.popups: Rectangle {
         x: p.x;
@@ -122,7 +137,11 @@ export component KeyboardWindow inherits Window {
             height: parent.height - 6px;
             border-radius: 11px;
             background: i == p.sel ? Theme.accent : transparent;
-            Text { text: it; color: i == p.sel ? Theme.on-accent : Theme.text; font-size: p.h * 0.5; }
+            Text {
+                text: it;
+                color: i == p.sel ? Theme.on-accent : Theme.text;
+                font-size: p.h * 0.5;
+            }
         }
     }
 }

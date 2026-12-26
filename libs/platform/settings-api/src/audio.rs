@@ -14,6 +14,7 @@ fn parse(out: &str) -> Option<Audio> {
     })
 }
 
+/// Level and mute now. Fails if wpctl cannot be run or reports no speaker.
 pub fn get() -> Result<Audio, Error> {
     let out = Command::new("wpctl")
         .args(["get-volume", SINK])
@@ -41,6 +42,7 @@ fn calls(set: AudioSet) -> Vec<[String; 2]> {
     out
 }
 
+/// Change level and/or mute; what the speaker is at afterwards. Fails if wpctl does.
 pub fn set(set: AudioSet) -> Result<Audio, Error> {
     for [what, value] in calls(set) {
         wpctl(&[&what, SINK, &value])?;

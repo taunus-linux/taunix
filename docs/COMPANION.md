@@ -32,9 +32,9 @@ this version wins. Points the owner left to the app agent are listed in section 
 
 | Need | Exists | Missing |
 |---|---|---|
-| Network API | none. Services listen on Unix sockets (`session/*/api.toml`); `tdtd` is a debug tool on USB (`tools/tdt/src/bin/tdtd.rs`) | listener, pairing, encryption |
+| Network API | none. Services listen on Unix sockets (`session/*/api.toml`); `tdtd` is a debug tool on USB (`tools/tdt/src/bin/tdtd/`) | listener, pairing, encryption |
 | Pairing keys | ed25519 identities, pinning, on-device confirm (`tools/tdt/src/keys.rs`) | `tdt` authenticates but does **not encrypt** (`tools/tdt/src/proto.rs`): reuse the ideas, not the wire protocol |
-| Discovery | avahi in the image (`image/packages.txt`), started at boot (`system/services/src/bin/taunus-firstboot.rs`) | a `_taunus._tcp` service |
+| Discovery | avahi in the image (`image/packages.txt`), started at boot (`system/services/src/bin/taunus-firstboot/services.rs`) | a `_taunus._tcp` service |
 | Settings | one `~/.config/taunus/settings.json` (`libs/platform/core/src/settings.rs`), D-Bus radios, service sockets; a checked subset for skills (`session/skills/src/settings.rs`) | one typed API over all of them; change notifications (`docs/TODO.md` 7b) |
 | Files, phone to device | Quick Share, encrypted, asks every time (`docs/QUICKSHARE.md`) | device to phone UI, browsing, trusted transfers |
 | Files, safe access | `taunus-fs`: home only, dot files invisible (`libs/platform/fs/src/root.rs`, `docs/FILES.md`) | a remote front end |
@@ -42,7 +42,7 @@ this version wins. Points the owner left to the app agent are listed in section 
 | App lock | per app, asks for the passcode, off without one (`session/shell/src/applock.rs`) | forced lock while a guest is connected |
 | Setup | `taunus-setup --if-needed` (`image/rootfs/etc/xdg/labwc/autostart`) | driving it from a phone |
 | Remote input | focus engine for keys (`libs/platform/focus`, `docs/DESIGN.md` 18) | key, text and pointer injection from a phone; focus events |
-| Theme | tokens in `libs/ui/theme/slint/theme.slint`, colours from a seed (`libs/ui/wallpaper/src/render.rs`) | a phone version |
+| Theme | tokens in `libs/ui/theme/slint/theme.slint`, colours from a seed (`libs/ui/wallpaper/src/colour.rs`) | a phone version |
 
 ---
 
@@ -144,7 +144,7 @@ reset does. On touch devices Setup works by touch as today, and a phone is optio
 4. The shell asks `taunus-authd` to sign `attest companion.pair NONCE CODE` (NONCE = hash(phone key, linkd random),
    CODE = the passcode just entered, as in every `attest`); linkd checks the token against `/run/taunus-authd.pub` and stores the phone
    (`libs/platform/core/src/attest.rs`, `system/keyd/src/bin/authd.rs`). No new root code; authd counts wrong codes.
-5. The shell refuses `companion.*` purposes on the public `taunus-auth.sock` (`session/shell/src/commands.rs`,
+5. The shell refuses `companion.*` purposes on the public `taunus-auth.sock` (`session/shell/src/commands/sockets.rs`,
    `listen_auth`), so no app can raise that prompt.
 
 The QR shortcut (1.4) only replaces typing the code; the passcode step is the same. A lost or wiped phone is replaced the same way: any phone plus the passcode.
@@ -347,7 +347,7 @@ rolls back, and the app warns before turning off the link it is using.
 |---|---|---|---|
 | Add iCloud, CalDAV, .ics, Home Assistant, Claude, Ollama | accountsd, `~/.config/taunus/accounts.json` (0600) | `add` request; secrets typed on the phone | D |
 | Add Microsoft | device code | show code and link on the phone: works well | D |
-| Add Google | page on the device, redirect to `127.0.0.1` there (`session/accounts/src/google.rs`) | new accountsd request taking the redirect captured on the phone; until then | L |
+| Add Google | page on the device, redirect to `127.0.0.1` there (`session/accounts/src/google/signin.rs`) | new accountsd request taking the redirect captured on the phone; until then | L |
 | Remove account, calendar on/off, sync now, Ollama model | accountsd | passthrough | D, remove C |
 | Which account answers | json `assistant_backend` | write json | D |
 | Speech languages: download, use, remove | taunus-voice; json `speech_languages` | passthrough | D, remove C |
@@ -391,7 +391,7 @@ rolls back, and the app warns before turning off the link it is using.
 | Refresh rate | `taunus-hwd`; not stored | same socket; only if the profile has it | D |
 
 Not settings today, so not "modifiable" yet: time zone (fixed to Europe/Berlin at first boot,
-`system/services/src/bin/taunus-firstboot.rs`; changing it needs a new root request) and the device name (hostname
+`system/services/src/bin/taunus-firstboot/services.rs`; changing it needs a new root request) and the device name (hostname
 and `machine-info`; needs the same). Both are listed as F16.
 
 ## 3. Feature list
@@ -440,7 +440,7 @@ File transfer details:
 Source: `libs/ui/theme/slint/theme.slint`, `motion.slint`, `docs/DESIGN.md`.
 
 **Colour.** The app takes the paired device's `wallpaper_seed` and runs the same `scheme()`
-(`libs/ui/wallpaper/src/render.rs`): `background` = hsv(h, .30, .075), `surface` = hsv(h, .22, .13),
+(`libs/ui/wallpaper/src/colour.rs`): `background` = hsv(h, .30, .075), `surface` = hsv(h, .22, .13),
 `surface-high` = hsv(h, .18, .19), `accent` = hsv(h, .45, .80) raised until 4.5:1, `on-accent` by contrast.
 Derived: `text` #f3f2f5, `text-dim` 62 %, `text-faint` 38 %, `outline` 9 %, `pressed` 10 %, `accent-soft` 18 %,
 `danger` #ff8f87 on #3b0907, `scrim` black 48 %, `glass-tint` surface 50 %, `glass-edge` white 12 %. Dark only.

@@ -1,5 +1,6 @@
-//! accounts.* (taunus-accountsd) and speech.* (taunus-voice): their sockets, passed through. Answers go out through
-//! the protocol's own types, so nothing else the services say reaches a phone.
+//! accounts.* (taunus-accountsd) and speech.* (taunus-voice): their sockets, passed through.
+//! Answers go out through the protocol's own types, so nothing else the services say reaches a
+//! phone.
 use crate::methods::{ok, params};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};

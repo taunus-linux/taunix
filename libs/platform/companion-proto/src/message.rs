@@ -165,7 +165,10 @@ mod tests {
         }
         for l in [
             r#"{"hello":1,"role":"none","device":{"name":"Kitchen","form":"tv","claimed":true}}"#,
-            r#"{"ev":"role","p":{"role":"guest","id":"..","build":"..","lang":"de","seed":1234,"font":"Inter"}}"#,
+            concat!(
+                r#"{"ev":"role","p":{"role":"guest","id":"..","build":"..","#,
+                r#""lang":"de","seed":1234,"font":"Inter"}}"#,
+            ),
             r#"{"id":7,"ok":{}}"#,
             r#"{"id":7,"err":{"code":"forbidden","text":".."}}"#,
             r#"{"ev":"settings.changed","p":{"name":"volume","value":54}}"#,

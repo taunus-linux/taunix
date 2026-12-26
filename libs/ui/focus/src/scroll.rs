@@ -1,4 +1,5 @@
-//! Scrolling the Flickable around the focus when there is nothing more to focus that way, and by pages.
+//! Scrolling the Flickable around the focus when there is nothing more to focus that way, and by
+//! pages.
 use crate::{tree, Dir};
 use i_slint_core::item_tree::ItemRc;
 use i_slint_core::items::Flickable;
@@ -78,10 +79,10 @@ pub fn scroll(fl: &ItemRc, d: Dir, frac: f32, instant: bool) -> bool {
     }
     let weak = fl.downgrade();
     let start = std::time::Instant::now();
-    const LEN: f32 = 0.24;
+    const ANIMATION_SECS: f32 = 0.24;
     SCROLL.with(|t| {
         t.start(slint::TimerMode::Repeated, Duration::from_millis(16), move || {
-            let p = (start.elapsed().as_secs_f32() / LEN).min(1.0);
+            let p = (start.elapsed().as_secs_f32() / ANIMATION_SECS).min(1.0);
             let e = 1.0 - (1.0 - p).powi(3);
             if let Some(fl) = weak.upgrade() {
                 set(&fl, from + (to - from) * e);

@@ -5,7 +5,8 @@
 # usage: build-kernel.sh <techo5 checkout> [workdir]
 set -uo pipefail
 T5=${1:?techo5 checkout}
-export LLVM=1 WORK=${2:-$(readlink -f "$(dirname "$0")/../../../work")/kbuild} JOBS=${JOBS:-$(nproc)}
+export LLVM=1 JOBS=${JOBS:-$(nproc)}
+export WORK=${2:-$(readlink -f "$(dirname "$0")/../../../work")/kbuild}
 LOG=$WORK/build.log
 mkdir -p "$WORK"; : > "$LOG"
 echo "building on $JOBS cores in $WORK (log: $LOG)"
@@ -14,11 +15,17 @@ echo "building on $JOBS cores in $WORK (log: $LOG)"
 # build.sh resolves their dependencies. Idempotent: replaces any earlier copy.
 DEFCONFIG=$T5/tools/linux/athena/kernel/athena_defconfig
 FRAG=$(dirname "$0")/kernel.fragment
+# without both, the append below would leave a defconfig of the fragment alone
+[ -f "$DEFCONFIG" ] && [ -f "$FRAG" ] || { echo "missing $DEFCONFIG or $FRAG" >&2; exit 1; }
 # (the marker was "macropad kernel.fragment" before)
 sed -i '/^# --- \(macropad\|taunus\) kernel.fragment ---$/,$d' "$DEFCONFIG"
 while IFS= read -r l; do
-	case $l in CONFIG_*=*|"# CONFIG_"*" is not set") sed -i "/^${l%%=*}=/d; /^# ${l%%=*} is not set/d" "$DEFCONFIG" ;; esac
-done < <(grep -E '^(CONFIG_|# CONFIG_)' "$FRAG" | sed -E 's/^# (CONFIG_[A-Z0-9_]+) is not set/\1=n/')
+	case $l in
+	CONFIG_*=*|"# CONFIG_"*" is not set")
+		sed -i "/^${l%%=*}=/d; /^# ${l%%=*} is not set/d" "$DEFCONFIG" ;;
+	esac
+done < <(grep -E '^(CONFIG_|# CONFIG_)' "$FRAG" |
+	sed -E 's/^# (CONFIG_[A-Z0-9_]+) is not set/\1=n/')
 { echo '# --- taunus kernel.fragment ---'; grep -E '^(CONFIG_|# CONFIG_)' "$FRAG"; } >> "$DEFCONFIG"
 
 setsid bash "$T5/tools/linux/athena/kernel/build.sh" > "$LOG" 2>&1 &

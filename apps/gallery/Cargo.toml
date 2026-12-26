@@ -3,13 +3,21 @@ name = "taunus-gallery"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Every Taunus widget on one screen, to review the look (PC, and on the device in debug builds)"
+description = """\
+Every Taunus widget on one screen, to review the look (PC, and on the device in debug builds)"""
 publish = false
 
 [dependencies]
 taunus-i18n = { path = "../../libs/ui/i18n" }
 taunus-theme = { path = "../../libs/ui/theme", features = ["winit"] }
-slint = { workspace = true, features = ["backend-winit", "backend-winit-wayland", "backend-winit-x11", "renderer-software", "software-renderer-path", "software-renderer-systemfonts"] }
+slint = { workspace = true, features = [
+    "backend-winit",
+    "backend-winit-wayland",
+    "backend-winit-x11",
+    "renderer-software",
+    "software-renderer-path",
+    "software-renderer-systemfonts",
+] }
 taunus-core = { path = "../../libs/platform/core" }
 taunus-wallpaper = { path = "../../libs/ui/wallpaper" }
 taunus-perf = { path = "../../libs/platform/perf" }

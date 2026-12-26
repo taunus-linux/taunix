@@ -1,8 +1,9 @@
 //! Device passcode (Settings > Security). Only a salted PBKDF2-SHA256 hash is stored, mode 0600:
 //! {"salt": hex, "rounds": n, "length": digits, "hash": hex}. Same format the Python UI wrote.
-//! Only taunus-authd keeps one (/data/keys/authd, root only); the user's programs ask it (`crate::authd`).
-//! The `*_in` functions are its; `enabled`/`length`/`check`/`set` on the user's config dir are what older
-//! systems kept there (Settings removes that copy, authd imports it once).
+//! Only taunus-authd keeps one (/data/keys/authd, root only); the user's programs ask it
+//! (`crate::authd`). The `*_in` functions are its; `enabled`/`length`/`check`/`set` on the user's
+//! config dir are what older systems kept there (Settings removes that copy, authd imports it
+//! once).
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -113,10 +114,12 @@ mod tests {
 
     #[test]
     fn python_written_file_still_works() {
-        // written by ui.py passcode_set('2580') with salt 00..0f (hashlib.pbkdf2_hmac, 120000 rounds)
+        // written by ui.py passcode_set('2580') with salt 00..0f (hashlib.pbkdf2_hmac, 120000
+        // rounds)
         let d = tempfile::tempdir().unwrap();
         let salt: Vec<u8> = (0u8..16).collect();
-        let hash = "c2fe56262bc4a409510de1d72c2e4c7a9abc5afbf3007a961fe8e5c87b4e02db"; // python3: hashlib.pbkdf2_hmac('sha256', b'2580', bytes(range(16)), 120000).hex()
+        // python3: hashlib.pbkdf2_hmac('sha256', b'2580', bytes(range(16)), 120000).hex()
+        let hash = "c2fe56262bc4a409510de1d72c2e4c7a9abc5afbf3007a961fe8e5c87b4e02db";
         std::fs::write(
             file(d.path()),
             format!(

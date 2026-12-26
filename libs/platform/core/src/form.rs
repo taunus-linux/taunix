@@ -1,6 +1,6 @@
-//! The form factor the UI runs as (see taunus_device::FormFactor). Read once per process, so a change applies
-//! after a restart: $TAUNUS_FORM_FACTOR (PC previews, tests), else the Developer override in settings.json,
-//! else the device profile, else tab.
+//! The form factor the UI runs as (see taunus_device::FormFactor). Read once per process, so a
+//! change applies after a restart: $TAUNUS_FORM_FACTOR (PC previews, tests), else the Developer
+//! override in settings.json, else the device profile, else tab.
 use crate::settings::Settings;
 use std::sync::OnceLock;
 pub use taunus_device::FormFactor;
@@ -18,7 +18,8 @@ pub fn form_factor() -> FormFactor {
     })
 }
 
-/// What a process started now would run as with the Developer override `setting` (None: the device's own).
+/// What a process started now would run as with the Developer override `setting` (None: the
+/// device's own).
 pub fn after_restart(setting: Option<FormFactor>) -> FormFactor {
     let env = std::env::var(ENV).ok();
     resolve(env.as_deref(), setting, taunus_device::get().ok().map(|p| p.form_factor))

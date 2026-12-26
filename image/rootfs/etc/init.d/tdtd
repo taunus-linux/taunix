@@ -1,5 +1,6 @@
 #!/sbin/openrc-run
-# tdtd: Taunus debug daemon as user pad on port 5788. Debug builds only (removed from release images).
+# tdtd: Taunus debug daemon as user pad on port 5788.
+# Debug builds only (removed from release images).
 description="Taunus debug daemon"
 command=/usr/local/bin/tdtd
 command_args="--service --config /home/pad/.config/taunus"

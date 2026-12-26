@@ -96,7 +96,6 @@ pub struct Tracker {
     pub vx: f32,
     pub vy: f32,
     pub axis: Option<Axis>,
-    t_begin: f64,
     arrived: f64,
     pub down: bool,
 }
@@ -104,7 +103,7 @@ pub struct Tracker {
 impl Tracker {
     /// `t_ms`: event time in ms (any monotonic clock).
     pub fn begin(&mut self, x: f32, y: f32, t_ms: f64) {
-        *self = Tracker { x0: x, y0: y, down: true, t_begin: t_ms, ..Default::default() };
+        *self = Tracker { x0: x, y0: y, down: true, ..Default::default() };
         self.sample(0.0, 0.0, t_ms);
     }
     pub fn moved(&mut self, x: f32, y: f32, t_ms: f64) {
@@ -117,9 +116,6 @@ impl Tracker {
             self.sample(x - self.x0, y - self.y0, t_ms);
             self.down = false;
         }
-    }
-    pub fn elapsed_ms(&self, now_ms: f64) -> f64 {
-        now_ms - self.t_begin
     }
     /// Current speed, 0 when the finger sat still for 90 ms.
     pub fn speed_now(&self, now_ms: f64) -> f32 {

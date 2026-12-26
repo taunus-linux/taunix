@@ -1,7 +1,8 @@
 #!/sbin/openrc-run
-# tdt --root: the debug daemon as root on port 578. Not in any runlevel: taunus-authd starts and stops it when
-# rooted debugging is turned on or off (Settings > Developer). It serves only the computers in the authorization
-# taunus-authd writes (/run/taunus-rootdebug), nothing the session user can change.
+# tdt --root: the debug daemon as root on port 578. Not in any runlevel: taunus-authd starts and
+# stops it when rooted debugging is turned on or off (Settings > Developer). It serves only the
+# computers in the authorization taunus-authd writes (/run/taunus-rootdebug), nothing the session
+# user can change.
 description="tdtd for rooted debugging"
 command=/usr/local/bin/tdtd
 command_args="--root --auth /run/taunus-rootdebug"

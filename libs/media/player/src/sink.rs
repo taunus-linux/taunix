@@ -2,7 +2,9 @@
 use std::io::Write;
 use std::process::{Child, ChildStdin, Command, Stdio};
 
+/// An output for interleaved 16 bit samples. Dropping it cuts the sound off.
 pub trait Sink: Send {
+    /// Blocks while the output is full; an error ends the playing.
     fn write(&mut self, samples: &[i16]) -> std::io::Result<()>;
     /// No more samples.
     fn close(&mut self);
@@ -49,7 +51,13 @@ impl Sink for PwPlay {
     }
 
     fn done(&mut self) -> bool {
-        !matches!(self.child.try_wait(), Ok(None))
+        match self.child.try_wait() {
+            Ok(None) => return false,
+            Ok(Some(status)) if !status.success() => eprintln!("player: pw-play: {status}"),
+            Ok(Some(_)) => {}
+            Err(e) => eprintln!("player: pw-play: {e}"),
+        }
+        true
     }
 }
 
@@ -57,5 +65,19 @@ impl Drop for PwPlay {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_player_is_done() {
+        // stands in for pw-play: nothing is heard
+        let child = Command::new("false").spawn().unwrap();
+        let mut sink = PwPlay { child, input: None };
+        sink.child.wait().unwrap();
+        assert!(sink.done());
     }
 }

@@ -116,33 +116,13 @@ fn record(out: &mut String, m: &Message, class: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn literal(v: &toml::Value) -> Result<String, String> {
-    match v {
-        toml::Value::String(_) | toml::Value::Boolean(_) | toml::Value::Integer(_) => {
-            json_literal(v)
-        }
-        other => Err(format!(
-            "a constant of type {}: only text, booleans and integers",
-            other.type_str()
-        )),
-    }
-}
-
-fn reply_class(api: &Api, name: &str) -> String {
-    if api.replies.iter().any(|m| m.name == name) {
-        format!("{name}Reply")
-    } else {
-        format!("{name}Event")
-    }
-}
-
 fn request(out: &mut String, api: &Api, r: &Message) -> Result<(), String> {
     comment(out, "    ", &r.doc);
     let mut params: Vec<String> =
         r.fields.iter().map(|f| ident(f.param.as_deref().unwrap_or(&f.name))).collect();
     let mut parts: Vec<String> = Vec::new();
     for (k, v) in &r.constants {
-        parts.push(format!("\"{k}\" => {}", literal(v)?));
+        parts.push(format!("\"{k}\" => {}", json_literal(v)?));
     }
     for (f, p) in r.fields.iter().zip(&params) {
         parts.push(format!("\"{}\" => {}", f.name, to_json(&Ty::parse(&f.ty)?, p)));
@@ -165,7 +145,7 @@ fn request(out: &mut String, api: &Api, r: &Message) -> Result<(), String> {
                 "    def {}({})\n      {}.from_h(request({hash}, timeout))\n    end\n",
                 snake(&r.name),
                 params.join(", "),
-                reply_class(api, name)
+                api.reply_class(name)
             );
         }
     }
@@ -192,37 +172,29 @@ fn command(out: &mut String, socket: &str, c: &Command) {
     );
 }
 
-/// `taunus/<service>.rb`.
-pub fn generate(api: &Api, source: &str) -> Result<String, String> {
-    let mut out = String::new();
-    let _ = writeln!(out, "# frozen_string_literal: true\n\n# Generated from {source} by tools/apigen. Do not edit; change the api.toml and regenerate.");
-    out.push_str("require_relative \"runtime\"\n\nmodule Taunus\n");
-    let _ = writeln!(out, "module {}", api.service);
-    for t in &api.types {
-        record(&mut out, t, &t.name)?;
+/// Ends the client class, the service module and `Taunus`.
+fn close_client(out: &mut String) {
+    while out.ends_with("\n\n") {
+        out.pop();
     }
-    for e in &api.events {
-        record(&mut out, e, &format!("{}Event", e.name))?;
+    out.push_str("  end\nend\nend\n");
+}
+
+/// The client of a service that takes text commands.
+fn command_client(out: &mut String, api: &Api) {
+    out.push_str("  class Client\n");
+    for c in &api.commands {
+        command(out, &api.socket, c);
     }
-    for r in &api.replies {
-        record(&mut out, r, &format!("{}Reply", r.name))?;
-    }
-    comment(&mut out, "  ", &api.doc);
-    if !api.commands.is_empty() {
-        out.push_str("  class Client\n");
-        for c in &api.commands {
-            command(&mut out, &api.socket, c);
-        }
-        while out.ends_with("\n\n") {
-            out.pop();
-        }
-        out.push_str("  end\nend\nend\n");
-        return Ok(out);
-    }
+    close_client(out);
+}
+
+/// The client of a service that speaks JSON lines.
+fn socket_client(out: &mut String, api: &Api) -> Result<(), String> {
     out.push_str("  class Client < Taunus::Client\n");
     let _ = writeln!(out, "    def initialize\n      super(\"{}\")\n    end\n", api.socket);
     for e in &api.events {
-        comment(&mut out, "    ", &e.doc);
+        comment(out, "    ", &e.doc);
         let _ = writeln!(
             out,
             "    def on_{n}(&block)\n      on(:{n}, &block)\n    end\n",
@@ -243,18 +215,46 @@ pub fn generate(api: &Api, source: &str) -> Result<String, String> {
     // requests are public, after the private handler
     out.push_str("\n    public\n\n");
     for r in &api.requests {
-        request(&mut out, api, r)?;
+        request(out, api, r)?;
     }
-    while out.ends_with("\n\n") {
-        out.pop();
+    close_client(out);
+    Ok(())
+}
+
+/// `taunus/<service>.rb`.
+pub fn generate(api: &Api, source: &str) -> Result<String, String> {
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "# frozen_string_literal: true\n\n# Generated from {source} by tools/apigen. \
+         Do not edit; change the api.toml and regenerate."
+    );
+    out.push_str("require_relative \"runtime\"\n\nmodule Taunus\n");
+    let _ = writeln!(out, "module {}", api.service);
+    for t in &api.types {
+        record(&mut out, t, &t.name)?;
     }
-    out.push_str("  end\nend\nend\n");
+    for e in &api.events {
+        record(&mut out, e, &format!("{}Event", e.name))?;
+    }
+    for r in &api.replies {
+        record(&mut out, r, &format!("{}Reply", r.name))?;
+    }
+    comment(&mut out, "  ", &api.doc);
+    if api.commands.is_empty() {
+        socket_client(&mut out, api)?;
+    } else {
+        command_client(&mut out, api);
+    }
     Ok(out)
 }
 
 /// `taunus.rb`: requires every generated service.
 pub fn index(apis: &[&Api]) -> String {
-    let mut out = String::from("# frozen_string_literal: true\n\n# Generated by tools/apigen. Do not edit.\nrequire_relative \"taunus/runtime\"\n");
+    let mut out = String::from(
+        "# frozen_string_literal: true\n\n# Generated by tools/apigen. Do not edit.\n\
+         require_relative \"taunus/runtime\"\n",
+    );
     for a in apis {
         let _ = writeln!(out, "require_relative \"taunus/{}\"", a.service.to_ascii_lowercase());
     }

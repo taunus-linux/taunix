@@ -1,8 +1,10 @@
-//! `tdt type`, device side: type a text into whatever has the keyboard focus, through a virtual keyboard.
+//! `tdt type`, device side: type a text into whatever has the keyboard focus, through a virtual
+//! keyboard.
 //!
-//! The keymap is made for the text: every different character gets a key of its own whose symbol is that
-//! character, so any text comes out right whatever the device's layout is, and no modifier is needed.
-//! Only newline (Return) and tab (Tab) are real keys. Nothing is logged: the text can be a secret.
+//! The keymap is made for the text: every different character gets a key of its own whose symbol is
+//! that character, so any text comes out right whatever the device's layout is, and no modifier is
+//! needed. Only newline (Return) and tab (Tab) are real keys. Nothing is logged: the text can be a
+//! secret.
 use crate::control::device::memfd;
 use crate::wl::{millis, Wl};
 use std::os::fd::AsFd;

@@ -1,4 +1,5 @@
-//! Vosk's small models (alphacephei.com/vosk/models; Apache-2.0): ~40-60 MB, fast enough for the device.
+//! Vosk's small models (alphacephei.com/vosk/models; Apache-2.0): mostly ~40-60 MB (a few up to
+//! 300), fast enough for the device.
 
 pub struct Model {
     /// what settings.json and the socket call it
@@ -47,12 +48,28 @@ pub const MODELS: &[Model] = &[
     m("zh", "中文", "vosk-model-small-cn-0.22", 43),
 ];
 
+/// The model of a language code, None for one there is no model for.
 pub fn find(code: &str) -> Option<&'static Model> {
     MODELS.iter().find(|m| m.code == code)
 }
 
 impl Model {
+    /// Where the archive is downloaded from.
     pub fn url(&self) -> String {
         format!("https://alphacephei.com/vosk/models/{}.zip", self.file)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalog_is_sane() {
+        let mut codes: Vec<_> = MODELS.iter().map(|m| m.code).collect();
+        codes.sort_unstable();
+        codes.dedup();
+        assert_eq!(codes.len(), MODELS.len());
+        assert!(MODELS.iter().all(|m| m.file.starts_with("vosk-model-small-")));
     }
 }

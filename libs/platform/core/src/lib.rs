@@ -21,9 +21,11 @@ pub mod setup_link;
 pub mod tdt;
 pub mod time;
 
-/// Built with BUILD_TYPE=debug (feature `debug-build`): rooted debugging is easier to turn on (taunus-authd).
+/// Built with BUILD_TYPE=debug (feature `debug-build`): rooted debugging is easier to turn on
+/// (taunus-authd).
 pub const DEBUG_BUILD: bool = cfg!(feature = "debug-build");
-/// In every program that prints [`build_type`]: `cargo xtask check` finds the build type in the binaries.
+/// In every program that prints [`build_type`]: `cargo xtask check` finds the build type in the
+/// binaries.
 const BUILD_MARK: &str =
     if DEBUG_BUILD { "taunus-build-type=debug" } else { "taunus-build-type=release" };
 

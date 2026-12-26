@@ -1,10 +1,10 @@
-//! The 6 digit code, checked with SPAKE2 (Ed25519 group) and bound to the TLS connection, so that it cannot be
-//! guessed offline and a man in the middle fails.
+//! The 6 digit code, checked with SPAKE2 (Ed25519 group) and bound to the TLS connection, so that
+//! it cannot be guessed offline and a man in the middle fails.
 //!
 //! Phone is side A (identity "taunus-phone"), device side B ("taunus-device"). Both confirm with
 //! `HMAC-SHA256(k, "phone" | "device")`, `k` = HKDF-SHA256(salt = TLS exporter, ikm = SPAKE2 key,
-//! info = "taunus code v1"). The phone confirms first (`code.confirm`); the device answers with its MAC only
-//! when the phone's was right.
+//! info = "taunus code v1"). The phone confirms first (`code.confirm`); the device answers with its
+//! MAC only when the phone's was right.
 use hkdf::Hkdf;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;

@@ -1,13 +1,15 @@
 //! The injection side on the device: a persistent virtual pointer and virtual keyboard.
 use super::command::Command;
 use crate::wl::{millis, Wl};
+use keyboard_client::zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1;
+use pointer_client::zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1;
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::Write;
 use std::os::fd::{AsFd, FromRawFd};
 use wayland_client::protocol::wl_pointer::{Axis, AxisSource, ButtonState};
-use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1;
-use wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1;
+use wayland_protocols_misc::zwp_virtual_keyboard_v1::client as keyboard_client;
+use wayland_protocols_wlr::virtual_pointer::v1::client as pointer_client;
 
 /// Pixels per wheel step, as wl_pointer.axis counts.
 const STEP: f64 = 15.0;
@@ -24,8 +26,9 @@ pub struct Device {
 fn keymap_text(layout: &str, variant: &str) -> String {
     let v = if variant.is_empty() { String::new() } else { format!("({variant})") };
     format!(
-        "xkb_keymap {{\n xkb_keycodes {{ include \"evdev+aliases(qwerty)\" }};\n xkb_types {{ include \"complete\" }};\n \
-         xkb_compat {{ include \"complete\" }};\n xkb_symbols {{ include \"pc+{layout}{v}+inet(evdev)\" }};\n}};\n"
+        "xkb_keymap {{\n xkb_keycodes {{ include \"evdev+aliases(qwerty)\" }};\n \
+         xkb_types {{ include \"complete\" }};\n xkb_compat {{ include \"complete\" }};\n \
+         xkb_symbols {{ include \"pc+{layout}{v}+inet(evdev)\" }};\n}};\n"
     )
 }
 

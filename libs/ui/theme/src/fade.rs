@@ -75,8 +75,8 @@ pub fn mix(a: &Scheme, b: &Scheme, t: f32) -> Scheme {
 }
 
 /// Blend the colours on screen to `to`; `apply` puts a scheme into the app's Theme global(s) (use
-/// [`apply_colours!`](crate::apply_colours)); it always runs from the event loop, never inside this call.
-/// The first call of a program applies without blending.
+/// [`apply_colours!`](crate::apply_colours)); it always runs from the event loop, never inside this
+/// call. The first call of a program applies without blending.
 pub fn fade_scheme(to: Scheme, apply: impl Fn(&Scheme) + 'static) {
     if TARGET.with(|t| t.borrow().as_ref() == Some(&to)) {
         return;

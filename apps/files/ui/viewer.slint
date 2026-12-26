@@ -38,10 +38,28 @@ export component PictureViewer inherits Rectangle {
                 padding-top: 16px;
                 padding-bottom: 16px;
                 spacing: 16px;
-                focus-default := IconButton { icon: Icon.close; size: 56px; color: #ffffff; label: @tr("files.close"); clicked => { Media.close-picture(); } }
-                Text { horizontal-stretch: 1; text: Media.picture-name; color: #ffffff; font-size: Theme.body; vertical-alignment: center; overflow: elide; }
+                focus-default := IconButton {
+                    icon: Icon.close;
+                    size: 56px;
+                    color: #ffffff;
+                    label: @tr("files.close");
+                    clicked => { Media.close-picture(); }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: Media.picture-name;
+                    color: #ffffff;
+                    font-size: Theme.body;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
                 // clear of the privacy indicator in the corner
-                Text { text: Media.picture-count; color: #ffffffc0; font-size: Theme.body; vertical-alignment: center; }
+                Text {
+                    text: Media.picture-count;
+                    color: #ffffffc0;
+                    font-size: Theme.body;
+                    vertical-alignment: center;
+                }
                 Rectangle { width: 96px; }
             }
         }

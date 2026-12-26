@@ -1,5 +1,5 @@
-//! The assistant side of taunus-accountsd: which account answers (`assistant`), asking it, and (debug builds) the
-//! Ollama server on the computer.
+//! The assistant side of taunus-accountsd: which account answers (`assistant`), asking it, and
+//! (debug builds) the Ollama server on the computer.
 use crate::{send, Daemon, Ev, CONVERSATION_MS};
 use serde_json::{json, Value};
 use std::os::unix::net::UnixStream;
@@ -32,6 +32,100 @@ impl assist::Tools for Snapshot {
     }
 }
 
+/// A question on its way to the assistant, answered in its own thread.
+struct Question {
+    cid: u64,
+    req: Value,
+    text: String,
+    kind: &'static str,
+    claude: Option<Account>,
+    ollama: Option<Account>,
+    home: Option<(String, String)>,
+}
+
+impl Question {
+    fn answer(self, mut snap: Snapshot, mut history: Vec<Value>, tx: Sender<Ev>) {
+        // whether a tool changed anything, for answers that say so
+        let acted = std::rc::Rc::new(std::cell::Cell::new(false));
+        let (cid, req) = (self.cid, self.req.clone());
+        let mut on_step = step_watcher(cid, req.clone(), tx.clone(), acted.clone());
+        let r = self.ask(&mut history, &mut snap, &mut on_step);
+        // (Home Assistant acts by itself, without telling)
+        let r = r.map(|answer| match self.kind {
+            "claude" | "ollama" if !acted.get() && honest::claims_action(&answer) => {
+                correct(&answer, &mut history)
+            }
+            _ => answer,
+        });
+        let _ = tx.send(Ev::Answer(cid, req, r, history));
+    }
+
+    fn ask(
+        &self,
+        history: &mut Vec<Value>,
+        snap: &mut Snapshot,
+        on_step: &mut dyn FnMut(assist::Step),
+    ) -> Result<String, String> {
+        let q = &self.text;
+        match (self.kind, &self.claude, &self.ollama, &self.home) {
+            ("claude", Some(c), _, _) => {
+                assist::ask(&c.secret, &c.model, q, history, snap, on_step)
+            }
+            ("ollama", _, Some(o), _) => ollama::ask(&o.url, &o.model, q, history, snap, on_step),
+            ("homeassistant", _, _, Some((url, token))) => {
+                assist::ha_conversation(&agent(), url, token, q, None).map(|(s, _)| s)
+            }
+            _ => Err(concat!(
+                "No assistant account. ",
+                "Add Claude, Ollama or Home Assistant in Settings › Accounts.",
+            )
+            .into()),
+        }
+    }
+}
+
+/// Notes in `acted` when a tool changed something; `"stream":true`: replies `{"delta"}` (a piece of
+/// the answer), `{"thinking"}` (of the reasoning) and `{"tool":{name,input}}` before the final one.
+fn step_watcher(
+    cid: u64,
+    req: Value,
+    tx: Sender<Ev>,
+    acted: std::rc::Rc<std::cell::Cell<bool>>,
+) -> impl FnMut(assist::Step) {
+    let stream = req["stream"] == true;
+    let mut running = String::new();
+    move |s| {
+        match &s {
+            assist::Step::Tool(name, _) => running = name.to_string(),
+            assist::Step::ToolDone(_, false) if !honest::only_reads(&running) => acted.set(true),
+            _ => {}
+        }
+        if !stream {
+            return;
+        }
+        let v = match s {
+            assist::Step::Text(p) => json!({"delta": p}),
+            assist::Step::Thinking(p) => json!({"thinking": p}),
+            assist::Step::Tool(name, input) => json!({"tool": {"name": name, "input": input}}),
+            assist::Step::ToolDone(text, error) => {
+                json!({"tool_result": {"text": text, "error": error}})
+            }
+        };
+        let _ = tx.send(Ev::Reply(cid, req.clone(), v));
+    }
+}
+
+/// The answer claims an action that no tool did: says so instead.
+fn correct(answer: &str, history: &mut [Value]) -> String {
+    eprintln!("taunus-accountsd: the answer claims an action no tool did: {answer:?}");
+    let instead = honest::nothing_done(answer).to_string();
+    // nor does the model get to remember it as done
+    if let Some(last) = history.last_mut().filter(|m| m["role"] == "assistant") {
+        *last = json!({"role": "assistant", "content": instead});
+    }
+    instead
+}
+
 impl Daemon {
     /// The kind of account that answers questions (Settings: "Use … for the assistant").
     pub fn assistant(&self) -> &'static str {
@@ -49,8 +143,8 @@ impl Daemon {
         }
     }
 
-    /// Debug builds: the Ollama server on the computer comes and goes; its account is added once (unless the user
-    /// removed it) and says whether it is there.
+    /// Debug builds: the Ollama server on the computer comes and goes; its account is added once
+    /// (unless the user removed it) and says whether it is there.
     pub fn ollama_seen(&mut self, found: Option<(String, String)>) {
         let status = if found.is_some() {
             String::new()
@@ -90,77 +184,24 @@ impl Daemon {
             self.history.clear();
             self.history_kind = kind.to_string();
         }
-        // Chat brings its own conversation (earlier turns and their tool calls); voice shares the recent one kept here
+        // Chat brings its own conversation (earlier turns and their tool calls); voice shares the
+        // recent one kept here
         let own =
             req["conversation"].as_array().map(|c| crate::convo::conversation(c, kind == "claude"));
         if now_ms() - self.asked_ms > CONVERSATION_MS {
             self.history.clear();
         }
-        let mut history = match own {
+        let history = match own {
             Some(h) => h,
             None => {
                 self.asked_ms = now_ms();
                 std::mem::take(&mut self.history)
             }
         };
-        let events = self.events.clone();
+        let question = Question { cid, req, text: q, kind, claude, ollama, home };
+        let snap = Snapshot { events: self.events.clone(), home: question.home.clone() };
         let tx = self.tx.clone();
-        std::thread::spawn(move || {
-            let mut snap = Snapshot { events, home: home.clone() };
-            // `"stream":true`: replies `{"delta"}` (a piece of the answer), `{"thinking"}` (of the reasoning) and
-            // `{"tool":{name,input}}` before the final one
-            let stream = req["stream"] == true;
-            let (t2, r2) = (tx.clone(), req.clone());
-            // whether a tool changed anything, for answers that say so
-            let acted = std::rc::Rc::new(std::cell::Cell::new(false));
-            let (acted_now, mut running) = (acted.clone(), String::new());
-            let mut on_step = move |s: assist::Step| {
-                match &s {
-                    assist::Step::Tool(name, _) => running = name.to_string(),
-                    assist::Step::ToolDone(_, false)
-                        if !taunus_skills_api::honest::only_reads(&running) =>
-                    {
-                        acted_now.set(true)
-                    }
-                    _ => {}
-                }
-                if stream {
-                    let v = match s {
-                        assist::Step::Text(p) => json!({"delta": p}),
-                        assist::Step::Thinking(p) => json!({"thinking": p}),
-                        assist::Step::Tool(name, input) => {
-                            json!({"tool": {"name": name, "input": input}})
-                        }
-                        assist::Step::ToolDone(text, error) => {
-                            json!({"tool_result": {"text": text, "error": error}})
-                        }
-                    };
-                    let _ = t2.send(Ev::Reply(cid, r2.clone(), v));
-                }
-            };
-            let r = match (kind, claude, ollama, &home) {
-                ("claude", Some(c), _, _) => assist::ask(&c.secret, &c.model, &q, &mut history, &mut snap, &mut on_step),
-                ("ollama", _, Some(o), _) => ollama::ask(&o.url, &o.model, &q, &mut history, &mut snap, &mut on_step),
-                ("homeassistant", _, _, Some((url, token))) => assist::ha_conversation(&agent(), url, token, &q, None).map(|(s, _)| s),
-                _ => Err("No assistant account. Add Claude, Ollama or Home Assistant in Settings › Accounts.".into()),
-            };
-            // (Home Assistant acts by itself, without telling)
-            let r = r.map(|answer| match kind {
-                "claude" | "ollama" if !acted.get() && honest::claims_action(&answer) => {
-                    eprintln!(
-                        "taunus-accountsd: the answer claims an action no tool did: {answer:?}"
-                    );
-                    let instead = honest::nothing_done(&answer).to_string();
-                    // nor does the model get to remember it as done
-                    if let Some(last) = history.last_mut().filter(|m| m["role"] == "assistant") {
-                        *last = json!({"role": "assistant", "content": instead});
-                    }
-                    instead
-                }
-                _ => answer,
-            });
-            let _ = tx.send(Ev::Answer(cid, req, r, history));
-        });
+        std::thread::spawn(move || question.answer(snap, history, tx));
     }
 
     /// The models of an Ollama account's server, for choosing one.
@@ -179,7 +220,11 @@ impl Daemon {
         std::thread::spawn(move || {
             let v = match ollama::resolve(&url).and_then(|u| ollama::models(&u)) {
                 Ok(m) => {
-                    json!({"models": m.into_iter().map(|(name, tools)| json!({"name": name, "tools": tools})).collect::<Vec<_>>()})
+                    let models: Vec<Value> = m
+                        .into_iter()
+                        .map(|(name, tools)| json!({"name": name, "tools": tools}))
+                        .collect();
+                    json!({ "models": models })
                 }
                 Err(e) => json!({"error": e}),
             };

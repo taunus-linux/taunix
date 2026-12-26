@@ -3,10 +3,10 @@
 ::sysinit:/sbin/openrc boot
 ::wait:/sbin/openrc default
 
-# tty1: the screen. Autologin "pad", whose .profile starts weston.
+# tty1: the screen. Autologin "pad", whose .profile starts labwc.
 tty1::respawn:/sbin/agetty --autologin pad --noclear 38400 tty1 linux
-# USB serial console (ttyGS0): debug builds only, a root autologin (build-rootfs.sh adds it). Release builds
-# have no login there.
+# USB serial console (ttyGS0): debug builds only, a root autologin (build-rootfs.sh adds it).
+# Release builds have no login there.
 
 ::ctrlaltdel:/sbin/reboot
 ::shutdown:/sbin/openrc shutdown

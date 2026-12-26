@@ -17,7 +17,8 @@ pub struct Api {
     pub events: Vec<Message>,
     #[serde(default)]
     pub requests: Vec<Message>,
-    /// Answers to requests that carry a `rid` (`{"reply": rid, ...}`); a request names its answer in `reply`.
+    /// Answers to requests that carry a `rid` (`{"reply": rid, ...}`);
+    /// a request names its answer in `reply`.
     #[serde(default)]
     pub replies: Vec<Message>,
     /// Services that take one line of text per connection (no events): see [`Command`].
@@ -154,7 +155,25 @@ impl Api {
         Ok(api)
     }
 
+    /// The class of the answer a request waits for: `<name>Reply`, or `<name>Event`.
+    pub fn reply_class(&self, name: &str) -> String {
+        if self.replies.iter().any(|m| m.name == name) {
+            format!("{name}Reply")
+        } else {
+            format!("{name}Event")
+        }
+    }
+
     fn check(&self) -> Result<(), String> {
+        self.check_field_types()?;
+        if self.events.is_empty() && self.requests.is_empty() && self.commands.is_empty() {
+            return Err("no events, requests or commands".into());
+        }
+        self.check_replies()?;
+        self.check_command_lines()
+    }
+
+    fn check_field_types(&self) -> Result<(), String> {
         let names: Vec<&str> = self.types.iter().map(|t| t.name.as_str()).collect();
         let fields = self
             .types
@@ -167,9 +186,10 @@ impl Api {
             let ty = Ty::parse(&f.ty).map_err(|e| format!("{}.{}: {e}", m.name, f.name))?;
             check_named(&ty, &names).map_err(|e| format!("{}.{}: {e}", m.name, f.name))?;
         }
-        if self.events.is_empty() && self.requests.is_empty() && self.commands.is_empty() {
-            return Err("no events, requests or commands".into());
-        }
+        Ok(())
+    }
+
+    fn check_replies(&self) -> Result<(), String> {
         for r in &self.requests {
             if let Some(name) = &r.reply {
                 if !self.replies.iter().chain(&self.events).any(|m| &m.name == name) {
@@ -177,6 +197,10 @@ impl Api {
                 }
             }
         }
+        Ok(())
+    }
+
+    fn check_command_lines(&self) -> Result<(), String> {
         for c in &self.commands {
             for a in &c.fields {
                 if !c.line.contains(&format!("{{{}}}", a.name)) {
@@ -215,7 +239,9 @@ mod tests {
 
     #[test]
     fn unknown_type_name_is_caught() {
-        let bad = "service = \"X\"\nsocket = \"x.sock\"\n[[events]]\nname = \"E\"\n[[events.fields]]\nname = \"a\"\ntype = \"Nope\"\n";
+        let bad = "service = \"X\"\nsocket = \"x.sock\"\n\
+                   [[events]]\nname = \"E\"\n\
+                   [[events.fields]]\nname = \"a\"\ntype = \"Nope\"\n";
         assert!(Api::parse(bad).unwrap_err().contains("no type named Nope"));
     }
 }

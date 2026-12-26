@@ -1,5 +1,6 @@
-//! Whether phones see the device over Quick Share (docs/QUICKSHARE.md). `ldropd` starts hidden and forgets, so
-//! "always" is a setting of ours that the shell keeps applying ([`keep`]). All of it blocks.
+//! Whether phones see the device over Quick Share (docs/QUICKSHARE.md). `ldropd` starts hidden
+//! and forgets, so "always" is a setting of ours that the shell keeps applying ([`keep`]).
+//! All of it blocks.
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use taunus_core::settings::Settings;
 use zbus::blocking::{proxy::Builder, Connection, Proxy};
@@ -13,6 +14,7 @@ const FOREVER: u32 = 86_400;
 /// How soon a restarted `ldropd` (or Bluetooth switched on late) is visible again.
 const KEEP_EVERY: Duration = Duration::from_secs(20);
 
+/// What the user asks for in [`set`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Choice {
     Off,
@@ -20,6 +22,7 @@ pub enum Choice {
     Always,
 }
 
+/// What `ldropd` is doing, from [`state`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum State {
     Hidden,
@@ -52,12 +55,15 @@ fn read(mode: &str, expires: u64, now: u64) -> State {
     }
 }
 
+/// Asks `ldropd`. Fails when the session bus or `ldropd` cannot be reached.
 pub fn state() -> zbus::Result<State> {
     let m = manager()?;
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_micros() as u64);
     Ok(read(&m.get_property::<String>("Visibility")?, m.get_property("VisibilityExpiresAt")?, now))
 }
 
+/// Saves "always" or not, then tells `ldropd`. Fails with a message when either does; if only
+/// `ldropd` failed, the setting stays saved and [`keep`] applies it later.
 pub fn set(choice: Choice) -> Result<(), String> {
     Settings::save([(ALWAYS.to_string(), (choice == Choice::Always).into())])
         .map_err(|e| e.to_string())?;

@@ -4,51 +4,13 @@ use slint::ComponentHandle;
 use taunus_browser::{Event, WebView};
 use taunus_theme::Look;
 
+#[cfg(feature = "shot")]
+mod shot;
+
 slint::include_modules!();
 
 const APP_ID: &str = "org.taunus.Browser";
 const HOME: &str = "https://duckduckgo.com/";
-
-#[cfg(feature = "shot")]
-fn shot(page: &str, out: &str, loading: bool) -> Result<(), Box<dyn std::error::Error>> {
-    use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
-    use std::rc::Rc;
-    struct P(Rc<MinimalSoftwareWindow>);
-    impl slint::platform::Platform for P {
-        fn create_window_adapter(
-            &self,
-        ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
-            Ok(self.0.clone())
-        }
-    }
-    let (w, h) = (1280u32, 800u32);
-    let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    slint::platform::set_platform(Box::new(P(win.clone()))).map_err(|e| format!("{e:?}"))?;
-    win.set_size(slint::PhysicalSize::new(w, h));
-    let ui = BrowserWindow::new()?;
-    taunus_theme::follow_language();
-    let p = ui.global::<WebPage>();
-    p.set_frame(
-        slint::Image::load_from_path(std::path::Path::new(page)).map_err(|_| "page image")?,
-    );
-    p.set_url("https://example.com/".into());
-    p.set_title("Example Domain".into());
-    p.set_can_back(true);
-    p.set_loading(loading);
-    p.set_progress(0.6);
-    ui.show()?;
-    win.request_redraw();
-    let mut buf = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
-    win.draw_if_needed(|r| {
-        r.render(&mut buf, w as usize);
-    });
-    let rgb: Vec<u8> = buf.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
-    taunus_wallpaper::write_png(
-        &taunus_wallpaper::Image { w: w as usize, h: h as usize, rgb },
-        std::path::Path::new(out),
-    )?;
-    Ok(())
-}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // before any thread: SIGTERM waits for the handler below (saves the page)
@@ -57,7 +19,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let a: Vec<String> = std::env::args().collect();
         if a.get(1).map(|s| s.as_str()) == Some("--shot") {
-            return shot(&a[2], &a[3], a.get(4).is_some());
+            return shot::run(&a[2..]);
         }
     }
     let ui = BrowserWindow::new()?;

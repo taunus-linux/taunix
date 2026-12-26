@@ -1,5 +1,6 @@
-//! Being found: the Bluetooth LE advertisement (BlueZ) and `_taunus._tcp` (avahi), both over the system bus. Each
-//! runs while its guard lives, on a thread of its own, and retries (Bluetooth off, a daemon restarting).
+//! Being found: the Bluetooth LE advertisement (BlueZ) and `_taunus._tcp` (avahi), both over the
+//! system bus. Each runs while its guard lives, on a thread of its own, and retries (Bluetooth off,
+//! a daemon restarting).
 use std::collections::HashMap;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -77,41 +78,41 @@ fn advertising(conn: &Connection, adapter: &OwnedObjectPath, method: &str) -> zb
     Ok(())
 }
 
+/// Keep every adapter that can advertise doing so, until the guard is gone.
+fn advertise_until_stopped(name: &str, psm: u16, stop: &mpsc::Receiver<()>) -> zbus::Result<()> {
+    let conn = zbus::blocking::connection::Builder::system()?
+        .serve_at(ADVERT_PATH, Advertisement { name: name.into(), psm })?
+        .build()?;
+    let mut on: Vec<OwnedObjectPath> = Vec::new();
+    loop {
+        let now = adapters(&conn)?;
+        // an adapter that was switched off lost its advertisement
+        on.retain(|a| now.contains(a));
+        for a in now {
+            if on.contains(&a) {
+                continue;
+            }
+            match advertising(&conn, &a, "RegisterAdvertisement") {
+                Ok(()) => {
+                    eprintln!("taunus-linkd: advertising on {} (PSM {psm})", a.as_str());
+                    on.push(a);
+                }
+                Err(e) => eprintln!("taunus-linkd: advertising: {e}"),
+            }
+        }
+        if wait(stop, Duration::from_secs(5)) {
+            for a in &on {
+                let _ = advertising(&conn, a, "UnregisterAdvertisement");
+            }
+            return Ok(());
+        }
+    }
+}
+
 pub fn advertise(name: String, psm: u16) -> Guard {
     let (tx, stop) = mpsc::channel();
     std::thread::spawn(move || loop {
-        let run = || -> zbus::Result<()> {
-            let conn = zbus::blocking::connection::Builder::system()?
-                .serve_at(ADVERT_PATH, Advertisement { name: name.clone(), psm })?
-                .build()?;
-            let mut on: Vec<OwnedObjectPath> = Vec::new();
-            loop {
-                let now = adapters(&conn)?;
-                // an adapter that was switched off lost its advertisement
-                on.retain(|a| now.contains(a));
-                for a in now {
-                    if !on.contains(&a) {
-                        match advertising(&conn, &a, "RegisterAdvertisement") {
-                            Ok(()) => {
-                                eprintln!(
-                                    "taunus-linkd: advertising on {} (PSM {psm})",
-                                    a.as_str()
-                                );
-                                on.push(a);
-                            }
-                            Err(e) => eprintln!("taunus-linkd: advertising: {e}"),
-                        }
-                    }
-                }
-                if wait(&stop, Duration::from_secs(5)) {
-                    for a in &on {
-                        let _ = advertising(&conn, a, "UnregisterAdvertisement");
-                    }
-                    return Ok(());
-                }
-            }
-        };
-        match run() {
+        match advertise_until_stopped(&name, psm, &stop) {
             Ok(()) => return,
             Err(e) => eprintln!("taunus-linkd: Bluetooth: {e}"),
         }
@@ -144,7 +145,8 @@ fn publish_once(conn: &Connection, name: &str) -> zbus::Result<()> {
 pub fn publish(name: String) -> Guard {
     let (tx, stop) = mpsc::channel();
     std::thread::spawn(move || {
-        // avahi drops what a connection published when it closes, and when avahi restarts: check who owns the name
+        // avahi drops what a connection published when it closes, and when avahi restarts: check
+        // who owns the name
         let mut published: Option<(Connection, String)> = None;
         loop {
             let r = (|| -> zbus::Result<()> {

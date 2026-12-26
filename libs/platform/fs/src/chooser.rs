@@ -1,5 +1,5 @@
-//! Asking the user for files (docs/FILES.md): `taunus-filechooser` runs as a window of its own and prints what
-//! was chosen. The protocol is here for both sides.
+//! Asking the user for files (docs/FILES.md): `taunus-filechooser` runs as a window of its own and
+//! prints what was chosen. The protocol is here for both sides.
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -42,6 +42,8 @@ impl Request {
             "start": self.start.as_ref().and_then(|p| p.to_str())})
     }
 
+    /// Reads what `to_json` wrote; fails on bad JSON or an unknown mode, ignores fields of a wrong
+    /// type.
     pub fn parse(text: &str) -> Result<Request, String> {
         let v: Value = serde_json::from_str(text).map_err(|e| format!("request: {e}"))?;
         let mode = v["mode"]
@@ -49,11 +51,11 @@ impl Request {
             .and_then(|m| MODES.iter().find(|x| x.0 == m))
             .ok_or("request: unknown \"mode\"")?
             .1;
-        let text = |k: &str| v[k].as_str().map(str::to_string);
+        let field = |k: &str| v[k].as_str().map(str::to_string);
         Ok(Request {
             mode,
-            title: text("title"),
-            name: text("name"),
+            title: field("title"),
+            name: field("name"),
             extensions: v["extensions"]
                 .as_array()
                 .into_iter()
@@ -61,7 +63,7 @@ impl Request {
                 .filter_map(|e| e.as_str())
                 .map(|e| e.trim_start_matches('.').to_lowercase())
                 .collect(),
-            start: text("start").map(PathBuf::from),
+            start: field("start").map(PathBuf::from),
         })
     }
 
@@ -86,12 +88,14 @@ fn parse_answer(out: &str) -> Option<Vec<PathBuf>> {
     (!paths.is_empty()).then_some(paths)
 }
 
-/// Show the chooser and wait for the user: None when cancelled. Blocks, so not on the UI thread.
+/// Show the chooser and wait for the user: None when cancelled, an error when it cannot be started.
+/// Blocks, so not on the UI thread.
 pub fn choose(request: &Request) -> Result<Option<Vec<PathBuf>>, String> {
     choose_with(request, &[])
 }
 
-/// [`choose`] with extra environment for the chooser: the shell starts it with the apps' Wayland socket.
+/// [`choose`] with extra environment for the chooser: the shell starts it with the apps' Wayland
+/// socket.
 pub fn choose_with(
     request: &Request,
     env: &[(&str, &str)],

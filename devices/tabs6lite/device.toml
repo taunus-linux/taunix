@@ -1,6 +1,7 @@
-# DRAFT: Samsung Galaxy Tab S6 Lite (2020, Wi-Fi SM-P610, codename gta4xlwifi). Facts from adb (Android 13, stock
-# P610XXS7FYD1, bootloader unlocked) and the LineageOS device tree. Not built or used yet: see docs/ports/tabs6lite.md.
-# Entries marked TBD must be filled in before a build with DEVICE=tabs6lite.
+# DRAFT: Samsung Galaxy Tab S6 Lite (2020, Wi-Fi SM-P610, codename gta4xlwifi). Facts from adb
+# (Android 13, stock P610XXS7FYD1, bootloader unlocked) and the LineageOS device tree. Not built or
+# used yet: see docs/ports/tabs6lite.md. Entries marked TBD must be filled in before a build with
+# DEVICE=tabs6lite.
 
 # short name: hostname, USB serial fallback
 id = "tabs6lite"
@@ -10,7 +11,8 @@ name = "Galaxy Tab S6 Lite"
 form_factor = "tab"
 
 [display]
-# The Exynos 9611 4.14 kernel has no DRM (/dev/dri): framebuffer is /dev/fb0 (/dev/graphics/fb0 in Android).
+# The Exynos 9611 4.14 kernel has no DRM (/dev/dri): framebuffer is /dev/fb0 (/dev/graphics/fb0 in
+# Android).
 output = "fb0"
 # panel is 1200x2000 portrait; 270 = landscape (2000x1200)
 rotation = 270

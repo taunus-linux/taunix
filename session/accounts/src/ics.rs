@@ -81,57 +81,23 @@ pub fn events(text: &str, from: i64, to: i64) -> Vec<Event> {
             return vec![];
         }
     };
+    let moved = moved_occurrences(&cal);
     let mut out = vec![];
-    // moved/changed single occurrences replace the generated ones
-    let mut moved: HashSet<(String, i64)> = HashSet::new();
-    for ev in cal.calendar_events() {
-        if let (Some(uid), Some(rid)) = (ev.get_uid(), ev.get_recurrence_id()) {
-            if let Some((ms, _)) = when(&rid) {
-                moved.insert((uid.to_string(), ms));
-            }
-        }
-    }
     for ev in cal.calendar_events() {
         if ev.property_value("STATUS") == Some("CANCELLED") {
             continue;
         }
-        let Some((start, all_day)) = ev.get_start().as_ref().and_then(when) else { continue };
-        let end = ev.get_end().as_ref().and_then(when).map(|(e, _)| e).filter(|e| *e > start);
-        let len = end.map(|e| e - start).unwrap_or(if all_day { crate::DAY_MS } else { 3_600_000 });
-        let uid = ev.get_uid().unwrap_or("").to_string();
-        let base = Event {
-            uid: uid.clone(),
-            title: unescape(
-                &ev.get_summary().map_or_else(|| taunus_i18n::t!("accounts.event"), str::to_string),
-            ),
-            location: unescape(ev.get_location().unwrap_or("")),
-            all_day,
-            start_ms: start,
-            end_ms: start + len,
-            ..Default::default()
-        };
+        let Some(base) = first_occurrence(&ev) else { continue };
+        let len = base.end_ms - base.start_ms;
         let recurring = ev.property_value("RRULE").is_some() && ev.get_recurrence_id().is_none();
         if !recurring {
-            if start < to && start + len > from {
+            if base.start_ms < to && base.end_ms > from {
                 out.push(base);
             }
             continue;
         }
-        let tz = |ms: i64| {
-            DateTime::<Utc>::from_timestamp_millis(ms)
-                .unwrap_or_default()
-                .with_timezone(&icalendar::Tz::UTC)
-        };
-        let set = match ev.get_recurrence() {
-            Ok(s) => s.after(tz(from - len)).before(tz(to)),
-            Err(e) => {
-                eprintln!("taunus-accountsd: rrule {uid}: {e}");
-                continue;
-            }
-        };
-        for d in set.all(1000).dates {
-            let s = d.timestamp_millis();
-            if moved.contains(&(uid.clone(), s)) {
+        for s in starts(&ev, &base.uid, from - len, to) {
+            if moved.contains(&(base.uid.clone(), s)) {
                 continue;
             }
             out.push(Event { start_ms: s, end_ms: s + len, ..base.clone() });
@@ -141,16 +107,100 @@ pub fn events(text: &str, from: i64, to: i64) -> Vec<Event> {
     out
 }
 
+/// Moved/changed single occurrences, which replace the generated ones: (uid, original start).
+fn moved_occurrences(cal: &Calendar) -> HashSet<(String, i64)> {
+    let mut moved = HashSet::new();
+    for ev in cal.calendar_events() {
+        if let (Some(uid), Some(rid)) = (ev.get_uid(), ev.get_recurrence_id()) {
+            if let Some((ms, _)) = when(&rid) {
+                moved.insert((uid.to_string(), ms));
+            }
+        }
+    }
+    moved
+}
+
+/// The event as written (a repeating one: its first time).
+fn first_occurrence(ev: &icalendar::CalendarEvent) -> Option<Event> {
+    let (start, all_day) = ev.get_start().as_ref().and_then(when)?;
+    let end = ev.get_end().as_ref().and_then(when).map(|(e, _)| e).filter(|e| *e > start);
+    let len = end.map(|e| e - start).unwrap_or(if all_day { crate::DAY_MS } else { 3_600_000 });
+    Some(Event {
+        uid: ev.get_uid().unwrap_or("").to_string(),
+        title: unescape(
+            &ev.get_summary().map_or_else(|| taunus_i18n::t!("accounts.event"), str::to_string),
+        ),
+        location: unescape(ev.get_location().unwrap_or("")),
+        all_day,
+        start_ms: start,
+        end_ms: start + len,
+        ..Default::default()
+    })
+}
+
+/// The start times of a repeating event between `after` and `before`.
+fn starts(ev: &icalendar::CalendarEvent, uid: &str, after: i64, before: i64) -> Vec<i64> {
+    let tz = |ms: i64| {
+        DateTime::<Utc>::from_timestamp_millis(ms)
+            .unwrap_or_default()
+            .with_timezone(&icalendar::Tz::UTC)
+    };
+    match ev.get_recurrence() {
+        Ok(s) => {
+            let set = s.after(tz(after)).before(tz(before));
+            set.all(1000).dates.iter().map(|d| d.timestamp_millis()).collect()
+        }
+        Err(e) => {
+            eprintln!("taunus-accountsd: rrule {uid}: {e}");
+            vec![]
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const ICS: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:test\r\nX-WR-CALNAME:Family\r\n\
-BEGIN:VEVENT\r\nUID:one\r\nDTSTAMP:20261101T000000Z\r\nDTSTART:20261125T090000Z\r\nDTEND:20261125T100000Z\r\nSUMMARY:Dentist\\, Dr. Lee\r\nLOCATION:Main St\r\nEND:VEVENT\r\n\
-BEGIN:VEVENT\r\nUID:week\r\nDTSTAMP:20261101T000000Z\r\nDTSTART:20261102T170000Z\r\nDTEND:20261102T180000Z\r\nRRULE:FREQ=WEEKLY;COUNT=10\r\nEXDATE:20261116T170000Z\r\nSUMMARY:Choir\r\nEND:VEVENT\r\n\
-BEGIN:VEVENT\r\nUID:week\r\nDTSTAMP:20261101T000000Z\r\nRECURRENCE-ID:20261123T170000Z\r\nDTSTART:20261123T190000Z\r\nDTEND:20261123T200000Z\r\nSUMMARY:Choir (late)\r\nEND:VEVENT\r\n\
-BEGIN:VEVENT\r\nUID:day\r\nDTSTAMP:20261101T000000Z\r\nDTSTART;VALUE=DATE:20261126\r\nDTEND;VALUE=DATE:20261127\r\nSUMMARY:Holiday\r\nEND:VEVENT\r\n\
-BEGIN:VEVENT\r\nUID:tz\r\nDTSTAMP:20261101T000000Z\r\nDTSTART;TZID=Europe/Berlin:20261127T080000\r\nDTEND;TZID=Europe/Berlin:20261127T083000\r\nSUMMARY:Call\r\nEND:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:one\r\n\
+DTSTAMP:20261101T000000Z\r\n\
+DTSTART:20261125T090000Z\r\n\
+DTEND:20261125T100000Z\r\n\
+SUMMARY:Dentist\\, Dr. Lee\r\n\
+LOCATION:Main St\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:week\r\n\
+DTSTAMP:20261101T000000Z\r\n\
+DTSTART:20261102T170000Z\r\n\
+DTEND:20261102T180000Z\r\n\
+RRULE:FREQ=WEEKLY;COUNT=10\r\n\
+EXDATE:20261116T170000Z\r\n\
+SUMMARY:Choir\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:week\r\n\
+DTSTAMP:20261101T000000Z\r\n\
+RECURRENCE-ID:20261123T170000Z\r\n\
+DTSTART:20261123T190000Z\r\n\
+DTEND:20261123T200000Z\r\n\
+SUMMARY:Choir (late)\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:day\r\n\
+DTSTAMP:20261101T000000Z\r\n\
+DTSTART;VALUE=DATE:20261126\r\n\
+DTEND;VALUE=DATE:20261127\r\n\
+SUMMARY:Holiday\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:tz\r\n\
+DTSTAMP:20261101T000000Z\r\n\
+DTSTART;TZID=Europe/Berlin:20261127T080000\r\n\
+DTEND;TZID=Europe/Berlin:20261127T083000\r\n\
+SUMMARY:Call\r\n\
+END:VEVENT\r\n\
 END:VCALENDAR\r\n";
 
     fn ms(s: &str) -> i64 {

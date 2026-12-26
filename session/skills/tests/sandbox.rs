@@ -1,5 +1,5 @@
-//! A Ruby skill in the real sandbox, probing what it must not reach. Needs `ruby` and unprivileged user namespaces
-//! (skipped, loudly, without them).
+//! A Ruby skill in the real sandbox, probing what it must not reach. Needs `ruby` and unprivileged
+//! user namespaces (skipped, loudly, without them).
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use taunus_skills::manifest;
@@ -100,7 +100,8 @@ fn a_skill_reaches_nothing_but_its_broker() {
     assert!(r.alive());
 }
 
-/// The weather skill of the repository, in the sandbox, fetching through the broker (needs the internet).
+/// The weather skill of the repository, in the sandbox, fetching through the broker (needs the
+/// internet).
 #[test]
 #[ignore]
 fn weather_skill_answers() {

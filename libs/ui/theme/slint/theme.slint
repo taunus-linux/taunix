@@ -1,6 +1,7 @@
-// Taunus design tokens. Colours come from the wallpaper (taunus-wallpaper's Scheme) and are set from
-// Rust; everything else derives from them. Sizes follow an 8 px grid; text follows the text-size
-// step (Settings > Display) the same way the Python UI did: small text scales fully, large text half.
+// Taunus design tokens. Colours come from the wallpaper (taunus-wallpaper's Scheme) and are set
+// from Rust; everything else derives from them. Sizes follow an 8 px grid; text follows the
+// text-size step (Settings > Display) the same way the Python UI did: small text scales fully,
+// large text half.
 import "fonts/InterVariable.ttf";
 import "fonts/Poppins-Light.ttf";
 import "fonts/Poppins-Regular.ttf";
@@ -9,14 +10,17 @@ import "fonts/Poppins-Medium.ttf";
 import "fonts/Poppins-SemiBold.ttf";
 import "fonts/Poppins-Bold.ttf";
 
-// Where the UI runs: a touch screen held close (tab) or a TV with a remote (tv). `auto` follows the window.
+// Where the UI runs: a touch screen held close (tab) or a TV with a remote (tv). `auto` follows the
+// window.
 export enum FormFactor { auto, tab, tv }
 
 export global Theme {
     // ---- form factor: the device's (set by `taunus_theme::attach!`), or the window's own pin
     in-out property <FormFactor> device-form-factor: FormFactor.tab;
     in-out property <FormFactor> window-form-factor: FormFactor.auto;
-    out property <bool> tv: window-form-factor == FormFactor.auto ? device-form-factor == FormFactor.tv : window-form-factor == FormFactor.tv;
+    out property <bool> tv: window-form-factor == FormFactor.auto
+        ? device-form-factor == FormFactor.tv
+        : window-form-factor == FormFactor.tv;
     // what an element shows on: its own pin, else the window's
     public pure function is-tv(pin: FormFactor) -> bool {
         return pin == FormFactor.auto ? root.tv : pin == FormFactor.tv;
@@ -32,7 +36,8 @@ export global Theme {
     // space kept around the focused element when it is scrolled into view
     out property <length> focus-margin: tv ? 72px : 48px;
     out property <length> focus-inset: 4px;
-    // TV focus is inverse: `focus-ink` fill, content in `focus-on-ink` (the shell sets white / dark over the wallpaper)
+    // TV focus is inverse: `focus-ink` fill, content in `focus-on-ink` (the shell sets white / dark
+    // over the wallpaper)
     in-out property <color> focus-ink: text;
     in-out property <color> focus-on-ink: background;
     out property <color> focus-fill: text.with-alpha(0.10);
@@ -75,15 +80,16 @@ export global Theme {
     in-out property <length> screen-width: 1280px;
     in-out property <length> screen-height: 800px;
 
-    // ---- the on-screen keyboard (screen pixels; kept up to date by `taunus_theme::watch_keyboard!`).
-    // `keyboard-h` is 0 while there is none. TextField moves itself out of its way.
+    // ---- the on-screen keyboard (screen pixels; kept up to date by
+    // `taunus_theme::watch_keyboard!`). `keyboard-h` is 0 while there is none. TextField moves
+    // itself out of its way.
     in-out property <length> keyboard-x: 0px;
     in-out property <length> keyboard-y: 0px;
     in-out property <length> keyboard-w: 0px;
     in-out property <length> keyboard-h: 0px;
 
-    // ---- type: the font from Settings > Display (Poppins or Inter); base sizes are the "Small" step,
-    // default step is 1.2
+    // ---- type: the font from Settings > Display (Poppins or Inter); base sizes are the "Small"
+    // step, default step is 1.2
     in-out property <float> text-scale: 1.2;
     in-out property <string> font: "Poppins";
     out property <length> caption: 12px * text-scale;

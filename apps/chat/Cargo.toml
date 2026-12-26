@@ -2,7 +2,9 @@
 name = "taunus-chat"
 version = "0.1.0"
 edition = "2021"
-description = "Taunus Chat: talk to a small language model that runs on the device (llama.cpp's llama-server)"
+description = """
+Taunus Chat: talk to a small language model that runs on the device \
+(llama.cpp's llama-server)"""
 license = "GPL-3.0-or-later"
 
 [[bin]]
@@ -11,7 +13,9 @@ path = "src/main.rs"
 
 [dependencies]
 taunus-i18n = { path = "../../libs/ui/i18n" }
-slint = { workspace = true, features = ["backend-winit", "backend-winit-wayland", "backend-winit-x11"] }
+slint = { workspace = true, features = [
+    "backend-winit", "backend-winit-wayland", "backend-winit-x11",
+] }
 libc = "0.2"
 serde_json = { workspace = true }
 taunus-core = { path = "../../libs/platform/core" }

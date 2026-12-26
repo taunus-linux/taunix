@@ -17,7 +17,7 @@ An image is **Alpine packages + files + programs**:
 `image/build-rootfs.sh` builds it rootless with `apk.static` inside a user namespace. Package scripts can't run
 there (wrong architecture, no root), so the first start runs them natively (`taunus-firstboot`).
 
-`cargo xtask rootfs` builds it and runs the image checks (`tools/xtask/src/check.rs`): required files, no
+`cargo xtask rootfs` builds it and runs the image checks (`tools/xtask/src/check/lists.rs`): required files, no
 `<default />` labwc keybinds, permissions, the device profile.
 
 ## Installing
@@ -30,5 +30,8 @@ there (wrong architecture, no root), so the first start runs them natively (`tau
 
 After an image install the device starts twice: the second start runs the package scripts with a progress bar.
 
-//2bi: devices update themselves from signed images published by the project (A/B system partitions, rollback when
-the new system doesn't come up), not only from a developer's computer.
+A release build can also update itself: `taunus-updated` fetches a signed image from the project's update server
+and installs it with `taunus-flash` (Settings › About; the format is in
+[OTA.md](https://github.com/taunus-linux/taunix/blob/main/docs/OTA.md)).
+
+//2bi: A/B system partitions, with rollback when the new system doesn't come up.

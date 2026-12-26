@@ -1,7 +1,7 @@
-//! Hearing a question in one of up to two languages (taunus-speech `in_use`): each language has a lane, a thread
-//! with its model on the big cores. While the question is spoken every lane gets the audio (Vosk recognises as it
-//! goes), so at its end each has its words at once; the lane that heard the most speech, and was surest of it
-//! (`stt::Heard::score`), gives the text.
+//! Hearing a question in one of up to two languages (taunus-speech `in_use`): each language has a
+//! lane, a thread with its model on the big cores. While the question is spoken every lane gets the
+//! audio (Vosk recognises as it goes), so at its end each has its words at once; the lane that
+//! heard the most speech, and was surest of it (`stt::Heard::score`), gives the text.
 use crate::{pin, stt, Ev, BIG_CORES};
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -150,7 +150,7 @@ fn pick(
     for (c, r) in results {
         match r {
             // the first language (the one chosen first) wins a tie
-            Ok(h) if best.as_ref().map_or(true, |(_, b)| h.score > b.score) => best = Some((c, h)),
+            Ok(h) if best.as_ref().is_none_or(|(_, b)| h.score > b.score) => best = Some((c, h)),
             Ok(_) => {}
             Err(e) => err = Some(e),
         }

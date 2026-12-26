@@ -9,7 +9,8 @@ thread_local! {
     static WEB: RefCell<Option<taunus_browser::WebView>> = const { RefCell::new(None) };
 }
 
-/// Shows `url` in the browser widget (a private session: what is logged in to is forgotten afterwards).
+/// Shows `url` in the browser widget (a private session: what is logged in to is forgotten
+/// afterwards).
 pub fn start_web(ui: &SettingsWindow, url: &str) {
     if WEB.with(|w| w.borrow().is_some()) {
         return;
@@ -28,8 +29,8 @@ pub fn start_web(ui: &SettingsWindow, url: &str) {
     }
 }
 
-/// Ends the page: the engine goes away with the last handle, and the widget's callbacks hold handles, so they
-/// are replaced by empty ones.
+/// Ends the page: the engine goes away with the last handle, and the widget's callbacks hold
+/// handles, so they are replaced by empty ones.
 pub fn stop_web(ui: &SettingsWindow) {
     let had = WEB.with(|w| w.borrow_mut().take().is_some());
     if !had {

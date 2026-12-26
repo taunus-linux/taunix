@@ -1,5 +1,6 @@
-//! Parameters (`p`) and results (`ok`) of the methods, and event payloads. A method not listed with a type takes
-//! `{}` and answers `{}` ([`Empty`]). Unknown fields are ignored; a field with a default may be left out.
+//! Parameters (`p`) and results (`ok`) of the methods, and event payloads. A method not listed with
+//! a type takes `{}` and answers `{}` ([`Empty`]). Unknown fields are ignored; a field with a
+//! default may be left out.
 mod auth;
 mod files;
 mod network;

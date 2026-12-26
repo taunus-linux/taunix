@@ -51,8 +51,8 @@ pub fn backgrounds_dir() -> PathBuf {
     pictures_dir().join("Backgrounds")
 }
 
-/// The background collections: the folders in the Backgrounds folder, by name. The pictures lying in the Backgrounds
-/// folder itself are the collection "".
+/// The background collections: the folders in the Backgrounds folder, by name. The pictures lying
+/// in the Backgrounds folder itself are the collection "".
 pub fn background_collections() -> Vec<String> {
     let mut list: Vec<String> = std::fs::read_dir(backgrounds_dir())
         .into_iter()
@@ -66,7 +66,8 @@ pub fn background_collections() -> Vec<String> {
     list
 }
 
-/// The folder of collection `name` ("" the Backgrounds folder); a name that is no collection gives that folder too.
+/// The folder of collection `name` ("" the Backgrounds folder); a name that is no collection gives
+/// that folder too.
 pub fn collection_dir(name: &str) -> PathBuf {
     if !name.is_empty() && background_collections().iter().any(|c| c == name) {
         backgrounds_dir().join(name)
@@ -89,7 +90,8 @@ pub fn runtime_dir() -> PathBuf {
     std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"))
 }
 
-/// There while a guest phone is connected (written by the shell): the assistant's tools leave security settings alone.
+/// There while a guest phone is connected (written by the shell): the assistant's tools leave
+/// security settings alone.
 pub fn guest_marker() -> PathBuf {
     runtime_dir().join("taunus-guest")
 }
@@ -124,8 +126,9 @@ pub fn write_atomic(path: &std::path::Path, data: &[u8], mode: Option<u32>) -> s
     std::fs::rename(&tmp, path)
 }
 
-/// One copy per session: a lock on `<runtime dir>/<name>.lock`, held while the returned file is open. None when
-/// another copy holds it (also when two start at the same time, which a connect check alone misses).
+/// One copy per session: a lock on `<runtime dir>/<name>.lock`, held while the returned file is
+/// open. None when another copy holds it (also when two start at the same time, which a connect
+/// check alone misses).
 pub fn only_instance(name: &str) -> std::io::Result<Option<std::fs::File>> {
     only_instance_in(&runtime_dir(), name)
 }

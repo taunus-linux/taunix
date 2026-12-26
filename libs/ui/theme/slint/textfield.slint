@@ -1,8 +1,8 @@
 // A line (or, with `multiline`, a block) of text to type.
 //
-// With keys it has two states: selected (a focus stop with a ring) and editing (caret, keyboard up). OK or a
-// typed character starts editing; Back stops it (the text stays). On a password field Right goes to the
-// reveal button. A tap edits at once.
+// With keys it has two states: selected (a focus stop with a ring) and editing (caret, keyboard
+// up). OK or a typed character starts editing; Back stops it (the text stays). On a password field
+// Right goes to the reveal button. A tap edits at once.
 import { Theme, FormFactor } from "theme.slint";
 import { Focus, FocusRing } from "focus.slint";
 import { Icon } from "icons.slint";
@@ -24,7 +24,8 @@ export component TextField inherits FocusScope {
     accessible-label: root.placeholder;
     accessible-value: root.password ? "" : root.text;
     property <bool> tv: Theme.is-tv(root.form-factor);
-    property <bool> selected: (root.has-focus && Focus.visible) || (Focus.preview-all && root.enabled);
+    property <bool> selected: (root.has-focus && Focus.visible)
+        || (Focus.preview-all && root.enabled);
     function edit() {
         input.focus();
         input.set-selection-offsets(2147483647, 2147483647);
@@ -38,7 +39,8 @@ export component TextField inherits FocusScope {
             }
             return accept;
         }
-        if e.text == Key.RightArrow && root.password && !input.has-focus && !reveal-button.has-focus {
+        if e.text == Key.RightArrow && root.password
+            && !input.has-focus && !reveal-button.has-focus {
             reveal-button.focus();
             return accept;
         }
@@ -54,15 +56,17 @@ export component TextField inherits FocusScope {
     horizontal-stretch: 1;
     public function grab-focus() { input.focus(); }
 
-    // The on-screen keyboard must never cover what is being typed: while this field has the focus and the
-    // keyboard (anywhere on screen) would cover it, the field floats up to just above the keyboard.
-    // (Position in the window = on screen: apps are full screen.)
+    // The on-screen keyboard must never cover what is being typed: while this field has the focus
+    // and the keyboard (anywhere on screen) would cover it, the field floats up to just above the
+    // keyboard. (Position in the window = on screen: apps are full screen.)
     property <length> bottom: root.absolute-position.y + root.height;
     property <bool> covered: input.has-focus && Theme.keyboard-h > 0
         && root.absolute-position.x < Theme.keyboard-x + Theme.keyboard-w
         && root.absolute-position.x + root.width > Theme.keyboard-x
         && root.bottom > Theme.keyboard-y;
-    property <length> lift: root.covered ? min(root.bottom - Theme.keyboard-y + 16px, max(root.absolute-position.y - 8px, 0px)) : 0px;
+    property <length> lift: root.covered
+        ? min(root.bottom - Theme.keyboard-y + 16px, max(root.absolute-position.y - 8px, 0px))
+        : 0px;
     animate lift { duration: 260ms; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     Rectangle {

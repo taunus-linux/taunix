@@ -1,4 +1,6 @@
 {
+  "chat.accounts-closed": "der Kontendienst hat die Verbindung geschlossen",
+  "chat.answer-timeout": "keine rechtzeitige Antwort",
   "chat.ask-anything": "Frag etwas",
   "chat.ask-local": "Ask the model on the device",
   "chat.ask-online": "Ask {}",
@@ -41,6 +43,8 @@
   "chat.model-not-start": "Das Modell konnte nicht gestartet werden.",
   "chat.model-size": "{} · {}GB",
   "chat.new-chat": "Neuer Chat",
+  "chat.no-accounts-service": "der Kontendienst läuft nicht",
+  "chat.no-answer": "Claude hat nicht geantwortet",
   "chat.not-running": "das Modell läuft nicht.",
   "chat.percent": "{}%",
   "chat.privacy-download": "Das Modell läuft lokal auf diesem Gerät. Es muss ein mal heruntergeladen werden ({}).",

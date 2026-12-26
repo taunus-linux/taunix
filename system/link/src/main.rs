@@ -1,5 +1,5 @@
-//! taunus-linkd (OpenRC service, user taunus-link). Options for tests: --dir, --socket, --authd-key, --uid,
-//! --name.
+//! taunus-linkd (OpenRC service, user taunus-link). Options for tests: --dir, --socket,
+//! --authd-key, --uid, --name.
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use taunus_companion_ipc::Info;
@@ -94,7 +94,7 @@ fn run() -> Result<(), String> {
             second.tick().await;
             let mut hub = shared.hub();
             hub.tick(Instant::now());
-            if n % 3600 == 0 {
+            if n.is_multiple_of(3600) {
                 hub.expire(store::now());
             }
             n += 1;

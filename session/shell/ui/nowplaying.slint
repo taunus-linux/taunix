@@ -1,6 +1,7 @@
-// Now Playing: a phone plays over Bluetooth (taunus-castd). Full screen over home: what plays, the phone's buttons
-// and the one volume. Close, Back or the bar swiped up shrink it into the chip on home until the next song starts;
-// the chip opens it again. It grows out of the chip and back (t, a spring in media.rs).
+// Now Playing: a phone plays over Bluetooth (taunus-castd). Full screen over home: what plays, the
+// phone's buttons and the one volume. Close, Back or the bar swiped up shrink it into the chip on
+// home until the next song starts; the chip opens it again. It grows out of the chip and back (t, a
+// spring in media.rs).
 import { Theme, Icon, Glass, IconButton, Slider, FocusTrap, Tappable } from "@taunus/index.slint";
 
 // The chip's lines: the song (or the phone) and who sings it (or the phone).
@@ -13,7 +14,8 @@ export global ChipText {
     }
 }
 
-// The chip's face, also drawn by the view while it is small: the cover (or a note), the song and who sings it.
+// The chip's face, also drawn by the view while it is small: the cover (or a note), the song and
+// who sings it.
 component ChipFace inherits Rectangle {
     in property <string> title;
     in property <string> subtitle;
@@ -44,7 +46,13 @@ component ChipFace inherits Rectangle {
         width: max(0px, root.width - self.x - 24px);
         alignment: center;
         spacing: 4px;
-        Text { text: root.title; color: #ffffff; font-size: Theme.body; font-weight: 600; overflow: elide; }
+        Text {
+            text: root.title;
+            color: #ffffff;
+            font-size: Theme.body;
+            font-weight: 600;
+            overflow: elide;
+        }
         if root.subtitle != "": Text {
             text: root.subtitle;
             color: #ffffff.with-alpha(0.75);
@@ -132,7 +140,13 @@ export component NowPlaying inherits Rectangle {
                 y: 56px;
                 width: root.width - 2 * root.margin - 140px;
                 height: self.preferred-height;
-                Text { text: root.time; color: #ffffff; font-size: Theme.title * 1.4; font-weight: 300; opacity: root.clock-away ? 0 : 1; }
+                Text {
+                    text: root.time;
+                    color: #ffffff;
+                    font-size: Theme.title * 1.4;
+                    font-weight: 300;
+                    opacity: root.clock-away ? 0 : 1;
+                }
                 Text {
                     text: @tr("shell.playing-from", root.device);
                     color: #ffffff.with-alpha(0.85);
@@ -148,7 +162,13 @@ export component NowPlaying inherits Rectangle {
                 width: 56px;
                 height: 56px;
                 radius: 28px;
-                IconButton { size: 56px; icon: Icon.close; color: #ffffff; label: @tr("shell.close"); clicked => { root.dismiss(); } }
+                IconButton {
+                    size: 56px;
+                    icon: Icon.close;
+                    color: #ffffff;
+                    label: @tr("shell.close");
+                    clicked => { root.dismiss(); }
+                }
             }
 
             // the cover, when the phone sends it (castd's cover.rs); else a note
@@ -184,8 +204,18 @@ export component NowPlaying inherits Rectangle {
                     font-weight: 600;
                     overflow: elide;
                 }
-                if root.artist != "": Text { text: root.artist; color: #ffffff.with-alpha(0.9); font-size: Theme.headline; overflow: elide; }
-                if root.album != "": Text { text: root.album; color: #ffffff.with-alpha(0.65); font-size: Theme.body; overflow: elide; }
+                if root.artist != "": Text {
+                    text: root.artist;
+                    color: #ffffff.with-alpha(0.9);
+                    font-size: Theme.headline;
+                    overflow: elide;
+                }
+                if root.album != "": Text {
+                    text: root.album;
+                    color: #ffffff.with-alpha(0.65);
+                    font-size: Theme.body;
+                    overflow: elide;
+                }
 
                 Rectangle { height: 20px; }
                 if root.progress >= 0: VerticalLayout {
@@ -202,8 +232,17 @@ export component NowPlaying inherits Rectangle {
                         }
                     }
                     HorizontalLayout {
-                        Text { text: root.elapsed; color: #ffffff.with-alpha(0.75); font-size: Theme.caption; }
-                        Text { text: root.total; color: #ffffff.with-alpha(0.75); font-size: Theme.caption; horizontal-alignment: right; }
+                        Text {
+                            text: root.elapsed;
+                            color: #ffffff.with-alpha(0.75);
+                            font-size: Theme.caption;
+                        }
+                        Text {
+                            text: root.total;
+                            color: #ffffff.with-alpha(0.75);
+                            font-size: Theme.caption;
+                            horizontal-alignment: right;
+                        }
                     }
                 }
 
@@ -256,7 +295,8 @@ export component NowPlaying inherits Rectangle {
     }
 }
 
-// On home while a phone plays here and the view is closed: opens it again (the view grows out of it).
+// On home while a phone plays here and the view is closed: opens it again (the view grows out of
+// it).
 export component NowPlayingChip inherits Glass {
     in property <string> title;
     in property <string> subtitle;

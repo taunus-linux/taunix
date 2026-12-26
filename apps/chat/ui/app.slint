@@ -1,5 +1,8 @@
 // Taunus Chat: conversations with the assistant; the saved ones are in a drawer on the left.
-import { Theme, Focus, FocusDir, FormFactor, Scroller, Icon, IconButton, Button, ButtonKind, Dialog, Spinner } from "@taunus/index.slint";
+import {
+    Theme, Focus, FocusDir, FormFactor, Scroller, Icon, IconButton, Button, ButtonKind, Dialog,
+    Spinner,
+} from "@taunus/index.slint";
 import { Chat, Turn, Step } from "data.slint";
 import { TurnView } from "turn.slint";
 import { Welcome, ModelSetup } from "states.slint";
@@ -23,7 +26,8 @@ export component ChatWindow inherits Window {
     property <length> header: keyboard ? 64px : Theme.window-pad-top + 56px;
     // stay at the end of the conversation while it grows (until the user scrolls up)
     property <bool> follow: true;
-    property <bool> setup: Chat.model-state == "missing" || Chat.model-state == "downloading" || Chat.model-state == "error";
+    property <bool> setup: Chat.model-state == "missing" || Chat.model-state == "downloading"
+        || Chat.model-state == "error";
     in-out property <bool> drawer;
     in-out property <bool> confirm-delete;
 
@@ -125,7 +129,11 @@ export component ChatWindow inherits Window {
         title: @tr("chat.delete-question");
         text: Chat.chat-title;
         dismissed => { root.confirm-delete = false; }
-        Button { text: @tr("chat.cancel"); kind: ButtonKind.text; clicked => { root.confirm-delete = false; } }
+        Button {
+            text: @tr("chat.cancel");
+            kind: ButtonKind.text;
+            clicked => { root.confirm-delete = false; }
+        }
         Button {
             text: @tr("chat.delete-confirm");
             kind: ButtonKind.danger;

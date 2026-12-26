@@ -1,5 +1,6 @@
-// The viewfinder: pictures from taunus-camera's Viewfinder, or why there are none. Always dark (a camera picture
-// is), so the text is white in both themes. Rust: `view_state!(CameraState, state)` sets `state`.
+// The viewfinder: pictures from taunus-camera's Viewfinder, or why there are none. Always dark (a
+// camera picture is), so the text is white in both themes. Rust: `view_state!(CameraState, state)`
+// sets `state`.
 import { Theme } from "theme.slint";
 import { Icon } from "icons.slint";
 import { Spinner } from "controls.slint";
@@ -50,7 +51,8 @@ export component CameraView inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             Image {
-                source: root.state == CameraState.covered || root.state == CameraState.disabled ? Icon.videocam-off : Icon.videocam;
+                source: root.state == CameraState.covered || root.state == CameraState.disabled
+                    ? Icon.videocam-off : Icon.videocam;
                 width: root.small ? 32px : 40px;
                 height: self.width;
                 colorize: root.state == CameraState.error ? Theme.danger : #ffffff.with-alpha(0.85);

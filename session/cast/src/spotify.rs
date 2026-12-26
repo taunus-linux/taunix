@@ -4,8 +4,9 @@ use std::process::Command;
 
 pub const PROGRAM: &str = "spotifyd";
 
-/// Everything is given here: the package's /etc/spotifyd.conf (ALSA, a mixer) and a config of the user's are not
-/// read. Phones on the network find the speaker and hand it their own sign-in, kept in `cache` only.
+/// Everything is given here: the package's /etc/spotifyd.conf (ALSA, a mixer) and a config of the
+/// user's are not read. Phones on the network find the speaker and hand it their own sign-in, kept
+/// in `cache` only.
 pub fn command(name: &str, cache: &Path) -> Command {
     let mut c = Command::new(PROGRAM);
     c.args(["--no-daemon", "--config-path", "/dev/null"])

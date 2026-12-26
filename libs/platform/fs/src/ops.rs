@@ -3,6 +3,8 @@ use crate::root::{valid_name, Root};
 use crate::{Error, Result};
 use std::path::{Path, PathBuf};
 
+/// Makes the folder `name` in `dir` and returns its path. `Error::BadName`, `Outside`, `Exists` or
+/// `Io`.
 pub fn mkdir(root: &Root, dir: &Path, name: &str) -> Result<PathBuf> {
     if !valid_name(name) {
         return Err(Error::BadName);
@@ -12,6 +14,7 @@ pub fn mkdir(root: &Root, dir: &Path, name: &str) -> Result<PathBuf> {
     Ok(new)
 }
 
+/// Gives `item` the new name, never replacing anything, and returns its path. Errors as `mkdir`.
 pub fn rename(root: &Root, item: &Path, name: &str) -> Result<PathBuf> {
     if !valid_name(name) {
         return Err(Error::BadName);
@@ -27,11 +30,11 @@ pub fn rename(root: &Root, item: &Path, name: &str) -> Result<PathBuf> {
 /// Rename that never replaces: `AlreadyExists` if something is there.
 pub(crate) fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
     use std::os::unix::ffi::OsStrExt;
-    let c = |p: &Path| {
+    let c_path = |p: &Path| {
         std::ffi::CString::new(p.as_os_str().as_bytes())
             .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))
     };
-    let (a, b) = (c(from)?, c(to)?);
+    let (a, b) = (c_path(from)?, c_path(to)?);
     const NOREPLACE: libc::c_uint = 1;
     // SAFETY: two NUL-terminated paths
     let r = unsafe {
@@ -66,6 +69,8 @@ pub(crate) fn remove(path: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Deletes files and whole folders; links only as links. Nothing goes if one item is refused; a
+/// failure while deleting stops there.
 pub fn delete(root: &Root, items: &[PathBuf]) -> Result<()> {
     // all checked before the first one goes
     let items: Vec<PathBuf> = items.iter().map(|i| root.item(i)).collect::<Result<_>>()?;
@@ -95,7 +100,7 @@ mod tests {
         assert!(b.is_dir() && !a.exists());
         // deleting a link keeps its target
         std::os::unix::fs::symlink(d.path().join("f"), b.join("l")).unwrap();
-        delete(&r, &[b.clone()]).unwrap();
+        delete(&r, std::slice::from_ref(&b)).unwrap();
         assert!(!b.exists());
         assert_eq!(std::fs::read_to_string(d.path().join("f")).unwrap(), "keep");
         assert_eq!(delete(&r, &[d.path().to_path_buf()]), Err(Error::Outside));

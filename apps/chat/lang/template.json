@@ -1,4 +1,6 @@
 {
+  "chat.accounts-closed": "chat.accounts-closed",
+  "chat.answer-timeout": "chat.answer-timeout",
   "chat.ask-anything": "chat.ask-anything",
   "chat.ask-local": "chat.ask-local",
   "chat.ask-online": "chat.ask-online",
@@ -41,6 +43,8 @@
   "chat.model-not-start": "chat.model-not-start",
   "chat.model-size": "chat.model-size",
   "chat.new-chat": "chat.new-chat",
+  "chat.no-accounts-service": "chat.no-accounts-service",
+  "chat.no-answer": "chat.no-answer",
   "chat.not-running": "chat.not-running",
   "chat.percent": "chat.percent",
   "chat.privacy-download": "chat.privacy-download",

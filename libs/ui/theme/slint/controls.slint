@@ -2,15 +2,16 @@
 import { Theme, FormFactor } from "theme.slint";
 import { Focus } from "focus.slint";
 
-// Anything that tracks a finger drag (sliders, knobs) sets `held` while the finger is down, and every
-// scrolling container (Scroller) stops scrolling meanwhile. Without it a Flickable takes over the drag as soon
-// as the finger drifts a little up or down, and the slider stops while the page scrolls.
+// Anything that tracks a finger drag (sliders, knobs) sets `held` while the finger is down, and
+// every scrolling container (Scroller) stops scrolling meanwhile. Without it a Flickable takes over
+// the drag as soon as the finger drifts a little up or down, and the slider stops while the page
+// scrolls.
 export global Gesture {
     in-out property <bool> held;
 }
 
-// A Flickable that leaves the finger alone while a slider (or anything else that sets Gesture.held) is dragged.
-// Use this for every scrolling page or list instead of a bare Flickable.
+// A Flickable that leaves the finger alone while a slider (or anything else that sets Gesture.held)
+// is dragged. Use this for every scrolling page or list instead of a bare Flickable.
 export component Scroller inherits Flickable {
     interactive: !Gesture.held && !Focus.hold;
 }
@@ -57,9 +58,9 @@ export component Chip {
     }
 }
 
-// Double tap anywhere on it. Tolerant (a finger moves and is slow): two taps within `within`, closer than `slop`.
-// Slint's own `double-clicked` wants the same pixel and a short gap, which a finger rarely gives.
-// Touch only: inert on TV.
+// Double tap anywhere on it. Tolerant (a finger moves and is slow): two taps within `within`,
+// closer than `slop`. Slint's own `double-clicked` wants the same pixel and a short gap, which a
+// finger rarely gives. Touch only: inert on TV.
 export component DoubleTap {
     in property <FormFactor> form-factor: FormFactor.auto;
     in property <duration> within: 450ms;

@@ -1,5 +1,6 @@
-//! Places by name and names of places, from OpenStreetMap's Nominatim (its policy: a real User-Agent, at most one
-//! request a second, no searching as you type). Blocking: call off the UI thread.
+//! Places by name and names of places, from OpenStreetMap's Nominatim (its policy: a real
+//! User-Agent, at most one request a second, no searching as you type). Blocking: call off the UI
+//! thread.
 use serde_json::Value;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -12,7 +13,8 @@ pub struct Place {
     pub lon: f64,
 }
 
-/// Up to 5 places called `q`, in the device's language.
+/// Up to 5 places called `q`, in the device's language; none for a blank `q`. Fails with a message
+/// for the user (no connection, HTTP error, unreadable answer).
 pub fn search(q: &str) -> Result<Vec<Place>, String> {
     let q = q.trim();
     if q.is_empty() {
@@ -22,7 +24,8 @@ pub fn search(q: &str) -> Result<Vec<Place>, String> {
     Ok(places(&v))
 }
 
-/// The name of the place at (lat, lon) (a town, not a street).
+/// The name of the place at (lat, lon) (a town, not a street), "" if Nominatim knows none there.
+/// Fails like [`search`].
 pub fn reverse(lat: f64, lon: f64) -> Result<String, String> {
     let v = get(
         "reverse",
@@ -84,8 +87,9 @@ fn places(v: &Value) -> Vec<Place> {
         .collect()
 }
 
-/// Nominatim's names list everything ("Römer, 11, Römerberg, Altstadt, Innenstadt 1, Frankfurt am Main, Hessen,
-/// 60311, Deutschland"): the first part and the last three without postcodes are enough.
+/// Nominatim's names list everything ("Römer, 11, Römerberg, Altstadt, Innenstadt 1, Frankfurt am
+/// Main, Hessen, 60311, Deutschland"): the first part and the last three without postcodes are
+/// enough.
 fn short(name: &str) -> String {
     let parts: Vec<&str> = name
         .split(", ")
@@ -105,7 +109,12 @@ mod tests {
 
     #[test]
     fn parses_search() {
-        let v: Value = serde_json::from_str(r#"[{"lat":"50.1106444","lon":"8.6820917","display_name":"Frankfurt am Main, Hessen, Deutschland"},{"lat":"x","lon":"1","display_name":"broken"}]"#).unwrap();
+        let json = r#"[
+            {"lat":"50.1106444","lon":"8.6820917",
+             "display_name":"Frankfurt am Main, Hessen, Deutschland"},
+            {"lat":"x","lon":"1","display_name":"broken"}
+        ]"#;
+        let v: Value = serde_json::from_str(json).unwrap();
         assert_eq!(
             places(&v),
             vec![Place {
@@ -118,7 +127,9 @@ mod tests {
 
     #[test]
     fn short_names() {
-        assert_eq!(short("Römer, 11, Römerberg, Altstadt, Innenstadt 1, Frankfurt am Main, Hessen, 60311, Deutschland"), "Römer, Frankfurt am Main, Hessen, Deutschland");
+        let long = "Römer, 11, Römerberg, Altstadt, Innenstadt 1, Frankfurt am Main, Hessen, \
+                    60311, Deutschland";
+        assert_eq!(short(long), "Römer, Frankfurt am Main, Hessen, Deutschland");
         assert_eq!(short("Berlin, Deutschland"), "Berlin, Deutschland");
     }
 

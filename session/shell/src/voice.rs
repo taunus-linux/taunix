@@ -1,6 +1,7 @@
 //! The voice assistant's panel on the home screen. taunus-voice hears the wake word, records,
-//! transcribes and answers; the shell connects to its socket, goes home, ends the apps (they stay in
-//! Recents) and shows what happens. Dismissing the panel or a locked device cancels the question.
+//! transcribes and answers; the shell connects to its socket, goes home, ends the apps (they stay
+//! in Recents) and shows what happens. Dismissing the panel or a locked device cancels the
+//! question.
 use crate::{later, with, Shell};
 use slint::ComponentHandle;
 use std::io::{BufRead, BufReader, Write};
@@ -30,9 +31,8 @@ impl Shell {
             .home
             .on_voice_quiet(|| later(|sh| sh.voice_send(serde_json::json!({ "quiet": true }))));
         let conn = self.voice.conn.clone();
-        std::thread::Builder::new()
-            .name("taunus-voice-client".into())
-            .spawn(move || loop {
+        let spawned =
+            std::thread::Builder::new().name("taunus-voice-client".into()).spawn(move || loop {
                 if let Ok(s) = UnixStream::connect(socket()) {
                     if let Ok(w) = s.try_clone() {
                         *conn.lock().unwrap() = Some(w);
@@ -49,13 +49,14 @@ impl Shell {
                     *conn.lock().unwrap() = None;
                 }
                 std::thread::sleep(Duration::from_secs(2));
-            })
-            .ok();
+            });
+        crate::report::check("voice client thread", spawned);
     }
 
     fn voice_send(&self, v: serde_json::Value) {
         if let Some(s) = self.voice.conn.lock().unwrap().as_mut() {
-            let _ = s.write_all(format!("{v}\n").as_bytes());
+            let sent = s.write_all(format!("{v}\n").as_bytes());
+            crate::report::check("taunus-voice", sent);
         }
     }
 
@@ -75,8 +76,8 @@ impl Shell {
                         self.voice_send(serde_json::json!({ "cancel": true }));
                         return;
                     }
-                    // a fresh question: the screen comes on (dark or always-on display), home, and the apps
-                    // make room for the model
+                    // a fresh question: the screen comes on (dark or always-on display), home, and
+                    // the apps make room for the model
                     if self.nav.state == taunus_nav::State::Off {
                         self.screen_on();
                     }

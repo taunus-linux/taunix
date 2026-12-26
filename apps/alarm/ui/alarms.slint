@@ -1,10 +1,13 @@
 // The alarm list and the editor of one alarm.
-import { Theme, Icon, Button, ButtonKind, ListGroup, ListRow, Trailing, Switch, TextField, TimePicker, Tappable, FocusRing, Focus } from "@taunus/index.slint";
+import {
+    Theme, Icon, Button, ButtonKind, ListGroup, ListRow, Trailing, Switch, TextField, TimePicker,
+    Tappable, FocusRing, Focus,
+} from "@taunus/index.slint";
 import { Clock, AlarmItem } from "model.slint";
 import { ClockPage, Card } from "widgets.slint";
 
-// A focus stop of its own (OK opens the editor) that holds the on/off Switch, another stop: so not a Tappable,
-// whose touch area would cover the switch.
+// A focus stop of its own (OK opens the editor) that holds the on/off Switch, another stop: so not
+// a Tappable, whose touch area would cover the switch.
 component AlarmRow inherits FocusScope {
     in property <AlarmItem> item;
     in property <bool> divider;
@@ -30,9 +33,23 @@ component AlarmRow inherits FocusScope {
     }
     focus-lost(_) => { root.armed = false; }
     ta := TouchArea { clicked => { Clock.edit(root.item.id); } }
-    Rectangle { background: ta.pressed || root.armed ? Theme.pressed : transparent; animate background { duration: Theme.fast; } }
-    FocusRing { show: root.has-focus && Focus.visible; inner: true; tv: Theme.tv; radius: Theme.radius-group - Theme.focus-inset; }
-    if root.divider: Rectangle { x: 20px; y: 0; width: parent.width - 20px; height: 1px; background: Theme.outline; }
+    Rectangle {
+        background: ta.pressed || root.armed ? Theme.pressed : transparent;
+        animate background { duration: Theme.fast; }
+    }
+    FocusRing {
+        show: root.has-focus && Focus.visible;
+        inner: true;
+        tv: Theme.tv;
+        radius: Theme.radius-group - Theme.focus-inset;
+    }
+    if root.divider: Rectangle {
+        x: 20px;
+        y: 0;
+        width: parent.width - 20px;
+        height: 1px;
+        background: Theme.outline;
+    }
     HorizontalLayout {
         padding-left: 24px;
         padding-right: 20px;
@@ -47,7 +64,12 @@ component AlarmRow inherits FocusScope {
                 font-weight: 300;
                 animate color { duration: Theme.normal; }
             }
-            Text { text: root.item.detail; color: root.item.on ? Theme.text-dim : Theme.text-faint; font-size: Theme.body; overflow: elide; }
+            Text {
+                text: root.item.detail;
+                color: root.item.on ? Theme.text-dim : Theme.text-faint;
+                font-size: Theme.body;
+                overflow: elide;
+            }
         }
         VerticalLayout {
             alignment: center;
@@ -69,7 +91,12 @@ component DayToggle inherits Tappable {
         border-radius: 26px;
         background: root.on ? Theme.accent : root.pressed ? Theme.pressed : Theme.surface-high;
         animate background { duration: Theme.fast; }
-        Text { text: root.letter; color: root.on ? Theme.on-accent : Theme.text; font-size: Theme.body; font-weight: 600; }
+        Text {
+            text: root.letter;
+            color: root.on ? Theme.on-accent : Theme.text;
+            font-size: Theme.body;
+            font-weight: 600;
+        }
     }
 }
 
@@ -84,8 +111,16 @@ export component AlarmsPage inherits ClockPage {
         VerticalLayout {
             alignment: center;
             spacing: 12px;
-            HorizontalLayout { alignment: center; Image { source: Icon.alarm; width: 56px; height: 56px; colorize: Theme.text-faint; } }
-            Text { text: @tr("alarm.no-alarms");color: Theme.text-dim; font-size: Theme.headline; horizontal-alignment: center; }
+            HorizontalLayout {
+                alignment: center;
+                Image { source: Icon.alarm; width: 56px; height: 56px; colorize: Theme.text-faint; }
+            }
+            Text {
+                text: @tr("alarm.no-alarms");
+                color: Theme.text-dim;
+                font-size: Theme.headline;
+                horizontal-alignment: center;
+            }
         }
     }
     if Clock.alarms.length > 0: ListGroup {
@@ -139,9 +174,18 @@ export component EditPage inherits ClockPage {
     HorizontalLayout {
         spacing: 12px;
         alignment: end;
-        if Clock.edit-id > 0: Button { text: @tr("common.delete");icon: Icon.delete; kind: ButtonKind.danger; clicked => { Clock.delete(); } }
+        if Clock.edit-id > 0: Button {
+            text: @tr("common.delete");
+            icon: Icon.delete;
+            kind: ButtonKind.danger;
+            clicked => { Clock.delete(); }
+        }
         Rectangle { horizontal-stretch: 1; }
-        Button { text: @tr("common.cancel");kind: ButtonKind.text; clicked => { Clock.edit-id = -1; } }
-        Button { text: @tr("common.save");icon: Icon.check; clicked => { Clock.save(); } }
+        Button {
+            text: @tr("common.cancel");
+            kind: ButtonKind.text;
+            clicked => { Clock.edit-id = -1; }
+        }
+        Button { text: @tr("common.save"); icon: Icon.check; clicked => { Clock.save(); } }
     }
 }

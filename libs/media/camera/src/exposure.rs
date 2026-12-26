@@ -1,4 +1,5 @@
-//! Auto exposure: exposure time first (up to a frame), then analogue gain, towards a mid-grey average.
+//! Auto exposure: exposure time first (up to a frame), then analogue gain, towards a mid-grey
+//! average.
 use crate::isp::Stats;
 
 /// Linear average the picture aims at (18 % grey).

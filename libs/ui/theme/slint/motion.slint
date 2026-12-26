@@ -1,17 +1,22 @@
-// Taunus motion: page transitions and shared-element flights, written once and driven by one number.
+// Taunus motion: page transitions and shared-element flights, written once and driven by one
+// number.
 //
 // Push navigation (a page, and a page that opens over it):
 //
 //   stack := PushStack {
-//       open: Backend.sub == "aod";                  // the only input; `stack.t` animates 0 → 1 and back
-//       PushPage { t: stack.t; width: stack.width; height: stack.height; MyPage { } }         // the page underneath (role: base)
+//       // the only input; `stack.t` animates 0 → 1 and back
+//       open: Backend.sub == "aod";
+//       // the page underneath (role: base)
+//       PushPage { t: stack.t; width: stack.width; height: stack.height; MyPage { } }
 //       PushPage { t: stack.t; top: true; MySub { } } // the page above
-//       Hero { t: stack.t; icon: …; from-x: row.icon-x; from-y: row.icon-y; to-x: …; to-y: …; to-size: … }
+//       Hero { t: stack.t; icon: …; from-x: row.icon-x; from-y: row.icon-y;
+//              to-x: …; to-y: …; to-size: … }
 //   }
 //
-// Hero: an element that seems to travel from the page underneath to its place on the page above. Both ends stay
-// in their pages; while `t` is between 0 and 1 they are hidden (`source-opacity`, `target-opacity`) and a copy
-// flies between their current window positions (so it follows pages that are still sliding).
+// Hero: an element that seems to travel from the page underneath to its place on the page above.
+// Both ends stay in their pages; while `t` is between 0 and 1 they are hidden (`source-opacity`,
+// `target-opacity`) and a copy flies between their current window positions (so it follows pages
+// that are still sliding).
 import { Theme } from "theme.slint";
 import { Focus } from "focus.slint";
 
@@ -37,9 +42,9 @@ export component PushStack inherits Rectangle {
     @children
 }
 
-// One page of a PushStack (give it the stack's size); the base slides a little left and fades, the top comes in from the right.
-// The top page takes the keyboard focus when it opens (its first element gets it); when it closes, the focus goes
-// back to where it was on the base.
+// One page of a PushStack (give it the stack's size); the base slides a little left and fades, the
+// top comes in from the right. The top page takes the keyboard focus when it opens (its first
+// element gets it); when it closes, the focus goes back to where it was on the base.
 export component PushPage inherits FocusScope {
     in property <float> t;
     in property <bool> top: false;
@@ -59,10 +64,11 @@ export component PushPage inherits FocusScope {
     @children
 }
 
-// A round icon chip (like a ListRow's) that flies from (from-x, from-y, from-size) to (to-x, to-y, to-size).
-// Positions are window coordinates (an element's absolute-position); the Hero itself may sit anywhere.
-// With `land-fade` it fades out over the last quarter while the target fades in (for a target that looks
-// different, e.g. the icon becomes a clock); otherwise the target takes over at the end.
+// A round icon chip (like a ListRow's) that flies from (from-x, from-y, from-size) to (to-x, to-y,
+// to-size). Positions are window coordinates (an element's absolute-position); the Hero itself may
+// sit anywhere. With `land-fade` it fades out over the last quarter while the target fades in (for
+// a target that looks different, e.g. the icon becomes a clock); otherwise the target takes over at
+// the end.
 export component Hero {
     in property <float> t;
     in property <image> icon;
@@ -79,7 +85,8 @@ export component Hero {
     in property <bool> land-fade: false;
     // for the two ends
     out property <float> source-opacity: root.t < 0.001 ? 1 : 0;
-    out property <float> target-opacity: root.land-fade ? Motion.span(root.t, 0.75, 1) : (root.t > 0.999 ? 1 : 0);
+    out property <float> target-opacity: root.land-fade ? Motion.span(root.t, 0.75, 1)
+        : (root.t > 0.999 ? 1 : 0);
 
     x: 0;
     y: 0;

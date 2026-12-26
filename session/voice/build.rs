@@ -1,5 +1,6 @@
-// On the device target, link libvosk and libespeak-ng from the sysroot (see ../../.cargo/config.toml); host builds
-// (tests of the wake word and the endpointing) go without speech recognition and phonemes.
+// On the device target, link libvosk and libespeak-ng from the sysroot (see
+// ../../.cargo/config.toml); host builds (tests of the wake word and the endpointing) go without
+// speech recognition and phonemes.
 fn main() {
     taunus_i18n::generate::rust();
     println!("cargo::rustc-check-cfg=cfg(stt)");

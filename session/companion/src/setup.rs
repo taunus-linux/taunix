@@ -1,5 +1,6 @@
-//! setup.lead and setup.finish: the phone that sets the device up tells a running Setup who leads and when to end.
-//! The passcode is not here: `setup.passcode` goes through linkd to authd's window.
+//! setup.lead and setup.finish: the phone that sets the device up tells a running Setup who leads
+//! and when to end. The passcode is not here: `setup.passcode` goes through linkd to authd's
+//! window.
 use crate::methods::{ok, params};
 use serde_json::Value;
 use taunus_companion_proto::api::{Lead, LeadParams, LeadState};

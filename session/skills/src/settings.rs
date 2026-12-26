@@ -1,6 +1,7 @@
-//! The settings a skill with `"settings": true` may read and change (`taunus/settings.get` / `.set`): this list and
-//! nothing else. Nothing that guards the device (passcode, lock, developer options) is on it. What each is and how
-//! it is changed is libs/platform/settings-api, shared with the companion app.
+//! The settings a skill with `"settings": true` may read and change (`taunus/settings.get` /
+//! `.set`): this list and nothing else. Nothing that guards the device (passcode, lock, developer
+//! options) is on it. What each is and how it is changed is libs/platform/settings-api, shared with
+//! the companion app.
 use serde_json::{json, Map, Value};
 use std::time::Duration;
 use taunus_net::radio::{self, Radio};
@@ -29,8 +30,8 @@ const ALLOWED: [&str; 18] = [
 /// The assistant that switched Wi-Fi off may be online: time to tell the user first.
 const WIFI_OFF_AFTER: Duration = Duration::from_secs(8);
 
-/// Casting receivers that are not on this device (or this build) are neither shown nor switched. (Skills may set
-/// what is stored but not followed yet.)
+/// Casting receivers that are not on this device (or this build) are neither shown nor switched.
+/// (Skills may set what is stored but not followed yet.)
 fn there(name: &str) -> bool {
     !matches!(name, "casting_airplay" | "casting_spotify") || api::available(name)
 }
@@ -44,8 +45,8 @@ pub fn get() -> Value {
     Value::Object(all)
 }
 
-/// Security-related settings (the radios here) stay as they are while a guest phone is connected: the guest may
-/// be the one asking the assistant (docs/COMPANION.md 1.7).
+/// Security-related settings (the radios here) stay as they are while a guest phone is connected:
+/// the guest may be the one asking the assistant (docs/COMPANION.md 1.7).
 fn check(name: &str, guest: bool) -> Result<(), String> {
     if !ALLOWED.contains(&name) {
         return Err(format!("unknown setting: {name}"));

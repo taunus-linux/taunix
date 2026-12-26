@@ -1,7 +1,8 @@
-//! What the phone that sets the device up asks of a running Setup (docs/COMPANION.md 1.5): who leads, and "end
-//! Setup". companiond writes it, Setup looks at it a few times a second. A file in the session's runtime
-//! directory, written whole and moved into place: no socket to keep, and nothing here grants anything (the
-//! passcode is set in authd's window, and Setup only ends with one).
+//! What the phone that sets the device up asks of a running Setup (docs/COMPANION.md 1.5): who
+//! leads, and "end Setup". companiond writes it, Setup looks at it a few times a second. A file in
+//! the session's runtime directory, written whole and moved into place: no socket to keep, and
+//! nothing here grants anything (the passcode is set in authd's window, and Setup only ends with
+//! one).
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -24,7 +25,8 @@ pub fn read_in(path: &Path) -> Remote {
 
 pub fn write_in(path: &Path, r: Remote) -> std::io::Result<()> {
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, serde_json::json!({"lead": if r.phone_leads { "phone" } else { "device" }, "finish": r.finish}).to_string())?;
+    let lead = if r.phone_leads { "phone" } else { "device" };
+    std::fs::write(&tmp, serde_json::json!({"lead": lead, "finish": r.finish}).to_string())?;
     std::fs::rename(tmp, path)
 }
 
@@ -43,7 +45,10 @@ pub fn ask_finish() -> std::io::Result<()> {
 
 /// Setup starts: nothing is asked of it yet.
 pub fn clear() {
-    let _ = std::fs::remove_file(path());
+    match std::fs::remove_file(path()) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => eprintln!("taunus: setup link: {e}"),
+        _ => {}
+    }
 }
 
 #[cfg(test)]

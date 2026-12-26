@@ -1,8 +1,8 @@
 # Device profile: Raspberry Pi 4 Model B on an HDMI screen, driven by a remote or a keyboard (a TV).
 # Everything the apps and services need to know about the hardware. The image ships it as
 # /usr/share/taunus/device.toml; programs read it through taunus-device (libs/platform/device).
-# Files that must stay files (fstab, network, udev rules) are in overlay/ next to this one. UNTESTED: written from
-# the kernel's and firmware's documentation, see docs/ports/rpi4.md.
+# Files that must stay files (fstab, network, udev rules) are in overlay/ next to this one.
+# UNTESTED: written from the kernel's and firmware's documentation, see docs/ports/rpi4.md.
 
 # short name: hostname, USB serial number when the boot loader gives none
 id = "rpi4"
@@ -16,11 +16,12 @@ form_factor = "tv"
 output = "HDMI-A-1"
 rotation = 0
 
-# no [touch]: the screen is a TV or monitor. No [keys]: a Pi has no buttons; a remote or keyboard is a normal input device
+# no [touch]: the screen is a TV or monitor. No [keys]: a Pi has no buttons; a remote or keyboard is
+# a normal input device
 
 [storage]
-# the SD card. It has a DOS partition table (the firmware reads the FAT partition from it), so there are no GPT names:
-# the system and user partitions are found by their ext4 labels
+# the SD card. It has a DOS partition table (the firmware reads the FAT partition from it), so there
+# are no GPT names: the system and user partitions are found by their ext4 labels
 disk = "mmcblk0"
 system = "system"
 boot = "boot"

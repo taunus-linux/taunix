@@ -25,7 +25,8 @@ pub fn root() -> Result<Root, Error> {
     Root::home().map_err(error)
 }
 
-/// A path of the protocol (relative to home, "" is home) as a path below the root. Not checked against links yet.
+/// A path of the protocol (relative to home, "" is home) as a path below the root. Not checked
+/// against links yet.
 pub fn below(root: &Root, path: &str) -> Result<PathBuf, Error> {
     let p = Path::new(path);
     let plain = p

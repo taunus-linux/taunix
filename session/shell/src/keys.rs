@@ -1,7 +1,7 @@
-//! Who gets the keyboard. Exactly one shell surface takes it (layer-shell `Exclusive`) at a time, chosen from
-//! the shell's state; with none, labwc gives the keys to the app in front. Home sits on the background layer,
-//! where labwc never gives exclusive focus, so a 1×1 surface on the top layer ("taunus-keys") takes the keys
-//! for it and forwards them.
+//! Who gets the keyboard. Exactly one shell surface takes it (layer-shell `Exclusive`) at a time,
+//! chosen from the shell's state; with none, labwc gives the keys to the app in front. Home sits on
+//! the background layer, where labwc never gives exclusive focus, so a 1×1 surface on the top layer
+//! ("taunus-keys") takes the keys for it and forwards them.
 use crate::*;
 use taunus_wl::{KeyEv, KeyKind};
 
@@ -32,8 +32,8 @@ pub struct Facts {
     pub home: bool,
 }
 
-/// Highest first: an alarm ringing, the screen off (any key wakes it), the lock screen, the app-lock passcode,
-/// a system question, Recents, home.
+/// Highest first: an alarm ringing, the screen off (any key wakes it), the lock screen, the
+/// app-lock passcode, a system question, Recents, home.
 pub fn owner(f: &Facts) -> Owner {
     match () {
         _ if f.ring => Owner::Ring,
@@ -48,7 +48,8 @@ pub fn owner(f: &Facts) -> Owner {
     }
 }
 
-/// [`Shell::keys_update`] on the next turn of the event loop (from code that holds parts of the shell).
+/// [`Shell::keys_update`] on the next turn of the event loop (from code that holds parts of the
+/// shell).
 pub fn keys_soon() {
     later(|sh| sh.keys_update());
 }
@@ -68,8 +69,8 @@ impl Shell {
         })
     }
 
-    /// Give the keyboard to the surface that should have it. Run after anything that shows or hides one of them
-    /// or changes the navigation state; only a change reaches the compositor.
+    /// Give the keyboard to the surface that should have it. Run after anything that shows or hides
+    /// one of them or changes the navigation state; only a change reaches the compositor.
     pub fn keys_update(&mut self) {
         let vis = |w: &slint::Window| w.is_visible();
         let f = Facts {
@@ -94,7 +95,8 @@ impl Shell {
         set(self.key_window(self.keys_owner), KeyboardInteractivity::None);
         set(self.key_window(new), KeyboardInteractivity::Exclusive);
         self.keys_owner = new;
-        // a shell surface over the app takes the keys: the on-screen keyboard (and on TV its key grab) goes
+        // a shell surface over the app takes the keys: the on-screen keyboard (and on TV its key
+        // grab) goes
         if !matches!(new, Owner::None | Owner::Home) {
             self.kbd_hide();
         }
@@ -180,7 +182,8 @@ impl Shell {
         input(self.w.keys.window(), Some(&[]));
     }
 
-    /// Back on home with nothing focused that takes it: close the power menu, the voice panel or Now Playing.
+    /// Back on home with nothing focused that takes it: close the power menu, the voice panel or
+    /// Now Playing.
     fn home_back(&mut self) {
         self.w.home.set_power_open(false);
         if self.w.home.get_voice_shown() {

@@ -1,7 +1,7 @@
 #!/sbin/openrc-run
-# The boot screen. /init already starts it (before first-boot setup); this makes sure one is running (e.g. after
-# `rc-service taunus-splash start`). It ends by itself when taunus-shell writes /tmp/taunus-ready, so the service has
-# no process to supervise.
+# The boot screen. /init already starts it (before first-boot setup); this makes sure one is running
+# (e.g. after `rc-service taunus-splash start`). It ends by itself when taunus-shell writes
+# /tmp/taunus-ready, so the service has no process to supervise.
 description="Taunus boot screen"
 
 depend() {

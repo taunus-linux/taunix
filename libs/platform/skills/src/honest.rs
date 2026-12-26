@@ -1,5 +1,6 @@
-//! Small models say they did things they never did ("Your Wi-Fi is now off." without a tool call). The assistants
-//! check: an answer that claims an action, with no tool having changed anything, is not shown as it is.
+//! Small models say they did things they never did ("Your Wi-Fi is now off." without a tool call).
+//! The assistants check: an answer that claims an action, with no tool having changed anything, is
+//! not shown as it is.
 
 /// The rule for the system prompt; with it models call the tool instead of only talking about it.
 pub const ACT_FIRST: &str =
@@ -57,7 +58,8 @@ fn claims(sentence: &str) -> bool {
     let at = |i: usize| w.get(i).map(String::as_str).unwrap_or("");
     let is = |i: usize, list: &[&str]| list.contains(&at(i));
     (0..w.len()).any(|i| {
-        // "I have turned", "I've set", "has been cancelled", "is now off", "I am turning", "Turning off … now"
+        // "I have turned", "I've set", "has been cancelled", "is now off", "I am turning",
+        // "Turning off … now"
         (at(i) == "i"
             && at(i + 1) == "have"
             && (is(i + 2, &DONE) || (at(i + 2) == "now" && is(i + 3, &DONE))))
@@ -119,7 +121,8 @@ mod tests {
             "I can turn off your Wi-Fi. Should I proceed with turning it off now?",
             "I did not understand what you asked.",
             "The sun sets at half past four.",
-            "Setting up a router takes a few steps: plug it in, then open its page and choose a password.",
+            "Setting up a router takes a few steps: plug it in, then open its page and choose a \
+             password.",
             "Es ist 15 Uhr.",
         ] {
             assert!(!claims_action(said), "{said}");

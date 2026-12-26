@@ -1,16 +1,17 @@
 //! Proof that the user entered the right passcode, for any program.
 //!
-//! A program that wants to know "is the person at the device really the user?" does not get a yes. It makes a
-//! fresh random nonce, asks the shell (`request`), and gets back a token signed by `taunus-authd` (a root service
-//! with a key no user program can read). The signature covers the purpose, the nonce, the user id and the time, so a
-//! token cannot be forged, reused for another purpose or request, or replayed later. The program checks it with
-//! the service's public key (`verify`), which anybody may read (`/run/taunus-authd.pub`); nothing secret is needed.
+//! A program that wants to know "is the person at the device really the user?" does not get a yes.
+//! It makes a fresh random nonce, asks the shell (`request`), and gets back a token signed by
+//! `taunus-authd` (a root service with a key no user program can read). The signature covers the
+//! purpose, the nonce, the user id and the time, so a token cannot be forged, reused for another
+//! purpose or request, or replayed later. The program checks it with the service's public key
+//! (`verify`), which anybody may read (`/run/taunus-authd.pub`); nothing secret is needed.
 //!
-//! The passcode itself is checked inside taunus-authd, which only takes it from the shell (the program that draws
-//! the passcode screen).
+//! The passcode itself is checked inside taunus-authd, which only takes it from the shell (the
+//! program that draws the passcode screen).
 //!
-//! Token: `taunus-auth-v1.<uid>.<purpose>.<nonce hex>.<issued>.<expires>.<signature hex>`, the signature over
-//! `taunus-auth-v1|<uid>|<purpose>|<nonce hex>|<issued>|<expires>`.
+//! Token: `taunus-auth-v1.<uid>.<purpose>.<nonce hex>.<issued>.<expires>.<signature hex>`, the
+//! signature over `taunus-auth-v1|<uid>|<purpose>|<nonce hex>|<issued>|<expires>`.
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
@@ -26,11 +27,12 @@ pub const SERVICE_SOCKET: &str = crate::authd::SOCKET;
 /// The nonce is random bytes from the asking program: 16 to 64 of them.
 pub fn nonce_ok(nonce_hex: &str) -> bool {
     (32..=128).contains(&nonce_hex.len())
-        && nonce_hex.len() % 2 == 0
+        && nonce_hex.len().is_multiple_of(2)
         && nonce_hex.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
-/// A purpose names what the proof is for ("factory-reset", "vault.open"): lower case letters, digits, `.` `-` `_`.
+/// A purpose names what the proof is for ("factory-reset", "vault.open"): lower case letters,
+/// digits, `.` `-` `_`.
 pub fn purpose_ok(p: &str) -> bool {
     (1..=64).contains(&p.len())
         && p.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
@@ -61,8 +63,8 @@ pub struct Proof {
     pub expires: u64,
 }
 
-/// Check a token against the service's public key, the purpose and the nonce it was asked for, at time `now`
-/// (seconds since 1970).
+/// Check a token against the service's public key, the purpose and the nonce it was asked for, at
+/// time `now` (seconds since 1970).
 pub fn verify_with(
     public_key: &[u8; 32],
     token: &str,
@@ -125,8 +127,9 @@ pub fn request_socket() -> PathBuf {
     crate::paths::runtime_dir().join("taunus-auth.sock")
 }
 
-/// Ask the user to enter the passcode (the shell shows the screen) and return the signed token for `purpose` and
-/// `nonce_hex`. Blocks until the user answers (up to two minutes). Check it with `verify`.
+/// Ask the user to enter the passcode (the shell shows the screen) and return the signed token for
+/// `purpose` and `nonce_hex`. Blocks until the user answers (up to two minutes). Check it with
+/// `verify`.
 pub fn request(purpose: &str, nonce_hex: &str) -> Result<String, String> {
     if !purpose_ok(purpose) || !nonce_ok(nonce_hex) {
         return Err("bad purpose or nonce".into());
@@ -145,8 +148,8 @@ pub fn request(purpose: &str, nonce_hex: &str) -> Result<String, String> {
     }
 }
 
-/// Shell only (the service refuses everybody else): let the service check the passcode `code` and sign the proof.
-/// Err("wrong") = wrong code.
+/// Shell only (the service refuses everybody else): let the service check the passcode `code` and
+/// sign the proof. Err("wrong") = wrong code.
 pub fn service_attest(purpose: &str, nonce_hex: &str, code: &str) -> Result<String, String> {
     let out = service(&format!("attest {purpose} {nonce_hex} {code}"))?;
     if out.starts_with(VERSION) {

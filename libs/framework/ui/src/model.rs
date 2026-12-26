@@ -1,6 +1,7 @@
-//! Live list models for the other languages: the rows are kept as JSON and turned into Slint values when the UI
-//! reads them, with the element type of the property the model was given to. Changes from the program notify the
-//! UI; edits in the UI (a two-way bound field of a row) are written back, so the program reads them.
+//! Live list models for the other languages: the rows are kept as JSON and turned into Slint values
+//! when the UI reads them, with the element type of the property the model was given to. Changes
+//! from the program notify the UI; edits in the UI (a two-way bound field of a row) are written
+//! back, so the program reads them.
 use crate::convert::{from_json, to_json};
 use i_slint_compiler::langtype::Type;
 use serde_json::Value as J;
@@ -49,7 +50,8 @@ pub fn id_of(m: &ModelRc<Value>) -> Option<u64> {
 }
 
 impl JsonModel {
-    /// The element type, once the model is given to a property: the rows so far are brought into its form.
+    /// The element type, once the model is given to a property: the rows so far are brought into
+    /// its form.
     pub fn set_type(&self, t: Type) {
         if t == Type::Invalid || *self.ty.borrow() == t {
             return;
@@ -59,13 +61,19 @@ impl JsonModel {
             .rows
             .borrow()
             .iter()
-            .map(|r| self.norm(r.clone()).unwrap_or_else(|_| r.clone()))
+            .enumerate()
+            .map(|(i, r)| {
+                self.norm(r.clone()).unwrap_or_else(|e| {
+                    eprintln!("taunus-ui: model row {i}: {e}");
+                    r.clone()
+                })
+            })
             .collect();
         *self.rows.borrow_mut() = rows;
     }
 
-    /// A row in the element type's form (defaults filled in, enum names), so the program reads back what the UI
-    /// shows; a row the type does not take fails at the program's call.
+    /// A row in the element type's form (defaults filled in, enum names), so the program reads back
+    /// what the UI shows; a row the type does not take fails at the program's call.
     fn norm(&self, row: J) -> Result<J, String> {
         let t = self.ty.borrow();
         if *t == Type::Invalid {
@@ -77,6 +85,10 @@ impl JsonModel {
 
     pub fn len(&self) -> usize {
         self.rows.borrow().len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
     }
 
     pub fn row(&self, i: usize) -> Option<J> {
@@ -131,7 +143,8 @@ impl Model for JsonModel {
 
     fn row_data(&self, row: usize) -> Option<Value> {
         let r = self.row(row)?;
-        // a row the type does not accept (set before the model was given to a property): skipped, not a crash
+        // a row the type does not accept (set before the model was given to a property): skipped,
+        // not a crash
         from_json(&self.ty.borrow(), &r).ok()
     }
 
@@ -148,5 +161,21 @@ impl Model for JsonModel {
 
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_row_the_type_does_not_take_stays_for_the_program_and_is_not_shown() {
+        let m = get(new(vec![json!("yes"), json!(true)])).unwrap();
+        m.set_type(Type::Bool);
+        assert_eq!(m.all(), json!(["yes", true]));
+        assert!(m.row_data(0).is_none());
+        assert!(m.row_data(1).is_some());
+        assert!(m.set(1, json!("no")).is_err());
     }
 }

@@ -15,7 +15,7 @@ path = "src/main.rs"
 
 [[bin]]
 name = "taunus-webview"
-path = "src/bin/taunus-webview.rs"
+path = "src/webview/main.rs"
 
 [dependencies]
 taunus-i18n = { path = "../../libs/ui/i18n" }
@@ -38,5 +38,3 @@ shot = ["slint/renderer-software", "slint/software-renderer-path", "slint/softwa
 
 [build-dependencies]
 taunus-theme = { path = "../../libs/ui/theme", features = ["build"] }
-
-[dev-dependencies]

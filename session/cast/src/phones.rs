@@ -1,35 +1,26 @@
-//! The phone playing here: watches BlueZ, keeps one volume (volume.rs) and tells the shell what plays, over
-//! `$XDG_RUNTIME_DIR/taunus-cast.sock` (JSON lines, mode 0600).
-//!
-//! To clients: `{"phone": {device, title, artist, album, duration, position (ms), status, controls}}` or
-//! `{"phone": null}` on every change, and `{"volume": 0.54}` when the phone moved the speaker's level.
-//! From clients: `{"control": "play"|"pause"|"next"|"previous"}`, and `{"volume": 0.54}` when the speaker's level was
-//! set here (the shell's slider and keys): the phone follows at once. Other changes are found by polling.
+//! The phone playing here: watches BlueZ, keeps one volume (volume.rs) and tells the shell what
+//! plays over the socket (socket.rs).
 use crate::phone::{self, Phone};
+use crate::socket::{self, line, Request};
 use crate::volume::{Act, Sync};
 use crate::{bluez, cover, pwnode};
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::{UnixListener, UnixStream};
+use std::io::Write;
+use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 use taunus_core::hw;
 use zbus::blocking::Connection;
 
-enum Ev {
+pub enum Ev {
     Changed,
     Client(UnixStream),
     Line(String),
 }
 
-pub fn socket() -> std::path::PathBuf {
-    taunus_core::paths::runtime_dir().join("taunus-cast.sock")
-}
-
 /// Runs on its own thread for as long as the program runs (reconnects to the bus when it fails).
 pub fn start() {
     let (tx, rx) = mpsc::channel();
-    serve(tx.clone());
+    socket::serve(tx.clone());
     std::thread::Builder::new()
         .name("phones".into())
         .spawn(move || {
@@ -47,38 +38,6 @@ pub fn start() {
             }
         })
         .expect("spawn phones");
-}
-
-fn serve(tx: Sender<Ev>) {
-    let path = socket();
-    let _ = std::fs::remove_file(&path);
-    let l = match UnixListener::bind(&path) {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("taunus-castd: {}: {e}", path.display());
-            return;
-        }
-    };
-    let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
-    std::thread::spawn(move || {
-        for s in l.incoming().flatten() {
-            // a client that stops reading is dropped (its write fails) instead of stopping us
-            let _ = s.set_write_timeout(Some(Duration::from_millis(500)));
-            if let Ok(r) = s.try_clone() {
-                let tx = tx.clone();
-                std::thread::spawn(move || {
-                    for line in BufReader::new(r).lines().map_while(Result::ok) {
-                        if tx.send(Ev::Line(line)).is_err() {
-                            break;
-                        }
-                    }
-                });
-            }
-            if tx.send(Ev::Client(s)).is_err() {
-                break;
-            }
-        }
-    });
 }
 
 #[derive(Default)]
@@ -102,8 +61,8 @@ impl Worker {
         self.refresh(&c)?;
         let mut pending = false;
         loop {
-            // a phone here: look at the speaker's level now and then (the shell tells its own changes); BlueZ's
-            // bursts of signals: one read
+            // a phone here: look at the speaker's level now and then (the shell tells its own
+            // changes); BlueZ's bursts of signals: one read
             let wait = if pending {
                 Duration::from_millis(40)
             } else if self.phone.is_some() {
@@ -173,18 +132,21 @@ impl Worker {
             hw::volume_get,
         );
         self.act(c, &p, act);
-        // the stream itself at full: the speaker is the one level (wireplumber may have kept another)
-        match &p {
-            Some(p) if p.playing() && self.full.as_ref() != Some(&p.transport) => {
-                if pwnode::bluetooth_input_full() {
-                    self.full = Some(p.transport.clone());
-                }
-            }
-            None => self.full = None,
-            _ => {}
-        }
+        self.fill_stream(p.as_ref());
         self.set(p);
         Ok(())
+    }
+
+    /// The stream itself at full: the speaker is the one level (wireplumber may have kept another).
+    fn fill_stream(&mut self, p: Option<&Phone>) {
+        let Some(p) = p else {
+            self.full = None;
+            return;
+        };
+        if p.playing() && self.full.as_ref() != Some(&p.transport) && pwnode::bluetooth_input_full()
+        {
+            self.full = Some(p.transport.clone());
+        }
     }
 
     fn poll_speaker(&mut self, c: &Connection) {
@@ -214,25 +176,22 @@ impl Worker {
     }
 
     fn command(&mut self, c: &Connection, l: &str) {
-        let Ok(v) = serde_json::from_str::<serde_json::Value>(l) else { return };
-        if let Some(level) = v["volume"].as_f64() {
-            self.told = Some(Instant::now());
-            let act = self.sync.speaker(level as f32);
-            let p = self.phone.clone();
-            self.act(c, &p, act);
-            return;
-        }
-        let (Some(what), Some(player)) =
-            (v["control"].as_str(), self.phone.as_ref().and_then(|p| p.player.clone()))
-        else {
-            return;
-        };
-        if let Err(e) = bluez::control(c, &player, what) {
-            eprintln!("taunus-castd: {what}: {e}");
+        match Request::parse(l) {
+            Some(Request::Volume(level)) => {
+                self.told = Some(Instant::now());
+                let act = self.sync.speaker(level);
+                let p = self.phone.clone();
+                self.act(c, &p, act);
+            }
+            Some(Request::Control(what)) => {
+                let Some(player) = self.phone.as_ref().and_then(|p| p.player.clone()) else {
+                    return;
+                };
+                if let Err(e) = bluez::control(c, &player, &what) {
+                    eprintln!("taunus-castd: {what}: {e}");
+                }
+            }
+            None => eprintln!("taunus-castd: unknown request from a client"),
         }
     }
-}
-
-fn line(v: serde_json::Value) -> String {
-    format!("{v}\n")
 }

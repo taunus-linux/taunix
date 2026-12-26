@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Alpine minirootfs (aarch64) + the x86_64 apk.static into DIR, for build-rootfs.sh and build-sysroot.sh.
-# The versions are the ones build-rootfs.sh names. Downloads only what is missing.
+# Alpine minirootfs (aarch64) + the x86_64 apk.static into DIR, for build-rootfs.sh and
+# build-sysroot.sh. The versions are the ones build-rootfs.sh names. Downloads only what is missing.
 #
 #   image/fetch-alpine.sh DIR
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 DIR=${1:?usage: fetch-alpine.sh DIR}
 var() { sed -n "s/^$1=//p" "$HERE/build-rootfs.sh"; }
-ALPINE_BRANCH=$(var ALPINE_BRANCH) ALPINE_VER=$(var ALPINE_VER) MINIROOTFS_SHA256=$(var MINIROOTFS_SHA256) MIRROR=$(var MIRROR)
+ALPINE_BRANCH=$(var ALPINE_BRANCH) ALPINE_VER=$(var ALPINE_VER)
+MINIROOTFS_SHA256=$(var MINIROOTFS_SHA256) MIRROR=$(var MIRROR)
 mkdir -p "$DIR"
 cd "$DIR"
 

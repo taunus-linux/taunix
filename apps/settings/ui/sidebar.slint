@@ -1,0 +1,152 @@
+// The list of pages on the left.
+import { Icon, PageHeader, ListGroup, ListRow, Trailing, Scroller } from "@taunus/index.slint";
+import { Backend } from "backend.slint";
+import { Tint } from "tints.slint";
+
+// One page's row: focusing it shows the page, OK goes into it.
+component SidebarRow inherits ListRow {
+    in property <int> page;
+    callback show-page(int);
+    callback enter-page(int);
+    trailing: Trailing.chevron;
+    selected: Backend.page == root.page;
+    preview-on-focus: true;
+    previewed => { root.show-page(root.page); }
+    clicked => { root.enter-page(root.page); }
+}
+
+export component Sidebar inherits Scroller {
+    callback show-page(int);
+    callback enter-page(int);
+    content-height: nav.preferred-height;
+    nav := VerticalLayout {
+        width: parent.width;
+        spacing: 20px;
+        alignment: start;
+        PageHeader { title: @tr("settings.title"); }
+        ListGroup {
+            SidebarRow {
+                divider: false;
+                page: 0;
+                title: @tr("settings.wifi");
+                icon: Icon.wifi;
+                icon-color: Tint.blue;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+            SidebarRow {
+                page: 1;
+                title: @tr("settings.bluetooth");
+                icon: Icon.bluetooth;
+                icon-color: Tint.blue;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+            SidebarRow {
+                page: 10;
+                title: @tr("settings.casting");
+                icon: Icon.cast;
+                icon-color: Tint.purple;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+        }
+        ListGroup {
+            SidebarRow {
+                divider: false;
+                page: 9;
+                title: @tr("settings.accounts");
+                icon: Icon.account-circle;
+                icon-color: Tint.coral;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+            SidebarRow {
+                page: 12;
+                title: @tr("settings.assistant");
+                icon: Icon.mic;
+                icon-color: Tint.orange;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+        }
+        ListGroup {
+            SidebarRow {
+                divider: false;
+                page: 2;
+                title: @tr("settings.display");
+                icon: Icon.light-mode;
+                icon-color: Tint.orange;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+            SidebarRow {
+                page: 3;
+                title: @tr("settings.sound");
+                icon: Icon.volume-up;
+                icon-color: Tint.red;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+            SidebarRow {
+                page: 4;
+                title: @tr("keyboard.page");
+                icon: Icon.keyboard;
+                icon-color: Tint.grey;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+            SidebarRow {
+                page: 11;
+                title: @tr("settings.location");
+                icon: Icon.location-on;
+                icon-color: Tint.green;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+        }
+        ListGroup {
+            SidebarRow {
+                divider: false;
+                page: 5;
+                title: @tr("settings.security");
+                icon: Icon.lock;
+                icon-color: Tint.blue;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+            SidebarRow {
+                page: 13;
+                title: @tr("phones.page");
+                icon: Icon.smartphone;
+                icon-color: Tint.purple;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+            SidebarRow {
+                page: 6;
+                title: @tr("settings.power");
+                icon: Icon.power-settings-new;
+                icon-color: Tint.green;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+            SidebarRow {
+                page: 7;
+                title: @tr("settings.about");
+                icon: Icon.info;
+                icon-color: Tint.purple;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+            if Backend.developer: SidebarRow {
+                page: 8;
+                title: @tr("settings.developer");
+                icon: Icon.code;
+                icon-color: Tint.grey;
+                show-page(p) => { root.show-page(p); }
+                enter-page(p) => { root.enter-page(p); }
+            }
+        }
+    }
+}

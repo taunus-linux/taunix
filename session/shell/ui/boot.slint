@@ -1,6 +1,7 @@
-// The end of the boot screen. taunus-splash draws it on the framebuffer until labwc takes the screen; this surface
-// (the shell's first) shows the same picture from then on, completes the bar once what comes next is drawn and fades
-// into it. Same places and colours as taunus-splash (BG, wordmark, 360 x 6 bar 56 px under it).
+// The end of the boot screen. taunus-splash draws it on the framebuffer until labwc takes the
+// screen; this surface (the shell's first) shows the same picture from then on, completes the bar
+// once what comes next is drawn and fades into it. Same places and colours as taunus-splash (BG,
+// wordmark, 360 x 6 bar 56 px under it).
 export component BootWindow inherits Window {
     in property <float> fill: 0.9;
     in property <bool> leaving;

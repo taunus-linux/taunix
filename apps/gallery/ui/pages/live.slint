@@ -1,0 +1,57 @@
+// The pages that show live things: camera and map.
+import { Theme, Wallpaper, CameraView, CameraState, MapView, MapTile } from "@taunus/index.slint";
+
+export component CameraPage {
+    in property <image> frame;
+    in property <CameraState> state;
+    in property <string> message;
+    Wallpaper { blurred: true; dim: 0.15; }
+    HorizontalLayout {
+        padding: 32px;
+        padding-top: 88px;
+        spacing: 24px;
+        // the device's camera (taunus-camera); "No camera" on the PC
+        CameraView { width: 720px; frame: root.frame; state: root.state; message: root.message; }
+        VerticalLayout {
+            spacing: 16px;
+            for st in [
+                CameraState.idle,
+                CameraState.starting,
+                CameraState.covered,
+                CameraState.disabled,
+                CameraState.error,
+            ]:
+                CameraView {
+                    state: st;
+                    message: @tr("gallery.camera-message");
+                    radius: Theme.radius-group;
+                }
+        }
+    }
+}
+
+// an OpenStreetMap map (taunus-map): drag, double tap, + and −
+export component MapPage {
+    in property <[MapTile]> tiles;
+    in property <bool> loading;
+    in property <string> error;
+    in property <string> where;
+    callback pan(length, length);
+    callback zoom(int);
+    callback resized(length, length);
+    Wallpaper { blurred: true; dim: 0.15; }
+    VerticalLayout {
+        padding: 32px;
+        padding-top: 88px;
+        spacing: 12px;
+        MapView {
+            tiles: root.tiles;
+            loading: root.loading;
+            error: root.error;
+            pan(dx, dy) => { root.pan(dx, dy); }
+            zoom(by) => { root.zoom(by); }
+            resized(w, h) => { root.resized(w, h); }
+        }
+        Text { text: root.where; color: Theme.text-dim; font-size: Theme.caption; }
+    }
+}

@@ -1,24 +1,26 @@
-//! taunus-pinpad: the passcode window (set, change, remove). taunus-authd starts it as its own user and is the only
-//! one that checks codes and stores the passcode; the user's programs, Settings included, can only ask authd to open
-//! this window. What is typed comes from the touchscreen and remote straight from their input devices, which authd
-//! opened and grabbed and handed over: the compositor's input is switched off here (taunus_wl::init_isolated),
-//! so no other program can tap or type for the person. The window is drawn through the compositor, as every other.
+//! taunus-pinpad: the passcode window (set, change, remove). taunus-authd starts it as its own user
+//! and is the only one that checks codes and stores the passcode; the user's programs, Settings
+//! included, can only ask authd to open this window. What is typed comes from the touchscreen and
+//! remote straight from their input devices, which authd opened and grabbed and handed over: the
+//! compositor's input is switched off here (taunus_wl::init_isolated), so no other program can
+//! tap or type for the person. The window is drawn through the compositor, as every other.
 //!
 //!   taunus-pinpad --kind on|change|off --link FD --touch FD --keys FD[,FD...] [--feed FD]
 //! Exit status: 0 the passcode was changed, 1 nothing was.
 taunus_i18n::load!();
 slint::include_modules!();
 
+mod args;
 mod evdev;
 mod flow;
 mod link;
 mod touch;
+mod typed;
 
 use evdev::{Input, Key};
-use flow::{Flow, Kind, Outcome};
+use flow::{Flow, Outcome};
 use slint::{ComponentHandle, LogicalPosition};
 use std::cell::{Cell, RefCell};
-use std::os::fd::RawFd;
 use std::rc::Rc;
 use taunus_core::authd::Status;
 use taunus_i18n::t;
@@ -172,38 +174,8 @@ fn wait_message(answer: &str) -> String {
     t!("security.too-many", secs.max(1))
 }
 
-struct Args {
-    kind: Kind,
-    link: RawFd,
-    touch: Option<RawFd>,
-    keys: Vec<RawFd>,
-    /// the phone's keys, from authd, a word a line
-    feed: Option<RawFd>,
-}
-
-fn args() -> Option<Args> {
-    let a: Vec<String> = std::env::args().skip(1).collect();
-    let get = |name: &str| a.iter().position(|x| x == name).and_then(|i| a.get(i + 1));
-    let kind = match get("--kind")?.as_str() {
-        "on" => Kind::On,
-        "off" => Kind::Off,
-        "change" => Kind::Change,
-        _ => return None,
-    };
-    let fds = |v: Option<&String>| -> Vec<RawFd> {
-        v.map(|s| s.split(',').filter_map(|f| f.parse().ok()).collect()).unwrap_or_default()
-    };
-    Some(Args {
-        kind,
-        link: get("--link")?.parse().ok()?,
-        touch: fds(get("--touch")).first().copied(),
-        keys: fds(get("--keys")),
-        feed: get("--feed").and_then(|f| f.parse().ok()),
-    })
-}
-
 fn main() {
-    let Some(args) = args() else {
+    let Some(args) = args::args() else {
         eprintln!(
             "usage: taunus-pinpad --kind on|change|off --link FD [--touch FD] [--keys FD,FD]"
         );
@@ -217,8 +189,9 @@ fn main() {
     }
 }
 
-fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
-    // no touch, pointer or keys from the compositor, and none reaches the window anyway: empty input region
+fn run(args: args::Args) -> Result<(), Box<dyn std::error::Error>> {
+    // no touch, pointer or keys from the compositor, and none reaches the window anyway:
+    // empty input region
     taunus_wl::init_isolated()?;
     let spec = taunus_wl::LayerSpec { namespace: "taunus-pinpad", ..Default::default() };
     let ui = taunus_wl::with_layer(spec, PinpadWindow::new)?;
@@ -246,8 +219,8 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     app.render();
     APP.with(|s| *s.borrow_mut() = Some(app));
     ui.show()?;
-    // it ends by itself: authd's limit dies with authd, and a window that never appears (no EGL as this user)
-    // would leave the touchscreen taken
+    // it ends by itself: authd's limit dies with authd, and a window that never appears (no EGL as
+    // this user) would leave the touchscreen taken
     slint::Timer::single_shot(std::time::Duration::from_secs(300), || std::process::exit(1));
     let layer = taunus_wl::layer(ui.window());
     slint::Timer::single_shot(std::time::Duration::from_secs(5), move || {
@@ -257,50 +230,7 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
-    // the touchscreen's mapping comes from the device profile (rotation, calibration) and the controller's ranges
-    let touch = args.touch.and_then(|fd| {
-        let profile = taunus_device::get().ok()?;
-        let (x, y) = evdev::touch_axes(fd)?;
-        let map = touch::TouchMap {
-            x,
-            y,
-            calibration: profile.touch.as_ref().and_then(|t| t.calibration),
-            rotation: profile.display.rotation,
-        };
-        Some((fd, evdev::Touch::new(map)))
-    });
-    if let Some(fd) = args.feed {
-        std::thread::spawn(move || {
-            use std::io::BufRead;
-            let feed = unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd) };
-            for word in std::io::BufReader::new(feed).lines().map_while(Result::ok) {
-                if let Some(k) = evdev::key_of_word(&word) {
-                    let _ = slint::invoke_from_event_loop(move || {
-                        APP.with(|s| s.borrow().as_ref().map(|app| app.key(k)))
-                            .map(|_| ())
-                            .unwrap_or(())
-                    });
-                }
-            }
-        });
-    }
-    let keys = args.keys;
-    std::thread::spawn(move || {
-        evdev::run(touch, keys, |i| {
-            let _ = slint::invoke_from_event_loop(move || {
-                APP.with(|s| {
-                    if let Some(app) = s.borrow().as_ref() {
-                        match i {
-                            Input::Key(k) => app.key(k),
-                            p => app.pointer(p),
-                        }
-                    }
-                })
-            });
-        });
-        // the devices are gone: nothing can be typed
-        std::process::exit(1);
-    });
+    typed::listen(args.touch, args.keys, args.feed);
     slint::run_event_loop()?;
     Ok(())
 }

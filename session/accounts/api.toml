@@ -1,9 +1,12 @@
-# The wire protocol of taunus-accountsd (JSON lines on $XDG_RUNTIME_DIR/taunus-accountsd.sock). The language
-# bindings (sdk/) are generated from this file; session/accounts/tests/api.rs checks it against the Rust types.
+# The wire protocol of taunus-accountsd (JSON lines on $XDG_RUNTIME_DIR/taunus-accountsd.sock).
+# The language bindings (sdk/) are generated from this file; session/accounts/tests/api.rs checks it
+# against the Rust types.
 # Secrets never leave the daemon: an Account here is what clients may see.
 service = "Accountsd"
 socket = "taunus-accountsd.sock"
-doc = "The online accounts (calendars, Home Assistant, the Claude assistant). A client gets the state on connecting and after every change."
+doc = """\
+The online accounts (calendars, Home Assistant, the Claude assistant). A client gets the state \
+on connecting and after every change."""
 
 [[types]]
 name = "Cal"
@@ -111,7 +114,9 @@ doc = "microsoft or google."
 [[types.fields]]
 name = "stage"
 type = "string"
-doc = "starting, code (Microsoft: show code and url), browser (Google: show url), finishing, done or error."
+doc = """\
+starting, code (Microsoft: show code and url), browser (Google: show url), finishing, done or \
+error."""
 [[types.fields]]
 name = "url"
 type = "string?"
@@ -131,7 +136,9 @@ type = "string?"
 
 [[types]]
 name = "NewAccount"
-doc = "What the user entered to add an account (which fields a kind needs: see the accounts crate docs)."
+doc = """\
+What the user entered to add an account (which fields a kind needs: see the accounts crate \
+docs)."""
 [[types.fields]]
 name = "kind"
 type = "string"

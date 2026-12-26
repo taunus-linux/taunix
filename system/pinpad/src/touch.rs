@@ -1,5 +1,6 @@
-//! Touch coordinates: from the controller's raw values to the window, with the device profile's calibration and
-//! the display rotation, as the compositor does it (this program does not take its input from the compositor).
+//! Touch coordinates: from the controller's raw values to the window, with the device profile's
+//! calibration and the display rotation, as the compositor does it (this program does not take its
+//! input from the compositor).
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Axis {
@@ -27,8 +28,9 @@ pub struct TouchMap {
 }
 
 impl TouchMap {
-    /// Where a touch at raw (x, y) is in a window of `size`. The rotation turns panel space into window space the
-    /// way that makes athena's calibration (which the profile says cancels the compositor's turn) the identity.
+    /// Where a touch at raw (x, y) is in a window of `size`. The rotation turns panel space into
+    /// window space the way that makes athena's calibration (which the profile says cancels the
+    /// compositor's turn) the identity.
     pub fn logical(&self, raw: (i32, i32), size: (f32, f32)) -> (f32, f32) {
         let (x, y) = (self.x.unit(raw.0), self.y.unit(raw.1));
         let (u, v) = match self.calibration {

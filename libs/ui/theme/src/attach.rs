@@ -1,11 +1,13 @@
-//! `attach!`: what every window does once to take part in the platform (form factor, focus, keyboard).
+//! `attach!`: what every window does once to take part in the platform (form factor, focus,
+//! keyboard).
 
-/// Hook a window up to the platform: `taunus_theme::attach!(ui)` (apps: Back with nothing left to go back
-/// to asks the shell) or `taunus_theme::attach!(win, back = move || …)` (own fallback). Sets the form factor,
-/// connects the focus engine (taunus-focus) and its `Focus` global, and follows the on-screen keyboard
-/// (`watch_keyboard!`). `Theme`, `Focus`, `FocusDir` and `FormFactor` must be in scope (export them from the
-/// app's main .slint file). Shell surfaces use `attach!(win, back = …, osk = false)`: they never move for the
-/// on-screen keyboard, so they skip following it.
+/// Hook a window up to the platform: `taunus_theme::attach!(ui)` (apps: Back with nothing left to
+/// go back to asks the shell) or `taunus_theme::attach!(win, back = move || …)` (own fallback).
+/// Sets the form factor, connects the focus engine (taunus-focus) and its `Focus` global, and
+/// follows the on-screen keyboard (`watch_keyboard!`). `Theme`, `Focus`, `FocusDir` and
+/// `FormFactor` must be in scope (export them from the app's main .slint file). Shell surfaces use
+/// `attach!(win, back = …, osk = false)`: they never move for the on-screen keyboard, so they skip
+/// following it.
 #[macro_export]
 macro_rules! attach {
     ($ui:expr) => {
@@ -22,7 +24,8 @@ macro_rules! attach {
         use $crate::__slint::ComponentHandle as _;
         let ui = &$ui;
         let tv = $crate::__core::form::form_factor() == $crate::__core::form::FormFactor::Tv;
-        ui.global::<Theme>().set_device_form_factor(if tv { FormFactor::Tv } else { FormFactor::Tab });
+        let factor = if tv { FormFactor::Tv } else { FormFactor::Tab };
+        ui.global::<Theme>().set_device_form_factor(factor);
         let dir = |d: FocusDir| match d {
             FocusDir::Up => $crate::__focus::Dir::Up,
             FocusDir::Down => $crate::__focus::Dir::Down,
@@ -72,7 +75,8 @@ macro_rules! attach {
     }};
 }
 
-/// Back with nothing left to go back to in an app: the shell goes to the app that opened it, or home.
+/// Back with nothing left to go back to in an app: the shell goes to the app that opened it, or
+/// home.
 pub fn shell_back() {
     taunus_core::control::send("back");
 }

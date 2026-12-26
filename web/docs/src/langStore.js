@@ -1,9 +1,13 @@
-// The chosen language: `<html data-lang>` is the single source of truth (the inline script in docusaurus.config.js sets it
-// before the first paint, the CSS in lang.css reads it). This is the React side: read it, change it, follow changes.
+// The chosen language: `<html data-lang>` is the single source of truth (the inline script in
+// docusaurus.config.js sets it before the first paint, the CSS in lang.css reads it). This is the
+// React side: read it, change it, follow changes.
 import {useSyncExternalStore} from 'react';
 import {STORAGE_KEY, isLang} from './languages';
 
-const read = () => (typeof document === 'undefined' ? 'all' : document.documentElement.getAttribute('data-lang') || 'all');
+const read = () => {
+  if (typeof document === 'undefined') return 'all';
+  return document.documentElement.getAttribute('data-lang') || 'all';
+};
 
 function subscribe(onChange) {
   const observer = new MutationObserver(onChange);

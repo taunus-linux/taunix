@@ -1,5 +1,6 @@
-//! The project was called Taunix: a device updated from such an image keeps its user data under the old names.
-//! taunus-datamount moves it once, after /home is mounted. Remove when no device runs a Taunix image any more.
+//! The project was called Taunix: a device updated from such an image keeps its user data under the
+//! old names. taunus-datamount moves it once, after /home is mounted. Remove when no device runs a
+//! Taunix image any more.
 use std::path::Path;
 
 /// Old → new, relative to a home directory.
@@ -28,8 +29,11 @@ pub fn migrate_home(home: &Path) -> Vec<String> {
     let settings = home.join(".config/taunus/settings.json");
     if let Ok(s) = std::fs::read_to_string(&settings) {
         let t = settings_text(&s);
-        if t != s && std::fs::write(&settings, t).is_ok() {
-            done.push(format!("{}: new app IDs", settings.display()));
+        if t != s {
+            match std::fs::write(&settings, t) {
+                Ok(()) => done.push(format!("{}: new app IDs", settings.display())),
+                Err(e) => done.push(format!("{}: {e}", settings.display())),
+            }
         }
     }
     for f in STALE {
@@ -64,5 +68,21 @@ mod tests {
         // second boot: nothing left to do
         assert!(migrate_home(&home).is_empty());
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn unwritable_settings_are_reported() {
+        use std::os::unix::fs::PermissionsExt;
+        if unsafe { libc::geteuid() } == 0 {
+            return; // root writes it anyway
+        }
+        let home = tempfile::tempdir().unwrap();
+        let settings = home.path().join(".config/taunus/settings.json");
+        std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+        std::fs::write(&settings, r#"["org.taunix.Chat"]"#).unwrap();
+        std::fs::set_permissions(&settings, std::fs::Permissions::from_mode(0o400)).unwrap();
+        let done = migrate_home(home.path());
+        assert_eq!(done.len(), 1);
+        assert!(done[0].contains("settings.json: ") && !done[0].contains("new app IDs"));
     }
 }

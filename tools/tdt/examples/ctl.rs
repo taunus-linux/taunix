@@ -1,5 +1,6 @@
-//! Dev tool: feed control lines from stdin to a device (`printf 'm 0.5 0.5\n' | cargo run --example ctl`),
-//! and save frames: `frame <file>` writes the next JPEG there. Lines starting with `sleep N` wait N ms.
+//! Dev tool: feed control lines from stdin to a device (`printf 'm 0.5 0.5\n' | cargo run --example
+//! ctl`), and save frames: `frame <file>` writes the next JPEG there. Lines starting with `sleep N`
+//! wait N ms.
 use std::io::{BufRead, Read};
 use std::net::TcpStream;
 use tdt::proto::{read_frame, write_frame, Kind};

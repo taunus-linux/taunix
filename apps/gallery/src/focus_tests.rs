@@ -2,7 +2,9 @@
 use super::*;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::platform::{Key, PointerEventButton, WindowEvent};
+use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
 struct P(Rc<MinimalSoftwareWindow>);
 impl slint::platform::Platform for P {
@@ -11,9 +13,19 @@ impl slint::platform::Platform for P {
     ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
         Ok(self.0.clone())
     }
+
+    // Timers and animations run on the tests' own clock, so load cannot change which of them fire.
+    fn duration_since_start(&self) -> Duration {
+        CLOCK.with(Cell::get)
+    }
 }
 
+/// The virtual time that passes per frame.
+const FRAME: Duration = Duration::from_millis(16);
+
 thread_local! {
+    static CLOCK: Cell<Duration> = Cell::default();
+    static BACKS: Rc<Cell<u32>> = Rc::default();
     static WIN: Rc<MinimalSoftwareWindow> = {
         let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
         slint::platform::set_platform(Box::new(P(win.clone()))).unwrap();
@@ -36,21 +48,25 @@ fn show<C: ComponentHandle>(new: impl FnOnce() -> C, keys_first: bool) -> C {
     ui
 }
 
-thread_local! {
-    static BACKS: Rc<std::cell::Cell<u32>> = Rc::default();
+fn draw(w: &slint::Window) {
+    w.request_redraw();
+    WIN.with(|win| {
+        win.draw_if_needed(|r| {
+            let mut buf = vec![slint::Rgb8Pixel::default(); 1280 * 800];
+            r.render(&mut buf, 1280);
+        })
+    });
 }
 
+/// A few frames. Each draws before timers run: a changed model is laid out before the engine's
+/// timers look at it (rows keep their old places until then).
 fn tick(w: &slint::Window) {
     for _ in 0..4 {
+        draw(w);
+        CLOCK.with(|c| c.set(c.get() + FRAME));
         slint::platform::update_timers_and_animations();
-        w.request_redraw();
-        WIN.with(|win| {
-            win.draw_if_needed(|r| {
-                let mut buf = vec![slint::Rgb8Pixel::default(); 1280 * 800];
-                r.render(&mut buf, 1280);
-            })
-        });
     }
+    draw(w);
 }
 
 fn key(w: &slint::Window, k: Key) {
@@ -116,7 +132,8 @@ fn panes_scroll_and_back() {
         key(w, Key::DownArrow);
     }
     assert_eq!(at(w), "c9", "rows scrolled out of view are reached");
-    std::thread::sleep(std::time::Duration::from_millis(400));
+    // the engine's scroll animation reads the real clock
+    std::thread::sleep(Duration::from_millis(400));
     tick(w);
     assert!(ui.get_scrolled() > 150.0, "the list scrolled: {}", ui.get_scrolled());
     key(w, Key::LeftArrow);
@@ -226,7 +243,8 @@ fn a_press_on_a_wheel_holds_the_scrollers() {
             ui.global::<Focus>().set_hold(v);
         }
     });
-    // the hours wheel is the first of the three, centred at the top; "after" is the row below the picker
+    // the hours wheel is the first of the three, centred at the top; "after" is the row below the
+    // picker
     taunus_focus::pointer(w, slint::LogicalPosition::new(420., 120.));
     assert!(ui.global::<Focus>().get_hold(), "a press on a wheel holds");
     taunus_focus::release(w);

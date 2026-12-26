@@ -20,6 +20,7 @@ Keeps the online accounts, syncs calendars every 15 minutes into a local cache, 
 | `microsoft` | Outlook / Exchange Online | device code (Microsoft Graph) |
 | `homeassistant` | Home Assistant | URL, long-lived token |
 | `claude` | Claude (Anthropic API) | API key |
+| `ollama` | an Ollama model server | address |
 
 ## State
 
@@ -45,12 +46,16 @@ An optional `"rid"` is echoed in the reply as `{"reply": rid, …}`.
 | `{"login": "microsoft" \| "google" \| "cancel"}` | progress in the state's `login` |
 | `{"ask": "question"}` | `{"answer": "…"}` or `{"error": …}` |
 | `{"forget": true}` | start a new assistant conversation |
+| `{"state": true}` | the current state |
+| `{"models": id}` | the models of an Ollama account |
+| `{"set_model": {"account": id, "model": name}}` | which model to use |
 
-An event: `{"account", "cal", "uid", "title", "location", "start_ms", "end_ms", "all_day", "color"}`.
+An event: `{"account", "cal", "uid", "title", "location", "start_ms", "end_ms", "all_day", "color", "cal_name"}`.
 
 ## The assistant
 
-`ask` goes to Claude when a Claude account exists (with tools for the calendar, the clock, the smart home and web
-search), else smart-home commands go to Home Assistant's conversation agent.
+`ask` goes to the account that settings.json `assistant_backend` names. `auto` (the default) means Claude (with
+tools for the calendar, the clock, the smart home and web search), else Ollama, else Home Assistant's
+conversation agent. `local` is the model on the device.
 
 //2bi: events can be created and changed through the service (CalDAV `PUT`, Graph, Google), not only read.

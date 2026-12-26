@@ -1,4 +1,5 @@
-//! One receiver program: started while wanted, started again (after a pause) when it ends, stopped when not wanted.
+//! One receiver program: started while wanted, started again (after a pause) when it ends, stopped
+//! when not wanted.
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
@@ -20,7 +21,13 @@ impl Speaker {
 
     /// Call regularly. True when it was just stopped because it is no longer wanted.
     pub fn keep(&mut self, wanted: bool, command: impl FnOnce() -> Command) -> bool {
-        if let Some(status) = self.child.as_mut().and_then(|c| c.try_wait().ok().flatten()) {
+        let ended = self.child.as_mut().and_then(|c| {
+            c.try_wait().unwrap_or_else(|e| {
+                eprintln!("taunus-castd: wait: {e}");
+                None
+            })
+        });
+        if let Some(status) = ended {
             eprintln!("taunus-castd: ended: {status}");
             self.child = None;
             self.ended = Some(Instant::now());
@@ -86,13 +93,8 @@ mod tests {
     fn waits_before_starting_again() {
         let mut s = Speaker::default();
         s.keep(true, || Command::new("true"));
-        for _ in 0..100 {
-            std::thread::sleep(Duration::from_millis(20));
-            s.keep(true, || panic!("too soon"));
-            if !s.running() {
-                return;
-            }
-        }
-        panic!("did not end");
+        s.child.as_mut().unwrap().wait().unwrap();
+        s.keep(true, || panic!("too soon"));
+        assert!(!s.running());
     }
 }

@@ -9,7 +9,7 @@ title: User guide
 How to use a device that runs Taunus Linux.
 
 - **[The basics](basics/first-start)**: the first start, the home screen, moving around, locking.
-- **[Apps](apps/clock)**: Clock, Calendar, Chat, Browser and the voice assistant.
+- **[Apps](apps/clock)**: Clock, Calendar, Chat, Browser, Files and the voice assistant.
 - **[Settings](settings/overview)**: Wi-Fi, Bluetooth, accounts, display, sound, security and more.
 - **[TV and remote](tv/remote)**: using Taunus with a remote control instead of touch.
 

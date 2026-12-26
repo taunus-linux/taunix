@@ -9,14 +9,26 @@
 //! `ensure(seed, w, h)` renders once and caches `<seed>-<w>x<h>.png`, `...-blur.png` (half size)
 //! and `...json` (palette) in ~/.cache/taunus/wallpaper.
 
+mod blob;
+mod colour;
+mod panes;
 mod par;
+mod planes;
 mod render;
-pub use render::*;
+mod rng;
+pub use colour::*;
+pub use planes::gauss;
+pub use render::{blurred, render, Image};
+pub use rng::Rng;
 
 #[cfg(feature = "device")]
 mod cache;
 #[cfg(feature = "device")]
 pub use cache::*;
+#[cfg(feature = "device")]
+mod png_file;
+#[cfg(feature = "device")]
+pub use png_file::*;
 #[cfg(feature = "device")]
 mod picture;
 #[cfg(feature = "device")]

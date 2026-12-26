@@ -47,7 +47,7 @@ tdt ui open org.taunus.Alarm             # from the PC
 | `lock`, `screenoff` | |
 | `keyboard show\|hide\|toggle` | the on-screen keyboard |
 | `hud volume` | show the info banner |
-| `wallpaper new` | make a new wallpaper |
+| `wallpaper new\|reload` | make a new wallpaper, or load it again after a change |
 | `textsize N`, `animations on\|off` | apply a setting live |
 | `key home\|volume-up\|volume-down\|mute\|power` | a system key |
 | `ring {"kind":…,"label":…}`, `ring-end` | the alarm screen (taunus-clockd) |
@@ -99,3 +99,4 @@ token = Taunus::Auth::Client.new.request_proof("show-passwords", nonce_hex)   # 
 </Lang>
 
 Tokens expire after 60 s. A purpose (`factory-reset`, `vault.open`) is lower-case letters, digits, `.`, `-` and `_`; the nonce is 32–128 lower-case hex digits.
+Purposes starting with `companion.` belong to the shell and are refused.

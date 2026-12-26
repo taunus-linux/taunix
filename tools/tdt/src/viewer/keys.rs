@@ -2,9 +2,10 @@
 use winit::keyboard::{NativeKeyCode, PhysicalKey};
 use winit::platform::scancode::PhysicalKeyExtScancode;
 
-/// Linux evdev code of a key. winit's `to_scancode` already returns the evdev code for every key it knows
-/// (`KeyA` = 30); only a key it does not know (`Unidentified(Xkb(raw))`) carries the raw xkb keycode, which is
-/// evdev + 8. (Subtracting 8 from every code made `a` type `u`, `r` type `0` and Enter type `t`.)
+/// Linux evdev code of a key. winit's `to_scancode` already returns the evdev code for every key it
+/// knows (`KeyA` = 30); only a key it does not know (`Unidentified(Xkb(raw))`) carries the raw xkb
+/// keycode, which is evdev + 8. (Subtracting 8 from every code made `a` type `u`, `r` type `0` and
+/// Enter type `t`.)
 pub fn evdev(key: PhysicalKey) -> Option<u32> {
     let code = match key {
         PhysicalKey::Unidentified(NativeKeyCode::Xkb(raw)) => raw.checked_sub(8)?,

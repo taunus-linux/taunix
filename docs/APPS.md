@@ -10,8 +10,8 @@ the framework is GPL-3.0-or-later and its source goes to whoever gets the binary
 
     hello/
       Cargo.toml       taunus-app (+ build dependency), [package.metadata.taunus]
-      build.rs         taunus_app::build::compile()   (the template writes it)
-      src/main.rs      taunus_app::main!(Hello); the App impl
+      build.rs         taunus_app_build::compile()   (the template writes it)
+      src/main.rs      taunus_app::main!(Hello, HelloWindow); the App impl
       ui/app.slint     the window
       lang/en.json     texts (tools/add-translation.py)
 

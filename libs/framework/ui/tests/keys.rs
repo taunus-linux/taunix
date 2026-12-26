@@ -1,5 +1,6 @@
-//! An interpreted window gets the focus engine as a compiled one does: arrows move between the theme's widgets
-//! (found by the element ids the debug info keeps) and OK presses the focused button.
+//! An interpreted window gets the focus engine as a compiled one does: arrows move between the
+//! theme's widgets (found by the element ids the debug info keeps) and OK presses the focused
+//! button.
 use slint::platform::Key;
 use slint::ComponentHandle;
 use slint_interpreter::Value;

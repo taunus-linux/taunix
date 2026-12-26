@@ -103,6 +103,7 @@ impl TouchInput {
             .read(true)
             .custom_flags(libc::O_NONBLOCK)
             .open(&path)
+            .map_err(|e| eprintln!("taunus-fb: cannot open {}: {e}", path.display()))
             .ok()?;
         let fd = file.as_raw_fd();
         let (min_x, max_x) = read_abs(fd, ABS_MT_POSITION_X, ABS_X, panel_w as i32 - 1);

@@ -4,11 +4,12 @@
 pub const MDNS_TYPE: &str = "_taunus._tcp";
 pub const TCP_PORT: u16 = 5790;
 
-/// Bluetooth LE: the device advertises service data under this UUID ([`advert`]); its name is the advertised
-/// local name (scan response).
+/// Bluetooth LE: the device advertises service data under this UUID ([`advert`]); its name is the
+/// advertised local name (scan response).
 pub const BLE_SERVICE_UUID: &str = "9f1c7a52-3b0e-4d5a-9c41-6a7461756e75";
 
-/// The service data: protocol version (1 byte), then the L2CAP PSM to connect to (2 bytes, little endian).
+/// The service data: protocol version (1 byte), then the L2CAP PSM to connect to (2 bytes, little
+/// endian).
 pub fn advert(version: u8, psm: u16) -> [u8; 3] {
     let p = psm.to_le_bytes();
     [version, p[0], p[1]]

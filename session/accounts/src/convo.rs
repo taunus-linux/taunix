@@ -1,9 +1,10 @@
-//! Chat's own conversation in the form each assistant wants. It keeps the tool calls of earlier turns: a model that
-//! only sees "I have set the timer" learns that saying so is enough.
+//! Chat's own conversation in the form each assistant wants. It keeps the tool calls of earlier
+//! turns: a model that only sees "I have set the timer" learns that saying so is enough.
 use serde_json::{json, Value};
 
-/// `messages`: `{"role": "user"|"assistant", "content": text}` and `{"role": "tool", "content": record}`, a record
-/// being the JSON text `{"name", "input", "result", "failed"}`. Claude's form if `claude`, else Ollama's.
+/// `messages`: `{"role": "user"|"assistant", "content": text}` and `{"role": "tool", "content":
+/// record}`, a record being the JSON text `{"name", "input", "result", "failed"}`. Claude's form if
+/// `claude`, else Ollama's.
 pub fn conversation(messages: &[Value], claude: bool) -> Vec<Value> {
     let mut out = Vec::new();
     let mut calls: Vec<Value> = Vec::new();
@@ -30,12 +31,22 @@ fn flush(out: &mut Vec<Value>, calls: &mut Vec<Value>, claude: bool) {
     }
     let id = |i: usize| format!("toolu_kept_{}_{i}", out.len());
     let input = |r: &Value| if r["input"].is_object() { r["input"].clone() } else { json!({}) };
+    let result = |r: &Value| r["result"].as_str().unwrap_or("").to_string();
     let (asked, results): (Value, Vec<Value>) = if claude {
-        let uses: Vec<Value> = calls.iter().enumerate().map(|(i, r)| json!({"type": "tool_use", "id": id(i), "name": r["name"], "input": input(r)})).collect();
+        let uses: Vec<Value> = calls
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                json!({"type": "tool_use", "id": id(i), "name": r["name"], "input": input(r)})
+            })
+            .collect();
         let done: Vec<Value> = calls
             .iter()
             .enumerate()
-            .map(|(i, r)| json!({"type": "tool_result", "tool_use_id": id(i), "content": r["result"].as_str().unwrap_or(""), "is_error": r["failed"] == true}))
+            .map(|(i, r)| {
+                json!({"type": "tool_result", "tool_use_id": id(i), "content": result(r),
+                    "is_error": r["failed"] == true})
+            })
             .collect();
         (
             json!({"role": "assistant", "content": uses}),
@@ -46,7 +57,10 @@ fn flush(out: &mut Vec<Value>, calls: &mut Vec<Value>, claude: bool) {
             .iter()
             .map(|r| json!({"function": {"name": r["name"], "arguments": input(r)}}))
             .collect();
-        let done = calls.iter().map(|r| json!({"role": "tool", "tool_name": r["name"], "content": r["result"].as_str().unwrap_or("")})).collect();
+        let done = calls
+            .iter()
+            .map(|r| json!({"role": "tool", "tool_name": r["name"], "content": result(r)}))
+            .collect();
         (json!({"role": "assistant", "content": "", "tool_calls": uses}), done)
     };
     out.push(asked);

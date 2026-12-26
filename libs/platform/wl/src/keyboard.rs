@@ -1,7 +1,9 @@
-//! wl_keyboard without xkbcommon: the shell has no free text entry, so the keys it needs (navigation, OK, Back,
-//! digits) come straight from their evdev codes. Keys go to the surface with keyboard focus: its own key handler
-//! first ([`Layer::set_key_handler`]), then the process-wide filter ([`set_key_filter`]), then Slint.
-use crate::{Layer, State};
+//! wl_keyboard without xkbcommon: the shell has no free text entry, so the keys it needs
+//! (navigation, OK, Back, digits) come straight from their evdev codes. Keys go to the surface with
+//! keyboard focus: its own key handler first ([`Layer::set_key_handler`]), then the process-wide
+//! filter ([`set_key_filter`]), then Slint.
+use crate::state::State;
+use crate::window::Layer;
 use slint::platform::{Key, WindowEvent};
 use slint::{LogicalPosition, SharedString};
 use std::cell::{Cell, RefCell};
@@ -31,7 +33,7 @@ type PointerHook = Box<dyn FnMut(&slint::Window, LogicalPosition)>;
 thread_local! {
     static FILTER: RefCell<Option<Filter>> = RefCell::new(None);
     static POINTER: RefCell<Option<PointerHook>> = RefCell::new(None);
-    static REPEAT: RefCell<Option<slint::Timer>> = RefCell::new(None);
+    static REPEAT: RefCell<Option<slint::Timer>> = const { RefCell::new(None) };
     /// evdev code of the key repeating
     static REPEAT_KEY: Cell<u32> = const { Cell::new(0) };
 }
@@ -87,7 +89,8 @@ pub fn set_pointer_hook(f: impl FnMut(&slint::Window, LogicalPosition) + 'static
     POINTER.with(|c| *c.borrow_mut() = Some(Box::new(f)));
 }
 
-/// Run a boxed hook with no borrow held, so it may re-enter (a hook that dispatches to another window).
+/// Run a boxed hook with no borrow held, so it may re-enter (a hook that dispatches to another
+/// window).
 fn call<T: ?Sized, R>(
     cell: &'static std::thread::LocalKey<RefCell<Option<Box<T>>>>,
     f: impl FnOnce(&mut Box<T>) -> R,
@@ -107,7 +110,8 @@ pub(crate) fn pointer_down(w: &slint::Window, p: LogicalPosition) {
     call(&POINTER, |h| h(w, p));
 }
 
-/// A key into a window as if it had keyboard focus: the filter, then Slint (for forwarding between surfaces).
+/// A key into a window as if it had keyboard focus: the filter, then Slint (for forwarding between
+/// surfaces).
 pub fn dispatch_key(w: &slint::Window, ev: &KeyEv) {
     if call(&FILTER, |f| f(w, ev)) == Some(true) {
         return;

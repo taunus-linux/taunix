@@ -51,7 +51,8 @@ pub fn found(program: &str) -> bool {
         .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(program).is_file()))
 }
 
-/// cargo in `dir` (its .cargo/config.toml applies), without what our own `cargo run` put in the environment.
+/// cargo in `dir` (its .cargo/config.toml applies), without what our own `cargo run` put in the
+/// environment.
 pub fn cargo(dir: &Path) -> Command {
     let mut c = Command::new("cargo");
     c.current_dir(dir);

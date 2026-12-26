@@ -1,4 +1,5 @@
-// What the window shows when there is no conversation: things to ask, or what the model still needs.
+// What the window shows when there is no conversation: things to ask, or what the model still
+// needs.
 import { Theme, Icon, Button, ListGroup, ListRow } from "@taunus/index.slint";
 import { Chat } from "data.slint";
 
@@ -15,7 +16,8 @@ export component Welcome inherits VerticalLayout {
     }
     Text {
         text: Chat.model-name == "" ? ""
-            : Chat.online ? @tr("chat.where-online", Chat.model-name) : @tr("chat.where-local", Chat.model-name);
+            : Chat.online ? @tr("chat.where-online", Chat.model-name)
+            : @tr("chat.where-local", Chat.model-name);
         color: Theme.text-dim;
         font-size: Theme.body;
         horizontal-alignment: center;
@@ -49,7 +51,9 @@ export component ModelSetup inherits VerticalLayout {
     property <string> state: Chat.model-state;
     spacing: 16px;
     Text {
-        text: root.state == "error" ? (Chat.model-detail.character-count > 0 && Chat.model-name == "" ? @tr("chat.something-wrong") : @tr("chat.model-not-start"))
+        text: root.state == "error"
+            ? (Chat.model-detail.character-count > 0 && Chat.model-name == ""
+                ? @tr("chat.something-wrong") : @tr("chat.model-not-start"))
             : root.state == "downloading" ? @tr("chat.downloading-model")
             : @tr("chat.download-model");
         color: Theme.text;
@@ -59,7 +63,8 @@ export component ModelSetup inherits VerticalLayout {
         wrap: word-wrap;
     }
     Text {
-        text: root.state == "error" ? Chat.model-detail : @tr("chat.privacy-download", Chat.model-detail);
+        text: root.state == "error" ? Chat.model-detail
+            : @tr("chat.privacy-download", Chat.model-detail);
         color: root.state == "error" ? Theme.danger : Theme.text-dim;
         font-size: Theme.body;
         horizontal-alignment: center;
@@ -85,7 +90,8 @@ export component ModelSetup inherits VerticalLayout {
     if root.state == "missing" || root.state == "error": HorizontalLayout {
         alignment: center;
         Button {
-            text: root.state == "error" ? @tr("common.try-again") : @tr("chat.download");
+            text: root.state == "error" ? @tr("common.try-again")
+                : @tr("chat.download");
             clicked => {
                 if root.state == "error" { Chat.retry(); } else { Chat.download(); }
             }

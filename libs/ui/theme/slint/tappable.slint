@@ -4,9 +4,10 @@ import { Icon } from "icons.slint";
 import { Glass } from "surfaces.slint";
 import { Focus, FocusRing, FocusTrap } from "focus.slint";
 
-// Anything tappable (a card, a tile, a big custom button): a focus stop around the children. OK fires
-// `clicked` on release, like a tap. Ring outside, or with `inner` a highlight inside (on TV inverse: give the
-// children `inverse` colours where they need them). `lift` scales it up while focused on TV.
+// Anything tappable (a card, a tile, a big custom button): a focus stop around the children. OK
+// fires `clicked` on release, like a tap. Ring outside, or with `inner` a highlight inside (on TV
+// inverse: give the children `inverse` colours where they need them). `lift` scales it up while
+// focused on TV.
 export component Tappable inherits FocusScope {
     in property <string> label;
     in property <length> radius;
@@ -22,7 +23,8 @@ export component Tappable inherits FocusScope {
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
     property <bool> tv: Theme.is-tv(root.form-factor);
-    property <bool> focused: (root.has-focus && Focus.visible) || (Focus.preview-all && root.enabled);
+    property <bool> focused: (root.has-focus && Focus.visible)
+        || (Focus.preview-all && root.enabled);
     property <bool> armed;
     key-pressed(e) => {
         if e.text == Key.Return || e.text == Key.Space {
@@ -75,7 +77,8 @@ export component MenuItem inherits FocusScope {
     accessible-label: root.text;
     accessible-action-default => { root.activated(); }
     property <bool> tv: Theme.is-tv(root.form-factor);
-    property <bool> focused: (root.has-focus && Focus.visible) || (Focus.preview-all && root.enabled);
+    property <bool> focused: (root.has-focus && Focus.visible)
+        || (Focus.preview-all && root.enabled);
     property <bool> inv: root.tv && root.focused;
     property <bool> armed;
     property <color> ink: root.inv ? Theme.focus-on-ink : root.danger ? Theme.danger : Theme.text;
@@ -127,8 +130,8 @@ export component MenuItem inherits FocusScope {
     touch := TouchArea { clicked => { root.activated(); } }
 }
 
-// A small list of MenuItems on glass, placed by its user (give it x/y). A modal focus scope: Back (or a tap
-// outside, which the user handles) calls `closed`.
+// A small list of MenuItems on glass, placed by its user (give it x/y). A modal focus scope: Back
+// (or a tap outside, which the user handles) calls `closed`.
 export component Menu inherits FocusTrap {
     in property <bool> opaque: true;
     callback closed;

@@ -1,4 +1,5 @@
-//! files.*: paths are relative to the home folder ("" is home itself); no `..`, no names starting with a dot.
+//! files.*: paths are relative to the home folder ("" is home itself); no `..`, no names starting
+//! with a dot.
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

@@ -1,10 +1,12 @@
-//! taunus-settings: the Settings app, and (started as `taunus-setup`, or with --setup) the first-boot Setup.
-//! One window (Slint, winit backend); the `.slint` files in `ui/` only describe the look and talk to the
-//! system through the `Backend` global, which `pages/*.rs` implement.
+//! taunus-settings: the Settings app, and (started as `taunus-setup`, or with --setup) the
+//! first-boot Setup. One window (Slint, winit backend); the `.slint` files in `ui/` only describe
+//! the look and talk to the system through the `Backend` global, which `pages/*.rs` implement.
 //!
-//!   taunus-settings [page]          open Settings (on a page: wifi bt display sound keyboard security power about developer accounts casting location)
-//!   taunus-setup --if-needed        only the Setup steps this user has not seen yet; exits at once if there are none
-//!   taunus-setup --all              every step again (Settings > About > Set up again)
+//!   taunus-settings [page]    open Settings (on a page: wifi bt display sound keyboard security
+//!                             power about developer accounts casting location assistant phones)
+//!   taunus-setup --if-needed  only the Setup steps this user has not seen yet; exits at once if
+//!                             there are none
+//!   taunus-setup --all        every step again (Settings > About > Set up again)
 taunus_i18n::load!();
 use slint::ComponentHandle;
 use taunus_core::{settings::Settings, SETTINGS_APP_ID, SETUP_APP_ID};
@@ -12,6 +14,7 @@ use taunus_theme::Look;
 
 mod instance;
 mod pages;
+mod report;
 mod setup;
 mod setup_phone;
 #[cfg(feature = "shot")]
@@ -30,8 +33,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let as_setup =
         args[0].rsplit('/').next() == Some("taunus-setup") || args.iter().any(|a| a == "--setup");
-    // non-dumpable: other programs cannot read this process's memory or trace it. The auth service takes passcode
-    // changes only from a Settings that is (see taunus-authd)
+    // non-dumpable: other programs cannot read this process's memory or trace it. The auth service
+    // takes passcode changes only from a Settings that is (see taunus-authd)
     unsafe { libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) };
     eprintln!("taunus-settings: {} build", taunus_core::build_type());
     if as_setup {
@@ -41,8 +44,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 }
 
+/// Saves the page; reached from the terminate handler through the event loop.
+type SaveHook = std::cell::RefCell<Option<Box<dyn Fn()>>>;
+
 thread_local! {
-    static SAVE: std::cell::RefCell<Option<Box<dyn Fn()>>> = const { std::cell::RefCell::new(None) };
+    static SAVE: SaveHook = const { std::cell::RefCell::new(None) };
 }
 
 fn run_settings(page: &str) -> Result<(), Box<dyn std::error::Error>> {
@@ -62,7 +68,8 @@ fn run_settings(page: &str) -> Result<(), Box<dyn std::error::Error>> {
     };
     let ui = SettingsWindow::new()?;
     taunus_theme::follow_language();
-    // needs the platform context, which the first window creates; must come before the window is shown
+    // needs the platform context, which the first window creates; must come before the window is
+    // shown
     slint::set_xdg_app_id(SETTINGS_APP_ID)?;
     taunus_theme::attach!(ui);
     pages::connect(&ui);
@@ -74,13 +81,25 @@ fn run_settings(page: &str) -> Result<(), Box<dyn std::error::Error>> {
             taunus_core::lifecycle::exit();
         });
     });
+    let _saver = keep_page(&ui, restored);
+    load_look(&ui);
+    taunus_devtools::register("main", &ui);
+    taunus_devtools::serve("taunus-settings");
+
+    listen(&ui, rx);
+    ui.run()?;
+    Ok(())
+}
+
+/// Saves the page every other second and when the shell ends Settings. The timer runs while kept.
+fn keep_page(ui: &SettingsWindow, restored: String) -> slint::Timer {
     let weak = ui.as_weak();
     let last = std::cell::Cell::new(restored);
     let save = move || {
         if let Some(ui) = weak.upgrade() {
             let name = instance::page_name(ui.global::<Backend>().get_page());
             if name != last.take() {
-                let _ = taunus_core::lifecycle::save_state(
+                taunus_core::lifecycle::save_state(
                     "settings",
                     &serde_json::json!({ "page": name }),
                 );
@@ -93,11 +112,11 @@ fn run_settings(page: &str) -> Result<(), Box<dyn std::error::Error>> {
     saver.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(2), || {
         SAVE.with(|f| f.borrow().as_ref().map(|f| f()));
     });
-    load_look(&ui);
-    taunus_devtools::register("main", &ui);
-    taunus_devtools::serve("taunus-settings");
+    saver
+}
 
-    // a second `taunus-settings <page>` lands here
+/// A second `taunus-settings <page>` lands here.
+fn listen(ui: &SettingsWindow, rx: std::sync::mpsc::Receiver<instance::Msg>) {
     let weak = ui.as_weak();
     std::thread::spawn(move || {
         for msg in rx {
@@ -118,8 +137,6 @@ fn run_settings(page: &str) -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     });
-    ui.run()?;
-    Ok(())
 }
 
 fn run_setup(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
@@ -129,7 +146,8 @@ fn run_setup(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     if steps.is_empty() {
         return Ok(());
     }
-    // started with the session: let the shell come up first (it draws the backdrop and runs the keyboard)
+    // started with the session: let the shell come up first (it draws the backdrop and runs the
+    // keyboard)
     for _ in 0..100 {
         if taunus_core::paths::control_socket().exists() {
             break;
@@ -159,7 +177,6 @@ fn open_page(ui: &SettingsWindow, name: &str) {
     let _ = ui.show(); // raise (the shell activates the window)
 }
 
-/// Colours, wallpaper and text size of the system into this window's Theme (rendering happens off-thread).
 /// Blend the colours to a wallpaper's (`taunus_wallpaper::scheme_of`, off the UI thread).
 pub fn fade_colours(ui: &SettingsWindow, scheme: taunus_wallpaper::Scheme) {
     let weak = ui.as_weak();
@@ -170,10 +187,12 @@ pub fn fade_colours(ui: &SettingsWindow, scheme: taunus_wallpaper::Scheme) {
     });
 }
 
+/// Colours, wallpaper and text size of the system into this window's Theme (rendering happens
+/// off-thread).
 pub fn load_look(ui: &SettingsWindow) {
     let weak = ui.as_weak();
     worker::spawn(move || {
-        let look = Look::current((1280, 800)).ok();
+        let look = report::report("loading the look", Look::current((1280, 800)));
         let _ = weak.upgrade_in_event_loop(move |ui| {
             if let Some(look) = look {
                 taunus_theme::apply!(ui.global::<Theme>(), &look);

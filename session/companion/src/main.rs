@@ -1,5 +1,6 @@
-//! taunus-companiond (session user, started with the session): answers what a phone asks through taunus-linkd,
-//! which has already checked that the phone's role allows it. Input goes to the shell instead.
+//! taunus-companiond (session user, started with the session): answers what a phone asks through
+//! taunus-linkd, which has already checked that the phone's role allows it. Input goes to the shell
+//! instead.
 mod files;
 mod look;
 mod methods;
@@ -45,8 +46,36 @@ impl State {
 }
 
 fn event(tx: &Sender, name: &str, p: impl serde::Serialize) {
-    if let Ok(p) = serde_json::to_value(p) {
-        let _ = tx.send(&ToLink::Event { name: name.into(), p, conn: None });
+    match serde_json::to_value(p) {
+        Ok(p) => {
+            // a closed socket ends the session loop, which says so
+            let _ = tx.send(&ToLink::Event { name: name.into(), p, conn: None });
+        }
+        Err(e) => eprintln!("taunus-companiond: event {name}: {e}"),
+    }
+}
+
+/// Tell linkd the look if it is not the one it was last told.
+fn tell_look(tx: &Sender, state: &Mutex<State>) {
+    let info = look::info();
+    if state.lock().unwrap().info.as_ref() != Some(&info) {
+        state.lock().unwrap().info = Some(info.clone());
+        let _ = tx.send(&ToLink::Info(info));
+    }
+}
+
+/// Tell the phones that may use the volume when it changed; it is only read while one is there.
+fn tell_audio(tx: &Sender, state: &Mutex<State>) {
+    let listening =
+        state.lock().unwrap().peers.iter().any(|p| matches!(p.role, Role::Guest | Role::Companion));
+    if !listening {
+        state.lock().unwrap().audio = None;
+        return;
+    }
+    let Ok(a) = audio::get() else { return };
+    let before = state.lock().unwrap().audio.replace(a);
+    if before.is_some_and(|b| b != a) {
+        event(tx, "audio.changed", a);
     }
 }
 
@@ -56,29 +85,10 @@ fn watch(tx: Sender, state: Arc<Mutex<State>>, alive: Arc<()>) {
     let mut known = serde_json::Map::new();
     while Arc::strong_count(&alive) > 1 {
         // the look is asked less often: a picture wallpaper is looked up on disk
-        if n % 3 == 0 {
-            let info = look::info();
-            if state.lock().unwrap().info.as_ref() != Some(&info) {
-                state.lock().unwrap().info = Some(info.clone());
-                let _ = tx.send(&ToLink::Info(info));
-            }
+        if n.is_multiple_of(3) {
+            tell_look(&tx, &state);
         }
-        let listening = state
-            .lock()
-            .unwrap()
-            .peers
-            .iter()
-            .any(|p| matches!(p.role, Role::Guest | Role::Companion));
-        if listening {
-            if let Ok(a) = audio::get() {
-                let before = state.lock().unwrap().audio.replace(a);
-                if before.is_some_and(|b| b != a) {
-                    event(&tx, "audio.changed", a);
-                }
-            }
-        } else {
-            state.lock().unwrap().audio = None;
-        }
+        tell_audio(&tx, &state);
         topics::tell(&tx, &state, n, &mut known);
         n = n.wrapping_add(1);
         std::thread::sleep(Duration::from_secs(1));

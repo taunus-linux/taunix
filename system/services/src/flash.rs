@@ -1,9 +1,11 @@
-//! taunus-flash's checks: the image's size and checksum, the boot image, what may run once / is read-only.
+//! taunus-flash's checks: the image's size and checksum, the boot image, what may run once / is
+//! read-only.
 use sha2::{Digest, Sha256};
 use std::io::{self, Read, Write};
 use std::path::Path;
 
-/// The splash reads the second phase's progress here: "WRITTEN READ" in bytes (writing, then reading back).
+/// The splash reads the second phase's progress here: "WRITTEN READ" in bytes (writing, then
+/// reading back).
 pub const IO_FILE: &str = "/run/taunus-flash.io";
 /// The shell's update popup reads the first phase's percentage here.
 pub const PROGRESS_FILE: &str = "/run/taunus-update-progress";
@@ -14,7 +16,8 @@ pub fn parse_sum(text: &str) -> Option<String> {
     (s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())).then_some(s)
 }
 
-/// The size of the unpacked data: the gzip trailer's last 4 bytes (ISIZE, mod 2^32; the images are under 4 GB).
+/// The size of the unpacked data: the gzip trailer's last 4 bytes (ISIZE, mod 2^32; the images are
+/// under 4 GB).
 pub fn gzip_isize(tail: &[u8]) -> Option<u64> {
     let t: [u8; 4] = tail.get(tail.len().checked_sub(4)?..)?.try_into().ok()?;
     Some(u32::from_le_bytes(t) as u64)
@@ -38,8 +41,8 @@ impl<R: Read> Read for Counted<R> {
     }
 }
 
-/// Unpack a gzip stream into `out` (None: only checksum it). Returns (sha256 hex, bytes). `tick` gets the number
-/// of compressed bytes read so far, after each chunk.
+/// Unpack a gzip stream into `out` (None: only checksum it). Returns (sha256 hex, bytes). `tick`
+/// gets the number of compressed bytes read so far, after each chunk.
 pub fn unpack(
     gz: impl Read,
     mut out: Option<&mut dyn Write>,
@@ -86,7 +89,8 @@ pub fn sha_prefix(mut r: impl Read, len: u64, mut tick: impl FnMut(u64)) -> io::
     Ok(hex(&sha.finalize()))
 }
 
-/// What the first phase checks before anything is written. `gz_tail`: the last bytes of system.img.gz.
+/// What the first phase checks before anything is written. `gz_tail`: the last bytes of
+/// system.img.gz.
 pub fn check_image(gz_tail: &[u8], partition_size: u64) -> Result<u64, String> {
     let size = gzip_isize(gz_tail).ok_or("system.img.gz is too short")?;
     if size == 0 {
@@ -103,8 +107,8 @@ pub fn on_data(dir: &Path) -> bool {
     dir.starts_with("/data") && dir != Path::new("/data")
 }
 
-/// A statically linked ELF (no PT_INTERP: no loader or libraries from the root filesystem). The second phase runs
-/// while that filesystem is overwritten, so it must not need anything from it.
+/// A statically linked ELF (no PT_INTERP: no loader or libraries from the root filesystem). The
+/// second phase runs while that filesystem is overwritten, so it must not need anything from it.
 pub fn is_static_elf(b: &[u8]) -> bool {
     if b.len() < 64 || &b[..4] != b"\x7fELF" || b[4] != 2 || b[5] != 1 {
         return false; // 64-bit little endian only

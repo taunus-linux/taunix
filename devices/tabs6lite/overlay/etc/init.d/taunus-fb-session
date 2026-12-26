@@ -24,12 +24,14 @@ start() {
 		sleep 0.2
 		i=$((i + 1))
 	done
+	[ -S /run/user/1000/wayland-0 ] || ewarn "labwc has no socket yet, see /tmp/labwc.log"
 	su - pad -c '
 		export XDG_RUNTIME_DIR=/run/user/1000
 		export WAYLAND_DISPLAY=wayland-0
-		wlr-randr --output HEADLESS-1 --custom-mode 2000x1200@60Hz --scale 1.5 >/dev/null 2>&1 || true
-	'
-	# Hand /dev/fb0 over cleanly from taunus-splash to taunus-fb-bridge so they never draw over each other.
+		wlr-randr --output HEADLESS-1 --custom-mode 2000x1200@60Hz --scale 1.5 >/dev/null 2>&1
+	' || ewarn "could not set the mode of HEADLESS-1"
+	# Hand /dev/fb0 over cleanly from taunus-splash to taunus-fb-bridge so they never draw over
+	# each other.
 	pkill -x taunus-splash 2>/dev/null || true
 	XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 \
 		start-stop-daemon --start --background --make-pidfile --pidfile /run/taunus-fb-bridge.pid \

@@ -1,30 +1,34 @@
-//! Chat with Claude or Ollama: when taunus-accountsd's assistant is one of them (an account, and Settings ›
-//! Accounts allows it), questions go there (`{"ask"}` with this chat's own conversation), with the tools and the
-//! skills. Ollama's answers come piece by piece, Claude's in one; both report their reasoning and tool calls.
+//! Chat with Claude or Ollama: when taunus-accountsd's assistant is one of them (an account, and
+//! Settings › Accounts allows it), questions go there (`{"ask"}` with this chat's own
+//! conversation), with the tools and the skills. Ollama's answers come piece by piece, Claude's in
+//! one; both report their reasoning and tool calls.
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
+use taunus_i18n::t;
 
 fn request(req: Value, wait: Duration) -> Result<Value, String> {
     request_streamed(req, wait, &mut |_| {})
 }
 
-/// The final reply to `req`; the progress replies before it (`delta`, `thinking`, `tool`) go to `on_progress`.
+/// The final reply to `req`; the progress replies before it (`delta`, `thinking`, `tool`) go to
+/// `on_progress`.
 fn request_streamed(
     req: Value,
     wait: Duration,
     on_progress: &mut dyn FnMut(&Value),
 ) -> Result<Value, String> {
     let path = taunus_core::paths::runtime_dir().join("taunus-accountsd.sock");
-    let mut s =
-        UnixStream::connect(path).map_err(|_| "the accounts service is not running".to_string())?;
-    s.set_read_timeout(Some(wait)).ok();
+    let mut s = UnixStream::connect(path).map_err(|_| t!("chat.no-accounts-service"))?;
+    if let Err(e) = s.set_read_timeout(Some(wait)) {
+        eprintln!("taunus-chat: cannot limit the wait for the accounts service: {e}");
+    }
     let mut req = req;
     req["rid"] = json!(3);
     s.write_all(format!("{req}\n").as_bytes()).map_err(|e| e.to_string())?;
     for line in BufReader::new(s).lines() {
-        let line = line.map_err(|_| "no answer in time".to_string())?;
+        let line = line.map_err(|_| t!("chat.answer-timeout"))?;
         match serde_json::from_str::<Value>(&line) {
             Ok(v) if v["reply"] == 3 => {
                 if v.get("answer").is_some()
@@ -35,15 +39,18 @@ fn request_streamed(
                 }
                 on_progress(&v);
             }
-            _ => {}
+            Ok(_) => {}
+            Err(e) => eprintln!("taunus-chat: unreadable line from the accounts service: {e}"),
         }
     }
-    Err("the accounts service closed the connection".into())
+    Err(t!("chat.accounts-closed"))
 }
 
 /// The name of the assistant questions go to ("Claude", "Ollama"); None: the model on the device.
 pub fn assistant() -> Option<&'static str> {
-    let v = request(json!({"state": true}), Duration::from_secs(3)).ok()?;
+    let v = request(json!({"state": true}), Duration::from_secs(3))
+        .map_err(|e| eprintln!("taunus-chat: no online assistant: {e}"))
+        .ok()?;
     match v["assistant"].as_str()? {
         "claude" => Some("Claude"),
         "ollama" => Some("Ollama"),
@@ -51,7 +58,6 @@ pub fn assistant() -> Option<&'static str> {
     }
 }
 
-/// `convo`: the conversation, ending with the question (user/assistant turns; no system prompt).
 /// What comes before the answer is complete.
 pub enum Event<'a> {
     Text(&'a str),
@@ -61,7 +67,9 @@ pub enum Event<'a> {
     ToolDone(&'a str, bool),
 }
 
-/// `on_event` gets the answer as it comes (when the assistant streams), its reasoning and its tool calls.
+/// `convo`: the conversation, ending with the question (user/assistant turns; a system prompt is
+/// left out). `on_event` gets the answer as it comes (when the assistant streams), its reasoning
+/// and its tool calls.
 pub fn ask(convo: &[(String, String)], on_event: &mut dyn FnMut(Event)) -> Result<String, String> {
     let (q, earlier) = convo.split_last().ok_or("nothing to ask")?;
     let earlier: Vec<Value> = earlier
@@ -93,6 +101,6 @@ pub fn ask(convo: &[(String, String)], on_event: &mut dyn FnMut(Event)) -> Resul
     )?;
     match v["answer"].as_str() {
         Some(a) => Ok(a.to_string()),
-        None => Err(v["error"].as_str().unwrap_or("Claude did not answer").to_string()),
+        None => Err(v["error"].as_str().map_or_else(|| t!("chat.no-answer"), str::to_string)),
     }
 }

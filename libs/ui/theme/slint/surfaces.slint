@@ -7,8 +7,8 @@ import { Theme, FormFactor } from "theme.slint";
 import { Focus, FocusRing } from "focus.slint";
 import { Icon } from "icons.slint";
 
-// The wallpaper image (sharp or blurred) with the cross-fade from the previous one. Fills its parent
-// unless given a geometry.
+// The wallpaper image (sharp or blurred) with the cross-fade from the previous one. Fills its
+// parent unless given a geometry.
 export component WallpaperImage inherits Rectangle {
     in property <bool> blurred: false;
     in property <ImageFit> fit: cover;
@@ -75,7 +75,13 @@ export component Hud {
             padding-left: 22px;
             padding-right: 24px;
             spacing: 16px;
-            Image { source: root.icon; width: 26px; height: 26px; y: (parent.height - self.height) / 2; colorize: Theme.text; }
+            Image {
+                source: root.icon;
+                width: 26px;
+                height: 26px;
+                y: (parent.height - self.height) / 2;
+                colorize: Theme.text;
+            }
             Rectangle {
                 height: 8px;
                 y: (parent.height - self.height) / 2;
@@ -116,8 +122,19 @@ export component Toast {
             padding-left: 20px;
             padding-right: 24px;
             spacing: 12px;
-            if icon.width > 0: Image { source: root.icon; width: 22px; height: 22px; y: (parent.height - self.height) / 2; colorize: Theme.accent; }
-            Text { text: root.text; color: Theme.text; font-size: Theme.body; vertical-alignment: center; }
+            if icon.width > 0: Image {
+                source: root.icon;
+                width: 22px;
+                height: 22px;
+                y: (parent.height - self.height) / 2;
+                colorize: Theme.accent;
+            }
+            Text {
+                text: root.text;
+                color: Theme.text;
+                font-size: Theme.body;
+                vertical-alignment: center;
+            }
         }
     }
 }
@@ -148,7 +165,8 @@ export component AppIcon inherits FocusScope {
     accessible-label: root.name;
     accessible-action-default => { root.clicked(); }
     property <bool> tv: Theme.is-tv(root.form-factor);
-    property <bool> focused: (root.has-focus && Focus.visible) || (Focus.preview-all && root.enabled);
+    property <bool> focused: (root.has-focus && Focus.visible)
+        || (Focus.preview-all && root.enabled);
     property <bool> armed;
     key-pressed(e) => {
         if e.text == Key.Return || e.text == Key.Space {
@@ -180,7 +198,8 @@ export component AppIcon inherits FocusScope {
             x: (parent.width - self.width) / 2;
             border-radius: 24px;
             background: root.tile;
-            transform-scale: t.pressed || root.armed ? 0.9 : root.tv && root.focused ? Theme.lift-tile : 1;
+            transform-scale: t.pressed || root.armed ? 0.9
+                : root.tv && root.focused ? Theme.lift-tile : 1;
             animate transform-scale { duration: Theme.fast; easing: cubic-bezier(0.2, 0, 0, 1); }
             Image {
                 source: root.icon;

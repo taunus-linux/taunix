@@ -2,7 +2,7 @@
 name = "taunus-skills-api"
 version = "0.1.0"
 edition = "2021"
-description = "Taunus skills: the signed bundle format, and the client of taunus-skillsd for the assistants"
+description = "Taunus skills: signed bundle format and taunus-skillsd client for the assistants"
 license = "GPL-3.0-or-later"
 
 [features]

@@ -15,7 +15,8 @@ pub struct Manifest {
     pub stamp: Vec<Option<SystemTime>>,
 }
 
-/// Reverse-DNS id, as app IDs: two parts or more of letters, digits, `_`, `-`, not starting with a digit or `-`.
+/// Reverse-DNS id, as app IDs: two parts or more of letters, digits, `_`, `-`, not starting with a
+/// digit or `-`.
 pub fn valid_id(id: &str) -> bool {
     let part = |p: &str| {
         p.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
@@ -59,7 +60,8 @@ impl Manifest {
         Ok(m)
     }
 
-    /// The program to start: `./svc` and `bin/svc` are in the service's folder, `ruby` is looked up in PATH.
+    /// The program to start: `./svc` and `bin/svc` are in the service's folder, `ruby` is looked up
+    /// in PATH.
     pub fn program(&self) -> PathBuf {
         let p = Path::new(&self.exec[0]);
         if p.is_relative() && self.exec[0].contains('/') {
@@ -70,14 +72,33 @@ impl Manifest {
     }
 }
 
-/// Every service in the `services` folders, by id; the first folder that has an id wins (user before system).
+/// The folders in `root` that have a `service.json`, sorted; none when `root` is not there.
+fn service_dirs(root: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let entries = match std::fs::read_dir(root) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
+        Err(e) => return Err(e),
+    };
+    let mut dirs = vec![];
+    for entry in entries {
+        let dir = entry?.path();
+        if dir.join("service.json").is_file() {
+            dirs.push(dir);
+        }
+    }
+    dirs.sort();
+    Ok(dirs)
+}
+
+/// Every service in the `services` folders, by id; the first folder that has an id wins (user
+/// before system).
 pub fn scan(roots: &[PathBuf]) -> BTreeMap<String, Manifest> {
     let mut all = BTreeMap::new();
     for root in roots {
-        let Ok(rd) = std::fs::read_dir(root) else { continue };
-        let mut dirs: Vec<PathBuf> =
-            rd.flatten().map(|e| e.path()).filter(|p| p.join("service.json").is_file()).collect();
-        dirs.sort();
+        let dirs = service_dirs(root).unwrap_or_else(|e| {
+            eprintln!("taunus-servicesd: cannot read {}: {e}", root.display());
+            vec![]
+        });
         for d in dirs {
             match Manifest::read(&d) {
                 Ok(m) => {
@@ -138,6 +159,15 @@ mod tests {
         let all = scan(&[user.path().into(), system.path().into(), "/nonexistent".into()]);
         assert_eq!(all.keys().collect::<Vec<_>>(), ["com.example.Both", "com.example.S"]);
         assert_eq!(all["com.example.Both"].exec, ["user"]);
+    }
+
+    #[test]
+    fn only_a_missing_folder_is_no_error() {
+        let t = tempfile::tempdir().unwrap();
+        assert!(service_dirs(&t.path().join("none")).unwrap().is_empty());
+        let file = t.path().join("file");
+        std::fs::write(&file, "x").unwrap();
+        assert!(service_dirs(&file).is_err());
     }
 
     #[test]

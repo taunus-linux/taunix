@@ -1,10 +1,11 @@
 //! About: device facts; five taps on the name offer developer mode; "Set up again".
 use super::sysinfo;
+use crate::report::{report, shell};
 use crate::{worker, Backend, InfoRow, SettingsWindow};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::cell::Cell;
 use std::time::{Duration, Instant};
-use taunus_core::{control::send, settings::Settings};
+use taunus_core::settings::Settings;
 use taunus_i18n::{t, tn};
 
 const TAPS: u32 = 5;
@@ -49,7 +50,8 @@ pub fn connect(ui: &SettingsWindow) {
         } else if n >= TAPS {
             taps.set((0, Instant::now()));
             worker::spawn(|| {
-                send("developer ask"); // the shell asks for confirmation on the device and starts tdtd
+                // the shell asks for confirmation on the device and starts tdtd
+                shell("developer ask");
             });
             String::new()
         } else if n >= 2 {
@@ -67,12 +69,15 @@ pub fn connect(ui: &SettingsWindow) {
     });
     b.on_factory_reset(|| {
         worker::spawn(|| {
-            send("factory-reset"); // the shell asks for the passcode and confirmation on the device
+            // the shell asks for the passcode and confirmation on the device
+            shell("factory-reset");
         });
     });
     b.on_setup_again(|| {
         worker::spawn(|| {
-            let _ = std::process::Command::new("/usr/local/bin/taunus-setup").arg("--all").spawn();
+            let setup =
+                std::process::Command::new("/usr/local/bin/taunus-setup").arg("--all").spawn();
+            report("starting setup", setup);
         });
     });
 }

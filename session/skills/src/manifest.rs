@@ -1,6 +1,6 @@
-//! `skill.json`: what a skill offers (tools) and what it may use (permissions). Signed with the code, so both are
-//! ours; the broker lends exactly these permissions (docs/SKILLS.md). Anything unknown is an error: a typo must not
-//! quietly mean something else.
+//! `skill.json`: what a skill offers (tools) and what it may use (permissions). Signed with the
+//! code, so both are ours; the broker lends exactly these permissions (docs/SKILLS.md). Anything
+//! unknown is an error: a typo must not quietly mean something else.
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -76,6 +76,47 @@ fn s<'a>(v: &'a Value, k: &str) -> Result<&'a str, String> {
     v[k].as_str().filter(|s| !s.trim().is_empty()).ok_or_else(|| format!("\"{k}\" is missing"))
 }
 
+/// The tools' prefix: the id's last part, as a tool name allows it.
+fn short_name(id: &str) -> String {
+    id.rsplit('.')
+        .next()
+        .unwrap_or(id)
+        .to_ascii_lowercase()
+        .chars()
+        .map(|c| if c == '-' { '_' } else { c })
+        .take(24)
+        .collect()
+}
+
+/// One entry of `tools`; its name must differ from those in `seen`.
+fn tool(t: &Value, seen: &[Tool]) -> Result<Tool, String> {
+    let name = s(t, "name")?;
+    if !tool_name(name) || seen.iter().any(|x| x.name == name) {
+        return Err(format!("tool name must be unique, lowercase letters, digits and _: {name}"));
+    }
+    let description = s(t, "description")?;
+    if description.len() > 1024 {
+        return Err(format!("{name}: the description is longer than 1024 bytes"));
+    }
+    let input_schema = t
+        .get("input_schema")
+        .cloned()
+        .unwrap_or(serde_json::json!({"type": "object", "properties": {}}));
+    if input_schema["type"] != "object" {
+        return Err(format!("{name}: input_schema must be of type object"));
+    }
+    let effect = t["effect"].as_str().unwrap_or("read");
+    if !matches!(effect, "read" | "act") {
+        return Err(format!("{name}: effect must be read or act"));
+    }
+    Ok(Tool {
+        name: name.into(),
+        description: description.into(),
+        input_schema,
+        effect: effect.into(),
+    })
+}
+
 /// The manifest of the bundle in `dir` (whose folder name must be its id).
 pub fn parse(dir: &Path, text: &str) -> Result<Skill, String> {
     let v: Value = serde_json::from_str(text).map_err(|e| format!("skill.json: {e}"))?;
@@ -97,44 +138,10 @@ pub fn parse(dir: &Path, text: &str) -> Result<Skill, String> {
     {
         return Err(format!("\"entry\" must be a Ruby file in the skill: {entry}"));
     }
-    let short: String = id
-        .rsplit('.')
-        .next()
-        .unwrap_or(id)
-        .to_ascii_lowercase()
-        .chars()
-        .map(|c| if c == '-' { '_' } else { c })
-        .take(24)
-        .collect();
+    let short = short_name(id);
     let mut tools: Vec<Tool> = Vec::new();
     for t in v["tools"].as_array().ok_or("\"tools\" is missing")? {
-        let name = s(t, "name")?;
-        if !tool_name(name) || tools.iter().any(|x| x.name == name) {
-            return Err(format!(
-                "tool name must be unique, lowercase letters, digits and _: {name}"
-            ));
-        }
-        let description = s(t, "description")?;
-        if description.len() > 1024 {
-            return Err(format!("{name}: the description is longer than 1024 bytes"));
-        }
-        let input_schema = t
-            .get("input_schema")
-            .cloned()
-            .unwrap_or(serde_json::json!({"type": "object", "properties": {}}));
-        if input_schema["type"] != "object" {
-            return Err(format!("{name}: input_schema must be of type object"));
-        }
-        let effect = t["effect"].as_str().unwrap_or("read");
-        if !matches!(effect, "read" | "act") {
-            return Err(format!("{name}: effect must be read or act"));
-        }
-        tools.push(Tool {
-            name: name.into(),
-            description: description.into(),
-            input_schema,
-            effect: effect.into(),
-        });
+        tools.push(tool(t, &tools)?);
     }
     if tools.is_empty() {
         return Err("no tools".into());
@@ -197,7 +204,8 @@ mod tests {
 
     fn weather() -> Value {
         json!({"format": 1, "id": "org.taunus.weather", "name": "Weather", "version": "1",
-            "tools": [{"name": "forecast", "description": "The weather.", "input_schema": {"type": "object", "properties": {"city": {"type": "string"}}}}],
+            "tools": [{"name": "forecast", "description": "The weather.",
+                "input_schema": {"type": "object", "properties": {"city": {"type": "string"}}}}],
             "permissions": {"net": ["api.open-meteo.com"]}})
     }
 

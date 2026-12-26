@@ -1,4 +1,5 @@
-//! `setup.*`: a new device set up from the phone (docs/COMPANION.md 1.5). Only the setup role calls these.
+//! `setup.*`: a new device set up from the phone (docs/COMPANION.md 1.5). Only the setup role calls
+//! these.
 use serde::{Deserialize, Serialize};
 
 /// Who walks through Setup.
@@ -19,8 +20,8 @@ pub struct LeadParams {
     pub lead: Option<Lead>,
 }
 
-/// `setup.lead` result. The device takes the lead back by itself ("Set up here instead"), so the app asks again
-/// now and then.
+/// `setup.lead` result. The device takes the lead back by itself ("Set up here instead"), so the
+/// app asks again now and then.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeadState {
     pub lead: Lead,

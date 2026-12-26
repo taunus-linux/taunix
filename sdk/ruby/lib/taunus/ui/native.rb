@@ -1,5 +1,6 @@
-# libtaunus_ui through Fiddle: the C functions, the one dispatch closure and the error check. Not the public API
-# (that is Taunus::UI); calls release Ruby's lock, so other threads run while the event loop does.
+# libtaunus_ui through Fiddle: the C functions, the one dispatch closure and the error check. Not
+# the public API (that is Taunus::UI); calls release Ruby's lock, so other threads run while the
+# event loop does.
 require "fiddle"
 require "json"
 
@@ -9,11 +10,14 @@ module Taunus
 
     module Native
       HERE = File.expand_path(__dir__)
+      # the targets of a checkout's PC build
+      CHECKOUT_BUILD = File.join(HERE, "../../../../../work/cargo-target/ui")
       PLACES = [
         ENV["TAUNUS_UI_LIB"],
         "/usr/lib/libtaunus_ui.so",
-        # a checkout: the PC build of the library
-        File.join(HERE, "../../../../../work/cargo-target/ui/x86_64-unknown-linux-gnu/release/libtaunus_ui.so"),
+        # a checkout: `cargo build --release -p taunus-ui`, then the same with --target
+        File.join(CHECKOUT_BUILD, "release/libtaunus_ui.so"),
+        File.join(CHECKOUT_BUILD, "x86_64-unknown-linux-gnu/release/libtaunus_ui.so"),
       ].compact
 
       P = Fiddle::TYPE_VOIDP
@@ -50,7 +54,8 @@ module Taunus
       def self.library
         @library ||= begin
           path = PLACES.find { |p| File.file?(p) } or
-            raise Error, "libtaunus_ui.so not found (set TAUNUS_UI_LIB); looked in #{PLACES.join(', ')}"
+            raise Error, "libtaunus_ui.so not found (set TAUNUS_UI_LIB); " \
+                         "looked in #{PLACES.join(', ')}"
           Fiddle.dlopen(path)
         end
       end
@@ -62,7 +67,8 @@ module Taunus
         end
       end
 
-      # Program code the library calls: user id -> block, given the arguments (Array), returning the result.
+      # Program code the library calls: user id -> block, given the arguments (Array), returning
+      # the result.
       @handlers = {}
       @lock = Mutex.new
       @next = 0
@@ -86,7 +92,8 @@ module Taunus
             out = h ? h.call(*UI.from_wire(JSON.parse(args.to_s))) : nil
             @result = JSON.generate(UI.to_wire(out))
           rescue Exception => e # rubocop:disable Lint/RescueException
-            warn "taunus-ui: #{e.class}: #{e.message}\n  #{e.backtrace&.first(5)&.join("\n  ")}"
+            trace = e.backtrace&.first(5)&.join("\n  ")
+            warn "taunus-ui: #{e.class}: #{e.message}\n  #{trace}"
             @result = "null"
           end
           # kept until the next call: the library reads it before then

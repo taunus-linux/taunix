@@ -1,6 +1,6 @@
 // Settings › Assistant: the languages the assistant understands (Vosk models, taunus-voice
-// downloads them). Up to `speech-max` are in use at once: every question goes to each, the surest wins. Spoken
-// answers: each language's voice comes with it.
+// downloads them). Up to `speech-max` are in use at once: every question goes to each, the surest
+// wins. Spoken answers: each language's voice comes with it.
 import { Theme, Icon, Page, ListGroup, ListRow, Trailing } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 
@@ -33,7 +33,8 @@ export component AssistantPage inherits Page {
             trailing: Trailing.switch;
             checked: r.active;
             // the last one stays on; no more than the maximum
-            enabled: r.active ? Backend.speech-in-use > 1 : Backend.speech-in-use < Backend.speech-max;
+            enabled: r.active ? Backend.speech-in-use > 1
+                : Backend.speech-in-use < Backend.speech-max;
             toggled(on) => { Backend.speech-active(r.code, on); }
         }
     }
@@ -43,12 +44,16 @@ export component AssistantPage inherits Page {
             divider: i > 0;
             icon: Icon.language;
             title: r.name;
-            subtitle: r.error != "" ? r.error : r.percent >= 0 ? @tr("speech.downloading", r.percent) : "";
+            subtitle: r.error != "" ? r.error : r.percent >= 0 ? @tr("speech.downloading",
+                r.percent) : "";
             subtitle-color: r.error != "" ? Theme.danger : Theme.text-dim;
             trailing: r.percent >= 0 ? Trailing.busy : Trailing.value;
             value: r.size;
             clicked => {
-                if r.percent >= 0 { Backend.speech-cancel(r.code); } else { Backend.speech-download(r.code); }
+                if r.percent >= 0 {
+                    Backend.speech-cancel(r.code);
+                    } else { Backend.speech-download(r.code);
+                }
             }
         }
     }

@@ -1,7 +1,8 @@
-//! A running skill and the conversation with it: MCP's JSON-RPC 2.0, one message per line on its stdin/stdout.
-//! skillsd sends `initialize`, `tools/list` (must name exactly the manifest's tools) and `tools/call`; while a call
-//! runs, the skill may ask skillsd `taunus/*` requests, which the broker answers or refuses. Every wait has a
-//! deadline, and a line is at most 1 MB: a skill that stalls or floods is ended.
+//! A running skill and the conversation with it: MCP's JSON-RPC 2.0, one message per line on its
+//! stdin/stdout. skillsd sends `initialize`, `tools/list` (must name exactly the manifest's tools)
+//! and `tools/call`; while a call runs, the skill may ask skillsd `taunus/*` requests, which the
+//! broker answers or refuses. Every wait has a deadline, and a line is at most 1 MB: a skill that
+//! stalls or floods is ended.
 use crate::manifest::Skill;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
@@ -91,10 +92,19 @@ impl Running {
         let stdin = child.stdin.take().ok_or("no stdin")?;
         let out = Lines { fd: child.stdout.take().ok_or("no stdout")?, buf: Vec::new() };
         let mut r = Running { child, stdin, out, next: 0, used: Instant::now() };
+        r.handshake(skill)?;
+        Ok(r)
+    }
+
+    /// `initialize`, then `tools/list`, which must name exactly the manifest's tools.
+    fn handshake(&mut self, skill: &Skill) -> Result<(), String> {
         let until = Instant::now() + Duration::from_secs(10);
-        r.request("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "taunus-skillsd", "version": "1"}}), until, &mut |_, _| Err("not now".into()))?;
-        r.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}))?;
-        let list = r.request("tools/list", json!({}), until, &mut |_, _| Err("not now".into()))?;
+        let hello = json!({"protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": {"name": "taunus-skillsd", "version": "1"}});
+        self.request("initialize", hello, until, &mut |_, _| Err("not now".into()))?;
+        self.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}))?;
+        let list =
+            self.request("tools/list", json!({}), until, &mut |_, _| Err("not now".into()))?;
         let mut offered: Vec<&str> = list["tools"]
             .as_array()
             .into_iter()
@@ -107,14 +117,15 @@ impl Running {
         if offered != declared {
             return Err(format!("the skill offers {offered:?}, its manifest {declared:?}"));
         }
-        Ok(r)
+        Ok(())
     }
 
     fn send(&mut self, v: &Value) -> Result<(), String> {
         self.stdin.write_all(format!("{v}\n").as_bytes()).map_err(|_| "the skill ended".to_string())
     }
 
-    /// One request; the skill's own requests in between go to `host` (method, params → result or error text).
+    /// One request; the skill's own requests in between go to `host` (method, params → result or
+    /// error text).
     fn request(
         &mut self,
         method: &str,
@@ -134,7 +145,8 @@ impl Running {
                     let reply = match host(method, &m["params"]) {
                         Ok(result) => json!({"jsonrpc": "2.0", "id": m["id"], "result": result}),
                         Err(e) => {
-                            json!({"jsonrpc": "2.0", "id": m["id"], "error": {"code": -32000, "message": e}})
+                            let error = json!({"code": -32000, "message": e});
+                            json!({"jsonrpc": "2.0", "id": m["id"], "error": error})
                         }
                     };
                     self.send(&reply)?;
@@ -151,8 +163,9 @@ impl Running {
         }
     }
 
-    /// `tools/call`: the result as text for the model (cut at MAX_RESULT), or the tool's error (inner Err). The outer
-    /// Err is the process failing (ended, late, garbled): it is not used again.
+    /// `tools/call`: the result as text for the model (cut at MAX_RESULT), or the tool's error
+    /// (inner Err). The outer Err is the process failing (ended, late, garbled): it is not used
+    /// again.
     pub fn call(
         &mut self,
         tool: &str,

@@ -16,8 +16,8 @@ static BUSY: Mutex<()> = Mutex::new(());
 
 pub fn make(root: &Root, r: ThumbRequest) -> Result<Thumb, Error> {
     let path = crate::files::readable(root, &r.path)?;
-    let size = path.metadata().map_err(|e| Error::failed(e.to_string()))?;
-    if !size.is_file() || size.len() > MAX_FILE {
+    let meta = path.metadata().map_err(|e| Error::failed(e.to_string()))?;
+    if !meta.is_file() || meta.len() > MAX_FILE {
         return Err(Error::unsupported("no preview of this"));
     }
     let _one = BUSY.lock().unwrap_or_else(|e| e.into_inner());

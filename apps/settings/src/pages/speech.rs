@@ -1,5 +1,7 @@
 //! Assistant: the languages taunus-voice understands. It has the models and does the downloads
-//! (they go on when Settings closes); this page talks to it over its socket while open and shows what it says.
+//! (they go on when Settings closes); this page talks to it over its socket while open and shows
+//! what it says.
+use crate::report::report;
 use crate::{Backend, SettingsWindow, SpeechRow};
 use serde_json::{json, Value};
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -63,7 +65,8 @@ fn open(ui: &SettingsWindow) -> Option<UnixStream> {
     std::thread::spawn(move || {
         for line in BufReader::new(r).lines() {
             let Ok(line) = line else { break };
-            let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
+            let parsed = serde_json::from_str::<Value>(&line);
+            let Some(v) = report("taunus-voice: bad line", parsed) else { continue };
             if v.get("speech").is_some() {
                 let _ = weak.upgrade_in_event_loop(move |ui| show(&ui, &v["speech"]));
             }
@@ -119,9 +122,12 @@ mod tests {
     #[test]
     fn rows_split() {
         let st = json!({"max": 2, "models": [
-            {"code": "de", "name": "Deutsch", "mb": 46, "installed": true, "active": true, "percent": -1, "error": ""},
-            {"code": "en", "name": "English", "mb": 41, "installed": true, "active": false, "percent": -1, "error": ""},
-            {"code": "fr", "name": "Français", "mb": 42, "installed": false, "active": false, "percent": 30, "error": ""},
+            {"code": "de", "name": "Deutsch", "mb": 46,
+                "installed": true, "active": true, "percent": -1, "error": ""},
+            {"code": "en", "name": "English", "mb": 41,
+                "installed": true, "active": false, "percent": -1, "error": ""},
+            {"code": "fr", "name": "Français", "mb": 42,
+                "installed": false, "active": false, "percent": 30, "error": ""},
         ]});
         let (on, more, spare, n) = rows(&st);
         assert_eq!((on.len(), more.len(), spare.len(), n), (2, 1, 1, 1));

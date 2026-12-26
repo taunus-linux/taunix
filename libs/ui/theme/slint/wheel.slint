@@ -1,6 +1,7 @@
-// Time pickers: numbers on a wheel. Touch drags the column like a list (or taps the number above/below, or scrolls
-// with a mouse wheel). Keys: OK on a number starts editing it; Up/Down change it, Left/Right move the editing to
-// the neighbouring number, OK or Back stop editing and the D-pad moves the focus again.
+// Time pickers (timepicker.slint): numbers on a wheel. Touch drags the column like a list (or taps
+// the number above/below, or scrolls with a mouse wheel). Keys: OK on a number starts editing it;
+// Up/Down change it, Left/Right move the editing to the neighbouring number, OK or Back stop
+// editing and the D-pad moves the focus again.
 import { Theme, FormFactor } from "theme.slint";
 import { Focus, FocusDir, FocusRing } from "focus.slint";
 import { Icon } from "icons.slint";
@@ -12,7 +13,8 @@ export component NumberWheel inherits FocusScope {
     // values are 0 .. max-1, wrapping
     in property <int> max: 60;
     in property <string> label;
-    // position in its picker and the number of fields; `edit` is the picker's field being edited (-1: none)
+    // position in its picker and the number of fields; `edit` is the picker's field being edited
+    // (-1: none)
     in property <int> index;
     in property <int> count: 1;
     in-out property <int> edit: -1;
@@ -21,10 +23,12 @@ export component NumberWheel inherits FocusScope {
 
     property <bool> tv: Theme.is-tv(root.form-factor);
     property <bool> editing: root.edit == root.index && root.edit >= 0;
-    property <bool> focused: (root.has-focus && Focus.visible) || (Focus.preview-all && root.enabled);
+    property <bool> focused: (root.has-focus && Focus.visible)
+        || (Focus.preview-all && root.enabled);
     property <length> num-size: Theme.display * 1.3;
     property <length> pitch: root.num-size * 1.15;
-    // touch: the value at the press and how far the finger (then the fling) has moved the column since
+    // touch: the value at the press and how far the finger (then the fling) has moved the column
+    // since
     property <int> base;
     property <length> start;
     property <length> travel;
@@ -57,7 +61,8 @@ export component NumberWheel inherits FocusScope {
     function stop-editing() {
         if root.editing { root.edit = -1; }
     }
-    // Left/Right while editing: edit the neighbour (the focus moves to it, it is the next stop that way)
+    // Left/Right while editing: edit the neighbour (the focus moves to it, it is the next stop that
+    // way)
     function move-edit(d: int) {
         let next = root.index + d;
         if next < 0 || next >= root.count { return; }
@@ -99,7 +104,9 @@ export component NumberWheel inherits FocusScope {
     // editing: a soft accent field with arrows that say Up/Down change it
     Rectangle {
         border-radius: Theme.radius-card / 2;
-        background: root.editing ? (root.tv ? Theme.focus-ink.with-alpha(0.12) : Theme.accent-soft) : transparent;
+        background: root.editing
+            ? (root.tv ? Theme.focus-ink.with-alpha(0.12) : Theme.accent-soft)
+            : transparent;
         border-width: root.editing ? 2px : 0;
         border-color: root.tv ? Theme.focus-ink : Theme.accent;
         animate background { duration: Theme.fast; }
@@ -203,7 +210,8 @@ export component NumberWheel inherits FocusScope {
             accept
         }
     }
-    // momentum: the column keeps going after a flick and slows down, then snaps to the nearest number
+    // momentum: the column keeps going after a flick and slows down, then snaps to the nearest
+    // number
     Timer {
         interval: 16ms;
         running: root.flinging;
@@ -215,72 +223,14 @@ export component NumberWheel inherits FocusScope {
             if abs(root.speed) < 0.05 { root.settle(); }
         }
     }
-    animate offset { duration: root.dragging || root.flinging ? 0ms : Theme.fast; easing: ease-out; }
+    animate offset {
+        duration: root.dragging || root.flinging ? 0ms : Theme.fast;
+        easing: ease-out;
+    }
 
     FocusRing {
         show: root.focused && !root.editing;
         tv: root.tv;
         radius: Theme.radius-card / 2;
-    }
-}
-
-component Colon inherits Text {
-    text: ":";
-    color: Theme.text-dim;
-    font-size: Theme.display * 1.3;
-    font-weight: 300;
-    vertical-alignment: center;
-}
-
-component Field inherits VerticalLayout {
-    in property <string> unit;
-    spacing: 4px;
-    alignment: center;
-    @children
-    if root.unit != "": Text { text: root.unit; color: Theme.text-faint; font-size: Theme.caption; horizontal-alignment: center; }
-}
-
-// Hours and minutes (and seconds) as wheels side by side.
-export component TimePicker inherits HorizontalLayout {
-    in-out property <int> hour;
-    in-out property <int> minute;
-    in-out property <int> second;
-    in property <bool> seconds;
-    // shown under the numbers when set
-    in property <string> hour-unit;
-    in property <string> minute-unit;
-    in property <string> second-unit;
-    in property <FormFactor> form-factor: FormFactor.auto;
-    callback changed();
-    property <int> edit: -1;
-    property <int> count: root.seconds ? 3 : 2;
-
-    alignment: center;
-    spacing: 24px;
-    Field {
-        unit: root.hour-unit;
-        NumberWheel {
-            value <=> root.hour; max: 24; label: @tr("theme.hours"); index: 0; count: root.count; edit <=> root.edit;
-            form-factor: root.form-factor;
-            changed => { root.changed(); }
-        }
-    }
-    Colon { }
-    Field {
-        unit: root.minute-unit;
-        NumberWheel {
-            value <=> root.minute; max: 60; label: @tr("theme.minutes"); index: 1; count: root.count; edit <=> root.edit;
-            form-factor: root.form-factor;
-            changed => { root.changed(); }
-        }
-    }
-    if root.seconds: Colon { }
-    if root.seconds: Field {
-        unit: root.second-unit;
-        NumberWheel {
-            value <=> root.second; max: 60; label: @tr("theme.seconds"); index: 2; count: root.count; edit <=> root.edit;
-            form-factor: root.form-factor;
-            changed => { root.changed(); }
-        }
     }
 }

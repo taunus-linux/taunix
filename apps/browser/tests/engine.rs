@@ -1,14 +1,18 @@
 //! End to end: the nested compositor + the real engine (GTK4 + WebKitGTK), no host window.
-//! Needs WebKitGTK 6 installed, so it is ignored by default: `cargo test -p taunus-browser -- --ignored`.
+//! Needs WebKitGTK 6 installed, so it is ignored by default: `cargo test -p taunus-browser --
+//! --ignored`.
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use taunus_browser::compositor::{self, Cmd, Out, Phase};
 
-const PAGE: &str = "<html><body style='margin:0' onwheel='document.title=String(\"w\")+event.deltaY'>\
-<input id=f style='display:block;width:100%;height:80px;font-size:30px' oninput='document.title=this.value'>\
-<div style='height:2000px;background:rgb(255,0,0)'></div><div style='height:2000px;background:rgb(0,0,255)'></div>\
+const PAGE: &str =
+    "<html><body style='margin:0' onwheel='document.title=String(\"w\")+event.deltaY'>\
+<input id=f style='display:block;width:100%;height:80px;font-size:30px' \
+oninput='document.title=this.value'>\
+<div style='height:2000px;background:rgb(255,0,0)'></div>\
+<div style='height:2000px;background:rgb(0,0,255)'></div>\
 </body></html>";
 
 enum Got {
@@ -97,7 +101,9 @@ fn page_renders_takes_touch_and_text() {
         cmd.send(Cmd::Scroll(300.0, 400.0, 0.0, -100.0)).unwrap();
         std::thread::sleep(Duration::from_millis(30));
     }
-    r.until("wheel event", 10, |g, _| matches!(g, Got::Engine(v) if v["title"].as_str().is_some_and(|t| t.starts_with('w'))));
+    r.until("wheel event", 10, |g, _| {
+        matches!(g, Got::Engine(v) if v["title"].as_str().is_some_and(|t| t.starts_with('w')))
+    });
     r.until("wheel scrolling", 10, |_, f| {
         f.as_ref().is_some_and(|(b, w)| px(b, *w, 300, 40) == [255, 0, 0])
     });
@@ -110,7 +116,8 @@ fn page_renders_takes_touch_and_text() {
         f.as_ref().is_some_and(|(b, w)| px(b, *w, 300, 40) != [255, 0, 0])
     });
 
-    // let the smooth scroll come to rest (no new frame for a while): a tap on a moving page only stops it
+    // let the smooth scroll come to rest (no new frame for a while): a tap on a moving page only
+    // stops it
     let end = Instant::now() + Duration::from_secs(5);
     while Instant::now() < end {
         std::thread::sleep(Duration::from_millis(300));
@@ -178,8 +185,8 @@ fn page_renders_takes_touch_and_text() {
     let _ = child.wait();
 }
 
-/// Starts the engine on `url` with its own data dir and `key` (handed in on a pipe, as keyd is not there in tests)
-/// and returns the first non-empty title.
+/// Starts the engine on `url` with its own data dir and `key` (handed in on a pipe, as keyd is not
+/// there in tests) and returns the first non-empty title.
 fn title_of(url: &str, data: &std::path::Path, key: u8) -> String {
     let mut fds = [0i32; 2];
     assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
@@ -249,7 +256,12 @@ fn cookies_survive_a_restart_encrypted() {
             let body =
                 "<script>document.title = document.cookie.includes('seen=1') ? 'again' : 'first';\
                         document.cookie = 'seen=1; max-age=86400; path=/';</script>";
-            let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            let _ = write!(
+                s,
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\
+                 Connection: close\r\n\r\n{body}",
+                body.len()
+            );
         }
     });
     let dir = std::env::temp_dir().join(format!("taunus-cookies-{}", std::process::id()));

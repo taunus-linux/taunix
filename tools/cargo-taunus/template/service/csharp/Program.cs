@@ -1,5 +1,5 @@
-// {title} ({app_id}): a Taunus service. Clients connect to $XDG_RUNTIME_DIR/{socket} and exchange one JSON object
-// per line: requests in, answers and state out.
+// {title} ({app_id}): a Taunus service. Clients connect to $XDG_RUNTIME_DIR/{socket} and exchange
+// one JSON object per line: requests in, answers and state out.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -62,7 +62,10 @@ static class Service
                 {
                     JsonNode reply;
                     try { reply = Answer(JsonNode.Parse(line) as JsonObject ?? new JsonObject()); }
-                    catch (System.Text.Json.JsonException e) { reply = new JsonObject { ["error"] = "not JSON: " + e.Message }; }
+                    catch (System.Text.Json.JsonException e)
+                    {
+                        reply = new JsonObject { ["error"] = "not JSON: " + e.Message };
+                    }
                     Send(writer, reply);
                 }
             }
@@ -79,7 +82,11 @@ static class Service
             greeted++;
             var st = State();
             // clients that went away are dropped
-            Clients.RemoveAll(c => { try { Send(c, st.DeepClone()); return false; } catch (IOException) { return true; } });
+            Clients.RemoveAll(c =>
+            {
+                try { Send(c, st.DeepClone()); return false; }
+                catch (IOException) { return true; }
+            });
             return new JsonObject { ["greeting"] = $"Hello, {who}!" };
         }
         return new JsonObject { ["error"] = "unknown request" };

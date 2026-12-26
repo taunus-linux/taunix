@@ -1,5 +1,6 @@
-//! What apps in other languages run on: libtaunus_ui (Slint windows set up as taunus-app does), the design system's
-//! sources it compiles against (/usr/share/taunus/theme) and the Ruby SDK on Ruby's default load path.
+//! What apps in other languages run on: libtaunus_ui (Slint windows set up as taunus-app does), the
+//! design system's sources it compiles against (/usr/share/taunus/theme) and the Ruby SDK on Ruby's
+//! default load path.
 use crate::config::Config;
 use crate::programs::install;
 use crate::run::Result;

@@ -2,14 +2,17 @@
 name = "taunus-system"
 version = "0.1.0"
 edition = "2021"
-description = "Taunus system services (root): hardware keys and power (taunus-hwd), USB gadget, /data, first boot, system update, resolvconf"
+description = """\
+Taunus system services (root): hardware keys and power (taunus-hwd), USB gadget, /data, \
+first boot, system update, resolvconf"""
 license = "GPL-3.0-or-later"
 
 [lib]
 name = "taunus_system"
 path = "src/lib.rs"
 
-# taunus-flash must run while the root filesystem is overwritten: cargo xtask builds it statically (crt-static)
+# taunus-flash must run while the root filesystem is overwritten: cargo xtask builds it statically
+# (crt-static)
 [[bin]]
 name = "taunus-flash"
 path = "src/bin/taunus-flash.rs"

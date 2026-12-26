@@ -1,31 +1,35 @@
-//! Keyboard and remote navigation for every Taunus Slint window: spatial focus moves (D-pad, arrows), default
-//! focus and restore, modal traps, Back, scrolling, and when focus shows (keys) or hides (touch).
+//! Keyboard and remote navigation for every Taunus Slint window: spatial focus moves (D-pad,
+//! arrows), default focus and restore, modal traps, Back, scrolling, and when focus shows (keys) or
+//! hides (touch).
 //!
-//! Windows are registered once (`taunus_theme::attach!` does it). Theme widgets are FocusScopes; the engine
-//! moves between them. Element ids mark special containers: `focus-trap` (modal: only stops inside the topmost
-//! one count), `focus-default` (default focus), `focus-group` (a sidebar or list that is entered at its selected or
-//! last used stop), `focus-pane` (such a group, and Back inside returns focus to where it came from),
-//! `focus-reveal` (the area scrolled into view with the focused stop).
+//! Windows are registered once (`taunus_theme::attach!` does it). Theme widgets are FocusScopes;
+//! the engine moves between them. Element ids mark special containers: `focus-trap` (modal: only
+//! stops inside the topmost one count), `focus-default` (default focus), `focus-group` (a sidebar
+//! or list that is entered at its selected or last used stop), `focus-pane` (such a group, and Back
+//! inside returns focus to where it came from), `focus-reveal` (the area scrolled into view with
+//! the focused stop).
 //!
-//! Default focus, in order: the current focus if valid; a container that took the focus (a page that opened):
-//! its first stop; the stop nearest a focus that was removed; history; `focus-default`; a selected stop; the
-//! first stop.
+//! Default focus, in order: the current focus if valid; a container that took the focus (a page
+//! that opened): its first stop; the stop nearest a focus that was removed; history;
+//! `focus-default`; a selected stop; the first stop.
 mod back;
 mod hook;
 pub mod keys;
 mod nav;
 pub mod pick;
+mod pre_key;
 mod scroll;
 mod state;
 mod tree;
+mod window;
 #[cfg(feature = "winit")]
 pub mod winit;
 
-pub use hook::{
-    enter, install_hook, note_key, pointer, pre_key, register, release, send_key, set_back,
-    set_hold, settle_soon,
-};
+pub use hook::{install_hook, note_key, pointer, release, set_hold};
+pub use pre_key::{pre_key, send_key};
+pub use window::{enter, register, set_back, settle_soon};
 
+/// A direction of focus movement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dir {
     Up,
@@ -34,6 +38,7 @@ pub enum Dir {
     Right,
 }
 
+/// What happened to a key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyKind {
     Press,
@@ -41,13 +46,15 @@ pub enum KeyKind {
     Release,
 }
 
+/// Whether a key goes on to Slint (`Pass`) or the engine consumed it (`Swallow`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
     Pass,
     Swallow,
 }
 
-/// Move one step (a widget that rejected an arrow, `Focus.step`). False: nothing to move to or scroll.
+/// Move one step (a widget that rejected an arrow, `Focus.step`). False: nothing to move to or
+/// scroll.
 pub fn step(w: &slint::Window, d: Dir) -> bool {
     nav::step(w, d, false)
 }

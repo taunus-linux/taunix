@@ -2,7 +2,9 @@
 name = "taunus-skills"
 version = "0.1.0"
 edition = "2021"
-description = "Taunus skills service: runs signed Ruby skills in a sandbox and lends them only the permissions they declare"
+description = """\
+Taunus skills service: runs signed Ruby skills in a sandbox and lends them only the permissions \
+they declare"""
 license = "GPL-3.0-or-later"
 
 [[bin]]
@@ -17,7 +19,11 @@ ureq = { version = "3", default-features = false, features = ["rustls", "gzip", 
 taunus-core = { path = "../../libs/platform/core" }
 taunus-net = { path = "../../libs/platform/net" }
 taunus-settings-api = { path = "../../libs/platform/settings-api" }
-taunus-skills-api = { path = "../../libs/platform/skills", default-features = false, features = ["verify"] }
+
+[dependencies.taunus-skills-api]
+path = "../../libs/platform/skills"
+default-features = false
+features = ["verify"]
 
 [dev-dependencies]
 tempfile = "3"

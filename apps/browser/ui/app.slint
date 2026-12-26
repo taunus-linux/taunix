@@ -1,4 +1,5 @@
-import { Theme, Focus, FocusDir, FormFactor, Icon, IconButton, Tappable } from "@taunus/index.slint";
+import { Theme, Focus, FocusDir, FormFactor, Icon, IconButton, Tappable }
+    from "@taunus/index.slint";
 import { WebView, WebPage } from "@browser/webview.slint";
 
 export { Theme, Focus, FocusDir, FormFactor, WebPage }
@@ -7,6 +8,7 @@ export { Theme, Focus, FocusDir, FormFactor, WebPage }
 component Address inherits Rectangle {
     callback go(string);
     property <bool> typing: input.has-focus;
+    property <bool> blank: WebPage.url == "" || WebPage.url == "about:blank";
     height: 52px;
     horizontal-stretch: 1;
     border-radius: self.height / 2;
@@ -45,8 +47,8 @@ component Address inherits Rectangle {
             if !typing: Text {
                 x: 0;
                 width: parent.width;
-                text: WebPage.url == "" || WebPage.url == "about:blank" ? @tr("browser.search-placeholder") : WebPage.url;
-                color: WebPage.url == "" || WebPage.url == "about:blank" ? Theme.text-faint : Theme.text;
+                text: blank ? @tr("browser.search-placeholder") : WebPage.url;
+                color: blank ? Theme.text-faint : Theme.text;
                 font-size: Theme.body;
                 vertical-alignment: center;
                 overflow: elide;
@@ -64,22 +66,22 @@ component Address inherits Rectangle {
                     }
                     reject
                 }
-            input := TextInput {
-                width: 100%;
-                height: 100%;
-                visible: typing;
-                color: Theme.text;
-                font-size: Theme.body;
-                vertical-alignment: center;
-                single-line: true;
-                input-type: InputType.text;
-                selection-background-color: Theme.accent-soft;
-                selection-foreground-color: Theme.text;
-                accepted => {
-                    root.go(self.text);
-                    self.clear-focus();
+                input := TextInput {
+                    width: 100%;
+                    height: 100%;
+                    visible: typing;
+                    color: Theme.text;
+                    font-size: Theme.body;
+                    vertical-alignment: center;
+                    single-line: true;
+                    input-type: InputType.text;
+                    selection-background-color: Theme.accent-soft;
+                    selection-foreground-color: Theme.text;
+                    accepted => {
+                        root.go(self.text);
+                        self.clear-focus();
+                    }
                 }
-            }
             }
         }
         if typing: IconButton {
@@ -169,7 +171,12 @@ export component BrowserWindow inherits Window {
                 height: 56px;
                 border-radius: 28px;
                 background: Theme.surface-high;
-                msg := Text { text: WebPage.error; color: Theme.text; font-size: Theme.body; overflow: elide; }
+                msg := Text {
+                    text: WebPage.error;
+                    color: Theme.text;
+                    font-size: Theme.body;
+                    overflow: elide;
+                }
             }
         }
     }

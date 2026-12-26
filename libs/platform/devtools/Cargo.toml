@@ -2,7 +2,9 @@
 name = "taunus-devtools"
 version = "0.1.0"
 edition = "2021"
-description = "Developer options inside every Taunus Slint app: layout bounds overlay, layout dump as Slint-like markup (for `tdt layout`), shared rendering hooks"
+description = """\
+    Developer options inside every Taunus Slint app: layout bounds overlay, layout dump as \
+    Slint-like markup (for `tdt layout`), shared rendering hooks"""
 license = "GPL-3.0-or-later"
 
 [dependencies]

@@ -1,5 +1,5 @@
-// The companion app's code card: six digits and the same as a QR code. Not modal: the card only, in the middle of
-// the screen (its surface is centred and the card sits in the middle of that).
+// The companion app's code card: six digits and the same as a QR code. Not modal: the card only, in
+// the middle of the screen (its surface is centred and the card sits in the middle of that).
 import { Theme, Glass, Button, ButtonKind } from "@taunus/index.slint";
 
 export component CodeWindow inherits Window {
@@ -18,9 +18,28 @@ export component CodeWindow inherits Window {
         col := VerticalLayout {
             padding: 24px;
             spacing: 14px;
-            Text { text: @tr("phone.code-title"); color: Theme.text; font-size: Theme.headline; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
-            Text { text: @tr("phone.code-body"); color: Theme.text-dim; font-size: Theme.body; horizontal-alignment: center; wrap: word-wrap; }
-            Text { text: root.code; color: Theme.text; font-size: Theme.display; font-weight: 600; horizontal-alignment: center; }
+            Text {
+                text: @tr("phone.code-title");
+                color: Theme.text;
+                font-size: Theme.headline;
+                font-weight: 700;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Text {
+                text: @tr("phone.code-body");
+                color: Theme.text-dim;
+                font-size: Theme.body;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.code;
+                color: Theme.text;
+                font-size: Theme.display;
+                font-weight: 600;
+                horizontal-alignment: center;
+            }
             HorizontalLayout {
                 alignment: center;
                 Rectangle {
@@ -28,12 +47,21 @@ export component CodeWindow inherits Window {
                     height: 232px;
                     border-radius: 12px;
                     background: white;
-                    Image { source: root.qr; width: 216px; height: 216px; image-rendering: pixelated; }
+                    Image {
+                        source: root.qr;
+                        width: 216px;
+                        height: 216px;
+                        image-rendering: pixelated;
+                    }
                 }
             }
             HorizontalLayout {
                 alignment: center;
-                Button { text: @tr("common.close"); kind: ButtonKind.text; clicked => { root.dismiss(); } }
+                Button {
+                    text: @tr("common.close");
+                    kind: ButtonKind.text;
+                    clicked => { root.dismiss(); }
+                }
             }
         }
     }

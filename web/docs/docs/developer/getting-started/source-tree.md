@@ -9,14 +9,15 @@ sidebar_class_name: lang-item lang-rust
 
 | Directory | What |
 |---|---|
-| `apps/` | normal apps: `settings`, `alarm` (Clock), `calendar`, `chat`, `browser`, `gallery` (debug builds) |
-| `session/` | run as the session user: `shell`, `clockd`, `accounts`, `voice`, `cast` |
-| `system/` | run as root: `keyd` (keyd and authd), `services` (hwd, usb, datamount, firstboot, flash, …), `splash` |
-| `libs/` | shared crates: `core`, `theme`, `focus`, `device`, `i18n`, `net`, `wl`, `devtools`, … ([Platform APIs](../apis/overview)) |
-| `tools/` | `tdt` (debug tool) and `xtask` (build), each its own Cargo workspace |
+| `apps/` | normal apps: `settings`, `alarm` (Clock), `calendar`, `chat`, `browser`, `files`, `gallery` (debug builds), `hello` (example) |
+| `session/` | run as the session user: `shell`, `clockd`, `accounts`, `voice`, `cast`, `companion`, `services`, `skills` |
+| `system/` | run as root: `keyd` (keyd and authd), `services` (hwd, usb, datamount, firstboot, flash, …), `link`, `pinpad`, `splash` |
+| `libs/` | shared crates in `platform/` (core, device, net, wl, …), `ui/` (theme, focus, i18n, …), `media/`, `framework/` (app, ui) and `mali` ([Platform APIs](../apis/overview)) |
+| `skills/` | the assistant's Ruby skills |
+| `sdk/` | the C# and Ruby clients |
+| `tools/` | `tdt` (debug tool), `xtask` (build), `cargo-taunus` (new projects) and helpers |
 | `image/` | the root filesystem: `packages.txt`, `rootfs/` (files copied over it), build scripts |
 | `devices/<id>/` | one device: `device.toml`, `overlay/` (files), `kernel/` |
-| `assets/` | ringtones and other files for the image |
 | `res/brand/` | the wordmark (`gen_wordmark.py`) |
 | `docs/` | design guideline and TODO list |
 | `web/` | this documentation and the website |

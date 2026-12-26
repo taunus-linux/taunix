@@ -1,5 +1,5 @@
-//! A companion phone (docs/COMPANION.md): the connection to taunus-linkd, the cards it asks for, its input, and
-//! what a connected guest changes (guest lock, no rooted-debugging answers).
+//! A companion phone (docs/COMPANION.md): the connection to taunus-linkd, the cards it asks for,
+//! its input, and what a connected guest changes (guest lock, no rooted-debugging answers).
 pub mod cards;
 mod flows;
 mod input;
@@ -13,6 +13,14 @@ use taunus_companion_proto::Role;
 const GUEST_LOCKED: &[&str] =
     &[taunus_core::SETTINGS_APP_ID, "org.taunus.Files", "org.taunus.FileChooser"];
 const BROWSER_APP_ID: &str = "org.taunus.Browser";
+
+/// No marker there is the normal case.
+fn remove_marker(path: std::path::PathBuf) {
+    let gone = std::fs::remove_file(path);
+    if !matches!(&gone, Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+        crate::report::check("removing the guest marker", gone);
+    }
+}
 
 #[derive(Default)]
 pub struct Companion {
@@ -35,7 +43,7 @@ impl Companion {
 
     pub fn send(&self, m: ToLink) {
         if let Some(tx) = &self.tx {
-            let _ = tx.send(&m);
+            crate::report::check("taunus-linkd", tx.send(&m));
         }
     }
 
@@ -54,7 +62,7 @@ enum Link {
 
 /// Stays connected to linkd (which may start later, or not be there at all).
 fn link_thread() {
-    let _ = std::thread::Builder::new().name("taunus-link".into()).spawn(|| {
+    let spawned = std::thread::Builder::new().name("taunus-link".into()).spawn(|| {
         let tell = |l: Link| {
             let _ = slint::invoke_from_event_loop(move || {
                 with(|sh| sh.companion_link(l));
@@ -71,13 +79,14 @@ fn link_thread() {
             std::thread::sleep(Duration::from_secs(3));
         }
     });
+    crate::report::check("companion thread", spawned);
 }
 
 impl Shell {
     pub fn setup_companion(&mut self) {
         cards::setup(self);
         // a marker left by a shell that ended with a guest connected
-        let _ = std::fs::remove_file(taunus_core::paths::guest_marker());
+        remove_marker(taunus_core::paths::guest_marker());
         let t = slint::Timer::default();
         t.start(slint::TimerMode::Repeated, Duration::from_secs(2), || {
             with(|sh| sh.companion_tick());
@@ -142,10 +151,10 @@ impl Shell {
             // the assistant's tools read this (session/skills)
             let marker = taunus_core::paths::guest_marker();
             if guest {
-                let _ = std::fs::write(marker, "");
+                crate::report::check("guest marker", std::fs::write(marker, ""));
                 self.applock_forget();
             } else {
-                let _ = std::fs::remove_file(marker);
+                remove_marker(marker);
             }
             self.applock_check();
         }

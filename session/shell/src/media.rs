@@ -1,7 +1,9 @@
-//! Now Playing (ui/nowplaying.slint): a phone plays here over Bluetooth. taunus-castd tells what plays over its
-//! socket (session/cast/src/phones.rs); the view opens when playback starts, Close or Back hide it until the next
-//! start, and the chip on home opens it again. Its slider is the speaker's level, which castd keeps equal to the
-//! phone's. `media test` shows it with made-up content.
+//! Now Playing (ui/nowplaying.slint): a phone plays here over Bluetooth. taunus-castd tells what
+//! plays over its socket (session/cast/src/socket.rs); the view opens when playback starts, Close
+//! or Back hide it until the next start, and the chip on home opens it again. Its slider is the
+//! speaker's level, which castd keeps equal to the phone's. `media test` shows it with made-up
+//! content.
+
 use crate::{clamp01, later, with, Shell, HOME_PROJECTED};
 use slint::ComponentHandle;
 use std::io::{BufRead, BufReader, Write};
@@ -13,61 +15,8 @@ use taunus_core::motion::Spring;
 /// How far the bar is pulled up for the view to be the chip.
 const PULL: f32 = 600.0;
 
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Playing {
-    pub device: String,
-    pub title: String,
-    pub artist: String,
-    pub album: String,
-    pub duration_ms: u64,
-    pub position_ms: u64,
-    pub playing: bool,
-    pub controls: bool,
-    /// the cover, a file castd fetched ("" none)
-    pub art: String,
-}
-
-impl Playing {
-    pub fn parse(v: &serde_json::Value) -> Option<Playing> {
-        let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
-        v.is_object().then(|| Playing {
-            device: s("device"),
-            title: s("title"),
-            artist: s("artist"),
-            album: s("album"),
-            duration_ms: v["duration"].as_u64().unwrap_or(0),
-            position_ms: v["position"].as_u64().unwrap_or(0),
-            playing: v["status"] == "playing",
-            controls: v["controls"].as_bool().unwrap_or(false),
-            art: s("art"),
-        })
-    }
-
-    /// Where the song is `since` the position was told (it runs on while playing).
-    pub fn position_at(&self, since: Duration) -> u64 {
-        let p = self.position_ms + if self.playing { since.as_millis() as u64 } else { 0 };
-        if self.duration_ms > 0 {
-            p.min(self.duration_ms)
-        } else {
-            p
-        }
-    }
-}
-
-/// 3:07, 1:02:03
-pub fn clock(ms: u64) -> String {
-    let s = ms / 1000;
-    if s >= 3600 {
-        format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
-    } else {
-        format!("{}:{:02}", s / 60, s % 60)
-    }
-}
-
-/// Open the view: playback started (nothing played before, or it was paused).
-pub fn starts(before: Option<&Playing>, now: &Playing) -> bool {
-    now.playing && !before.is_some_and(|b| b.playing)
-}
+mod playing;
+pub use playing::{clock, starts, Playing};
 
 #[derive(Default)]
 pub struct Media {
@@ -103,9 +52,8 @@ impl Shell {
             later(move |sh| sh.media_send(serde_json::json!({ "volume": v })));
         });
         let conn = self.media.conn.clone();
-        std::thread::Builder::new()
-            .name("taunus-cast-client".into())
-            .spawn(move || loop {
+        let spawned =
+            std::thread::Builder::new().name("taunus-cast-client".into()).spawn(move || loop {
                 if let Ok(s) = UnixStream::connect(socket()) {
                     if let Ok(w) = s.try_clone() {
                         *conn.lock().unwrap() = Some(w);
@@ -125,13 +73,14 @@ impl Shell {
                     });
                 }
                 std::thread::sleep(Duration::from_secs(2));
-            })
-            .ok();
+            });
+        crate::report::check("cast client thread", spawned);
     }
 
     fn media_send(&self, v: serde_json::Value) {
         if let Some(s) = self.media.conn.lock().unwrap().as_mut() {
-            let _ = s.write_all(format!("{v}\n").as_bytes());
+            let sent = s.write_all(format!("{v}\n").as_bytes());
+            crate::report::check("taunus-castd", sent);
         }
     }
 
@@ -154,7 +103,8 @@ impl Shell {
         self.w.home.set_np_volume(v);
     }
 
-    /// The speaker's level changed here (volume keys, the device's buttons): the slider and the phone follow.
+    /// The speaker's level changed here (volume keys, the device's buttons): the slider and the
+    /// phone follow.
     pub fn media_key_volume(&mut self, v: f32) {
         self.media_volume(v);
         if self.media.now.is_some() {
@@ -276,7 +226,8 @@ impl Shell {
         h.set_np_total(clock(p.duration_ms).into());
     }
 
-    /// `media test [cover file]`: the view with made-up content (its buttons do nothing); `media off` ends it.
+    /// `media test [cover file]`: the view with made-up content (its buttons do nothing); `media
+    /// off` ends it.
     pub fn media_test(&mut self, arg: &str) {
         if arg == "off" {
             if self.media.test {
@@ -298,55 +249,5 @@ impl Shell {
             // `media test /some/cover.jpg`: with that cover
             art: arg.strip_prefix("test").unwrap_or("").trim().to_string(),
         }));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_castd() {
-        let v = serde_json::json!({"device": "Ada's phone", "title": "Song", "artist": "Band", "album": "",
-            "duration": 200000, "position": 42000, "status": "playing", "controls": true, "art": "/run/c.jpg"});
-        let p = Playing::parse(&v).unwrap();
-        assert!(
-            p.playing
-                && p.controls
-                && p.title == "Song"
-                && p.duration_ms == 200_000
-                && p.art == "/run/c.jpg"
-        );
-        assert!(Playing::parse(&serde_json::Value::Null).is_none());
-    }
-
-    #[test]
-    fn position_runs_while_playing() {
-        let mut p =
-            Playing { position_ms: 1000, duration_ms: 5000, playing: true, ..Default::default() };
-        assert_eq!(p.position_at(Duration::from_millis(1500)), 2500);
-        assert_eq!(p.position_at(Duration::from_secs(60)), 5000, "not past the end");
-        p.playing = false;
-        assert_eq!(p.position_at(Duration::from_secs(3)), 1000);
-    }
-
-    #[test]
-    fn clocks() {
-        assert_eq!(clock(187_400), "3:07");
-        assert_eq!(clock(3_723_000), "1:02:03");
-        assert_eq!(clock(0), "0:00");
-    }
-
-    #[test]
-    fn opens_when_playback_starts() {
-        let playing = Playing { playing: true, ..Default::default() };
-        let paused = Playing::default();
-        assert!(starts(None, &playing));
-        assert!(starts(Some(&paused), &playing));
-        assert!(
-            !starts(Some(&playing), &Playing { title: "next".into(), ..playing.clone() }),
-            "next song: no"
-        );
-        assert!(!starts(None, &paused));
     }
 }

@@ -1,5 +1,5 @@
 //! Accounts › Ollama: the server's models to choose from.
-use super::accounts::send;
+use super::accounts_service::send;
 use crate::{Backend, ModelRow};
 use serde_json::{json, Value};
 use slint::{ModelRc, VecModel};

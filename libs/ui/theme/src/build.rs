@@ -1,13 +1,15 @@
-//! For an app's build.rs (feature `build`): compile a `.slint` file that imports `@taunus/...`, with the texts of
-//! the app's `lang/` folder and of the libraries' (see taunus-i18n).
+//! For an app's build.rs (feature `build`): compile a `.slint` file that imports `@taunus/...`,
+//! with the texts of the app's `lang/` folder and of the libraries' (see taunus-i18n).
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+/// The compiler configuration of an app: `@taunus` mapped, debug info, translations bundled in.
 pub fn config() -> slint_build::CompilerConfiguration {
     config_with(&[])
 }
 
-/// Like [`config`], with more `@name` libraries (e.g. `("browser", taunus-browser's ui dir)` for its WebView).
+/// Like [`config`], with more `@name` libraries (e.g. `("browser", taunus-browser's ui dir)` for
+/// its WebView).
 pub fn config_with(libs: &[(&str, &str)]) -> slint_build::CompilerConfiguration {
     let mut paths =
         HashMap::from([("taunus".to_string(), std::path::PathBuf::from(crate::SLINT_DIR))]);
@@ -27,8 +29,8 @@ pub fn config_with(libs: &[(&str, &str)]) -> slint_build::CompilerConfiguration 
     }
 }
 
-/// The .po files Slint compiles in, made from the `lang/` of this crate, of the design system and of the other
-/// libraries (next to their ui dir). None for a crate without `lang/`.
+/// The .po files Slint compiles in, made from the `lang/` of this crate, of the design system and
+/// of the other libraries (next to their ui dir). None for a crate without `lang/`.
 fn translations(libs: &[(&str, &str)]) -> Option<PathBuf> {
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR")?);
     let own = manifest.join("lang");
@@ -55,8 +57,9 @@ fn translations(libs: &[(&str, &str)]) -> Option<PathBuf> {
     Some(out)
 }
 
-/// Date a file or folder a build script generated like the crate's Cargo.toml. Slint has cargo watch these, and
-/// anything written during the build script looks changed on the next run: the program would rebuild every time.
+/// Date a file or folder a build script generated like the crate's Cargo.toml. Slint has cargo
+/// watch these, and anything written during the build script looks changed on the next run: the
+/// program would rebuild every time.
 pub fn backdate(path: &Path) -> std::io::Result<()> {
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
     let date = std::fs::metadata(manifest.join("Cargo.toml"))?.modified()?;
@@ -72,10 +75,12 @@ fn set_dates(path: &Path, date: std::time::SystemTime) -> std::io::Result<()> {
     std::fs::File::open(path)?.set_modified(date)
 }
 
+/// What an app's build.rs calls; fails with Slint's compile errors, panics on a bad `lang/` file.
 pub fn compile(ui: &str) -> Result<(), slint_build::CompileError> {
     compile_with(ui, &[])
 }
 
+/// [`compile`] with more `@name` libraries, see [`config_with`].
 pub fn compile_with(ui: &str, libs: &[(&str, &str)]) -> Result<(), slint_build::CompileError> {
     // for the Rust side's `t!`
     taunus_i18n::generate::rust();

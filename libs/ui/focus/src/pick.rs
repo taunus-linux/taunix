@@ -1,9 +1,9 @@
-//! Which element a direction key moves to: Android's FocusFinder rule. Pure geometry, so it is tested here and
-//! reused by Rust-drawn surfaces (the TV keyboard).
+//! Which element a direction key moves to: Android's FocusFinder rule. Pure geometry, so it is
+//! tested here and reused by Rust-drawn surfaces (the TV keyboard).
 //!
-//! A candidate must lie in the direction. Candidates overlapping the source's beam (its extent across the
-//! direction) win (going up or down, always over one in another column); then the smallest 13·major² + minor²;
-//! ties go to the earlier candidate (reading order).
+//! A candidate must lie in the direction. Candidates overlapping the source's beam (its extent
+//! across the direction) win (going up or down, always over one in another column); then the
+//! smallest 13·major² + minor²; ties go to the earlier candidate (reading order).
 use crate::Dir;
 
 /// A rectangle in window coordinates (logical pixels).
@@ -117,7 +117,8 @@ fn beam_beats(d: Dir, s: &Rect, a: &Rect, b: &Rect) -> bool {
     if !to_direction_of(d, s, b) || matches!(d, Dir::Left | Dir::Right) {
         return true;
     }
-    // up/down: `b` in another column (a sidebar next to a page whose rows start far below its header)
+    // up/down: `b` in another column (a sidebar next to a page whose rows start far below its
+    // header)
     if b.r() <= a.l() || b.l() >= a.r() {
         return true;
     }
@@ -195,7 +196,8 @@ mod tests {
 
     #[test]
     fn down_stays_in_the_column() {
-        // a sub-page's Back button: its first row is far below, the sidebar's rows are near but to the left
+        // a sub-page's Back button: its first row is far below, the sidebar's rows are near but to
+        // the left
         let back = Rect::new(428.0, 49.0, 48.0, 48.0);
         let side = Rect::new(24.0, 108.0, 380.0, 56.0);
         let row = Rect::new(428.0, 222.0, 820.0, 58.0);
@@ -212,8 +214,8 @@ mod tests {
 
     #[test]
     fn two_panes_sidebar_to_content() {
-        // sidebar rows on the left, content rows on the right; from the third sidebar row, Right goes to the
-        // content row level with it
+        // sidebar rows on the left, content rows on the right; from the third sidebar row, Right
+        // goes to the content row level with it
         let mut r: Vec<Rect> =
             (0..5).map(|i| Rect::new(0.0, i as f32 * 60.0, 300.0, 56.0)).collect();
         r.extend((0..5).map(|i| Rect::new(340.0, i as f32 * 60.0 + 10.0, 800.0, 56.0)));

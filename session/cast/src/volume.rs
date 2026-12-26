@@ -1,7 +1,8 @@
-//! One volume while a phone plays here: the speaker's level and the phone's slider (AVRCP absolute volume, 0..127)
-//! are kept equal. The device's level wins when a phone connects (nothing gets louder by connecting); after that
-//! whichever side moves is copied to the other. PipeWire leaves the phone's volume alone (wireplumber,
-//! `bluez5.hw-volume`), so the speaker is the only place the sound gets quieter.
+//! One volume while a phone plays here: the speaker's level and the phone's slider (AVRCP absolute
+//! volume, 0..127) are kept equal. The device's level wins when a phone connects (nothing gets
+//! louder by connecting); after that whichever side moves is copied to the other. PipeWire leaves
+//! the phone's volume alone (wireplumber, `bluez5.hw-volume`), so the speaker is the only place the
+//! sound gets quieter.
 
 /// What to change.
 #[derive(Debug, PartialEq)]
@@ -12,10 +13,11 @@ pub enum Act {
     Speaker(f32),
 }
 
-/// Speaker levels closer than this are the same (wpctl reads two decimals; one phone step is 1/127).
+/// Speaker levels closer than this are the same (wpctl reads two decimals; one phone step is
+/// 1/127).
 const SAME: f32 = 0.006;
-/// A phone answers our write with its own nearest step (Android has 15–30 of them): that close and that soon, it is
-/// the echo, not the user.
+/// A phone answers our write with its own nearest step (Android has 15–30 of them): that close and
+/// that soon, it is the echo, not the user.
 const ECHO: u16 = 6;
 const ECHO_TIME: std::time::Duration = std::time::Duration::from_secs(2);
 
@@ -41,7 +43,8 @@ pub struct Sync {
 }
 
 impl Sync {
-    /// A new snapshot of the transport: its path (None: no phone) and the phone's slider (None until it has one).
+    /// A new snapshot of the transport: its path (None: no phone) and the phone's slider (None
+    /// until it has one).
     pub fn transport(
         &mut self,
         path: Option<&str>,

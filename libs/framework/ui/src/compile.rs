@@ -1,12 +1,13 @@
-//! An app's `.slint` file compiled at run time with the same settings `taunus_theme::build` gives the Rust apps: the
-//! design system as `@taunus`, element ids (focus engine, devtools), the texts of the app's `lang/` and the theme's
-//! bundled in, keys without context. The entry exports `Theme`, `Focus`, `FocusDir` and `FormFactor` for the app,
-//! as `taunus_app_build` does.
+//! An app's `.slint` file compiled at run time with the same settings `taunus_theme::build` gives
+//! the Rust apps: the design system as `@taunus`, element ids (focus engine, devtools), the texts
+//! of the app's `lang/` and the theme's bundled in, keys without context. The entry exports
+//! `Theme`, `Focus`, `FocusDir` and `FormFactor` for the app, as `taunus_app_build` does.
 use slint_interpreter::{Compiler, ComponentDefinition, DefaultTranslationContext};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// The design system's folder (`slint/` and `lang/`): TAUNUS_THEME_DIR, the device's copy, or this checkout's.
+/// The design system's folder (`slint/` and `lang/`): TAUNUS_THEME_DIR, the device's copy, or this
+/// checkout's.
 pub fn theme_dir() -> PathBuf {
     if let Some(d) = std::env::var_os("TAUNUS_THEME_DIR") {
         return d.into();
@@ -18,7 +19,7 @@ pub fn theme_dir() -> PathBuf {
     Path::new(taunus_theme::SLINT_DIR).parent().unwrap_or(Path::new(".")).into()
 }
 
-fn spin<F: std::future::Future>(f: F) -> F::Output {
+pub(crate) fn spin<F: std::future::Future>(f: F) -> F::Output {
     // nothing in the compiler waits on anything but files, which it reads synchronously
     let mut f = std::pin::pin!(f);
     let w = std::task::Waker::noop();
@@ -29,7 +30,8 @@ fn spin<F: std::future::Future>(f: F) -> F::Output {
     }
 }
 
-/// The .po files of the theme's and the app's `lang/` (if any), into a cache folder; None when there are none.
+/// The .po files of the theme's and the app's `lang/` (if any), into a cache folder; None when
+/// there are none.
 fn translations(lang: Option<&Path>, domain: &str) -> Result<Option<PathBuf>, String> {
     let dirs: Vec<PathBuf> = [Some(theme_dir().join("lang")), lang.map(Path::to_path_buf)]
         .into_iter()
@@ -64,7 +66,9 @@ pub fn compile(
         c.set_bundled_translations_path(po);
     }
     let src = format!(
-        "export * from {:?};\nimport {{ Theme, Focus, FocusDir, FormFactor }} from \"@taunus/index.slint\";\nexport {{ Theme, Focus, FocusDir, FormFactor }}\n",
+        "export * from {:?};\n\
+         import {{ Theme, Focus, FocusDir, FormFactor }} from \"@taunus/index.slint\";\n\
+         export {{ Theme, Focus, FocusDir, FormFactor }}\n",
         ui.to_string_lossy()
     );
     let entry = ui.with_file_name(".taunus-entry.slint");

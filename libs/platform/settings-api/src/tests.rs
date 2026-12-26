@@ -1,5 +1,9 @@
 use super::*;
-use serde_json::json;
+use serde_json::{json, Value};
+use taunus_companion_proto::api::Flow;
+use taunus_companion_proto::error::reason;
+use taunus_companion_proto::Code;
+use taunus_core::settings::Settings;
 
 #[test]
 fn names_are_those_of_the_spec() {

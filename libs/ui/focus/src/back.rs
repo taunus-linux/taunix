@@ -1,12 +1,12 @@
-//! Back (Escape) is delivered by the engine: Slint's window accepts every Escape itself (to close its own
-//! PopupWindows), so after dispatch there is no telling whether an element handled it.
+//! Back (Escape) is delivered by the engine: Slint's window accepts every Escape itself (to close
+//! its own PopupWindows), so after dispatch there is no telling whether an element handled it.
 use crate::{nav, state, tree};
 use i_slint_core::input::{InternalKeyEvent, KeyEventResult, KeyEventType};
 use i_slint_core::platform::Key;
 use i_slint_core::window::WindowInner;
 
-/// Offer Escape to the focus and its ancestors as Slint would (capture from the top, then bubbling up).
-/// None: a Slint PopupWindow is open, Slint must deliver it.
+/// Offer Escape to the focus and its ancestors as Slint would (capture from the top, then bubbling
+/// up). None: a Slint PopupWindow is open, Slint must deliver it.
 fn deliver(w: &slint::Window) -> Option<bool> {
     let inner = WindowInner::from_pub(w);
     if !inner.active_popups().is_empty() {
@@ -15,12 +15,7 @@ fn deliver(w: &slint::Window) -> Option<bool> {
     let mut ev = InternalKeyEvent { event_type: KeyEventType::KeyPressed, ..Default::default() };
     ev.key_event.text = Key::Escape.into();
     let adapter = inner.window_adapter();
-    let mut chain = Vec::new();
-    let mut cur = nav::focused(w);
-    while let Some(c) = cur {
-        cur = tree::parent(&c);
-        chain.push(c);
-    }
+    let chain: Vec<_> = nav::focused(w).map(|f| tree::ancestors(&f).collect()).unwrap_or_default();
     let accepted = chain.iter().rev().any(|i| {
         i.borrow().as_ref().capture_key_event(&ev, &adapter, i) == KeyEventResult::EventAccepted
     }) || chain
@@ -32,19 +27,13 @@ fn deliver(w: &slint::Window) -> Option<bool> {
 
 /// A Back press. False: Slint must deliver it.
 pub fn press(w: &slint::Window) -> bool {
-    match deliver(w) {
-        None => false,
-        Some(true) => {
-            crate::hook::settle_soon(w);
-            true
-        }
-        Some(false) => {
-            if !nav::leave_pane(w) {
-                if let Some(back) = state::with(w, |s| s.back.clone()) {
-                    back();
-                }
-            }
-            true
+    let Some(accepted) = deliver(w) else { return false };
+    if accepted {
+        crate::window::settle_soon(w);
+    } else if !nav::leave_pane(w) {
+        if let Some(back) = state::with(w, |s| s.back.clone()) {
+            back();
         }
     }
+    true
 }

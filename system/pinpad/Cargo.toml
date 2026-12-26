@@ -2,7 +2,9 @@
 name = "taunus-pinpad"
 version = "0.1.0"
 edition = "2021"
-description = "The passcode window: taunus-authd starts it and it takes its input straight from the touchscreen and remote, not from the compositor"
+description = """\
+The passcode window: taunus-authd starts it and it takes its input straight from the \
+touchscreen and remote, not from the compositor"""
 license = "GPL-3.0-or-later"
 
 [[bin]]

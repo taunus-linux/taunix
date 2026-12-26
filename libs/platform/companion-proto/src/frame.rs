@@ -1,5 +1,5 @@
-//! Lines out of a byte stream: UTF-8, ended by `\n`, at most [`MAX_LINE`] bytes without it. A longer line or bad
-//! UTF-8 is fatal: close the connection.
+//! Lines out of a byte stream: UTF-8, ended by `\n`, at most [`MAX_LINE`] bytes without it. A
+//! longer line or bad UTF-8 is fatal: close the connection.
 
 /// The longest line, not counting the `\n`.
 pub const MAX_LINE: usize = 64 * 1024;
@@ -21,8 +21,9 @@ impl std::fmt::Display for FrameError {
 
 impl std::error::Error for FrameError {}
 
-/// Feed it what arrived with [`push`](Self::push), then take lines until [`next_line`](Self::next_line) says None.
-/// Feed in pieces (a read buffer at a time): it holds what it is given until the lines are taken.
+/// Feed it what arrived with [`push`](Self::push), then take lines until
+/// [`next_line`](Self::next_line) says None. Feed in pieces (a read buffer at a time): it holds
+/// what it is given until the lines are taken.
 #[derive(Default)]
 pub struct LineDecoder {
     buf: Vec<u8>,

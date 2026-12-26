@@ -1,6 +1,7 @@
 //! The SDKs in sdk/ are what the generators make of the api.toml files listed in sdk/apis.txt.
-//! Regenerate: `cargo run --manifest-path tools/apigen/Cargo.toml -- csharp sdk/csharp/src @sdk/apis.txt` and
-//! `... -- ruby sdk/ruby/lib @sdk/apis.txt` (from the repository root).
+//! Regenerate (from the repository root), see README.md:
+//! `cargo run --manifest-path tools/apigen/Cargo.toml -- csharp sdk/csharp/src @sdk/apis.txt`
+//! and `... -- ruby sdk/ruby/lib @sdk/apis.txt`.
 use crate::schema::Api;
 use crate::{csharp, ruby};
 use std::path::PathBuf;

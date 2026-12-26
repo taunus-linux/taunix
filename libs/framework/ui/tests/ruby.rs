@@ -1,5 +1,5 @@
-//! The Ruby binding (sdk/ruby/lib/taunus/ui.rb) against this build of the library: sdk/ruby/test/ui_smoke.rb, in
-//! shot mode. Skipped without a `ruby` on the PATH.
+//! The Ruby binding (sdk/ruby/lib/taunus/ui.rb) against this build of the library:
+//! sdk/ruby/test/ui_smoke.rb, in shot mode. Skipped without a `ruby` on the PATH.
 use std::path::Path;
 use std::process::Command;
 
@@ -9,7 +9,8 @@ fn ruby_smoke() {
         eprintln!("no ruby: skipped");
         return;
     }
-    // next to target/<profile>/deps/ruby-<hash> (workspace builds), or in target/<profile> (this crate's own)
+    // next to target/<profile>/deps/ruby-<hash> (workspace builds), or in target/<profile> (this
+    // crate's own)
     let exe = std::env::current_exe().unwrap();
     let deps = exe.parent().unwrap();
     let dirs = [deps, deps.parent().unwrap()];

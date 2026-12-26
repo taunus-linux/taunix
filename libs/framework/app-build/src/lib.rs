@@ -1,14 +1,16 @@
 //! For an app's `build.rs`: `taunus_app_build::compile()`.
 //!
-//! Reads `[package.metadata.taunus]` of the app's Cargo.toml, compiles its UI file with the design system
-//! (`@taunus/index.slint`) and the texts of `lang/`, and hands the app ID to the code (`TAUNUS_APP_ID`).
-//! The UI file need not export `Theme`, `Focus`, `FocusDir` and `FormFactor`: the entry file made here does.
+//! Reads `[package.metadata.taunus]` of the app's Cargo.toml, compiles its UI file with the design
+//! system (`@taunus/index.slint`) and the texts of `lang/`, and hands the app ID to the code
+//! (`TAUNUS_APP_ID`). The UI file need not export `Theme`, `Focus`, `FocusDir` and `FormFactor`:
+//! the entry file made here does.
 mod manifest;
 
 pub use manifest::Manifest;
 use std::path::PathBuf;
 
-/// Compile the app's UI (see the crate docs). Panics with a readable message on a broken manifest or UI.
+/// Compile the app's UI (see the crate docs). On a broken manifest or UI, ends the build script
+/// with a readable message and a failure status.
 pub fn compile() {
     if let Err(e) = try_compile() {
         eprintln!("taunus-app-build: {e}");
@@ -32,7 +34,9 @@ fn try_compile() -> Result<(), String> {
     }
     let entry = out.join("taunus-entry.slint");
     let text = format!(
-        "export * from \"{}\";\nimport {{ Theme, Focus, FocusDir, FormFactor }} from \"@taunus/index.slint\";\nexport {{ Theme, Focus, FocusDir, FormFactor }}\n",
+        "export * from \"{}\";\n\
+         import {{ Theme, Focus, FocusDir, FormFactor }} from \"@taunus/index.slint\";\n\
+         export {{ Theme, Focus, FocusDir, FormFactor }}\n",
         ui.display()
     );
     std::fs::write(&entry, text)

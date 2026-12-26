@@ -1,6 +1,6 @@
-//! The assistant's skills (skills/<id>/, docs/SKILLS.md): signed with the build machine's skill key and staged to
-//! /usr/share/taunus/skills. taunus-skillsd loads only bundles this key signed (public half in image/rootfs).
-//! No key: the skills are left out, with a warning.
+//! The assistant's skills (skills/<id>/, docs/SKILLS.md): signed with the build machine's skill key
+//! and staged to /usr/share/taunus/skills. taunus-skillsd loads only bundles this key signed
+//! (public half in image/rootfs). No key: the skills are left out, with a warning.
 use crate::config::Config;
 use crate::programs::install;
 use crate::run::{self, say, Result};
@@ -18,7 +18,8 @@ fn private() -> Result<PathBuf> {
 pub fn key(c: &Config) -> Result<()> {
     let pem = private()?;
     if !pem.exists() {
-        std::fs::create_dir_all(pem.parent().unwrap()).map_err(|e| e.to_string())?;
+        let dir = pem.parent().ok_or("skill key: no directory")?;
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         run::run(
             Command::new("sh")
                 .arg("-c")
@@ -45,6 +46,15 @@ pub fn key(c: &Config) -> Result<()> {
     Ok(())
 }
 
+/// Remove a directory and what is in it; false when there was none.
+fn remove_tree(dir: &Path) -> Result<bool> {
+    match std::fs::remove_dir_all(dir) {
+        Ok(()) => Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(format!("{}: {e}", dir.display())),
+    }
+}
+
 /// Sign and stage every skill; true when one changed.
 pub fn stage(c: &Config) -> Result<bool> {
     let to = c.stage("usr/share/taunus/skills");
@@ -54,7 +64,7 @@ pub fn stage(c: &Config) -> Result<bool> {
             "warning: no skill key ({}; cargo xtask skill-key): no skills in the image",
             pem.display()
         ));
-        return Ok(std::fs::remove_dir_all(&to).is_ok());
+        return remove_tree(&to);
     }
     let src = c.root.join("skills");
     let mut ids: Vec<String> = std::fs::read_dir(&src)
@@ -80,7 +90,7 @@ pub fn stage(c: &Config) -> Result<bool> {
         if taunus_skills_api::bundle::message(&to.join(id)).map_err(|e| format!("{id}: {e}"))?
             != message
         {
-            return Err(format!("{id}: the staged files differ from skills/{id}").into());
+            return Err(format!("{id}: the staged files differ from skills/{id}"));
         }
     }
     for e in std::fs::read_dir(&to).into_iter().flatten().flatten() {
@@ -128,7 +138,7 @@ fn sign(pem: &Path, message: &[u8]) -> Result<String> {
     let _ = std::fs::remove_dir_all(&dir);
     let out = out.map_err(|e| format!("openssl: {e}"))?;
     if !out.status.success() || out.stdout.len() != 64 {
-        return Err(format!("signing failed: {}", String::from_utf8_lossy(&out.stderr)).into());
+        return Err(format!("signing failed: {}", String::from_utf8_lossy(&out.stderr)));
     }
     Ok(base64(&out.stdout))
 }
@@ -155,6 +165,18 @@ fn base64(b: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn removing_the_staged_skills() {
+        let d = tempfile::tempdir().unwrap();
+        let dir = d.path().join("skills");
+        assert_eq!(super::remove_tree(&dir), Ok(false));
+        std::fs::write(&dir, "not a directory").unwrap();
+        assert!(super::remove_tree(&dir).is_err());
+        std::fs::remove_file(&dir).unwrap();
+        std::fs::create_dir(&dir).unwrap();
+        assert_eq!(super::remove_tree(&dir), Ok(true));
+    }
+
     #[test]
     fn base64() {
         assert_eq!(super::base64(b"f"), "Zg==");

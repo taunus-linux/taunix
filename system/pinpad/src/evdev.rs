@@ -1,5 +1,6 @@
-//! The input devices taunus-authd opened and grabbed for this program (EVIOCGRAB: nobody else gets their events,
-//! and the kernel drops what another client writes into them). Touch becomes pointer positions, keys become [`Key`]s.
+//! The input devices taunus-authd opened and grabbed for this program (EVIOCGRAB: nobody else gets
+//! their events, and the kernel drops what another client writes into them). Touch becomes pointer
+//! positions, keys become [`Key`]s.
 use crate::touch::{Axis, TouchMap};
 use std::os::fd::RawFd;
 
@@ -56,8 +57,9 @@ pub enum Input {
 
 /// The value range of an absolute axis (EVIOCGABS).
 pub fn abs_range(fd: RawFd, axis: u16) -> Option<Axis> {
-    let mut info = [0i32; 6]; // value, minimum, maximum, fuzz, flat, resolution
-                              // _IOR('E', 0x40 + axis, struct input_absinfo)
+    // value, minimum, maximum, fuzz, flat, resolution
+    let mut info = [0i32; 6];
+    // _IOR('E', 0x40 + axis, struct input_absinfo)
     let req = (2u64 << 30)
         | ((std::mem::size_of_val(&info) as u64) << 16)
         | (0x45 << 8)
@@ -70,8 +72,8 @@ pub fn touch_axes(fd: RawFd) -> Option<(Axis, Axis)> {
     Some((abs_range(fd, ABS_X)?, abs_range(fd, ABS_Y)?))
 }
 
-/// One touch device's events, turned into [`Input`]s: single-touch emulation (BTN_TOUCH, ABS_X, ABS_Y). Positions
-/// are fractions of the window (0 to 1); the window knows its size.
+/// One touch device's events, turned into [`Input`]s: single-touch emulation (BTN_TOUCH, ABS_X,
+/// ABS_Y). Positions are fractions of the window (0 to 1); the window knows its size.
 pub struct Touch {
     map: TouchMap,
     raw: (i32, i32),
@@ -107,7 +109,8 @@ impl Touch {
     }
 }
 
-/// Read `fds` until one fails (the program is going away). `touch` is the touchscreen, the others give keys.
+/// Read `fds` until one fails (the program is going away). `touch` is the touchscreen, the others
+/// give keys.
 pub fn run(touch: Option<(RawFd, Touch)>, keys: Vec<RawFd>, send: impl Fn(Input)) {
     let mut touch = touch;
     let mut fds: Vec<libc::pollfd> = touch
@@ -156,16 +159,15 @@ pub fn run(touch: Option<(RawFd, Touch)>, keys: Vec<RawFd>, send: impl Fn(Input)
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn the_phone_keys() {
-        use super::{key_of_word, Key};
         assert_eq!(key_of_word("7"), Some(Key::Digit(7)));
         assert_eq!(key_of_word("ok"), Some(Key::Enter));
         assert_eq!(key_of_word("back"), Some(Key::Back));
         assert_eq!((key_of_word("10"), key_of_word("x"), key_of_word("")), (None, None, None));
     }
-
-    use super::*;
 
     #[test]
     fn keys() {

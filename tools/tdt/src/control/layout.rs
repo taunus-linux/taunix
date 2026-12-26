@@ -1,7 +1,8 @@
 //! The keyboard layout of this computer, sent along so the device types what the keys say.
 use std::process::Command;
 
-/// (layout, variant) of this computer: `--layout` wins, then the XKB environment, then the X11 settings.
+/// (layout, variant) of this computer: `--layout` wins, then the XKB environment, then the X11
+/// settings.
 pub fn host_layout(explicit: Option<&str>) -> (String, String) {
     if let Some(s) = explicit {
         return split(s);

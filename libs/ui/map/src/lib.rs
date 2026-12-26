@@ -1,14 +1,21 @@
-//! OpenStreetMap for Taunus apps: the theme's `MapView` draws what [`Map`] says (tiles and where they go), and
-//! [`geo`] finds places by name. Tiles come from tile.openstreetmap.org (cached on disk, tiles.rs); its usage
-//! policy wants a real User-Agent, caching and the "© OpenStreetMap contributors" credit (MapView shows it).
+//! OpenStreetMap for Taunus apps: the theme's `MapView` draws what [`Map`] says (tiles and where
+//! they go), and [`geo`] finds places by name. Tiles come from tile.openstreetmap.org (cached on
+//! disk, source.rs); its usage policy wants a real User-Agent, caching and the "© OpenStreetMap
+//! contributors" credit (MapView shows it).
 //!
 //! ```text
 //! // .slint: MapView { tiles: Backend.map-tiles; pan(dx, dy) => { Backend.map-pan(dx, dy) } ... }
-//! let map = taunus_map::Map::new(move |m| { b.set_map_tiles(taunus_map::tiles!(MapTile, m)); b.set_map_loading(m.loading()); .. });
-//! b.on_map_pan({ let m = map.clone(); move |dx, dy| m.pan(dx, dy) });  // zoom → zoom_by, resized → resize
+//! let map = taunus_map::Map::new(move |m| {
+//!     b.set_map_tiles(taunus_map::tiles!(MapTile, m));
+//!     b.set_map_loading(m.loading()); ..
+//! });
+//! // zoom → zoom_by, resized → resize
+//! b.on_map_pan({ let m = map.clone(); move |dx, dy| m.pan(dx, dy) });
 //! ```
+mod decode;
 pub mod geo;
 mod mercator;
+mod source;
 mod tiles;
 
 pub use mercator::{lat_of, lon_of, world_x, world_y, TILE};
@@ -20,7 +27,8 @@ pub const USER_AGENT: &str = "TaunusLinux/0.1 (+https://github.com/taunus-linux/
 pub const MIN_ZOOM: u8 = 2;
 pub const MAX_ZOOM: u8 = 18;
 
-/// A tile in the view: its picture and its top-left corner (logical pixels from the view's top-left).
+/// A tile in the view: its picture and its top-left corner (logical pixels from the view's
+/// top-left).
 pub struct Placed {
     pub img: slint::Image,
     pub x: f32,
@@ -42,12 +50,13 @@ struct Shared {
     update: Box<dyn Fn(&Map)>,
 }
 
-/// A map view (UI thread). `update` runs whenever what it shows changed (moved, zoomed, a tile arrived): set
-/// MapView's `tiles` (with [`tiles!`]), `loading` and `error` there.
+/// A map view (UI thread). `update` runs whenever what it shows changed (moved, zoomed, a tile
+/// arrived): set MapView's `tiles` (with [`tiles!`]), `loading` and `error` there.
 #[derive(Clone)]
 pub struct Map(Rc<Shared>);
 
 impl Map {
+    /// Starts at zoom 3 over Europe, with no size: nothing is wanted until [`Map::resize`].
     pub fn new(update: impl Fn(&Map) + 'static) -> Map {
         let z = 3;
         let shared = Rc::new_cyclic(|weak: &Weak<Shared>| {
@@ -75,6 +84,7 @@ impl Map {
         (self.0.update)(self)
     }
 
+    /// The view's size in logical pixels.
     pub fn resize(&self, w: f32, h: f32) {
         {
             let mut v = self.0.view.borrow_mut();
@@ -97,11 +107,13 @@ impl Map {
         self.changed();
     }
 
+    /// Zooms in (`by` > 0) or out around the centre, within MIN_ZOOM..=MAX_ZOOM.
     pub fn zoom_by(&self, by: i32) {
         let (lat, lon, z) = self.center();
         self.set_center(lat, lon, (z as i32 + by).clamp(MIN_ZOOM as i32, MAX_ZOOM as i32) as u8);
     }
 
+    /// Shows (lat, lon) in degrees in the middle; `zoom` is clamped to MIN_ZOOM..=MAX_ZOOM.
     pub fn set_center(&self, lat: f64, lon: f64, zoom: u8) {
         let zoom = zoom.clamp(MIN_ZOOM, MAX_ZOOM);
         {
@@ -142,10 +154,11 @@ impl Map {
 
 /// Whether the tile server can be reached (blocks up to 3 s; not on the UI thread).
 pub fn reachable() -> bool {
-    tiles::fetch(0, 0, 0, std::time::Duration::from_secs(3)).is_ok()
+    source::fetch(0, 0, 0, std::time::Duration::from_secs(3)).is_ok()
 }
 
-/// The theme's `[MapTile]` for a [`Map`]: `tiles!(MapTile, map)` (Slint structs are generated per app).
+/// The theme's `[MapTile]` for a [`Map`]: `tiles!(MapTile, map)` (Slint structs are generated per
+/// app).
 #[macro_export]
 macro_rules! tiles {
     ($tile:ident, $map:expr) => {{

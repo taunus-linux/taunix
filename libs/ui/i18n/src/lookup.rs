@@ -38,36 +38,34 @@ fn fill(text: &str, n: Option<i64>, args: &[&dyn Display]) -> String {
             continue;
         };
         let name = &rest[..end];
+        rest = &rest[end + 1..];
+        if let ("n", Some(n)) = (name, n) {
+            let _ = write!(out, "{n}");
+            continue;
+        }
         let arg = match name {
-            "n" if n.is_some() => {
-                let _ = write!(out, "{}", n.unwrap_or_default());
-                rest = &rest[end + 1..];
-                continue;
-            }
             "" => {
                 next += 1;
                 args.get(next - 1)
             }
             _ => name.parse::<usize>().ok().and_then(|i| args.get(i)),
         };
-        match arg {
-            Some(a) => {
-                let _ = write!(out, "{a}");
-            }
-            None => {
-                let _ = write!(out, "{{{name}}}");
-            }
-        }
-        rest = &rest[end + 1..];
+        // a placeholder without an argument stays as it is, so that it is seen
+        let _ = match arg {
+            Some(a) => write!(out, "{a}"),
+            None => write!(out, "{{{name}}}"),
+        };
     }
     out.push_str(rest);
     out
 }
 
+/// `key` in the system's language with `args` filled in; a key in no file comes back as itself.
 pub fn text(catalog: Catalog, key: &str, args: &[&dyn Display]) -> String {
     fill(form(catalog, &crate::current(), key, 0), None, args)
 }
 
+/// Like [`text`] for a `[one, other]` entry: `n` picks the form and fills `{n}`.
 pub fn plural(catalog: Catalog, key: &str, n: i64, args: &[&dyn Display]) -> String {
     // the English rule; a language that needs another gets it here
     fill(form(catalog, &crate::current(), key, usize::from(n != 1)), Some(n), args)
@@ -103,5 +101,6 @@ mod tests {
         assert_eq!(fill("{1} {0}", None, &[&"a", &"b"]), "b a");
         assert_eq!(fill("{n} of {}", Some(3), &[&"x"]), "3 of x");
         assert_eq!(fill("{{}} {} {}", None, &[&"é"]), "{} é {}");
+        assert_eq!(fill("{n} {x} } {", None, &[]), "{n} {x} } {");
     }
 }

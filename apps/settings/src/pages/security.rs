@@ -1,5 +1,7 @@
-//! Security: the device passcode. Settings only shows what is set and asks taunus-authd to open the passcode window
-//! (taunus-pinpad); the passcode is set, changed and removed there and nowhere else.
+//! Security: the device passcode. Settings only shows what is set and asks taunus-authd to open the
+//! passcode window (taunus-pinpad); the passcode is set, changed and removed there and nowhere
+//! else.
+use crate::report::{report, save_setting};
 use crate::{Backend, LockApp, SettingsWindow};
 use slint::ComponentHandle;
 use std::cell::Cell;
@@ -100,7 +102,7 @@ pub fn connect(ui: &SettingsWindow) {
         if on {
             list.push(id.to_string());
         }
-        let _ = Settings::save([("app_lock".to_string(), serde_json::Value::from(list))]);
+        save_setting("app_lock", serde_json::Value::from(list));
         if let Some(ui) = weak.upgrade() {
             render_apps(&ui);
         }
@@ -108,7 +110,7 @@ pub fn connect(ui: &SettingsWindow) {
 
     // Setup moves on: the window is closed, nothing is changed
     b.on_pc_cancel(|| {
-        let _ = authd::close_passcode_window();
+        report("closing the passcode window", authd::close_passcode_window());
     });
     // the passcode window is authd's: Settings asks for it and then waits for it to close
     let weak = ui.as_weak();

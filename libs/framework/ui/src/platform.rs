@@ -1,6 +1,7 @@
-//! What `taunus_app::main!` does for a Rust window, for an interpreted one: language, app ID, form factor, focus
-//! engine and keys, on-screen keyboard, the wallpaper's colours, devtools. Keep in step with `taunus_theme::attach!`,
-//! `apply!`, `watch_keyboard!` and `taunus_app::main!`: these are the same steps through the interpreter's API.
+//! What `taunus_app::main!` does for a Rust window, for an interpreted one: language, app ID, form
+//! factor, focus engine and keys, on-screen keyboard, the wallpaper's colours, devtools. Keep in
+//! step with `taunus_theme::attach!`, `apply!`, `watch_keyboard!` and `taunus_app::main!`: these
+//! are the same steps through the interpreter's API.
 use slint::{ComponentHandle, Timer, TimerMode};
 use slint_interpreter::{ComponentInstance, Value};
 use std::time::Duration;
@@ -13,6 +14,9 @@ fn set(ui: &ComponentInstance, global: &str, prop: &str, v: Value) {
         eprintln!("taunus-ui: {global}.{prop}: {e}");
     }
 }
+
+/// A handler of one of the `Focus` global's callbacks.
+type FocusHandler = Box<dyn Fn(&[Value]) -> Value>;
 
 fn color(c: slint::Color) -> Value {
     Value::Brush(slint::Brush::SolidColor(c))
@@ -27,7 +31,8 @@ fn dir(v: Option<&Value>) -> Dir {
     }
 }
 
-/// `taunus_theme::attach!(ui)`: form factor, focus engine, Back (the shell's), the on-screen keyboard.
+/// `taunus_theme::attach!(ui)`: form factor, focus engine, Back (the shell's), the on-screen
+/// keyboard.
 pub fn attach(ui: &ComponentInstance) {
     let tv = form_factor() == FormFactor::Tv;
     set(
@@ -37,7 +42,7 @@ pub fn attach(ui: &ComponentInstance) {
         Value::EnumerationValue("FormFactor".into(), if tv { "tv" } else { "tab" }.into()),
     );
     let w = ui.as_weak();
-    let on = |name: &str, f: Box<dyn Fn(&[Value]) -> Value>| {
+    let on = |name: &str, f: FocusHandler| {
         if let Err(e) = ui.set_global_callback("Focus", name, f) {
             eprintln!("taunus-ui: Focus.{name}: {e}");
         }

@@ -1,15 +1,14 @@
-//! Tiles: from the disk cache (~/.cache/taunus/tiles, fresh for 30 days) or tile.openstreetmap.org, two at a time,
-//! the newest wish first, decoded off the UI thread; kept in memory while near the view.
+//! Tiles in memory: missing ones are fetched two at a time, the newest wish first, decoded off the
+//! UI thread; kept while near the view.
+use crate::decode::decode;
 use crate::mercator::Key;
+use crate::source::{load, trim_disk};
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::{Condvar, Mutex, OnceLock};
-use std::time::Duration;
 
-const FRESH: Duration = Duration::from_secs(30 * 24 * 3600);
 const WORKERS: usize = 2;
 /// tiles kept in memory beyond those in view
 const KEEP: usize = 150;
@@ -87,7 +86,8 @@ impl Tiles {
         if i.mem.len() > near.len() + KEEP {
             i.mem.retain(|k, _| k.z == zoom || near.contains(k));
         }
-        // wishes no longer in view are dropped (asked for again if they come back); those being fetched stay
+        // wishes no longer in view are dropped (asked for again if they come back);
+        // those being fetched stay
         let id = self.id;
         let mut dropped = Vec::new();
         queue().jobs.lock().unwrap().retain(|j| {
@@ -123,8 +123,9 @@ fn work() {
                 jobs = q.ready.wait(jobs).unwrap();
             }
         };
-        let r = load(job.key);
+        let r = load(job.key).and_then(|b| decode(&b));
         let (owner, key) = (job.owner, job.key);
+        // fails only when the event loop is gone: nobody is left to tell
         let _ = slint::invoke_from_event_loop(move || arrived(owner, key, r));
     }
 }
@@ -147,135 +148,4 @@ fn arrived(owner: u64, key: Key, r: Result<SharedPixelBuffer<Rgba8Pixel>, String
         i.on_change.clone()
     };
     on_change();
-}
-
-fn path(z: u8, x: u32, y: u32) -> PathBuf {
-    taunus_core::paths::cache_dir()
-        .join("tiles")
-        .join(z.to_string())
-        .join(x.to_string())
-        .join(format!("{y}.png"))
-}
-
-fn load(k: Key) -> Result<SharedPixelBuffer<Rgba8Pixel>, String> {
-    let p = path(k.z, k.x, k.y);
-    let cached = std::fs::read(&p).ok();
-    let fresh = std::fs::metadata(&p)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.elapsed().ok())
-        .is_some_and(|age| age < FRESH);
-    let bytes = match cached {
-        Some(b) if fresh => b,
-        // stale: try again, else the old one
-        old => match fetch(k.z, k.x, k.y, Duration::from_secs(15)) {
-            Ok(b) => b,
-            Err(e) => old.ok_or(e)?,
-        },
-    };
-    decode(&bytes)
-}
-
-/// One tile from the server (also written to the cache).
-pub fn fetch(z: u8, x: u32, y: u32, timeout: Duration) -> Result<Vec<u8>, String> {
-    let ag: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(timeout))
-        .user_agent(crate::USER_AGENT)
-        .build()
-        .into();
-    let mut r = ag
-        .get(format!("https://tile.openstreetmap.org/{z}/{x}/{y}.png"))
-        .call()
-        .map_err(|e| net_text(&e))?;
-    let b = r.body_mut().with_config().limit(1 << 20).read_to_vec().map_err(|e| net_text(&e))?;
-    let p = path(z, x, y);
-    if let Some(d) = p.parent() {
-        let _ = std::fs::create_dir_all(d);
-        let _ = std::fs::write(&p, &b);
-    }
-    Ok(b)
-}
-
-fn net_text(e: &ureq::Error) -> String {
-    match e {
-        ureq::Error::StatusCode(c) => format!("The map server answered {c}."),
-        ureq::Error::Timeout(_) => "The map server did not answer in time.".into(),
-        _ => "The map could not be loaded: no connection to the internet?".into(),
-    }
-}
-
-fn decode(bytes: &[u8]) -> Result<SharedPixelBuffer<Rgba8Pixel>, String> {
-    let mut d = png::Decoder::new(bytes);
-    d.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
-    let mut r = d.read_info().map_err(|e| e.to_string())?;
-    let mut buf = vec![0; r.output_buffer_size()];
-    let info = r.next_frame(&mut buf).map_err(|e| e.to_string())?;
-    let (w, h) = (info.width, info.height);
-    let mut px = SharedPixelBuffer::<Rgba8Pixel>::new(w, h);
-    let out = px.make_mut_bytes();
-    let src = &buf[..info.buffer_size()];
-    let n = (w * h) as usize;
-    match info.color_type {
-        png::ColorType::Rgba => out.copy_from_slice(src),
-        png::ColorType::Rgb => (0..n).for_each(|i| {
-            out[i * 4..i * 4 + 3].copy_from_slice(&src[i * 3..i * 3 + 3]);
-            out[i * 4 + 3] = 255;
-        }),
-        png::ColorType::GrayscaleAlpha => (0..n).for_each(|i| {
-            out[i * 4..i * 4 + 3].fill(src[i * 2]);
-            out[i * 4 + 3] = src[i * 2 + 1];
-        }),
-        png::ColorType::Grayscale => (0..n).for_each(|i| {
-            out[i * 4..i * 4 + 3].fill(src[i]);
-            out[i * 4 + 3] = 255;
-        }),
-        png::ColorType::Indexed => return Err("unexpected palette image".into()),
-    }
-    Ok(px)
-}
-
-/// Removes cached tiles older than 90 days (once per start).
-fn trim_disk() {
-    fn walk(d: &std::path::Path) {
-        for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
-            let p = e.path();
-            if p.is_dir() {
-                walk(&p);
-            } else if e
-                .metadata()
-                .and_then(|m| m.modified())
-                .ok()
-                .and_then(|t| t.elapsed().ok())
-                .is_some_and(|a| a > FRESH * 3)
-            {
-                let _ = std::fs::remove_file(p);
-            }
-        }
-    }
-    walk(&taunus_core::paths::cache_dir().join("tiles"));
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn decodes_png() {
-        let mut b = Vec::new();
-        {
-            let mut e = png::Encoder::new(&mut b, 2, 1);
-            e.set_color(png::ColorType::Rgb);
-            e.set_depth(png::BitDepth::Eight);
-            e.write_header().unwrap().write_image_data(&[255, 0, 0, 0, 0, 255]).unwrap();
-        }
-        let px = decode(&b).unwrap();
-        assert_eq!(px.as_bytes(), &[255, 0, 0, 255, 0, 0, 255, 255]);
-    }
-
-    #[test]
-    #[ignore = "needs the internet"]
-    fn live_tile() {
-        let b = fetch(0, 0, 0, Duration::from_secs(10)).unwrap();
-        assert_eq!(decode(&b).unwrap().width(), 256);
-    }
 }

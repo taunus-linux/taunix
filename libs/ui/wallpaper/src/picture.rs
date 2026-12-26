@@ -1,5 +1,5 @@
-//! A picture as wallpaper: decoded, turned the way the camera held it, cut to the screen, dimmed if so bright that
-//! white text would get lost; and the hue the system's colours take from it.
+//! A picture as wallpaper: decoded, turned the way the camera held it, cut to the screen, dimmed
+//! if so bright that white text would get lost; and the hue the system's colours take from it.
 use crate::Image;
 use image::{DynamicImage, ImageDecoder};
 use std::path::Path;
@@ -51,8 +51,9 @@ pub fn thumbnail(path: &Path) -> std::io::Result<Image> {
         return Ok(img);
     }
     let img = load_picture(path, THUMB.0, THUMB.1)?;
-    if std::fs::create_dir_all(&dir).is_ok() {
-        let _ = crate::write_png(&img, &file);
+    // the thumbnail is good even if it cannot be kept
+    if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| crate::write_png(&img, &file)) {
+        eprintln!("wallpaper: thumbnail {}: {e}", file.display());
     }
     Ok(img)
 }

@@ -1,4 +1,5 @@
-//! "Did the inputs change since this step last succeeded?": a hash of files, kept per step in $BASE/xtask.
+//! "Did the inputs change since this step last succeeded?": a hash of files, kept per step in
+//! $BASE/xtask.
 use crate::run::Result;
 use sha2::{Digest, Sha256};
 use std::os::unix::fs::PermissionsExt;
@@ -15,7 +16,8 @@ impl Hash {
         self
     }
 
-    /// A file, a link (its target) or a whole directory (without `target` and `__pycache__`). Missing is a value too.
+    /// A file, a link (its target) or a whole directory (without `target` and `__pycache__`).
+    /// Missing is a value too.
     pub fn path(&mut self, p: &Path) -> Result<&mut Self> {
         let fail = |e: std::io::Error| format!("{}: {e}", p.display());
         let Ok(m) = std::fs::symlink_metadata(p) else {

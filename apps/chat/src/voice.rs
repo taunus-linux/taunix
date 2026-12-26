@@ -30,5 +30,6 @@ pub fn report(state: &'static str) {
             drop(c);
             std::thread::sleep(Duration::from_secs(2));
         }
+        eprintln!("taunus-chat: taunus-voice not reached, it was not told: {state}");
     });
 }

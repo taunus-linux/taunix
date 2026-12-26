@@ -1,9 +1,11 @@
-//! The sandbox a skill runs in (docs/SKILLS.md, "Isolation"). skillsd starts itself as `taunus-skillsd --sandbox
-//! <skill dir> <entry> <sdk dir> <data dir|->`: a fresh single-threaded process, so it may set up namespaces and
-//! mounts between fork and exec. It enters new user, mount, pid, net, ipc, uts and cgroup namespaces, builds a root
-//! of only /usr and /lib (read-only), the skill at /skill and the SDK at /sdk (read-only), /tmp, three devices and,
-//! with the storage permission, /data; then limits, no_new_privs, the seccomp filter (seccomp.rs) and Ruby.
-//! The net namespace has no interface at all, and nothing of the user's files, sockets or devices is there.
+//! The sandbox a skill runs in (docs/SKILLS.md, "Isolation"). skillsd starts itself as
+//! `taunus-skillsd --sandbox <skill dir> <entry> <sdk dir> <data dir|->`: a fresh single-threaded
+//! process, so it may set up namespaces and mounts between fork and exec. It enters new user,
+//! mount, pid, net, ipc, uts and cgroup namespaces, builds a root of only /usr and /lib
+//! (read-only), the skill at /skill and the SDK at /sdk (read-only), /tmp, three devices and, with
+//! the storage permission, /data; then limits, no_new_privs, the seccomp filter (seccomp.rs) and
+//! Ruby. The net namespace has no interface at all, and nothing of the user's files, sockets or
+//! devices is there.
 use std::ffi::CString;
 use std::path::Path;
 
@@ -35,7 +37,8 @@ fn mount(
     )
 }
 
-/// The flags a bind's mount already has: a remount inside a user namespace must keep them (they are locked).
+/// The flags a bind's mount already has: a remount inside a user namespace must keep them (they are
+/// locked).
 fn kept_flags(path: &str) -> libc::c_ulong {
     let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
     if unsafe { libc::statvfs(cstr(path).as_ptr(), &mut st) } != 0 {
@@ -100,6 +103,16 @@ pub fn run(args: &[String]) -> String {
 enum Never {}
 
 fn setup(skill: &str, entry: &str, sdk: &str, data: &str) -> Result<Never, String> {
+    enter_namespaces()?;
+    mount(None, "/", None, libc::MS_REC | libc::MS_PRIVATE, None)?;
+    let (held, binds) = hold_sources(skill, sdk, data)?;
+    build_root(held, &binds)?;
+    confine()?;
+    exec_ruby(entry)
+}
+
+/// New namespaces; returns in their first process, the parent waits for it and exits.
+fn enter_namespaces() -> Result<(), String> {
     // ends with skillsd
     unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) };
     let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
@@ -128,9 +141,16 @@ fn setup(skill: &str, entry: &str, sdk: &str, data: &str) -> Result<Never, Strin
         });
     }
     unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) };
+    Ok(())
+}
 
-    mount(None, "/", None, libc::MS_REC | libc::MS_PRIVATE, None)?;
-    // the sources are held open first: the new root is built on /tmp, which may hide them (a skill under /tmp)
+/// (path of the held file, place in the new root, writable)
+type Binds = Vec<(String, String, bool)>;
+
+/// What goes into the new root, each source held open.
+fn hold_sources(skill: &str, sdk: &str, data: &str) -> Result<(Vec<std::fs::File>, Binds), String> {
+    // the sources are held open first: the new root is built on /tmp, which may hide them (a skill
+    // under /tmp)
     let mut held = Vec::new();
     let mut hold = |p: &str| -> Result<String, String> {
         let f = std::fs::File::open(p).or_else(|_| {
@@ -142,7 +162,7 @@ fn setup(skill: &str, entry: &str, sdk: &str, data: &str) -> Result<Never, Strin
         held.push(f);
         Ok(path)
     };
-    let mut binds: Vec<(String, String, bool)> = Vec::new();
+    let mut binds = Binds::new();
     for d in ["usr", "lib", "lib64"] {
         let from = format!("/{d}");
         if Path::new(&from).exists() {
@@ -157,6 +177,11 @@ fn setup(skill: &str, entry: &str, sdk: &str, data: &str) -> Result<Never, Strin
     for d in ["null", "zero", "urandom"] {
         binds.push((hold(&format!("/dev/{d}"))?, format!("dev/{d}"), true));
     }
+    Ok((held, binds))
+}
+
+/// Builds the new root on /tmp, pivots into it and makes it read-only; ends in /skill.
+fn build_root(held: Vec<std::fs::File>, binds: &Binds) -> Result<(), String> {
     let r = "/tmp";
     mount(
         Some("tmpfs"),
@@ -166,7 +191,7 @@ fn setup(skill: &str, entry: &str, sdk: &str, data: &str) -> Result<Never, Strin
         Some("size=1m,mode=0755"),
     )?;
     std::fs::create_dir_all(format!("{r}/dev")).map_err(|e| e.to_string())?;
-    for (from, to, rw) in &binds {
+    for (from, to, rw) in binds {
         bind(from, &format!("{r}/{to}"), *rw)?;
     }
     drop(held);
@@ -197,7 +222,11 @@ fn setup(skill: &str, entry: &str, sdk: &str, data: &str) -> Result<Never, Strin
     let host = b"skill";
     unsafe { libc::sethostname(host.as_ptr() as *const libc::c_char, host.len()) };
     check(unsafe { libc::chdir(cstr("/skill").as_ptr()) }, "chdir /skill")?;
+    Ok(())
+}
 
+/// Limits, no open files but stdio, no_new_privs and the seccomp filter.
+fn confine() -> Result<(), String> {
     limit!(libc::RLIMIT_AS, 1 << 30);
     limit!(libc::RLIMIT_CPU, 10);
     limit!(libc::RLIMIT_NOFILE, 64);
@@ -206,8 +235,11 @@ fn setup(skill: &str, entry: &str, sdk: &str, data: &str) -> Result<Never, Strin
     // nothing but stdin, stdout and stderr
     unsafe { libc::syscall(libc::SYS_close_range, 3u32, u32::MAX, 0u32) };
     check(unsafe { libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) }, "no_new_privs")?;
-    crate::seccomp::apply()?;
+    crate::seccomp::apply()
+}
 
+/// Replaces this process with Ruby; returns only if that failed.
+fn exec_ruby(entry: &str) -> Result<Never, String> {
     let argv =
         [cstr("ruby"), cstr("-I"), cstr("/sdk"), cstr("--"), cstr(&format!("/skill/{entry}"))];
     let envp =

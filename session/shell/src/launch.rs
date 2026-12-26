@@ -1,8 +1,9 @@
-//! App launch: the app opens out of its icon. A card grows from the tapped tile to the whole screen, its icon
-//! turning into the app (its last picture if it has one). When the app is on screen the card fades away.
+//! App launch: the app opens out of its icon. A card grows from the tapped tile to the whole
+//! screen, its icon turning into the app (its last picture if it has one). When the app is on
+//! screen the card fades away.
 //!
-//! One spring (`p`: 0 = the icon, 1 = the screen) drives the growth; a second one the fade. No app after a few
-//! seconds (it failed to start): the card shrinks back into its icon.
+//! One spring (`p`: 0 = the icon, 1 = the screen) drives the growth; a second one the fade. No app
+//! after a few seconds (it failed to start): the card shrinks back into its icon.
 use crate::lifecycle::Key;
 use crate::Shell;
 use slint::ComponentHandle;
@@ -80,7 +81,8 @@ impl Shell {
             .or_else(|| {
                 self.ghosts.iter().find(|g| app.matches(&g.app_id)).map(|g| Key::Ghost(g.key))
             });
-        // a picture from the other orientation (the screen turned since) would be cropped and stretched
+        // a picture from the other orientation (the screen turned since) would be cropped and
+        // stretched
         let thumb = key
             .and_then(|k| self.key_thumb(&k))
             .filter(|t| same_shape((t.size().width, t.size().height), self.size));

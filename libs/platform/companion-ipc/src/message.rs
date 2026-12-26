@@ -77,12 +77,14 @@ pub enum FromLink {
     Request(Request),
     /// this connection is gone: release its keys, forget what it asked for
     Gone(u64),
-    /// (companiond) a file transfer: connect again with [`ToLink::Transfer`] and speak the transfer protocol
+    /// (companiond) a file transfer: connect again with [`ToLink::Transfer`] and speak the
+    /// transfer protocol
     Transfer {
         conn: u64,
         header: Header,
     },
-    /// (companiond) the answer to [`ToLink::PhoneAccess`] and similar, and what the Phones page shows (Settings)
+    /// (companiond) the answer to [`ToLink::PhoneAccess`] and similar, and what the Phones page
+    /// shows (Settings)
     Admin(AdminState),
 }
 

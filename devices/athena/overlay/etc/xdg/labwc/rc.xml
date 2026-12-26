@@ -1,5 +1,6 @@
 <?xml version="1.0"?>
-<!-- image/rootfs/etc/xdg/labwc/rc.xml plus this device's touch screen (the device overlay replaces the file) -->
+<!-- image/rootfs/etc/xdg/labwc/rc.xml plus this device's touch screen
+     (the device overlay replaces the file) -->
 <labwc_config>
   <core>
     <!-- no window decorations anywhere: labwc draws none (serverDecoration="no" below) and tells clients to
@@ -15,8 +16,9 @@
     <font place="MenuItem"><name>DejaVu Sans</name><size>16</size></font>
   </theme>
 
-  <!-- the touch controller already reports landscape screen coordinates (the udev rule's calibration cancels the
-       rotation wlroots applies to a touch device mapped to a turned output) -->
+  <!-- the touch controller already reports landscape screen coordinates (the udev rule's
+       calibration cancels the rotation wlroots applies to a touch device mapped to a turned
+       output) -->
   <touch deviceName="generic ft5x06 (3e)" mapToOutput="DSI-1" mouseEmulation="no" />
 
   <keyboard>

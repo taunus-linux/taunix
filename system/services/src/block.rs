@@ -2,7 +2,8 @@
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-/// /dev/<partition> of `disk` whose GPT name is `name`, looked up in `sys_block` (/sys/class/block).
+/// /dev/<partition> of `disk` whose GPT name is `name`, looked up in `sys_block`
+/// (/sys/class/block).
 pub fn partition_in(sys_block: &Path, disk: &str, name: &str) -> Option<PathBuf> {
     let mut parts: Vec<String> = std::fs::read_dir(sys_block)
         .ok()?
@@ -25,8 +26,9 @@ pub fn partition_in(sys_block: &Path, disk: &str, name: &str) -> Option<PathBuf>
         .map(|p| PathBuf::from("/dev").join(p))
 }
 
-/// The partition whose ext2/3/4 label is `label`, looked up under `dev`: on `disk` (listed in `sys_block`) first, then on
-/// any other disk (a Raspberry Pi booted from a USB drive has its system there, not on the SD card slot's disk).
+/// The partition whose ext2/3/4 label is `label`, looked up under `dev`: on `disk` (listed in
+/// `sys_block`) first, then on any other disk (a Raspberry Pi booted from a USB drive has its
+/// system there, not on the SD card slot's disk).
 pub fn partition_by_label_in(
     sys_block: &Path,
     dev: &Path,
@@ -56,8 +58,9 @@ pub fn partition_by_label_in(
     parts.into_iter().map(|p| dev.join(p)).find(|d| ext4_label(d).as_deref() == Some(label))
 }
 
-/// The partition `name` of the profile's disk: by GPT name; on a disk without names (an SD card with a DOS partition
-/// table) the system and user partitions are found by the ext4 labels the profile gives.
+/// The partition `name` of the profile's disk: by GPT name; on a disk without names (an SD card
+/// with a DOS partition table) the system and user partitions are found by the ext4 labels the
+/// profile gives.
 pub fn partition(s: &taunus_device::Storage, name: &str) -> Option<PathBuf> {
     let sys_block = Path::new("/sys/class/block");
     partition_in(sys_block, &s.disk, name).or_else(|| {
@@ -165,7 +168,8 @@ mod tests {
             Some(dev.join("mmcblk0p2"))
         );
         assert_eq!(partition_by_label_in(&sys, &dev, "mmcblk0", "other"), None);
-        // not on the named disk: booted from a USB drive (the kernel marks partitions with a `partition` file)
+        // not on the named disk: booted from a USB drive (the kernel marks partitions with a
+        // `partition` file)
         std::fs::create_dir_all(sys.join("sda2")).unwrap();
         std::fs::write(sys.join("sda2/partition"), "2\n").unwrap();
         std::fs::write(dev.join("sda2"), fs("usb-root")).unwrap();

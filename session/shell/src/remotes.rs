@@ -1,5 +1,6 @@
-//! TV: a remote pairs by itself. While no remote or keyboard is connected, Bluetooth looks for one held in pairing
-//! mode and pairs it (taunus-net's autopair); there is no touch screen to do that in Settings with.
+//! TV: a remote pairs by itself. While no remote or keyboard is connected, Bluetooth looks for one
+//! held in pairing mode and pairs it (taunus-net's autopair); there is no touch screen to do that
+//! in Settings with.
 use std::time::Duration;
 
 const POLL: Duration = Duration::from_secs(3);

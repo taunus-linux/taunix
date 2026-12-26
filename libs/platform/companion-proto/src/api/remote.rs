@@ -47,7 +47,8 @@ pub struct Edit {
     pub enter: bool,
 }
 
-/// `remote.pointer` and `remote.scroll`: relative, in device pixels (scroll: positive dy moves down the page).
+/// `remote.pointer` and `remote.scroll`: relative, in device pixels (scroll: positive dy moves down
+/// the page).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Motion {
     pub dx: f32,

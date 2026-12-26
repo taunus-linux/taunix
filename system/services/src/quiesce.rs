@@ -1,9 +1,11 @@
-//! Stop every process before the system partition is overwritten (taunus-flash). One path lookup on the old root
-//! during the write makes ext4 record an error in the superblock just written, and the image no longer verifies.
+//! Stop every process before the system partition is overwritten (taunus-flash). One path lookup on
+//! the old root during the write makes ext4 record an error in the superblock just written, and the
+//! image no longer verifies.
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-/// Userspace processes in `proc` other than init and `me`. Kernel threads and zombies (empty cmdline) do not count.
+/// Userspace processes in `proc` other than init and `me`. Kernel threads and zombies (empty
+/// cmdline) do not count.
 pub fn others(proc: &Path, me: u32) -> Vec<u32> {
     let Ok(dir) = std::fs::read_dir(proc) else { return Vec::new() };
     dir.flatten()
@@ -15,7 +17,8 @@ pub fn others(proc: &Path, me: u32) -> Vec<u32> {
         .collect()
 }
 
-/// busybox init starts no `respawn` entry again (tty1's autologin) until SIGCONT; the reboot comes first.
+/// busybox init starts no `respawn` entry again (tty1's autologin) until SIGCONT; the reboot comes
+/// first.
 pub fn pause_init() {
     unsafe { libc::kill(1, libc::SIGTSTP) };
 }

@@ -1,4 +1,5 @@
-//! What About and Developer show about the device. Parsers are separate functions so they can be tested.
+//! What About and Developer show about the device. Parsers are separate functions so they can be
+//! tested.
 use taunus_i18n::t;
 
 pub fn pretty_name(os_release: &str) -> Option<String> {

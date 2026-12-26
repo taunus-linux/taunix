@@ -1,8 +1,11 @@
-//! Who may pair over Bluetooth: the device the user picked here, or, while this device is visible, one the user
-//! confirms on screen. Everything else (a device in range pairing by itself, an untrusted device's services) is
-//! refused. A code both sides can show is compared by the user, also for a picked device. What was agreed to is
-//! trusted once paired, so BlueZ does not ask for its services again.
-use crate::{call, log, of, pb, props, ps, Event, Objects, BLUEZ};
+//! Who may pair over Bluetooth: the device the user picked here, or, while this device is visible,
+//! one the user confirms on screen. Everything else (a device in range pairing by itself, an
+//! untrusted device's services) is refused. A code both sides can show is compared by the user,
+//! also for a picked device. What was agreed to is trusted once paired, so BlueZ does not ask for
+//! its services again.
+use crate::dbus::{call, log};
+use crate::objects::{flag, props, text, with_iface};
+use crate::{Event, Objects, BLUEZ};
 use std::sync::{Arc, Mutex};
 use zbus::blocking::Connection;
 use zbus::zvariant::{OwnedObjectPath, Value};
@@ -55,7 +58,7 @@ impl State {
         let (tx, rx) = async_channel::bounded(1);
         self.waiting = Some(tx);
         let name = props(&self.objects, dev, "org.bluez.Device1")
-            .and_then(|d| ps(d, "Alias").or(ps(d, "Name")))
+            .and_then(|d| text(d, "Alias").or(text(d, "Name")))
             .map(String::from)
             // not read yet: the address is in the path (.../dev_AA_BB_...)
             .unwrap_or_else(|| dev.rsplit("dev_").next().unwrap_or(dev).replace('_', ":"));
@@ -71,9 +74,9 @@ impl State {
     /// Confirmed devices that are paired by now: to be trusted.
     fn newly_paired(&mut self) -> Vec<String> {
         let objects = &self.objects;
-        let (done, left) = std::mem::take(&mut self.accepted)
-            .into_iter()
-            .partition(|d| props(objects, d, "org.bluez.Device1").is_some_and(|p| pb(p, "Paired")));
+        let (done, left) = std::mem::take(&mut self.accepted).into_iter().partition(|d| {
+            props(objects, d, "org.bluez.Device1").is_some_and(|p| flag(p, "Paired"))
+        });
         self.accepted = left;
         done
     }
@@ -93,7 +96,7 @@ pub(crate) fn set_visible(
     on: bool,
     name: &str,
 ) {
-    let Some((path, _)) = of(objects, ADAPTER).into_iter().next() else { return };
+    let Some((path, _)) = with_iface(objects, ADAPTER).into_iter().next() else { return };
     {
         let mut s = shared.lock().unwrap();
         s.visible = on;
@@ -115,7 +118,7 @@ pub(crate) fn refreshed(conn: &Connection, shared: &Shared, objects: &Objects) {
     let trust = {
         let mut s = shared.lock().unwrap();
         s.objects = objects.clone();
-        if s.visible && of(objects, ADAPTER).iter().all(|(_, a)| !pb(a, "Discoverable")) {
+        if s.visible && with_iface(objects, ADAPTER).iter().all(|(_, a)| !flag(a, "Discoverable")) {
             s.visible = false;
         }
         s.newly_paired()

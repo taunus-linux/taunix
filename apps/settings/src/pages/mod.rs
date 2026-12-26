@@ -5,7 +5,9 @@ use slint::ComponentHandle;
 
 mod about;
 mod accounts;
+mod accounts_actions;
 mod accounts_ollama;
+mod accounts_service;
 mod accounts_web;
 mod casting;
 mod developer;

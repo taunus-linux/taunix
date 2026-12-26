@@ -57,7 +57,8 @@ impl Browser {
             clipboard: None,
             request,
         };
-        if b.go(&start).is_err() {
+        if let Err(e) = b.go(&start) {
+            eprintln!("taunus-files: {}: {e:?}", start.display());
             b.refresh();
         }
         b
@@ -88,7 +89,8 @@ impl Browser {
         Ok(())
     }
 
-    /// Read the folder again (after a change). A folder that is gone gives way to the nearest one above it.
+    /// Read the folder again (after a change). A folder that is gone gives way to the nearest one
+    /// above it.
     pub fn refresh(&mut self) {
         loop {
             match self.list(&self.dir) {
@@ -116,8 +118,8 @@ impl Browser {
     }
 
     pub fn up(&mut self) -> Result<()> {
-        match self.dir.parent() {
-            Some(p) if self.can_up() => self.go(&p.to_path_buf()),
+        match self.dir.parent().map(Path::to_path_buf) {
+            Some(p) if self.can_up() => self.go(&p),
             _ => Ok(()),
         }
     }
@@ -139,16 +141,7 @@ impl Browser {
             return Ok(Tap::Changed);
         }
         Ok(match self.mode() {
-            // Files shows pictures and plays music itself; long press selects them
-            None if !e.closed && media::kind(&e.path).is_some() => {
-                let kind = media::kind(&e.path).unwrap_or(Media::Picture);
-                Tap::Show(kind, List::around(&self.entries, &e.path))
-            }
-            None => {
-                self.selecting = true;
-                self.selected.insert(e.path);
-                Tap::Changed
-            }
+            None => self.tap_managed(e),
             // a link leading out is not handed to anyone
             Some(_) if e.closed => Tap::Nothing,
             Some(Mode::Open) => Tap::Chosen(e.path),
@@ -159,6 +152,19 @@ impl Browser {
             Some(Mode::Save) => Tap::Name(e.name),
             Some(Mode::Folder) => Tap::Nothing,
         })
+    }
+
+    /// A file tapped in the file manager: pictures and music are shown, others start a selection.
+    fn tap_managed(&mut self, e: Entry) -> Tap {
+        // long press selects what would be shown
+        match media::kind(&e.path).filter(|_| !e.closed) {
+            Some(kind) => Tap::Show(kind, List::around(&self.entries, &e.path)),
+            None => {
+                self.selecting = true;
+                self.selected.insert(e.path);
+                Tap::Changed
+            }
+        }
     }
 
     /// Long press: start selecting with this one.

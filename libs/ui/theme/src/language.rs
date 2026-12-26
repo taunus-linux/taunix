@@ -21,7 +21,8 @@ fn select() {
     });
 }
 
-/// Call once per program, on the UI thread, after creating the first window (without it `@tr` shows the keys).
+/// Call once per program, on the UI thread, after creating the first window (without it `@tr` shows
+/// the keys).
 pub fn follow_language() {
     select();
     let timer = slint::Timer::default();

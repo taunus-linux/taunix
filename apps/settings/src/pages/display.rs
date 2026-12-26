@@ -1,9 +1,10 @@
-//! Display: brightness, text size, font, info banner, wallpaper (and the experimental system bar switches
-//! shown on the Developer page).
+//! Display: brightness, text size, font, info banner, wallpaper (and the experimental system bar
+//! switches shown on the Developer page).
+use crate::report::{report, save_setting, shell};
 use crate::{worker, Backend, SettingsWindow, Theme};
 use slint::ComponentHandle;
+use taunus_core::hw::Backlight;
 use taunus_core::settings::{write_text_files, Settings, FONTS, HUD_STEPS};
-use taunus_core::{control::send, hw::Backlight};
 
 /// Values that other programs (the volume buttons, the shell) can change.
 pub fn refresh(ui: &SettingsWindow) {
@@ -16,6 +17,16 @@ pub fn connect(ui: &SettingsWindow) {
     let s = Settings::load();
     refresh(ui);
     b.set_has_backlight(backlight.present());
+    show_stored(&b, &s);
+    super::wallpaper::setup(ui);
+    connect_switches(ui);
+    connect_aod(ui, &s);
+    connect_look(ui, backlight);
+    connect_shell(ui);
+}
+
+/// The switches and sliders as they are stored.
+fn show_stored(b: &Backend, s: &Settings) {
     b.set_text_step(s.text_step() as i32);
     b.set_font(FONTS.iter().position(|&f| f == s.font()).unwrap_or(0) as i32);
     b.set_hud_step(HUD_STEPS.iter().position(|&v| v == s.hud_seconds()).unwrap_or(2) as i32);
@@ -26,7 +37,10 @@ pub fn connect(ui: &SettingsWindow) {
     b.set_adaptive_brightness(s.bool("adaptive_brightness"));
     b.set_high_contrast(s.bool("high_contrast"));
     b.set_wallpaper_mode(s.int("wallpaper_mode").unwrap_or(1).clamp(0, 2) as i32);
-    super::wallpaper::setup(ui);
+}
+
+fn connect_switches(ui: &SettingsWindow) {
+    let b = ui.global::<Backend>();
     let weak = ui.as_weak();
     b.on_set_setting(move |key, v| {
         let key = key.to_string();
@@ -35,9 +49,14 @@ pub fn connect(ui: &SettingsWindow) {
             return;
         }
         worker::spawn(move || {
-            let _ = Settings::save([(key, serde_json::Value::from(v != 0))]);
+            save_setting(key, v != 0);
         });
     });
+}
+
+/// The always-on display.
+fn connect_aod(ui: &SettingsWindow, s: &Settings) {
+    let b = ui.global::<Backend>();
     let aod = s.aod();
     b.set_aod_on(aod.on);
     b.set_aod_clock(aod.clock as i32);
@@ -58,7 +77,8 @@ pub fn connect(ui: &SettingsWindow) {
     };
     tick();
     b.on_aod_tick(tick);
-    // the shell reads these when the screen turns off (and every minute while it is off, for the schedule)
+    // the shell reads these when the screen turns off (and every minute while it is off, for the
+    // schedule)
     b.on_set_aod(|key, v| {
         let key = key.to_string();
         let value = match key.as_str() {
@@ -66,10 +86,14 @@ pub fn connect(ui: &SettingsWindow) {
             _ => serde_json::Value::from(v != 0),
         };
         worker::spawn(move || {
-            let _ = Settings::save([(key, value)]);
+            save_setting(key, value);
         });
     });
+}
 
+/// Brightness, text size and font: this window previews, the rest follows.
+fn connect_look(ui: &SettingsWindow, backlight: Backlight) {
+    let b = ui.global::<Backend>();
     b.on_set_brightness(move |v| backlight.set(v));
 
     // dragging previews the size in this window only; letting go saves it and tells the shell
@@ -84,12 +108,13 @@ pub fn connect(ui: &SettingsWindow) {
     });
     b.on_set_text_step(move |step| {
         worker::spawn(move || {
-            let _ = write_text_files(step as usize);
-            send(&format!("textsize {step}"));
+            report("saving the text size", write_text_files(step as usize));
+            shell(&format!("textsize {step}"));
         });
     });
 
-    // this window follows at once; the shell rewrites the GTK file and follows too, apps when they start
+    // this window follows at once; the shell rewrites the GTK file and follows too, apps when they
+    // start
     let weak = ui.as_weak();
     b.on_set_font(move |i| {
         let Some(&font) = FONTS.get(i as usize) else { return };
@@ -97,29 +122,33 @@ pub fn connect(ui: &SettingsWindow) {
             taunus_theme::apply_font!(ui.global::<Theme>(), font);
         }
         worker::spawn(move || {
-            let _ = Settings::save([("font".to_string(), font.into())]);
-            send("font");
+            save_setting("font", font);
+            shell("font");
         });
     });
+}
 
+/// What the shell draws: banner, system bar, animations, navigation.
+fn connect_shell(ui: &SettingsWindow) {
+    let b = ui.global::<Backend>();
     b.on_set_hud_step(|step| {
         let secs = HUD_STEPS[step as usize];
         worker::spawn(move || {
-            let _ = Settings::save([("hud_seconds".to_string(), secs.into())]);
-            send("hud test");
+            save_setting("hud_seconds", secs);
+            shell("hud test");
         });
     });
     b.on_set_bar_right(|right| {
         let side = if right { "right" } else { "left" };
         worker::spawn(move || {
-            let _ = Settings::save([("bar_side".to_string(), side.into())]);
-            send(&format!("bar {side}"));
+            save_setting("bar_side", side);
+            shell(&format!("bar {side}"));
         });
     });
     b.on_set_sys_bar(|on| {
         worker::spawn(move || {
-            let _ = Settings::save([("system_bar".to_string(), on.into())]);
-            send(if on { "bar on" } else { "bar off" });
+            save_setting("system_bar", on);
+            shell(if on { "bar on" } else { "bar off" });
         });
     });
     let weak = ui.as_weak();
@@ -128,19 +157,19 @@ pub fn connect(ui: &SettingsWindow) {
             taunus_theme::apply_animations!(ui.global::<Theme>(), on);
         }
         worker::spawn(move || {
-            let _ = Settings::save([("animations".to_string(), on.into())]);
-            send(if on { "animations on" } else { "animations off" });
+            save_setting("animations", on);
+            shell(if on { "animations on" } else { "animations off" });
         });
     });
     b.on_set_nav_home_button(|home| {
         worker::spawn(move || {
-            let _ = Settings::save([("nav_home_button".to_string(), home.into())]);
-            send(if home { "nav home" } else { "nav bar" });
+            save_setting("nav_home_button", home);
+            shell(if home { "nav home" } else { "nav bar" });
         });
     });
     b.on_screen_off(|| {
         worker::spawn(|| {
-            send("screenoff");
+            shell("screenoff");
         })
     });
 }

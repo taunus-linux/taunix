@@ -31,7 +31,10 @@ export component SecurityPage inherits Page {
                 enabled: Backend.pc-enabled;
                 trailing: Trailing.switch;
                 checked: Backend.lock-screen-off && Backend.pc-enabled;
-                toggled(on) => { Backend.lock-screen-off = on; Backend.set-setting("lock_screen_off", on ? 1 : 0); }
+                toggled(on) => {
+                    Backend.lock-screen-off = on;
+                    Backend.set-setting("lock_screen_off", on ? 1 : 0);
+                }
             }
         }
         ListGroup {

@@ -1,12 +1,13 @@
-// Every passcode entry looks like the lock screen: what is asked on the left (lead content such as the clock or an
-// app icon, title, text, dots, buttons), the keypad on the right, both as one group in the middle of the space.
+// Every passcode entry looks like the lock screen: what is asked on the left (lead content such as
+// the clock or an app icon, title, text, dots, buttons), the keypad on the right, both as one group
+// in the middle of the space.
 import { Theme } from "theme.slint";
 import { PinDots, Keypad } from "keypad.slint";
 import { Button, ButtonKind } from "buttons.slint";
 import { Focus, FocusTrap } from "focus.slint";
 
-// A modal focus scope: digits and Backspace type from a keyboard, Back cancels (when there is a Cancel button;
-// otherwise it does nothing). The keypad's "5" has the focus first.
+// A modal focus scope: digits and Backspace type from a keyboard, Back cancels (when there is a
+// Cancel button; otherwise it does nothing). The keypad's "5" has the focus first.
 export component PasscodePrompt inherits FocusTrap {
     in property <string> title;            // "" = none
     in property <string> text;             // what to enter, or what went wrong
@@ -50,7 +51,13 @@ export component PasscodePrompt inherits FocusTrap {
             alignment: center;
             spacing: 6px;
             @children
-            if root.title != "": Text { text: root.title; color: root.ink; font-size: Theme.title; font-weight: 600; wrap: word-wrap; }
+            if root.title != "": Text {
+                text: root.title;
+                color: root.ink;
+                font-size: Theme.title;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
             Text {
                 text: root.text;
                 color: root.error ? Theme.danger : root.ink.with-alpha(0.85);
@@ -58,13 +65,24 @@ export component PasscodePrompt inherits FocusTrap {
                 wrap: word-wrap;
             }
             Rectangle { height: 18px; }
-            HorizontalLayout { alignment: start; PinDots { length: root.length; filled: root.filled; error: root.wrong; } }
+            HorizontalLayout {
+                alignment: start;
+                PinDots { length: root.length; filled: root.filled; error: root.wrong; }
+            }
             if root.cancel-text != "" || root.confirm: Rectangle { height: 22px; }
             if root.cancel-text != "" || root.confirm: HorizontalLayout {
                 alignment: start;
                 spacing: 12px;
-                if root.cancel-text != "": Button { text: root.cancel-text; kind: ButtonKind.text; clicked => { root.cancel(); } }
-                if root.confirm: Button { text: @tr("theme.confirm");enabled: root.confirm-enabled; clicked => { root.confirmed(); } }
+                if root.cancel-text != "": Button {
+                    text: root.cancel-text;
+                    kind: ButtonKind.text;
+                    clicked => { root.cancel(); }
+                }
+                if root.confirm: Button {
+                    text: @tr("theme.confirm");
+                    enabled: root.confirm-enabled;
+                    clicked => { root.confirmed(); }
+                }
             }
         }
         VerticalLayout {

@@ -1,4 +1,5 @@
-//! The built-in ringtone: a soft bell-like rising arpeggio (C6 E6 G6 C7) and a pause, ~1.6 s, made on the device.
+//! The built-in ringtone: a soft bell-like rising arpeggio (C6 E6 G6 C7) and a pause, ~1.6 s,
+//! made on the device.
 use std::path::PathBuf;
 
 const RATE: u32 = 48000;

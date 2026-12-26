@@ -81,7 +81,8 @@ pub fn create_windows(boot: Option<BootWindow>) -> Wins {
         HudWindow::new,
     );
     let dialog = make(layer_spec(LayerKind::Overlay, all, "taunus-dialog"), DialogWindow::new);
-    // keyboard: exclusive only while locked (labwc gives an unmapped exclusive surface the focus too)
+    // keyboard: exclusive only while locked (labwc gives an unmapped exclusive surface the focus
+    // too)
     let lock = make(layer_spec(LayerKind::Overlay, all, "taunus-lock"), LockWindow::new);
     lock.set_debug_build(taunus_core::DEBUG_BUILD);
     let blackout =

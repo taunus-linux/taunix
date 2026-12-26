@@ -41,7 +41,7 @@ fn read(conn: &Connection, transfer: OwnedObjectPath) -> zbus::Result<Share> {
     let items: Vec<HashMap<String, OwnedValue>> = t.get_property("Items")?;
     let folder = PathBuf::from(proxy(conn, ROOT, MANAGER)?.get_property::<String>("DownloadDir")?);
     // there from the first question on, so it can be chosen
-    let _ = std::fs::create_dir_all(&folder);
+    crate::report::check("quick share folder", std::fs::create_dir_all(&folder));
     Ok(Share {
         phase: Phase::Asking,
         from: name_of(&peer),
@@ -66,11 +66,7 @@ fn listen() -> zbus::Result<()> {
     let conn = Connection::session()?;
     // also while ldropd is not running yet
     for signal in proxy(&conn, ROOT, MANAGER)?.receive_signal("IncomingRequest")? {
-        let share = signal
-            .body()
-            .deserialize::<OwnedObjectPath>()
-            .map_err(zbus::Error::from)
-            .and_then(|p| read(&conn, p));
+        let share = signal.body().deserialize::<OwnedObjectPath>().and_then(|p| read(&conn, p));
         match share {
             Ok(share) => {
                 let transfer = share.transfer.clone();

@@ -1,5 +1,5 @@
-// List rows (Settings): at least 56 px, an optional icon chip, title, subtitle and a trailing element;
-// and the row that holds any other control.
+// List rows (Settings): at least 56 px, an optional icon chip, title, subtitle and a trailing
+// element; and the row that holds any other control.
 import { Theme, FormFactor } from "theme.slint";
 import { Focus, FocusRing } from "focus.slint";
 import { Icon } from "icons.slint";
@@ -8,8 +8,8 @@ import { Spinner } from "controls.slint";
 
 export enum Trailing { none, chevron, switch, value, check, busy, radio }
 
-// A focus stop (info rows too, so they can be read one by one): OK toggles a switch row, else `clicked`.
-// With keys the row shows an inner highlight; on TV it turns inverse.
+// A focus stop (info rows too, so they can be read one by one): OK toggles a switch row, else
+// `clicked`. With keys the row shows an inner highlight; on TV it turns inverse.
 export component ListRow inherits FocusScope {
     in property <string> title;
     in property <string> subtitle;
@@ -31,8 +31,8 @@ export component ListRow inherits FocusScope {
     in property <FormFactor> form-factor: FormFactor.auto;
     callback clicked;
     callback toggled(bool);
-    // swiping right (or Delete) asks to remove the row's thing: `swiped` is only a request, confirm it with a
-    // ConfirmDialog before anything is removed
+    // swiping right (or Delete) asks to remove the row's thing: `swiped` is only a request, confirm
+    // it with a ConfirmDialog before anything is removed
     in property <bool> swipeable;
     callback swiped;
     property <length> drag-from;
@@ -49,12 +49,14 @@ export component ListRow inherits FocusScope {
     accessible-description: root.subtitle;
     accessible-value: root.value;
     accessible-item-selected: root.selected;
-    accessible-checkable: root.trailing == Trailing.switch || root.trailing == Trailing.radio || root.trailing == Trailing.check;
+    accessible-checkable: root.trailing == Trailing.switch || root.trailing == Trailing.radio
+        || root.trailing == Trailing.check;
     accessible-checked: root.checked;
     accessible-action-default => { root.activate(); }
 
     property <bool> tv: Theme.is-tv(root.form-factor);
-    property <bool> focused: (root.has-focus && Focus.visible) || (Focus.preview-all && root.enabled);
+    property <bool> focused: (root.has-focus && Focus.visible)
+        || (Focus.preview-all && root.enabled);
     // TV: content in the inverse colour
     property <bool> inv: root.tv && root.focused;
     property <bool> armed;
@@ -140,7 +142,8 @@ export component ListRow inherits FocusScope {
     }
     // on TV the focus highlight takes the place of the selection band (no band around the pill)
     Rectangle {
-        background: touch.pressed ? Theme.pressed : root.selected && !root.inv ? Theme.accent-soft : transparent;
+        background: touch.pressed ? Theme.pressed
+            : root.selected && !root.inv ? Theme.accent-soft : transparent;
         animate background { duration: Theme.fast; }
     }
     FocusRing {
@@ -182,7 +185,9 @@ export component ListRow inherits FocusScope {
             horizontal-stretch: 1;
             Text {
                 text: root.title;
-                color: root.inv ? Theme.focus-on-ink : !root.enabled ? Theme.text-faint : root.danger ? Theme.danger : Theme.text;
+                color: root.inv ? Theme.focus-on-ink
+                    : !root.enabled ? Theme.text-faint
+                    : root.danger ? Theme.danger : Theme.text;
                 font-size: Theme.body;
                 overflow: elide;
             }
@@ -193,7 +198,8 @@ export component ListRow inherits FocusScope {
                 overflow: elide;
             }
         }
-        if root.trailing == Trailing.value || (root.trailing == Trailing.chevron && root.value != ""): Text {
+        if root.trailing == Trailing.value
+            || (root.trailing == Trailing.chevron && root.value != ""): Text {
             text: root.value;
             color: root.inv ? Theme.focus-on-ink.with-alpha(0.72) : Theme.text-dim;
             font-size: Theme.body;
@@ -213,7 +219,8 @@ export component ListRow inherits FocusScope {
             y: (parent.height - self.height) / 2;
             border-radius: 13px;
             border-width: 2px;
-            border-color: root.inv ? Theme.focus-on-ink : root.checked ? Theme.accent : Theme.text-faint;
+            border-color: root.inv ? Theme.focus-on-ink
+                : root.checked ? Theme.accent : Theme.text-faint;
             animate border-color { duration: Theme.fast; }
             Rectangle {
                 width: root.checked ? 14px : 0px;

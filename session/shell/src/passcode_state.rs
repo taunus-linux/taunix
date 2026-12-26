@@ -1,5 +1,5 @@
-//! What the shell knows about the device passcode. Only taunus-authd has it; this keeps its last answer, so
-//! frequent questions (per frame for the app lock) do not each go to the service.
+//! What the shell knows about the device passcode. Only taunus-authd has it; this keeps its last
+//! answer, so frequent questions (per frame for the app lock) do not each go to the service.
 use std::cell::Cell;
 use std::time::{Duration, Instant};
 use taunus_core::authd::{self, Status};
@@ -13,7 +13,8 @@ pub struct Known {
 }
 
 impl Known {
-    /// The status, or None while the service never answered. On a failed request the last answer stays.
+    /// The status, or None while the service never answered. On a failed request the last answer
+    /// stays.
     pub fn get(&self) -> Option<Status> {
         if let Some((at, st)) = self.last.get() {
             if at.elapsed() < FRESH {
@@ -39,12 +40,14 @@ impl Known {
         }
     }
 
-    /// Known to have no passcode. Unknown counts as having one: locks stay locked while the service is away.
+    /// Known to have no passcode. Unknown counts as having one: locks stay locked while the service
+    /// is away.
     pub fn none(&self) -> bool {
         matches!(self.get(), Some(Status::None))
     }
 
-    /// Digits of the passcode (the keypads submit by themselves), or the shortest possible when unknown.
+    /// Digits of the passcode (the keypads submit by themselves), or the shortest possible when
+    /// unknown.
     pub fn length(&self) -> usize {
         self.get().and_then(|s| s.length()).filter(|n| *n > 0).unwrap_or(taunus_core::passcode::MIN)
     }

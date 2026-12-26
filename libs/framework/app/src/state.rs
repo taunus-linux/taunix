@@ -1,7 +1,9 @@
-//! Keeping the app's state over being ended (the shell ends apps in the background, and all of them when the
-//! voice assistant opens: SIGTERM, then SIGKILL 500 ms later). `main!` wires [`App::save_state`] and
-//! [`App::restore_state`](crate::App::restore_state) to this: saved on SIGTERM, and every few seconds when it
-//! changed (so a kill loses little); given back when the app is started again from Recents.
+//! Keeping the app's state over being ended (the shell ends apps in the background, and all of them
+//! when the voice assistant opens: SIGTERM, then SIGKILL 500 ms later). `main!` wires
+//! [`App::save_state`](crate::App::save_state) and
+//! [`App::restore_state`](crate::App::restore_state) to this: saved on SIGTERM, and every few
+//! seconds when it changed (so a kill loses little); given back when the app is started again from
+//! Recents.
 use std::cell::RefCell;
 use std::time::Duration;
 use taunus_core::lifecycle;
@@ -29,8 +31,8 @@ pub fn __keep(app_id: &'static str, get: impl Fn() -> Option<serde_json::Value> 
     });
 }
 
-/// Saves the state now if it changed (the framework does this by itself; for an app that wants it at once,
-/// e.g. after a big change).
+/// Saves the state now if it changed (the framework does this by itself; for an app that wants it
+/// at once, e.g. after a big change).
 pub fn save_now() {
     KEEPER.with(|k| {
         let mut k = k.borrow_mut();
@@ -48,9 +50,13 @@ pub fn save_now() {
 #[doc(hidden)]
 pub fn __on_terminate() {
     lifecycle::on_terminate(|| {
-        let _ = slint::invoke_from_event_loop(|| {
+        let queued = slint::invoke_from_event_loop(|| {
             save_now();
             lifecycle::exit();
         });
+        // no event loop to save on: `on_terminate` ends the process after its grace time
+        if let Err(e) = queued {
+            eprintln!("taunus-app: saving state on SIGTERM: {e}");
+        }
     });
 }

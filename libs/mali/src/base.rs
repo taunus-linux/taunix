@@ -3,7 +3,6 @@
 
 /// base_mem_alloc_flags (IN parts) for KBASE_IOCTL_MEM_ALLOC.
 pub struct MemAllocFlags;
-#[allow(non_upper_case_globals)]
 impl MemAllocFlags {
     pub const PROT_CPU_RD: u64 = 1 << 0;
     pub const PROT_CPU_WR: u64 = 1 << 1;
@@ -31,7 +30,6 @@ impl MemAllocFlags {
 
 /// basep_syncset types for KBASE_IOCTL_MEM_SYNC (mali_base_mem_priv.h).
 pub struct SyncSetOp;
-#[allow(non_upper_case_globals)]
 impl SyncSetOp {
     /// CPU -> memory (clean).
     pub const MSYNC: u8 = 1 << 0;
@@ -41,7 +39,6 @@ impl SyncSetOp {
 
 /// base_jd_core_req bits: what a job (atom) needs from the GPU.
 pub struct CoreReq;
-#[allow(non_upper_case_globals)]
 impl CoreReq {
     /// Dependency only, runs nothing.
     pub const DEP: u32 = 0;
@@ -74,7 +71,6 @@ impl CoreReq {
 
 /// base_jd_dep_type.
 pub struct Dep;
-#[allow(non_upper_case_globals)]
 impl Dep {
     pub const INVALID: u8 = 0;
     pub const DATA: u8 = 1 << 0;
@@ -84,7 +80,6 @@ impl Dep {
 
 /// base_jd_prio.
 pub struct Prio;
-#[allow(non_upper_case_globals)]
 impl Prio {
     pub const MEDIUM: u8 = 0;
     pub const HIGH: u8 = 1;

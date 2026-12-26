@@ -7,6 +7,14 @@ use taunus_fs::chooser::Mode;
 
 pub fn render(ui: &FilesWindow, b: &Browser) {
     let f = ui.global::<Files>();
+    header(&f, b);
+    f.set_rows(ModelRc::from(Rc::new(VecModel::from(rows(b)))));
+    f.set_more(b.entries.len().saturating_sub(b.shown) as i32);
+    selection_and_clipboard(&f, b);
+}
+
+/// What kind of window it is, its title and where it is.
+fn header(f: &Files, b: &Browser) {
     let kind = match b.mode() {
         None => Kind::Manage,
         Some(Mode::Open) => Kind::Open,
@@ -39,8 +47,10 @@ pub fn render(ui: &FilesWindow, b: &Browser) {
         }
     }
     f.set_can_up(b.can_up());
-    let rows: Vec<FileRow> = b
-        .entries
+}
+
+fn rows(b: &Browser) -> Vec<FileRow> {
+    b.entries
         .iter()
         .take(b.shown)
         .map(|e| FileRow {
@@ -55,9 +65,11 @@ pub fn render(ui: &FilesWindow, b: &Browser) {
                     None => true,
                 },
         })
-        .collect();
-    f.set_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
-    f.set_more(b.entries.len().saturating_sub(b.shown) as i32);
+        .collect()
+}
+
+/// The bars below the list.
+fn selection_and_clipboard(f: &Files, b: &Browser) {
     f.set_selecting(b.selecting);
     f.set_selected(b.selected.len() as i32);
     f.set_selected_text(match b.mode() {

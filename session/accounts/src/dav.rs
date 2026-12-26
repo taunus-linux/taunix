@@ -10,7 +10,8 @@ struct Dav<'a> {
     auth: String,
 }
 
-/// Multistatus responses: (href, the `<prop>` element's children as (local name, text / nested href)).
+/// Multistatus responses: (href, the `<prop>` element's children as (local name, text / nested
+/// href)).
 type Props = Vec<(String, Vec<(String, String, Vec<String>)>)>;
 
 fn origin(url: &str) -> &str {
@@ -79,7 +80,8 @@ pub fn parse(xml: &str) -> Result<Props, String> {
             for prop in ps.children().filter(|n| n.tag_name().name() == "prop") {
                 for p in prop.children().filter(|n| n.is_element()) {
                     let text = p.text().unwrap_or("").trim().to_string();
-                    // nested: hrefs (principal, home) and child element names (resourcetype, comp names)
+                    // nested: hrefs (principal, home) and child element names (resourcetype, comp
+                    // names)
                     let mut kids = vec![];
                     for k in p.descendants().skip(1).filter(|n| n.is_element()) {
                         match k.tag_name().name() {
@@ -123,63 +125,66 @@ fn base(a: &Account) -> String {
     }
 }
 
+const PRINCIPAL: &str = concat!(
+    r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:" "#,
+    r#"xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:current-user-principal/>"#,
+    r#"<c:calendar-home-set/></d:prop></d:propfind>"#,
+);
+const HOME: &str = concat!(
+    r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:" "#,
+    r#"xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-home-set/></d:prop>"#,
+    r#"</d:propfind>"#,
+);
+const CALENDARS: &str = concat!(
+    r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:" "#,
+    r#"xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"><d:prop>"#,
+    r#"<d:resourcetype/><d:displayname/><a:calendar-color/>"#,
+    r#"<c:supported-calendar-component-set/></d:prop></d:propfind>"#,
+);
+
+/// The URL of the collection that holds the calendars.
+fn calendar_home(d: &Dav, start: &str) -> Result<String, String> {
+    let r = d.props("PROPFIND", start, "0", PRINCIPAL)?;
+    let first = r.first().map(|x| x.1.clone()).unwrap_or_default();
+    if let Some(h) = prop(&first, "calendar-home-set").and_then(|p| p.2.first()) {
+        return Ok(join(start, h));
+    }
+    let principal = prop(&first, "current-user-principal")
+        .and_then(|p| p.2.first())
+        .ok_or("This server does not offer calendars (no CalDAV principal).")?;
+    let principal = join(start, principal);
+    let r = d.props("PROPFIND", &principal, "0", HOME)?;
+    r.first()
+        .and_then(|x| prop(&x.1, "calendar-home-set").and_then(|p| p.2.first()))
+        .map(|h| join(&principal, h))
+        .ok_or_else(|| "No calendar home on this server.".into())
+}
+
+/// The collection's entry as a calendar, if it is one that holds events.
+fn calendar(home: &str, href: &str, p: &[(String, String, Vec<String>)]) -> Option<Cal> {
+    let is_cal = prop(p, "resourcetype").is_some_and(|r| r.2.iter().any(|k| k == "el:calendar"));
+    let comps = prop(p, "supported-calendar-component-set").map(|r| r.2.as_slice()).unwrap_or(&[]);
+    let events = comps.is_empty() || comps.iter().any(|c| c == "comp:VEVENT");
+    if !is_cal || !events {
+        return None;
+    }
+    let name = prop(p, "displayname")
+        .map(|x| x.1.clone())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Calendar".into());
+    Some(Cal {
+        id: join(home, href),
+        name,
+        color: prop(p, "calendar-color").map(|x| color(&x.1)).unwrap_or_default(),
+        on: true,
+    })
+}
+
 /// Finds the calendars of the account.
 fn discover(d: &Dav, start: &str) -> Result<Vec<Cal>, String> {
-    let r = d.props(
-        "PROPFIND",
-        start,
-        "0",
-        r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:current-user-principal/><c:calendar-home-set/></d:prop></d:propfind>"#,
-    )?;
-    let first = r.first().map(|x| x.1.clone()).unwrap_or_default();
-    let mut home = prop(&first, "calendar-home-set")
-        .and_then(|p| p.2.first().cloned())
-        .map(|h| join(start, &h));
-    if home.is_none() {
-        let principal = prop(&first, "current-user-principal")
-            .and_then(|p| p.2.first().cloned())
-            .ok_or("This server does not offer calendars (no CalDAV principal).")?;
-        let principal = join(start, &principal);
-        let r = d.props(
-            "PROPFIND",
-            &principal,
-            "0",
-            r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-home-set/></d:prop></d:propfind>"#,
-        )?;
-        home = r
-            .first()
-            .and_then(|x| prop(&x.1, "calendar-home-set").and_then(|p| p.2.first().cloned()))
-            .map(|h| join(&principal, &h));
-    }
-    let home = home.ok_or("No calendar home on this server.")?;
-    let r = d.props(
-        "PROPFIND",
-        &home,
-        "1",
-        r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"><d:prop><d:resourcetype/><d:displayname/><a:calendar-color/><c:supported-calendar-component-set/></d:prop></d:propfind>"#,
-    )?;
-    let mut cals = vec![];
-    for (href, p) in r {
-        let is_cal = prop(&p, "resourcetype")
-            .map(|r| r.2.iter().any(|k| k == "el:calendar"))
-            .unwrap_or(false);
-        let comps =
-            prop(&p, "supported-calendar-component-set").map(|r| r.2.clone()).unwrap_or_default();
-        let events = comps.is_empty() || comps.iter().any(|c| c == "comp:VEVENT");
-        if !is_cal || !events {
-            continue;
-        }
-        let name = prop(&p, "displayname")
-            .map(|x| x.1.clone())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "Calendar".into());
-        cals.push(Cal {
-            id: join(&home, &href),
-            name,
-            color: prop(&p, "calendar-color").map(|x| color(&x.1)).unwrap_or_default(),
-            on: true,
-        });
-    }
+    let home = calendar_home(d, start)?;
+    let r = d.props("PROPFIND", &home, "1", CALENDARS)?;
+    let cals: Vec<Cal> = r.iter().filter_map(|(href, p)| calendar(&home, href, p)).collect();
     if cals.is_empty() {
         return Err("No calendars found in this account.".into());
     }
@@ -203,7 +208,13 @@ pub fn sync(
     let cals = discover(&d, &base(a))?;
     merge_cals(a, cals);
     let q = format!(
-        r#"<?xml version="1.0"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="{}" end="{}"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>"#,
+        concat!(
+            r#"<?xml version="1.0"?><c:calendar-query xmlns:d="DAV:" "#,
+            r#"xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-data/></d:prop>"#,
+            r#"<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">"#,
+            r#"<c:time-range start="{}" end="{}"/></c:comp-filter></c:comp-filter>"#,
+            r#"</c:filter></c:calendar-query>"#,
+        ),
         stamp(from),
         stamp(to)
     );
@@ -249,12 +260,18 @@ mod tests {
     fn parses_calendar_list() {
         let xml = r#"<?xml version="1.0"?>
 <multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
- <response><href>/9/calendars/</href><propstat><prop><resourcetype><collection/></resourcetype></prop><status>HTTP/1.1 200 OK</status></propstat></response>
- <response><href>/9/calendars/home/</href><propstat><prop><resourcetype><collection/><C:calendar/></resourcetype><displayname>Home</displayname>
+ <response><href>/9/calendars/</href><propstat><prop>
+   <resourcetype><collection/></resourcetype></prop>
+   <status>HTTP/1.1 200 OK</status></propstat></response>
+ <response><href>/9/calendars/home/</href><propstat><prop>
+   <resourcetype><collection/><C:calendar/></resourcetype><displayname>Home</displayname>
    <calendar-color xmlns="http://apple.com/ns/ical/">#FF2968FF</calendar-color>
-   <C:supported-calendar-component-set><C:comp name="VEVENT"/></C:supported-calendar-component-set></prop><status>HTTP/1.1 200 OK</status></propstat></response>
- <response><href>/9/calendars/tasks/</href><propstat><prop><resourcetype><collection/><C:calendar/></resourcetype><displayname>Reminders</displayname>
-   <C:supported-calendar-component-set><C:comp name="VTODO"/></C:supported-calendar-component-set></prop><status>HTTP/1.1 200 OK</status></propstat></response>
+   <C:supported-calendar-component-set><C:comp name="VEVENT"/></C:supported-calendar-component-set>
+   </prop><status>HTTP/1.1 200 OK</status></propstat></response>
+ <response><href>/9/calendars/tasks/</href><propstat><prop>
+   <resourcetype><collection/><C:calendar/></resourcetype><displayname>Reminders</displayname>
+   <C:supported-calendar-component-set><C:comp name="VTODO"/></C:supported-calendar-component-set>
+   </prop><status>HTTP/1.1 200 OK</status></propstat></response>
 </multistatus>"#;
         let r = parse(xml).unwrap();
         assert_eq!(r.len(), 3);

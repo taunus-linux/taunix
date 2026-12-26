@@ -1,15 +1,17 @@
-//! taunus-datamount: persistent state on the user partition (the profile's storage.userdata, ext4 with its
-//! data_label) at /data, so rewriting the system partition keeps it. Run from /init before OpenRC and before the
-//! first-boot setup.
+//! taunus-datamount: persistent state on the user partition (the profile's storage.userdata, ext4
+//! with its data_label) at /data, so rewriting the system partition keeps it. Run from /init before
+//! OpenRC and before the first-boot setup.
 //!
-//! Bind-mounted from /data:  /home /root /var/lib/iwd /var/lib/bluetooth /var/log
-//! SSH host keys:            /data/ssh (sshd_config.d/taunus.conf points there; debug builds, release has no ssh)
+//! Bind-mounted from /data:  /home /root /var/lib/iwd /var/lib/bluetooth /var/log SSH host keys:
+//! /data/ssh (sshd_config.d/taunus.conf points there; debug builds, release has no ssh)
 //!
-//! Formatted only on the first boot of a new image without a filesystem there, after a factory reset (the marker
-//! /data/.factory-reset, which only root can write) or when `cargo xtask deploy --wipe-data` asked for it.
+//! Formatted only on the first boot of a new image without a filesystem there, after a factory
+//! reset (the marker /data/.factory-reset, which only root can write) or when `cargo xtask deploy
+//! --wipe-data` asked for it.
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use taunus_system::datamount::{self, Before, PERSISTENT, PRIVATE};
-use taunus_system::{log, mount, mountpoint, run, umount};
+use taunus_system::{log, log_failure, mount, mountpoint, run, umount};
 
 const TAG: &str = "taunus-datamount";
 const NOATIME: libc::c_ulong = libc::MS_NOATIME;
@@ -32,9 +34,14 @@ fn mount_data(dev: &str) {
     }
 }
 
-fn main() {
-    let p = taunus_system::profile(TAG);
-    let s = &p.storage;
+/// Root's only.
+fn make_private(dir: &Path) {
+    let mode = std::fs::Permissions::from_mode(0o700);
+    log_failure(TAG, &dir.to_string_lossy(), std::fs::set_permissions(dir, mode));
+}
+
+/// The user partition at /data, formatted first when datamount's rules say so. Returns its device.
+fn mount_user_partition(s: &taunus_device::Storage) -> String {
     let firstboot = Path::new("/etc/.firstboot").exists();
     let dev = taunus_system::block::partition(s, &s.userdata)
         .unwrap_or_else(|| fail(&format!("no {} partition on {}", s.userdata, s.disk)));
@@ -65,6 +72,11 @@ fn main() {
         format(&dev_s, &s.data_label);
         mount_data(&dev_s);
     }
+    dev_s
+}
+
+/// Bind the persistent directories over the system's.
+fn bind_persistent() {
     // first use of each dir: seed it from the system image's copy
     for d in PERSISTENT {
         let data = Path::new("/data").join(d);
@@ -93,15 +105,13 @@ fn main() {
             }
         }
     }
-    use std::os::unix::fs::PermissionsExt;
     for d in PRIVATE {
-        let _ = std::fs::set_permissions(
-            Path::new("/data").join(d),
-            std::fs::Permissions::from_mode(0o700),
-        );
+        make_private(&Path::new("/data").join(d));
     }
+}
 
-    // user data under the project's old name (taunix)
+/// User data under the project's old name (taunix).
+fn migrate_old_names() {
     let homes = std::fs::read_dir("/home")
         .into_iter()
         .flatten()
@@ -113,8 +123,11 @@ fn main() {
             log(TAG, &line);
         }
     }
+}
 
-    // the session user's home is gone after a factory reset (on a first boot taunus-firstboot makes it)
+/// The session user's home is gone after a factory reset (on a first boot taunus-firstboot makes
+/// it).
+fn restore_session_home() {
     let user = taunus_system::SESSION_USER;
     if let Some((_, _, home)) = taunus_system::user(user) {
         if !Path::new(&home).is_dir() {
@@ -133,24 +146,36 @@ fn main() {
             ]);
         }
     }
+}
 
-    // ssh host keys (debug builds): keep the existing identity, else create one
-    if Path::new("/usr/bin/ssh-keygen").exists() {
-        let _ = std::fs::create_dir_all("/data/ssh");
-        let _ = std::fs::set_permissions("/data/ssh", std::fs::Permissions::from_mode(0o700));
-        for t in ["ed25519", "ecdsa", "rsa"] {
-            let k = format!("/data/ssh/ssh_host_{t}_key");
-            if std::fs::metadata(&k).is_ok_and(|m| m.len() > 0) {
-                continue;
-            }
-            let etc = format!("/etc/ssh/ssh_host_{t}_key");
-            if std::fs::metadata(&etc).is_ok_and(|m| m.len() > 0) {
-                run(&["cp", "-a", &etc, &format!("{etc}.pub"), "/data/ssh/"]);
-            } else {
-                run(&["ssh-keygen", "-q", "-N", "", "-t", t, "-f", &k]);
-            }
+/// ssh host keys (debug builds): keep the existing identity, else create one.
+fn ssh_host_keys() {
+    if !Path::new("/usr/bin/ssh-keygen").exists() {
+        return;
+    }
+    let _ = std::fs::create_dir_all("/data/ssh");
+    make_private(Path::new("/data/ssh"));
+    for t in ["ed25519", "ecdsa", "rsa"] {
+        let k = format!("/data/ssh/ssh_host_{t}_key");
+        if std::fs::metadata(&k).is_ok_and(|m| m.len() > 0) {
+            continue;
+        }
+        let etc = format!("/etc/ssh/ssh_host_{t}_key");
+        if std::fs::metadata(&etc).is_ok_and(|m| m.len() > 0) {
+            run(&["cp", "-a", &etc, &format!("{etc}.pub"), "/data/ssh/"]);
+        } else {
+            run(&["ssh-keygen", "-q", "-N", "", "-t", t, "-f", &k]);
         }
     }
+}
+
+fn main() {
+    let p = taunus_system::profile(TAG);
+    let dev_s = mount_user_partition(&p.storage);
+    bind_persistent();
+    migrate_old_names();
+    restore_session_home();
+    ssh_host_keys();
     // what cargo xtask deploy pushed (the system image is ~800 MB) is not needed after the restart
     let _ = std::fs::remove_dir_all("/data/update");
     log(TAG, &format!("/data on {dev_s} ready"));

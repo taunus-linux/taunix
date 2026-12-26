@@ -1,9 +1,12 @@
-// An OpenStreetMap map: tiles from taunus-map (libs/ui/map), a pin in the middle (the chosen point is the centre).
-// Drag moves it, two fingers pinch, a double tap or + zooms in, − zooms out. Keys: OK takes the arrows for moving
-// the map (OK or Back gives them back), + and − zoom. With `expandable`, a button asks to show it over everything
-// (`expand(true)`; the app draws a second MapView there with `expanded: true`, Back or the button leaves).
-//   .slint: MapView { tiles: Backend.map-tiles; pan(dx, dy) => {..} zoom(by) => {..} resized(w, h) => {..} }
-//   Rust:   taunus_map::Map (libs/ui/map): its update closure sets tiles (taunus_map::tiles!(MapTile, m)), loading, error
+// An OpenStreetMap map: tiles from taunus-map (libs/ui/map), a pin in the middle (the chosen point
+// is the centre). Drag moves it, two fingers pinch, a double tap or + zooms in, − zooms out. Keys:
+// OK takes the arrows for moving the map (OK or Back gives them back), + and − zoom. With
+// `expandable`, a button asks to show it over everything (`expand(true)`; the app draws a second
+// MapView there with `expanded: true`, Back or the button leaves).
+//   .slint: MapView { tiles: Backend.map-tiles; pan(dx, dy) => {..}
+//                     zoom(by) => {..} resized(w, h) => {..} }
+//   Rust:   taunus_map::Map (libs/ui/map): its update closure sets tiles
+//           (taunus_map::tiles!(MapTile, m)), loading, error
 import { Theme } from "theme.slint";
 import { Icon } from "icons.slint";
 import { IconButton } from "buttons.slint";
@@ -43,7 +46,10 @@ export component MapView inherits FocusScope {
             if !e.repeat { root.grabbed = !root.grabbed; }
             return accept;
         }
-        if e.text == Key.Escape && !root.grabbed && root.expanded { root.expand(false); return accept; }
+        if e.text == Key.Escape && !root.grabbed && root.expanded {
+            root.expand(false);
+            return accept;
+        }
         if root.grabbed {
             if e.text == Key.Escape { root.grabbed = false; return accept; }
             if e.text == Key.LeftArrow { root.pan(root.step, 0); return accept; }
@@ -59,7 +65,8 @@ export component MapView inherits FocusScope {
         clip: true;
         // the sea's colour while tiles load
         background: #aad3df;
-        // while two fingers pinch, the tiles are scaled around the pin; on release the map zooms by whole steps
+        // while two fingers pinch, the tiles are scaled around the pin; on release the map zooms by
+        // whole steps
         Rectangle {
             transform-origin: { x: self.width / 2, y: self.height / 2 };
             transform-scale: pinch.active ? pinch.scale : 1;
@@ -99,11 +106,14 @@ export component MapView inherits FocusScope {
                         self.travel = 0;
                         Gesture.held = true;
                     }
-                    if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel { Gesture.held = false; }
+                    if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                        Gesture.held = false;
+                    }
                 }
                 moved => {
                     if self.pressed && !pinch.active {
-                        self.travel += abs(self.mouse-x - self.last-x) + abs(self.mouse-y - self.last-y);
+                        self.travel += abs(self.mouse-x - self.last-x)
+                            + abs(self.mouse-y - self.last-y);
                         root.pan(self.mouse-x - self.last-x, self.mouse-y - self.last-y);
                         self.last-x = self.mouse-x;
                         self.last-y = self.mouse-y;
@@ -111,7 +121,8 @@ export component MapView inherits FocusScope {
                 }
                 clicked => {
                     if self.travel > 24px { return; }
-                    if self.waiting && abs(self.mouse-x - self.first-x) < 80px && abs(self.mouse-y - self.first-y) < 80px {
+                    if self.waiting && abs(self.mouse-x - self.first-x) < 80px
+                        && abs(self.mouse-y - self.first-y) < 80px {
                         self.waiting = false;
                         root.zoom(1);
                     } else {
@@ -179,7 +190,11 @@ export component MapView inherits FocusScope {
             height: hint.preferred-height + 12px;
             border-radius: self.height / 2;
             background: Theme.surface.with-alpha(0.92);
-            hint := Text { text: @tr("theme.map-keys"); color: Theme.text; font-size: Theme.caption; }
+            hint := Text {
+                text: @tr("theme.map-keys");
+                color: Theme.text;
+                font-size: Theme.caption;
+            }
         }
     }
     VerticalLayout {
@@ -188,8 +203,18 @@ export component MapView inherits FocusScope {
         width: Theme.touch;
         height: self.preferred-height;
         spacing: 8px;
-        IconButton { icon: Icon.add; filled: true; label: @tr("theme.zoom-in"); clicked => { root.zoom(1); } }
-        IconButton { icon: Icon.remove; filled: true; label: @tr("theme.zoom-out"); clicked => { root.zoom(-1); } }
+        IconButton {
+            icon: Icon.add;
+            filled: true;
+            label: @tr("theme.zoom-in");
+            clicked => { root.zoom(1); }
+        }
+        IconButton {
+            icon: Icon.remove;
+            filled: true;
+            label: @tr("theme.zoom-out");
+            clicked => { root.zoom(-1); }
+        }
         if root.expandable || root.expanded: IconButton {
             icon: root.expanded ? Icon.fullscreen-exit : Icon.fullscreen;
             filled: true;

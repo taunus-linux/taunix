@@ -1,14 +1,16 @@
-//! The end of the boot screen. taunus-splash draws on the framebuffer until labwc takes the screen, and labwc shows
-//! black until a client draws. So the shell's first surface is a copy of the boot screen: drawn before anything else
-//! is set up, then put on top of every surface (a layer surface that changes layer lands on top of the new one). Once
-//! the lock screen (or home) is drawn with its wallpaper it completes the bar and fades into them.
+//! The end of the boot screen. taunus-splash draws on the framebuffer until labwc takes the screen,
+//! and labwc shows black until a client draws. So the shell's first surface is a copy of the boot
+//! screen: drawn before anything else is set up, then put on top of every surface (a layer surface
+//! that changes layer lands on top of the new one). Once the lock screen (or home) is drawn with
+//! its wallpaper it completes the bar and fades into them.
 use crate::{layer_of, layer_spec, make, with, Anchor, BootWindow, LayerKind, Shell};
 use slint::ComponentHandle;
 use std::time::{Duration, Instant};
 
 /// taunus-splash's bar when labwc took over (it keeps it there): the copy goes on from there.
 const FILL: &str = "/run/taunus-splash.fill";
-/// The shell is up: taunus-splash ends. Already there = the shell restarted, there is no boot screen to continue.
+/// The shell is up: taunus-splash ends. Already there = the shell restarted, there is no boot
+/// screen to continue.
 pub const READY: &str = "/tmp/taunus-ready";
 /// Leaves by then even if the wallpaper or the auth service have not answered.
 const LATEST: Duration = Duration::from_secs(4);
@@ -27,7 +29,8 @@ impl Default for Boot {
     }
 }
 
-/// Show the copy and return once the compositor has its first frame (None when the shell restarted).
+/// Show the copy and return once the compositor has its first frame (None when the shell
+/// restarted).
 pub fn first_frame() -> Option<BootWindow> {
     if std::path::Path::new(READY).exists() {
         return None;
@@ -74,7 +77,7 @@ impl Shell {
         if self.w.boot.is_none() {
             // no boot screen of ours: the splash (if any) ends once home is up
             slint::Timer::single_shot(Duration::from_millis(1200), || {
-                let _ = std::fs::write(READY, "");
+                crate::report::check(READY, std::fs::write(READY, ""));
             });
             return;
         }
@@ -122,7 +125,7 @@ impl Shell {
                     sh.boot.started.elapsed().as_millis()
                 );
             });
-            let _ = std::fs::write(READY, "");
+            crate::report::check(READY, std::fs::write(READY, ""));
         });
     }
 }

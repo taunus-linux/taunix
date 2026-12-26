@@ -26,11 +26,19 @@ export component StopwatchPage inherits ClockPage {
             clicked => { Clock.stopwatch(Clock.sw-running ? "lap" : "reset"); }
         }
         Button {
-            text: Clock.sw-running ? @tr("common.pause") : Clock.sw-zero ? @tr("common.start") : @tr("common.resume");
+            text: Clock.sw-running
+                ? @tr("common.pause")
+                : Clock.sw-zero ? @tr("common.start") : @tr("common.resume");
             clicked => { Clock.stopwatch(Clock.sw-running ? "pause" : "start"); }
         }
     }
     if Clock.laps.length > 0: ListGroup {
-        for l[i] in Clock.laps: ListRow { title: l.name; subtitle: @tr("alarm.total", l.total); trailing: Trailing.value; value: l.lap; divider: i > 0; }
+        for l[i] in Clock.laps: ListRow {
+            title: l.name;
+            subtitle: @tr("alarm.total", l.total);
+            trailing: Trailing.value;
+            value: l.lap;
+            divider: i > 0;
+        }
     }
 }

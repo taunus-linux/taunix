@@ -1,10 +1,11 @@
-//! The conversation as the window shows it: one `Turn` per question, made from the history and updated while the
-//! answer comes in.
+//! The conversation as the window shows it: one `Turn` per question, made from the history and
+//! updated while the answer comes in.
 use crate::{steps::Steps, Step, Turn};
 use slint::{Model as _, ModelRc, VecModel};
 use taunus_llm::text;
 
-/// The history (role, text) as turns; a question without an answer, or an answer without a question, stands alone.
+/// The history (role, text) as turns; a question without an answer, or an answer without a
+/// question, stands alone.
 pub fn from_history(history: &[(String, String)]) -> Vec<Turn> {
     let mut turns: Vec<Turn> = Vec::new();
     let mut tools = Steps::default();

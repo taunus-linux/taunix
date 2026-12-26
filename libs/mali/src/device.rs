@@ -9,18 +9,16 @@
 use std::io;
 use std::mem::size_of;
 use std::os::fd::{AsFd, AsRawFd};
-use std::ptr::NonNull;
 use std::time::Duration;
 
 use crate::base::{AtomV2, EventV2};
 use crate::ioctl as k;
+use crate::mem::{mapped_len, page_count, GpuMem};
 use crate::props::GpuProps;
 
 /// UK version this crate speaks (jm/mali_kbase_jm_ioctl.h, r38p1).
 const BASE_UK_VERSION_MAJOR: u16 = 11;
 const BASE_UK_VERSION_MINOR: u16 = 35;
-
-const PAGE_SIZE: usize = 4096;
 
 pub struct Device {
     fd: std::fs::File,
@@ -135,8 +133,7 @@ impl Device {
 
     /// Map a region allocated by `mem_alloc` for the CPU; see `GpuMem::map`.
     pub fn mem_map(&self, gpu_va: u64, out_flags: u64, bytes: usize) -> io::Result<GpuMem> {
-        let len = page_count(bytes) * PAGE_SIZE;
-        GpuMem::map(self.fd.as_raw_fd(), gpu_va, out_flags, len)
+        GpuMem::map(self.fd.as_raw_fd(), gpu_va, out_flags, mapped_len(bytes))
     }
 
     /// Allocate GPU memory and map it for the CPU (and vice versa).
@@ -161,7 +158,7 @@ impl Device {
     pub fn sync(&self, mem: &GpuMem, op: u8) -> io::Result<()> {
         let mut args = k::MemSync {
             handle: mem.gpu_va,
-            user_addr: mem.ptr.as_ptr() as u64,
+            user_addr: mem.as_bytes().as_ptr() as u64,
             size: mem.len as u64,
             sync_type: op,
             padding: [0; 7],
@@ -216,72 +213,13 @@ impl Device {
                 }
                 return Err(e);
             }
+            if n == 0 {
+                let msg = "mali: end of file while reading a completion event";
+                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, msg));
+            }
             off += n as usize;
         }
         Ok(Some(ev))
-    }
-}
-
-pub fn page_count(bytes: usize) -> usize {
-    bytes.div_ceil(PAGE_SIZE)
-}
-
-/// A GPU-memory region backed by a CPU mapping. Dropping the struct unmaps
-/// it, which frees the GPU side too (SAME_VA regions: "freed through
-/// munmap").
-pub struct GpuMem {
-    pub(crate) gpu_va: u64,
-    pub(crate) len: usize,
-    ptr: NonNull<u8>,
-    /// Flags returned by the kernel for this region.
-    pub out_flags: u64,
-    /// Whether this struct owns an mmap (SAME_VA regions are mapped already).
-    mapped: bool,
-}
-
-impl GpuMem {
-    fn map(fd: i32, gpu_va: u64, out_flags: u64, len: usize) -> io::Result<Self> {
-        // The kbase cookie (a low VA near BASE_MEM_COOKIE_BASE) is the mmap
-        // offset; the kernel maps the region at the address it hands back
-        // (MAP_FIXED is refused by this driver) and puts the region there on
-        // the GPU too: CPU VA == GPU VA.
-        // SAFETY: standard mmap of the kbase cookie (offset = gpu_va).
-        let p = unsafe {
-            libc::mmap(
-                std::ptr::null_mut(),
-                len,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_SHARED,
-                fd,
-                gpu_va as libc::off_t,
-            )
-        };
-        if p == libc::MAP_FAILED {
-            return Err(io::Error::last_os_error());
-        }
-        let ptr = NonNull::new(p as *mut u8).unwrap();
-        Ok(Self { gpu_va: ptr.as_ptr() as u64, len, ptr, out_flags, mapped: true })
-    }
-
-    pub fn gpu_va(&self) -> u64 {
-        self.gpu_va
-    }
-
-    pub fn as_bytes(&self) -> &[u8] {
-        unsafe { std::slice::from_raw_parts(self.ptr.as_ptr(), self.len) }
-    }
-
-    pub fn as_bytes_mut(&mut self) -> &mut [u8] {
-        unsafe { std::slice::from_raw_parts_mut(self.ptr.as_ptr(), self.len) }
-    }
-}
-
-impl Drop for GpuMem {
-    fn drop(&mut self) {
-        if self.mapped {
-            // SAFETY: the pointer came from mmap with the same length.
-            unsafe { libc::munmap(self.ptr.as_ptr() as *mut libc::c_void, self.len) };
-        }
     }
 }
 
@@ -290,9 +228,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pages_round_up() {
-        assert_eq!(page_count(1), 1);
-        assert_eq!(page_count(4096), 1);
-        assert_eq!(page_count(4097), 2);
+    fn end_of_file_on_the_event_fd_is_an_error() {
+        // /dev/null polls readable and then reads 0 bytes.
+        let fd = std::fs::File::open("/dev/null").unwrap();
+        let dev = Device { fd, base: (0, 0) };
+        let err = dev.wait_event(Some(Duration::ZERO)).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::UnexpectedEof);
     }
 }

@@ -25,8 +25,10 @@ Every widget:
 | [Tokens](tokens) | `Theme`, `Icon`, `FormFactor` |
 | [Buttons and values](controls) | `Button`, `IconButton`, `Switch`, `Slider`, `StepSlider`, `Segmented`, `TimeStepper`, `TimePicker`, `TextField`, `Tappable` |
 | [Lists and pages](lists) | `Page`, `PageHeader`, `ListGroup`, `ListRow`, `ControlRow`, `Scroller` |
-| [Popups and surfaces](surfaces) | `Popup`, `Dialog`, `Menu`, `MenuItem`, `Glass`, `Wallpaper`, `Toast`, `Hud`, `AppIcon` |
+| [Popups and surfaces](surfaces) | `Popup`, `Dialog`, `ConfirmDialog`, `Menu`, `MenuItem`, `Glass`, `Wallpaper`, `Toast`, `Hud`, `AppIcon` |
 | [Motion, passcode, camera](more) | `PushStack`, `PushPage`, `Hero`, `PasscodePrompt`, `Keypad`, `CameraView`, `Spinner`, `Chip`, `DoubleTap`, focus helpers |
+
+The library also exports `NumberWheel`, `MapView`, `NavPill` (shell) and `FpsOverlay`.
 
 `cargo run --release -p taunus-gallery` shows all of them live.
 

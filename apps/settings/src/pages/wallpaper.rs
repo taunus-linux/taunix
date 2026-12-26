@@ -1,8 +1,9 @@
-//! The wallpaper rows of Settings and Setup, and the page that picks the pictures and how often they change. The
-//! choice is stored here; the shell draws it ("wallpaper reload" / "wallpaper new") and moves on when it is time.
+//! The wallpaper rows of Settings and Setup, and the page that picks the pictures and how often
+//! they change. The choice is stored here; the shell draws it ("wallpaper reload" / "wallpaper
+//! new") and moves on when it is time.
+use crate::report::{report, save_settings, shell};
 use crate::{worker, Backend, PictureTile, SettingsWindow};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
-use taunus_core::control::send;
 use taunus_core::settings::Settings;
 use taunus_wallpaper as wp;
 
@@ -37,14 +38,14 @@ pub fn setup(ui: &SettingsWindow) {
 }
 
 fn save<const N: usize>(values: [(&str, serde_json::Value); N]) {
-    let _ = Settings::save(values.map(|(k, v)| (k.to_string(), v)));
+    save_settings(values.map(|(k, v)| (k.to_string(), v)));
 }
 
 /// The shell draws what is chosen now, and this window takes its colours.
 fn reload(ui: &Window) {
     let ui = ui.clone();
     worker::spawn(move || {
-        send("wallpaper reload");
+        shell("wallpaper reload");
         follow_colours(&ui, wp::current_seed());
     });
 }
@@ -57,7 +58,8 @@ pub fn set_mode(weak: &Window, mode: i32) {
     reload(weak);
 }
 
-/// The picture page: the names at once, the thumbnails as they are made (a large photo takes a moment).
+/// The picture page: the names at once, the thumbnails as they are made (a large photo takes a
+/// moment).
 fn open(weak: &Window) {
     let Some(ui) = weak.upgrade() else { return };
     let b = ui.global::<Backend>();
@@ -88,7 +90,7 @@ fn open(weak: &Window) {
     let weak = weak.clone();
     worker::spawn(move || {
         for (i, path) in paths.iter().enumerate() {
-            let Ok(img) = wp::thumbnail(path) else { continue };
+            let Some(img) = report("thumbnail", wp::thumbnail(path)) else { continue };
             let file = name(path);
             let sent = weak.upgrade_in_event_loop(move |ui| {
                 let model = ui.global::<Backend>().get_pictures();
@@ -146,10 +148,11 @@ fn new_wallpaper(weak: &Window) {
     ui.global::<Backend>().set_wallpaper_busy(true);
     let weak = ui.as_weak();
     worker::spawn(move || {
-        // the shell renders and applies it (and records the new seed); this window follows once that is done
-        // colours follow as soon as the seed is chosen; the spinner stays until the image is rendered
+        // the shell renders and applies it (and records the new seed); this window follows once
+        // that is done colours follow as soon as the seed is chosen; the spinner stays until the
+        // image is rendered
         let before = wp::current_seed();
-        send("wallpaper new");
+        shell("wallpaper new");
         let mut seed = before;
         for _ in 0..50 {
             seed = wp::current_seed();
@@ -175,8 +178,8 @@ fn wait_rendered(seed: u64) {
     }
 }
 
-/// This window takes the colours of wallpaper `seed` (worker thread). A picture's are read from the shell's render,
-/// so that the photo is not decoded here as well.
+/// This window takes the colours of wallpaper `seed` (worker thread). A picture's are read from the
+/// shell's render, so that the photo is not decoded here as well.
 fn follow_colours(ui: &Window, seed: u64) {
     if seed & wp::PICTURE != 0 {
         wait_rendered(seed);

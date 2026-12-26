@@ -1,11 +1,11 @@
-//! Wi-Fi and Bluetooth, over the `taunus-net` worker (iwd / BlueZ on D-Bus). The worker thread reports
-//! with events; they are turned into list rows on the UI thread.
+//! Wi-Fi and Bluetooth, over the `taunus-net` worker (iwd / BlueZ on D-Bus). The worker thread
+//! reports with events; they are turned into list rows on the UI thread.
 use crate::{Backend, NetRow, SettingsWindow};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use taunus_i18n::t;
 use taunus_net::{self as net, Event, Status};
 
-/// 0..3 bars from dBm (the same thresholds the Python Settings used).
+/// 0..3 bars from dBm.
 pub fn signal_level(dbm: f32) -> i32 {
     match dbm {
         d if d > -60.0 => 3,

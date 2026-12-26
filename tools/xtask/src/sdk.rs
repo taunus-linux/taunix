@@ -1,5 +1,6 @@
-//! The C# and Ruby bindings in sdk/ are generated from the api.toml files listed in sdk/apis.txt (tools/apigen).
-//! Run before the tests and the image, so a new build never ships bindings that differ from the services.
+//! The C# and Ruby bindings in sdk/ are generated from the api.toml files listed in sdk/apis.txt
+//! (tools/apigen). Run before the tests and the image, so a new build never ships bindings that
+//! differ from the services.
 use crate::config::Config;
 use crate::run::{self, say, Result};
 use crate::stamp::{Hash, Stamps};
