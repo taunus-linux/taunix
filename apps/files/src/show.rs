@@ -39,13 +39,18 @@ impl Show {
         let Some(path) = self.pictures.current().map(Path::to_path_buf) else { return };
         m.set_picture_open(true);
         m.set_picture_name(path.file_name().unwrap_or_default().to_string_lossy().as_ref().into());
-        m.set_picture_count(t!("files.picture-of", self.pictures.at + 1, self.pictures.files.len()).into());
+        m.set_picture_count(
+            t!("files.picture-of", self.pictures.at + 1, self.pictures.files.len()).into(),
+        );
         m.set_picture_first(self.pictures.at == 0);
         m.set_picture_last(self.pictures.at + 1 == self.pictures.files.len());
         m.set_picture_error("".into());
         let (answer, pixels) = channel();
         std::thread::spawn(move || {
-            let _ = answer.send(picture::load(&path).map_err(|e| eprintln!("taunus-files: {}: {e}", path.display())));
+            let _ = answer.send(
+                picture::load(&path)
+                    .map_err(|e| eprintln!("taunus-files: {}: {e}", path.display())),
+            );
         });
         let weak = ui.as_weak();
         self.loading.start(TimerMode::Repeated, LOOK, move || {
@@ -79,7 +84,11 @@ impl Show {
         m.set_song_length(text::clock(info.duration).into());
         m.set_song_error("".into());
         m.set_song_open(true);
-        self.song = Some(Song { player: Player::start(&path), info, busy: Some(taunus_core::lifecycle::busy()) });
+        self.song = Some(Song {
+            player: Player::start(&path),
+            info,
+            busy: Some(taunus_core::lifecycle::busy()),
+        });
         self.update(ui);
     }
 

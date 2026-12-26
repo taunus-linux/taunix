@@ -48,7 +48,8 @@ fn answer(mut conn: UnixStream, app: &str) {
             let _ = slint::invoke_from_event_loop(move || {
                 let _ = tx.send(crate::dump_all(&name));
             });
-            rx.recv_timeout(Duration::from_secs(3)).unwrap_or_else(|_| format!("// {app}: no answer from the UI thread\n"))
+            rx.recv_timeout(Duration::from_secs(3))
+                .unwrap_or_else(|_| format!("// {app}: no answer from the UI thread\n"))
         }
         other => format!("unknown request `{other}` (dump)\n"),
     };

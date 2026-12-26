@@ -3,7 +3,8 @@
 use std::path::Path;
 
 /// Old → new, relative to a home directory.
-const DIRS: &[(&str, &str)] = &[(".config/taunix", ".config/taunus"), (".local/share/taunix", ".local/share/taunus")];
+const DIRS: &[(&str, &str)] =
+    &[(".config/taunix", ".config/taunus"), (".local/share/taunix", ".local/share/taunus")];
 /// Written again by the new program under the new name (taunus-castd), so the old copy goes.
 const STALE: &[&str] = &[".config/wireplumber/wireplumber.conf.d/20-taunix-cast.conf"];
 
@@ -49,7 +50,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(home.join(".config/taunix")).unwrap();
         std::fs::create_dir_all(home.join(".local/share/taunix")).unwrap();
-        std::fs::write(home.join(".config/taunix/settings.json"), r#"{"launcher":["org.taunix.Chat","taunix-browser"]}"#).unwrap();
+        std::fs::write(
+            home.join(".config/taunix/settings.json"),
+            r#"{"launcher":["org.taunix.Chat","taunix-browser"]}"#,
+        )
+        .unwrap();
         std::fs::write(home.join(".local/share/taunix/chat.json"), "[]").unwrap();
         assert_eq!(migrate_home(&home).len(), 3);
         let s = std::fs::read_to_string(home.join(".config/taunus/settings.json")).unwrap();

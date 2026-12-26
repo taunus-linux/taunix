@@ -13,9 +13,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use taunus_theme::Look;
 
+use taunus_i18n::t;
 use taunus_llm as llm;
 use taunus_llm::text;
-use taunus_i18n::t;
 mod chats;
 mod model;
 mod online;
@@ -113,7 +113,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let c = ui.global::<Chat>();
     c.set_turns(ModelRc::from(turns.clone()));
     c.set_developer(taunus_core::settings::Settings::load().developer());
-    STATE.with(|s| *s.borrow_mut() = Some(State { chats, turns, stop: Arc::new(AtomicBool::new(false)) }));
+    STATE.with(|s| {
+        *s.borrow_mut() = Some(State { chats, turns, stop: Arc::new(AtomicBool::new(false)) })
+    });
     with(|s| show_list(&ui, s));
 
     let weak = ui.as_weak();
@@ -160,15 +162,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     // the input field as it was (the state file is written as it changes)
-    if let Some(d) = taunus_core::lifecycle::load_state("chat").and_then(|v| v["draft"].as_str().map(String::from)) {
+    if let Some(d) = taunus_core::lifecycle::load_state("chat")
+        .and_then(|v| v["draft"].as_str().map(String::from))
+    {
         c.set_draft(d.into());
     }
     let weak = ui.as_weak();
-    STOP_UI.with(|f| *f.borrow_mut() = Some(Box::new(move || {
-        if let Some(ui) = weak.upgrade() {
-            save_state(&ui);
-        }
-    })));
+    STOP_UI.with(|f| {
+        *f.borrow_mut() = Some(Box::new(move || {
+            if let Some(ui) = weak.upgrade() {
+                save_state(&ui);
+            }
+        }))
+    });
     let saved = Rc::new(RefCell::new(c.get_draft()));
     let weak = ui.as_weak();
     let draft_timer = slint::Timer::default();
@@ -194,7 +200,8 @@ fn load_look(ui: &ChatWindow) {
     let weak = ui.as_weak();
     std::thread::spawn(move || {
         let look = Look::colours(taunus_wallpaper::current_seed());
-        let _ = weak.upgrade_in_event_loop(move |ui| taunus_theme::apply!(ui.global::<Theme>(), &look));
+        let _ =
+            weak.upgrade_in_event_loop(move |ui| taunus_theme::apply!(ui.global::<Theme>(), &look));
     });
 }
 
@@ -245,7 +252,9 @@ fn send(ui: &ChatWindow, text: String) {
                         }
                         online::Event::Thinking(piece) => work.lock().unwrap().thinking(piece),
                         online::Event::Tool(name, input) => work.lock().unwrap().tool(name, input),
-                        online::Event::ToolDone(text, failed) => work.lock().unwrap().tool_done(text, failed),
+                        online::Event::ToolDone(text, failed) => {
+                            work.lock().unwrap().tool_done(text, failed)
+                        }
                     }
                     show();
                 });
@@ -282,7 +291,9 @@ fn send(ui: &ChatWindow, text: String) {
         let stopped = stop.load(Ordering::Relaxed);
         let _ = weak.upgrade_in_event_loop(move |ui| {
             let note = match &r {
-                Ok(Some(tps)) if ui.global::<Chat>().get_developer() => t!("chat.tokens-per-second", format!("{tps:.1}")),
+                Ok(Some(tps)) if ui.global::<Chat>().get_developer() => {
+                    t!("chat.tokens-per-second", format!("{tps:.1}"))
+                }
                 Err(e) => e.clone(),
                 _ if stopped => t!("chat.stopped"),
                 _ => String::new(),
@@ -331,7 +342,13 @@ mod tests {
     #[test]
     fn trimming_keeps_the_newest_from_a_user_message() {
         let m = |r: &str, n: usize| (r.to_string(), "x".repeat(n));
-        let h = vec![m("user", 3000), m("assistant", 3000), m("user", 10), m("assistant", 10), m("user", 10)];
+        let h = vec![
+            m("user", 3000),
+            m("assistant", 3000),
+            m("user", 10),
+            m("assistant", 10),
+            m("user", 10),
+        ];
         let t = trimmed(&h);
         assert_eq!(t.len(), 3);
         assert_eq!(t[0].0, "user");

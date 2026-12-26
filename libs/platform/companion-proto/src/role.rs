@@ -162,11 +162,30 @@ mod tests {
     fn per_role() {
         assert_eq!(allowed(Role::None, Bt), ["code.start", "code.pake", "code.confirm"]);
         let setup = allowed(Role::Setup, Bt);
-        assert!(setup.iter().all(|m| m.starts_with("remote.") || ["unpair", "setup.lead", "setup.passcode", "setup.finish", "wifi.scan", "wifi.join"].contains(m)), "{setup:?}");
+        assert!(
+            setup.iter().all(|m| m.starts_with("remote.")
+                || [
+                    "unpair",
+                    "setup.lead",
+                    "setup.passcode",
+                    "setup.finish",
+                    "wifi.scan",
+                    "wifi.join"
+                ]
+                .contains(m)),
+            "{setup:?}"
+        );
         let guest = allowed(Role::Guest, Bt);
         let extra = ["unpair", "pair.request", "audio.get", "audio.set", "system.screen_off"];
         assert!(guest.iter().all(|m| m.starts_with("remote.") || extra.contains(m)), "{guest:?}");
-        for m in ["files.list", "settings.set", "wifi.join", "system.poweroff", "flow.open", "phones.remove"] {
+        for m in [
+            "files.list",
+            "settings.set",
+            "wifi.join",
+            "system.poweroff",
+            "flow.open",
+            "phones.remove",
+        ] {
             assert!(!Role::Guest.may(m, Bt), "{m}");
         }
         for role in [Role::None, Role::Setup, Role::Guest] {

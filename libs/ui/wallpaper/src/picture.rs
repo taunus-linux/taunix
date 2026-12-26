@@ -20,13 +20,19 @@ pub fn load_picture(path: &Path, w: usize, h: usize) -> std::io::Result<Image> {
     let orientation = decoder.orientation().map_err(err)?;
     let mut img = DynamicImage::from_decoder(decoder).map_err(err)?;
     img.apply_orientation(orientation);
-    let mut rgb = img.resize_to_fill(w as u32, h as u32, image::imageops::FilterType::Triangle).into_rgb8().into_raw();
+    let mut rgb = img
+        .resize_to_fill(w as u32, h as u32, image::imageops::FilterType::Triangle)
+        .into_rgb8()
+        .into_raw();
     dim(&mut rgb);
     Ok(Image { w, h, rgb })
 }
 
 fn dim(rgb: &mut [u8]) {
-    let sum: u64 = rgb.chunks_exact(3).map(|p| (54 * p[0] as u64 + 183 * p[1] as u64 + 19 * p[2] as u64) >> 8).sum();
+    let sum: u64 = rgb
+        .chunks_exact(3)
+        .map(|p| (54 * p[0] as u64 + 183 * p[1] as u64 + 19 * p[2] as u64) >> 8)
+        .sum();
     let mean = sum as f32 / (rgb.len() / 3).max(1) as f32 / 255.0;
     if mean > BRIGHTEST {
         let f = BRIGHTEST / mean;
@@ -88,8 +94,10 @@ mod tests {
 
     #[test]
     fn cut_to_screen_dimmed_and_hued() {
-        let path = std::env::temp_dir().join(format!("taunus-wp-picture-{}.png", std::process::id()));
-        crate::write_png(&Image { w: 30, h: 60, rgb: [250, 240, 200].repeat(1800) }, &path).unwrap();
+        let path =
+            std::env::temp_dir().join(format!("taunus-wp-picture-{}.png", std::process::id()));
+        crate::write_png(&Image { w: 30, h: 60, rgb: [250, 240, 200].repeat(1800) }, &path)
+            .unwrap();
         let img = load_picture(&path, 128, 80).unwrap();
         assert_eq!((img.w, img.h, img.rgb.len()), (128, 80, 128 * 80 * 3));
         assert!(img.rgb[1] < 160, "not dimmed: {}", img.rgb[1]);

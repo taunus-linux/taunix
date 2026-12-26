@@ -9,15 +9,27 @@ use crate::{compile, platform};
 /// # Safety
 /// Strings are NUL-terminated UTF-8 or NULL.
 #[no_mangle]
-pub unsafe extern "C" fn tui_load(ui: *const c_char, component: *const c_char, lang: *const c_char, app_id: *const c_char) -> u64 {
-    let (Some(ui), Some(app_id)) = (unsafe { text(ui) }, unsafe { text(app_id) }) else { return fail("tui_load: ui and app_id are needed") };
+pub unsafe extern "C" fn tui_load(
+    ui: *const c_char,
+    component: *const c_char,
+    lang: *const c_char,
+    app_id: *const c_char,
+) -> u64 {
+    let (Some(ui), Some(app_id)) = (unsafe { text(ui) }, unsafe { text(app_id) }) else {
+        return fail("tui_load: ui and app_id are needed");
+    };
     let first = STATE.with(|s| !std::mem::replace(&mut s.borrow_mut().started, true));
     if first {
         let shot = taunus_theme::shot::begin();
         STATE.with(|s| s.borrow_mut().shot = shot);
         let _ = slint::set_xdg_app_id(app_id);
     }
-    let def = match compile::compile(Path::new(ui), unsafe { text(component) }, unsafe { text(lang) }.map(Path::new), app_id) {
+    let def = match compile::compile(
+        Path::new(ui),
+        unsafe { text(component) },
+        unsafe { text(lang) }.map(Path::new),
+        app_id,
+    ) {
         Ok(d) => d,
         Err(e) => return fail(e),
     };
@@ -56,12 +68,17 @@ pub extern "C" fn tui_describe(h: u64) -> *mut c_char {
         let d = &w.def;
         let mut globals = serde_json::Map::new();
         for g in d.globals() {
-            let p = d.global_properties(&g).map(|i| i.map(|(n, _)| n).collect()).unwrap_or_default();
+            let p =
+                d.global_properties(&g).map(|i| i.map(|(n, _)| n).collect()).unwrap_or_default();
             let c = d.global_callbacks(&g).map(|i| i.collect()).unwrap_or_default();
             let f = d.global_functions(&g).map(|i| i.collect()).unwrap_or_default();
             globals.insert(g.clone(), part(p, c, f));
         }
-        let mut all = part(d.properties().map(|(n, _)| n).collect(), d.callbacks().collect(), d.functions().collect());
+        let mut all = part(
+            d.properties().map(|(n, _)| n).collect(),
+            d.callbacks().collect(),
+            d.functions().collect(),
+        );
         all["globals"] = J::Object(globals);
         Ok(out(&all))
     })
@@ -70,7 +87,11 @@ pub extern "C" fn tui_describe(h: u64) -> *mut c_char {
 /// # Safety
 /// Strings are NUL-terminated UTF-8; `global` may be NULL (the window's own).
 #[no_mangle]
-pub unsafe extern "C" fn tui_get(h: u64, global: *const c_char, prop: *const c_char) -> *mut c_char {
+pub unsafe extern "C" fn tui_get(
+    h: u64,
+    global: *const c_char,
+    prop: *const c_char,
+) -> *mut c_char {
     let (g, n) = (unsafe { text(global) }, name(unsafe { text(prop) }.unwrap_or_default()));
     with(h, |w| {
         let v = match g {
@@ -84,7 +105,12 @@ pub unsafe extern "C" fn tui_get(h: u64, global: *const c_char, prop: *const c_c
 /// # Safety
 /// As `tui_get`; `value` is JSON.
 #[no_mangle]
-pub unsafe extern "C" fn tui_set(h: u64, global: *const c_char, prop: *const c_char, value: *const c_char) -> i32 {
+pub unsafe extern "C" fn tui_set(
+    h: u64,
+    global: *const c_char,
+    prop: *const c_char,
+    value: *const c_char,
+) -> i32 {
     let (g, n) = (unsafe { text(global) }, name(unsafe { text(prop) }.unwrap_or_default()));
     let j = match unsafe { json(value) } {
         Ok(j) => j,
@@ -106,7 +132,12 @@ pub unsafe extern "C" fn tui_set(h: u64, global: *const c_char, prop: *const c_c
 /// # Safety
 /// As `tui_get`.
 #[no_mangle]
-pub unsafe extern "C" fn tui_on(h: u64, global: *const c_char, cb: *const c_char, user: u64) -> i32 {
+pub unsafe extern "C" fn tui_on(
+    h: u64,
+    global: *const c_char,
+    cb: *const c_char,
+    user: u64,
+) -> i32 {
     let (g, n) = (unsafe { text(global) }, name(unsafe { text(cb) }.unwrap_or_default()));
     with(h, |w| {
         let (_, ret) = signature(&type_of(w, g, &n));
@@ -131,7 +162,12 @@ pub unsafe extern "C" fn tui_on(h: u64, global: *const c_char, cb: *const c_char
 /// # Safety
 /// As `tui_get`.
 #[no_mangle]
-pub unsafe extern "C" fn tui_call(h: u64, global: *const c_char, f: *const c_char, args: *const c_char) -> *mut c_char {
+pub unsafe extern "C" fn tui_call(
+    h: u64,
+    global: *const c_char,
+    f: *const c_char,
+    args: *const c_char,
+) -> *mut c_char {
     let (g, n) = (unsafe { text(global) }, name(unsafe { text(f) }.unwrap_or_default()));
     let a = match unsafe { json(args) } {
         Ok(J::Array(a)) => a,
@@ -141,7 +177,11 @@ pub unsafe extern "C" fn tui_call(h: u64, global: *const c_char, f: *const c_cha
     };
     with(h, |w| {
         let (types, _) = signature(&type_of(w, g, &n));
-        let args = a.iter().enumerate().map(|(i, v)| from_json(types.get(i).unwrap_or(&Type::Invalid), v)).collect::<Result<Vec<_>, _>>()?;
+        let args = a
+            .iter()
+            .enumerate()
+            .map(|(i, v)| from_json(types.get(i).unwrap_or(&Type::Invalid), v))
+            .collect::<Result<Vec<_>, _>>()?;
         let r = match g {
             None => w.ui.invoke(&n, &args),
             Some(g) => w.ui.invoke_global(g, &n, &args),
@@ -159,4 +199,3 @@ pub extern "C" fn tui_show(h: u64) -> i32 {
 pub extern "C" fn tui_hide(h: u64) -> i32 {
     with(h, |w| w.ui.hide().map(|_| 1).map_err(|e| e.to_string()))
 }
-

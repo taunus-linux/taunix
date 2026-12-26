@@ -34,12 +34,19 @@ fn main() {
     let entries: Vec<(String, String)> = std::fs::read_dir(dir)
         .map(|d| {
             d.flatten()
-                .filter_map(|e| Some((e.file_name().into_string().ok()?, std::fs::read_to_string(e.path()).ok()?)))
+                .filter_map(|e| {
+                    Some((
+                        e.file_name().into_string().ok()?,
+                        std::fs::read_to_string(e.path()).ok()?,
+                    ))
+                })
                 .collect()
         })
         .unwrap_or_default();
     if let Some(text) = resolv::merge(&entries) {
-        if let Err(e) = taunus_system::write_atomic(Path::new("/etc/resolv.conf"), text.as_bytes(), 0o644) {
+        if let Err(e) =
+            taunus_system::write_atomic(Path::new("/etc/resolv.conf"), text.as_bytes(), 0o644)
+        {
             eprintln!("resolvconf: /etc/resolv.conf: {e}");
             std::process::exit(1)
         }

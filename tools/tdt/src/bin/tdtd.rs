@@ -38,7 +38,8 @@ static AUTH: OnceLock<PathBuf> = OnceLock::new();
 /// Built with BUILD_TYPE=debug: the root daemon listens on every network.
 const DEBUG_BUILD: bool = cfg!(feature = "debug-build");
 /// Printed at the start: `cargo xtask check` finds the build type in the binary.
-const BUILD_MARK: &str = if DEBUG_BUILD { "taunus-build-type=debug" } else { "taunus-build-type=release" };
+const BUILD_MARK: &str =
+    if DEBUG_BUILD { "taunus-build-type=debug" } else { "taunus-build-type=release" };
 const AUTH_FILE: &str = "/run/taunus-rootdebug";
 /// The session user (whose shell knows whether the device is locked).
 const SESSION_USER: &str = "pad";
@@ -54,7 +55,11 @@ fn root_mode() -> bool {
 }
 
 fn role() -> u8 {
-    if root_mode() { proto::ROLE_ROOT } else { proto::ROLE_USER }
+    if root_mode() {
+        proto::ROLE_ROOT
+    } else {
+        proto::ROLE_USER
+    }
 }
 
 /// This daemon's own key (the computer pins it): the root daemon's out of the session user's reach.
@@ -73,7 +78,10 @@ fn device_key_file() -> PathBuf {
 fn root_auth(path: &std::path::Path) -> Option<(u64, Vec<String>)> {
     use std::os::unix::fs::MetadataExt;
     let m = fs::metadata(path).ok()?;
-    if (m.uid() != 0 && m.uid() != unsafe { libc::geteuid() }) || m.mode() & 0o022 != 0 || !m.is_file() {
+    if (m.uid() != 0 && m.uid() != unsafe { libc::geteuid() })
+        || m.mode() & 0o022 != 0
+        || !m.is_file()
+    {
         eprintln!("tdtd: {} is not root's own file, ignored", path.display());
         return None;
     }
@@ -86,7 +94,12 @@ fn parse_auth(s: &str) -> Option<(u64, Vec<String>)> {
     for l in s.lines().map(str::trim).filter(|l| !l.is_empty()) {
         match l.split_once(' ') {
             Some(("expires", v)) => expires = Some(v.trim().parse().ok()?),
-            Some(("key", k)) if k.len() == 64 && k.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) => keys.push(k.to_string()),
+            Some(("key", k))
+                if k.len() == 64
+                    && k.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) =>
+            {
+                keys.push(k.to_string())
+            }
             _ => return None,
         }
     }
@@ -137,7 +150,9 @@ fn local_address(ip: std::net::IpAddr) -> bool {
                 let mine = match (*a).sa_family as i32 {
                     libc::AF_INET => {
                         let sin = &*(a as *const libc::sockaddr_in);
-                        Some(std::net::IpAddr::V4(std::net::Ipv4Addr::from(u32::from_be(sin.sin_addr.s_addr))))
+                        Some(std::net::IpAddr::V4(std::net::Ipv4Addr::from(u32::from_be(
+                            sin.sin_addr.s_addr,
+                        ))))
                     }
                     libc::AF_INET6 => {
                         let sin6 = &*(a as *const libc::sockaddr_in6);
@@ -157,7 +172,9 @@ fn local_address(ip: std::net::IpAddr) -> bool {
 /// Listen on `bind`, and with `iface` only for connections that come in through that interface.
 fn listen(bind: &str, iface: Option<&str>) -> io::Result<TcpListener> {
     let Some(iface) = iface else { return TcpListener::bind(bind) };
-    let addr: std::net::SocketAddrV4 = bind.parse().map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "bind: an IPv4 address:port"))?;
+    let addr: std::net::SocketAddrV4 = bind
+        .parse()
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "bind: an IPv4 address:port"))?;
     unsafe {
         let fd = libc::socket(libc::AF_INET, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0);
         if fd < 0 {
@@ -166,8 +183,21 @@ fn listen(bind: &str, iface: Option<&str>) -> io::Result<TcpListener> {
         let l = TcpListener::from_raw_fd(fd);
         let one: libc::c_int = 1;
         let len = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
-        libc::setsockopt(fd, libc::SOL_SOCKET, libc::SO_REUSEADDR, &one as *const _ as *const libc::c_void, len);
-        if libc::setsockopt(fd, libc::SOL_SOCKET, libc::SO_BINDTODEVICE, iface.as_ptr() as *const libc::c_void, iface.len() as libc::socklen_t) != 0 {
+        libc::setsockopt(
+            fd,
+            libc::SOL_SOCKET,
+            libc::SO_REUSEADDR,
+            &one as *const _ as *const libc::c_void,
+            len,
+        );
+        if libc::setsockopt(
+            fd,
+            libc::SOL_SOCKET,
+            libc::SO_BINDTODEVICE,
+            iface.as_ptr() as *const libc::c_void,
+            iface.len() as libc::socklen_t,
+        ) != 0
+        {
             return Err(io::Error::other(format!("{iface}: {}", io::Error::last_os_error())));
         }
         let sa = libc::sockaddr_in {
@@ -176,7 +206,12 @@ fn listen(bind: &str, iface: Option<&str>) -> io::Result<TcpListener> {
             sin_addr: libc::in_addr { s_addr: u32::from(*addr.ip()).to_be() },
             sin_zero: [0; 8],
         };
-        if libc::bind(fd, &sa as *const _ as *const libc::sockaddr, std::mem::size_of::<libc::sockaddr_in>() as libc::socklen_t) != 0 {
+        if libc::bind(
+            fd,
+            &sa as *const _ as *const libc::sockaddr,
+            std::mem::size_of::<libc::sockaddr_in>() as libc::socklen_t,
+        ) != 0
+        {
             return Err(io::Error::last_os_error());
         }
         if libc::listen(fd, 64) != 0 {
@@ -279,10 +314,15 @@ fn handshake(stream: &mut TcpStream, out: &Out) -> io::Result<bool> {
         send(out, Kind::Deny, b"bad signature")?;
         return Ok(false);
     }
-    send(out, Kind::Proof, &keys::sign(key, &keys::device_message(role(), &public, &nonce, &client_nonce)))?;
+    send(
+        out,
+        Kind::Proof,
+        &keys::sign(key, &keys::device_message(role(), &public, &nonce, &client_nonce)),
+    )?;
     if root_mode() {
         // only what taunus-authd decided; nothing the session user can write
-        let auth = root_auth(AUTH.get().map(PathBuf::as_path).unwrap_or(std::path::Path::new(AUTH_FILE)));
+        let auth =
+            root_auth(AUTH.get().map(PathBuf::as_path).unwrap_or(std::path::Path::new(AUTH_FILE)));
         if let Some(why) = root_refusal(auth, &hex(&public), now()) {
             send(out, Kind::Deny, why.as_bytes())?;
             return Ok(false);
@@ -320,7 +360,11 @@ fn serve(mut stream: TcpStream, refuse_local: bool) -> io::Result<()> {
     if refuse_local && stream.peer_addr().map(|a| local_address(a.ip())).unwrap_or(true) {
         // a program on the device itself: never root
         eprintln!("tdtd: root connection from this device refused");
-        send(&out, Kind::Deny, b"rooted debugging is only for a computer, not for programs on the device")?;
+        send(
+            &out,
+            Kind::Deny,
+            b"rooted debugging is only for a computer, not for programs on the device",
+        )?;
         return Ok(());
     }
     stream.set_read_timeout(Some(Duration::from_secs(90)))?;
@@ -352,10 +396,19 @@ fn serve(mut stream: TcpStream, refuse_local: bool) -> io::Result<()> {
     match verb {
         "info" => {
             let up = fs::read_to_string("/proc/uptime").unwrap_or_default();
-            let info = format!("tdtd {} protocol {}{}\nuptime {}\n", env!("CARGO_PKG_VERSION"), proto::VERSION,
-                               if root_mode() { " root" } else { "" }, up.split(' ').next().unwrap_or("?"));
+            let info = format!(
+                "tdtd {} protocol {}{}\nuptime {}\n",
+                env!("CARGO_PKG_VERSION"),
+                proto::VERSION,
+                if root_mode() { " root" } else { "" },
+                up.split(' ').next().unwrap_or("?")
+            );
             // release builds: tell why nothing else works now
-            let info = if !DEBUG_BUILD && !root_mode() && device_locked() == Some(true) { info + "locked: unlock the device\n" } else { info };
+            let info = if !DEBUG_BUILD && !root_mode() && device_locked() == Some(true) {
+                info + "locked: unlock the device\n"
+            } else {
+                info
+            };
             send(&out, Kind::Data, info.as_bytes())?;
             send(&out, Kind::Exit, &proto::exit_payload(0))
         }
@@ -402,7 +455,8 @@ fn serve(mut stream: TcpStream, refuse_local: bool) -> io::Result<()> {
             finish(&out, 0)?;
             std::thread::sleep(Duration::from_millis(300));
             // root directly, the session user through taunus-hwd
-            let cmd = if verb == "reboot" { "/usr/local/bin/reboot" } else { "/usr/local/bin/poweroff" };
+            let cmd =
+                if verb == "reboot" { "/usr/local/bin/reboot" } else { "/usr/local/bin/poweroff" };
             let mut c = Command::new(cmd);
             if recovery {
                 c.arg("recovery");
@@ -492,7 +546,9 @@ fn push(mut stream: TcpStream, out: Out, body: &str) -> io::Result<()> {
         if let Some(c) = child {
             match c.wait_with_output() {
                 Ok(o) if o.status.success() => {}
-                Ok(o) => error = Some(format!("tar: {}", String::from_utf8_lossy(&o.stderr).trim())),
+                Ok(o) => {
+                    error = Some(format!("tar: {}", String::from_utf8_lossy(&o.stderr).trim()))
+                }
                 Err(e) => error = Some(format!("tar: {e}")),
             }
         }
@@ -522,7 +578,8 @@ fn push(mut stream: TcpStream, out: Out, body: &str) -> io::Result<()> {
                     if file.is_some() && error.is_none() {
                         use std::os::unix::fs::PermissionsExt;
                         let bits = u32::from_str_radix(mode, 8).unwrap_or(0o644) & 0o7777;
-                        let done = fs::set_permissions(&part, fs::Permissions::from_mode(bits)).and_then(|_| fs::rename(&part, &target));
+                        let done = fs::set_permissions(&part, fs::Permissions::from_mode(bits))
+                            .and_then(|_| fs::rename(&part, &target));
                         if let Err(e) = done {
                             error = Some(format!("{}: {e}", target.display()));
                         }
@@ -554,7 +611,12 @@ fn pull(out: Out, body: &str) -> io::Result<()> {
     };
     if meta.is_dir() {
         send(&out, Kind::Data, b"tar\n")?;
-        let mut child = match Command::new("tar").args(["-c", "-C", path, "."]).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
+        let mut child = match Command::new("tar")
+            .args(["-c", "-C", path, "."])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+        {
             Ok(c) => c,
             Err(e) => return fail(&out, &format!("tar: {e}")),
         };
@@ -576,7 +638,11 @@ fn pull(out: Out, body: &str) -> io::Result<()> {
         Ok(f) => f,
         Err(e) => return fail(&out, &format!("{path}: {e}")),
     };
-    send(&out, Kind::Data, format!("file {:o} {}\n", meta.permissions().mode() & 0o7777, meta.len()).as_bytes())?;
+    send(
+        &out,
+        Kind::Data,
+        format!("file {:o} {}\n", meta.permissions().mode() & 0o7777, meta.len()).as_bytes(),
+    )?;
     let mut buf = vec![0u8; 65536];
     loop {
         match file.read(&mut buf) {
@@ -659,7 +725,9 @@ fn pty_shell(mut stream: TcpStream, out: Out, args: &str) -> io::Result<()> {
     let (master, slave) = unsafe { (OwnedFd::from_raw_fd(m), OwnedFd::from_raw_fd(s)) };
     let mut cmd = Command::new("/bin/sh");
     cmd.arg("-l").env("TERM", term);
-    cmd.stdin(Stdio::from(slave.try_clone()?)).stdout(Stdio::from(slave.try_clone()?)).stderr(Stdio::from(slave));
+    cmd.stdin(Stdio::from(slave.try_clone()?))
+        .stdout(Stdio::from(slave.try_clone()?))
+        .stderr(Stdio::from(slave));
     unsafe {
         cmd.pre_exec(|| {
             libc::setsid();
@@ -756,7 +824,13 @@ fn main() {
     }
     let port = if root_mode() { proto::ROOT_PORT } else { proto::PORT };
     // the root daemon of a debug build: USB and Wi-Fi
-    let bind = bind.unwrap_or_else(|| if root_mode() && DEBUG_BUILD { format!("0.0.0.0:{port}") } else { format!("172.16.42.1:{port}") });
+    let bind = bind.unwrap_or_else(|| {
+        if root_mode() && DEBUG_BUILD {
+            format!("0.0.0.0:{port}")
+        } else {
+            format!("172.16.42.1:{port}")
+        }
+    });
     // release root daemon: only connections through the USB interface, none from the device itself (a listener on
     // loopback, only ever the tests', is reachable from the device only anyway)
     let loopback = bind.parse::<std::net::SocketAddr>().is_ok_and(|a| a.ip().is_loopback());
@@ -778,8 +852,13 @@ fn main() {
         // die with taunus-shell: developer mode is the shell's to switch (OpenRC services stay up on their own)
         unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) };
     }
-    eprintln!("tdtd {}{} starting on {bind}{} ({})", env!("CARGO_PKG_VERSION"), if root_mode() { " (root)" } else { "" },
-              iface.as_deref().map(|i| format!(" ({i} only)")).unwrap_or_default(), std::hint::black_box(BUILD_MARK));
+    eprintln!(
+        "tdtd {}{} starting on {bind}{} ({})",
+        env!("CARGO_PKG_VERSION"),
+        if root_mode() { " (root)" } else { "" },
+        iface.as_deref().map(|i| format!(" ({i} only)")).unwrap_or_default(),
+        std::hint::black_box(BUILD_MARK)
+    );
     // the USB network may come up after us
     let listener = loop {
         match listen(&bind, iface.as_deref()) {
@@ -808,7 +887,10 @@ mod tests {
 
     #[test]
     fn lock_line() {
-        assert_eq!(lock_state("state home under home\nlock locked\nwindow a [] \"x\"\n"), Some(true));
+        assert_eq!(
+            lock_state("state home under home\nlock locked\nwindow a [] \"x\"\n"),
+            Some(true)
+        );
         assert_eq!(lock_state("state app under app\nlock unlocked\n"), Some(false));
         // an older shell without the line: cannot tell
         assert_eq!(lock_state("state home under home\n"), None);

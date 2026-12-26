@@ -10,7 +10,8 @@ pub fn conversation(messages: &[Value], claude: bool) -> Vec<Value> {
     for m in messages {
         let Some(text) = m["content"].as_str() else { continue };
         match m["role"].as_str() {
-            Some("tool") => calls.extend(serde_json::from_str::<Value>(text).ok().filter(|r| r["name"].is_string())),
+            Some("tool") => calls
+                .extend(serde_json::from_str::<Value>(text).ok().filter(|r| r["name"].is_string())),
             Some(role @ ("user" | "assistant")) => {
                 flush(&mut out, &mut calls, claude);
                 out.push(json!({"role": role, "content": text}));
@@ -36,9 +37,15 @@ fn flush(out: &mut Vec<Value>, calls: &mut Vec<Value>, claude: bool) {
             .enumerate()
             .map(|(i, r)| json!({"type": "tool_result", "tool_use_id": id(i), "content": r["result"].as_str().unwrap_or(""), "is_error": r["failed"] == true}))
             .collect();
-        (json!({"role": "assistant", "content": uses}), vec![json!({"role": "user", "content": done})])
+        (
+            json!({"role": "assistant", "content": uses}),
+            vec![json!({"role": "user", "content": done})],
+        )
     } else {
-        let uses: Vec<Value> = calls.iter().map(|r| json!({"function": {"name": r["name"], "arguments": input(r)}})).collect();
+        let uses: Vec<Value> = calls
+            .iter()
+            .map(|r| json!({"function": {"name": r["name"], "arguments": input(r)}}))
+            .collect();
         let done = calls.iter().map(|r| json!({"role": "tool", "tool_name": r["name"], "content": r["result"].as_str().unwrap_or("")})).collect();
         (json!({"role": "assistant", "content": "", "tool_calls": uses}), done)
     };
@@ -54,9 +61,16 @@ mod tests {
     #[test]
     fn calls_stay_between_question_and_answer() {
         let record = r#"{"name":"set_timer","input":{"seconds":60},"result":"ok","failed":false}"#;
-        let m = [json!({"role":"user","content":"timer"}), json!({"role":"tool","content":record}), json!({"role":"assistant","content":"Done."})];
+        let m = [
+            json!({"role":"user","content":"timer"}),
+            json!({"role":"tool","content":record}),
+            json!({"role":"assistant","content":"Done."}),
+        ];
         let ollama = conversation(&m, false);
-        assert_eq!(ollama.iter().map(|m| m["role"].as_str().unwrap()).collect::<Vec<_>>(), ["user", "assistant", "tool", "assistant"]);
+        assert_eq!(
+            ollama.iter().map(|m| m["role"].as_str().unwrap()).collect::<Vec<_>>(),
+            ["user", "assistant", "tool", "assistant"]
+        );
         assert_eq!(ollama[1]["tool_calls"][0]["function"]["name"], "set_timer");
         let claude = conversation(&m, true);
         assert_eq!(claude[1]["content"][0]["id"], claude[2]["content"][0]["tool_use_id"]);

@@ -58,7 +58,9 @@ async fn client(shared: Shared, mut s: UnixStream) {
     let Some(first) = first_line(&mut s).await else { return };
     let kind = match first {
         ToLink::Transfer(conn) => {
-            if let Some(waiting) = shared.transfers.lock().unwrap_or_else(|e| e.into_inner()).remove(&conn) {
+            if let Some(waiting) =
+                shared.transfers.lock().unwrap_or_else(|e| e.into_inner()).remove(&conn)
+            {
                 let _ = waiting.send(s);
             }
             return;

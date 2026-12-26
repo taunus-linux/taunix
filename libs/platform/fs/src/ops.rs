@@ -27,17 +27,31 @@ pub fn rename(root: &Root, item: &Path, name: &str) -> Result<PathBuf> {
 /// Rename that never replaces: `AlreadyExists` if something is there.
 pub(crate) fn rename_new(from: &Path, to: &Path) -> std::io::Result<()> {
     use std::os::unix::ffi::OsStrExt;
-    let c = |p: &Path| std::ffi::CString::new(p.as_os_str().as_bytes()).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput));
+    let c = |p: &Path| {
+        std::ffi::CString::new(p.as_os_str().as_bytes())
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))
+    };
     let (a, b) = (c(from)?, c(to)?);
     const NOREPLACE: libc::c_uint = 1;
     // SAFETY: two NUL-terminated paths
-    let r = unsafe { libc::syscall(libc::SYS_renameat2, libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr(), NOREPLACE) };
+    let r = unsafe {
+        libc::syscall(
+            libc::SYS_renameat2,
+            libc::AT_FDCWD,
+            a.as_ptr(),
+            libc::AT_FDCWD,
+            b.as_ptr(),
+            NOREPLACE,
+        )
+    };
     if r == 0 {
         return Ok(());
     }
     let e = std::io::Error::last_os_error();
     // a file system without the flag
-    if matches!(e.raw_os_error(), Some(libc::EINVAL) | Some(libc::ENOSYS)) && to.symlink_metadata().is_err() {
+    if matches!(e.raw_os_error(), Some(libc::EINVAL) | Some(libc::ENOSYS))
+        && to.symlink_metadata().is_err()
+    {
         return std::fs::rename(from, to);
     }
     Err(e)

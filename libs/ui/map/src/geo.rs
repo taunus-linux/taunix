@@ -24,7 +24,15 @@ pub fn search(q: &str) -> Result<Vec<Place>, String> {
 
 /// The name of the place at (lat, lon) (a town, not a street).
 pub fn reverse(lat: f64, lon: f64) -> Result<String, String> {
-    let v = get("reverse", &[("lat", &format!("{lat:.5}")), ("lon", &format!("{lon:.5}")), ("format", "jsonv2"), ("zoom", "10")])?;
+    let v = get(
+        "reverse",
+        &[
+            ("lat", &format!("{lat:.5}")),
+            ("lon", &format!("{lon:.5}")),
+            ("format", "jsonv2"),
+            ("zoom", "10"),
+        ],
+    )?;
     Ok(v["display_name"].as_str().map(short).unwrap_or_default())
 }
 
@@ -35,8 +43,14 @@ fn get(path: &str, query: &[(&str, &str)]) -> Result<Value, String> {
     if let Some(t) = *last {
         std::thread::sleep(Duration::from_secs(1).saturating_sub(t.elapsed()));
     }
-    let ag: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(10))).user_agent(crate::USER_AGENT).build().into();
-    let mut req = ag.get(format!("https://nominatim.openstreetmap.org/{path}")).header("Accept-Language", lang());
+    let ag: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(10)))
+        .user_agent(crate::USER_AGENT)
+        .build()
+        .into();
+    let mut req = ag
+        .get(format!("https://nominatim.openstreetmap.org/{path}"))
+        .header("Accept-Language", lang());
     for (k, v) in query {
         req = req.query(*k, *v);
     }
@@ -52,7 +66,11 @@ fn get(path: &str, query: &[(&str, &str)]) -> Result<Value, String> {
 fn lang() -> String {
     let l = taunus_i18n::current();
     let l = l.split(['_', '.', '-']).next().unwrap_or("en");
-    if l.is_empty() || l == "C" { "en".into() } else { format!("{l},en") }
+    if l.is_empty() || l == "C" {
+        "en".into()
+    } else {
+        format!("{l},en")
+    }
 }
 
 fn places(v: &Value) -> Vec<Place> {
@@ -69,7 +87,10 @@ fn places(v: &Value) -> Vec<Place> {
 /// Nominatim's names list everything ("Römer, 11, Römerberg, Altstadt, Innenstadt 1, Frankfurt am Main, Hessen,
 /// 60311, Deutschland"): the first part and the last three without postcodes are enough.
 fn short(name: &str) -> String {
-    let parts: Vec<&str> = name.split(", ").filter(|p| !p.chars().all(|c| c.is_ascii_digit() || c == ' ' || c == '-')).collect();
+    let parts: Vec<&str> = name
+        .split(", ")
+        .filter(|p| !p.chars().all(|c| c.is_ascii_digit() || c == ' ' || c == '-'))
+        .collect();
     if parts.len() <= 4 {
         return parts.join(", ");
     }
@@ -85,7 +106,14 @@ mod tests {
     #[test]
     fn parses_search() {
         let v: Value = serde_json::from_str(r#"[{"lat":"50.1106444","lon":"8.6820917","display_name":"Frankfurt am Main, Hessen, Deutschland"},{"lat":"x","lon":"1","display_name":"broken"}]"#).unwrap();
-        assert_eq!(places(&v), vec![Place { name: "Frankfurt am Main, Hessen, Deutschland".into(), lat: 50.1106444, lon: 8.6820917 }]);
+        assert_eq!(
+            places(&v),
+            vec![Place {
+                name: "Frankfurt am Main, Hessen, Deutschland".into(),
+                lat: 50.1106444,
+                lon: 8.6820917
+            }]
+        );
     }
 
     #[test]

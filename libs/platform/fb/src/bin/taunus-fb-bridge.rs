@@ -31,9 +31,19 @@ struct ShmBuf {
 }
 
 impl ShmBuf {
-    fn new(shm: &wl_shm::WlShm, qh: &QueueHandle<State>, width: u32, height: u32, stride: u32, format: wl_shm::Format, bgr: bool) -> Option<Self> {
+    fn new(
+        shm: &wl_shm::WlShm,
+        qh: &QueueHandle<State>,
+        width: u32,
+        height: u32,
+        stride: u32,
+        format: wl_shm::Format,
+        bgr: bool,
+    ) -> Option<Self> {
         let len = (stride as usize).checked_mul(height as usize)?;
-        let raw = unsafe { libc::syscall(libc::SYS_memfd_create, c"taunus-fb".as_ptr(), libc::MFD_CLOEXEC) as i32 };
+        let raw = unsafe {
+            libc::syscall(libc::SYS_memfd_create, c"taunus-fb".as_ptr(), libc::MFD_CLOEXEC) as i32
+        };
         if raw < 0 {
             return None;
         }
@@ -41,13 +51,34 @@ impl ShmBuf {
         if unsafe { libc::ftruncate(fd.as_raw_fd(), len as libc::off_t) } != 0 {
             return None;
         }
-        let map = unsafe { libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, fd.as_raw_fd(), 0) };
+        let map = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                len,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED,
+                fd.as_raw_fd(),
+                0,
+            )
+        };
         if map == libc::MAP_FAILED {
             return None;
         }
         let pool = shm.create_pool(fd.as_fd(), len as i32, qh, ());
-        let buffer = pool.create_buffer(0, width as i32, height as i32, stride as i32, format, qh, ());
-        Some(Self { _fd: fd, map: map as *mut u8, len, _pool: pool, buffer, width, height, stride, format, bgr })
+        let buffer =
+            pool.create_buffer(0, width as i32, height as i32, stride as i32, format, qh, ());
+        Some(Self {
+            _fd: fd,
+            map: map as *mut u8,
+            len,
+            _pool: pool,
+            buffer,
+            width,
+            height,
+            stride,
+            format,
+            bgr,
+        })
     }
 
     fn as_slice(&self) -> &[u8] {
@@ -80,7 +111,9 @@ struct State {
 
 impl State {
     fn start_capture(&mut self, qh: &QueueHandle<Self>) {
-        let (Some(mgr), Some(out)) = (self.screencopy.as_ref(), self.output.as_ref()) else { return };
+        let (Some(mgr), Some(out)) = (self.screencopy.as_ref(), self.output.as_ref()) else {
+            return;
+        };
         self.pending_fmt = None;
         self.frame = Some(mgr.capture_output(0, out, qh, ()));
         self.need_capture = false;
@@ -88,7 +121,9 @@ impl State {
 
     fn issue_copy(&mut self, frame: &ZwlrScreencopyFrameV1, qh: &QueueHandle<Self>) {
         let Some((w, h, stride, fmt, bgr)) = self.pending_fmt else { return };
-        let reuse = self.buf.as_ref().is_some_and(|b| b.width == w && b.height == h && b.stride == stride && b.format == fmt);
+        let reuse = self.buf.as_ref().is_some_and(|b| {
+            b.width == w && b.height == h && b.stride == stride && b.format == fmt
+        });
         if !reuse {
             if let Some(shm) = self.shm.as_ref() {
                 self.buf = ShmBuf::new(shm, qh, w, h, stride, fmt, bgr);
@@ -105,14 +140,29 @@ impl State {
 }
 
 impl Dispatch<wl_registry::WlRegistry, ()> for State {
-    fn event(s: &mut Self, reg: &wl_registry::WlRegistry, ev: wl_registry::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
+    fn event(
+        s: &mut Self,
+        reg: &wl_registry::WlRegistry,
+        ev: wl_registry::Event,
+        _: &(),
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+    ) {
         if let wl_registry::Event::Global { name, interface, version } = ev {
             match interface.as_str() {
                 "wl_shm" => s.shm = Some(reg.bind(name, version.min(1), qh, ())),
-                "wl_output" if s.output.is_none() => s.output = Some(reg.bind(name, version.min(3), qh, ())),
-                "wl_seat" if s.seat.is_none() => s.seat = Some(reg.bind(name, version.min(5), qh, ())),
-                "zwlr_screencopy_manager_v1" => s.screencopy = Some(reg.bind(name, version.min(3), qh, ())),
-                "zwlr_virtual_pointer_manager_v1" => s.vptr_mgr = Some(reg.bind(name, version.min(2), qh, ())),
+                "wl_output" if s.output.is_none() => {
+                    s.output = Some(reg.bind(name, version.min(3), qh, ()))
+                }
+                "wl_seat" if s.seat.is_none() => {
+                    s.seat = Some(reg.bind(name, version.min(5), qh, ()))
+                }
+                "zwlr_screencopy_manager_v1" => {
+                    s.screencopy = Some(reg.bind(name, version.min(3), qh, ()))
+                }
+                "zwlr_virtual_pointer_manager_v1" => {
+                    s.vptr_mgr = Some(reg.bind(name, version.min(2), qh, ()))
+                }
                 _ => {}
             }
         }
@@ -120,9 +170,21 @@ impl Dispatch<wl_registry::WlRegistry, ()> for State {
 }
 
 impl Dispatch<ZwlrScreencopyFrameV1, ()> for State {
-    fn event(s: &mut Self, frame: &ZwlrScreencopyFrameV1, ev: zwlr_screencopy_frame_v1::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
+    fn event(
+        s: &mut Self,
+        frame: &ZwlrScreencopyFrameV1,
+        ev: zwlr_screencopy_frame_v1::Event,
+        _: &(),
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+    ) {
         match ev {
-            zwlr_screencopy_frame_v1::Event::Buffer { format: WEnum::Value(fmt), width, height, stride } => {
+            zwlr_screencopy_frame_v1::Event::Buffer {
+                format: WEnum::Value(fmt),
+                width,
+                height,
+                stride,
+            } => {
                 let bgr = match fmt {
                     wl_shm::Format::Argb8888 | wl_shm::Format::Xrgb8888 => Some(true),
                     wl_shm::Format::Abgr8888 | wl_shm::Format::Xbgr8888 => Some(false),
@@ -135,7 +197,13 @@ impl Dispatch<ZwlrScreencopyFrameV1, ()> for State {
             zwlr_screencopy_frame_v1::Event::BufferDone => s.issue_copy(frame, qh),
             zwlr_screencopy_frame_v1::Event::Ready { .. } => {
                 if let Some(b) = s.buf.as_ref() {
-                    s.fb.present_shm(b.as_slice(), b.width as usize, b.height as usize, b.stride as usize, b.bgr);
+                    s.fb.present_shm(
+                        b.as_slice(),
+                        b.width as usize,
+                        b.height as usize,
+                        b.stride as usize,
+                        b.bgr,
+                    );
                 }
                 s.first_frame = false;
                 frame.destroy();
@@ -174,7 +242,12 @@ fn main() {
         eprintln!("taunus-fb-bridge: no touch device opened");
     }
     let conn = (0..150)
-        .find_map(|_| Connection::connect_to_env().ok().or_else(|| { std::thread::sleep(Duration::from_millis(100)); None }))
+        .find_map(|_| {
+            Connection::connect_to_env().ok().or_else(|| {
+                std::thread::sleep(Duration::from_millis(100));
+                None
+            })
+        })
         .unwrap_or_else(|| {
             eprintln!("taunus-fb-bridge: could not connect to Wayland compositor");
             std::process::exit(1);
@@ -212,7 +285,11 @@ fn main() {
         if let Some(guard) = queue.prepare_read() {
             let mut fds = [
                 libc::pollfd { fd: wl_fd, events: libc::POLLIN, revents: 0 },
-                libc::pollfd { fd: touch.as_ref().map_or(-1, TouchInput::fd), events: libc::POLLIN, revents: 0 },
+                libc::pollfd {
+                    fd: touch.as_ref().map_or(-1, TouchInput::fd),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
             ];
             let nfds = if fds[1].fd >= 0 { 2 } else { 1 };
             unsafe { libc::poll(fds.as_mut_ptr(), nfds, 50) };
@@ -234,24 +311,50 @@ fn main() {
             for ev in events.drain(..) {
                 match ev {
                     TouchEvent::Down(x, y) => {
-                        ptr.motion_absolute(ms, x.max(0.0) as u32, y.max(0.0) as u32, lw as u32, lh as u32);
+                        ptr.motion_absolute(
+                            ms,
+                            x.max(0.0) as u32,
+                            y.max(0.0) as u32,
+                            lw as u32,
+                            lh as u32,
+                        );
                         ptr.frame();
                         let _ = queue.flush();
                         // Let the compositor deliver wl_pointer.enter before the press.
                         std::thread::sleep(Duration::from_millis(15));
-                        ptr.button(start.elapsed().as_millis() as u32, BTN_LEFT, wayland_client::protocol::wl_pointer::ButtonState::Pressed);
+                        ptr.button(
+                            start.elapsed().as_millis() as u32,
+                            BTN_LEFT,
+                            wayland_client::protocol::wl_pointer::ButtonState::Pressed,
+                        );
                         ptr.frame();
                         let _ = queue.flush();
                     }
                     TouchEvent::Move(x, y) => {
-                        ptr.motion_absolute(ms, x.max(0.0) as u32, y.max(0.0) as u32, lw as u32, lh as u32);
+                        ptr.motion_absolute(
+                            ms,
+                            x.max(0.0) as u32,
+                            y.max(0.0) as u32,
+                            lw as u32,
+                            lh as u32,
+                        );
                         ptr.frame();
                         let _ = queue.flush();
                     }
                     TouchEvent::Up(x, y) => {
-                        ptr.motion_absolute(ms, x.max(0.0) as u32, y.max(0.0) as u32, lw as u32, lh as u32);
+                        ptr.motion_absolute(
+                            ms,
+                            x.max(0.0) as u32,
+                            y.max(0.0) as u32,
+                            lw as u32,
+                            lh as u32,
+                        );
                         ptr.frame();
-                        ptr.button(ms, BTN_LEFT, wayland_client::protocol::wl_pointer::ButtonState::Released);
+                        ptr.button(
+                            ms,
+                            BTN_LEFT,
+                            wayland_client::protocol::wl_pointer::ButtonState::Released,
+                        );
                         ptr.frame();
                         let _ = queue.flush();
                     }

@@ -15,10 +15,10 @@
 //! and is what every other program looks like to the service, so it is refused.
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
-use taunus_keyd::verify::{self, verify};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use taunus_keyd::verify::{self, verify};
 
 const SOCKET: &str = "/run/taunus-keyd.sock";
 
@@ -42,7 +42,9 @@ fn main() {
             "--get" => {
                 let sock = std::env::var("TAUNUS_KEYD_SOCKET").unwrap_or_else(|_| SOCKET.into());
                 match get(Path::new(&sock), &v) {
-                    Ok(k) => println!("{}", k.iter().map(|b| format!("{b:02x}")).collect::<String>()),
+                    Ok(k) => {
+                        println!("{}", k.iter().map(|b| format!("{b:02x}")).collect::<String>())
+                    }
                     Err(e) => {
                         eprintln!("taunus-keyd: {e}");
                         std::process::exit(1);
@@ -142,7 +144,12 @@ fn key(dir: &Path, uid: u32, name: &str) -> std::io::Result<[u8; 32]> {
     let tmp = d.join(format!(".{name}.tmp"));
     {
         use std::os::unix::fs::OpenOptionsExt;
-        let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp)?;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&tmp)?;
         f.write_all(&k)?;
         f.sync_all()?;
     }
@@ -159,7 +166,8 @@ mod tests {
     #[test]
     fn a_dumpable_process_is_refused() {
         // this test process is dumpable and is not taunus-webview
-        let e = verify(std::process::id() as i32, Path::new("/usr/local/bin/taunus-webview")).unwrap_err();
+        let e = verify(std::process::id() as i32, Path::new("/usr/local/bin/taunus-webview"))
+            .unwrap_err();
         assert!(e.contains("dumpable"), "{e}");
     }
 

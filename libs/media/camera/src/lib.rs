@@ -146,7 +146,8 @@ impl Worker {
             if g.stop {
                 return false;
             }
-            let blocked = if g.off { Some(State::Disabled) } else { g.cover.then_some(State::Covered) };
+            let blocked =
+                if g.off { Some(State::Disabled) } else { g.cover.then_some(State::Covered) };
             let Some(st) = blocked else { return true };
             drop(g);
             self.send(st, None);
@@ -172,11 +173,19 @@ impl Worker {
 
     /// Stream until stopped or a switch closes.
     fn stream(&mut self, sh: &Shared, c: &Capture) -> Result<(), String> {
-        let order = isp::Order::parse(&c.bayer).ok_or_else(|| format!("unknown Bayer order {}", c.bayer))?;
-        let packing = isp::Packing::parse(&c.packing).ok_or_else(|| format!("unknown packing {}", c.packing))?;
-        let mut isp = isp::Isp::new(order, packing, isp::Turn { rotation: c.rotation, mirror: c.front }, c.black_level);
+        let order = isp::Order::parse(&c.bayer)
+            .ok_or_else(|| format!("unknown Bayer order {}", c.bayer))?;
+        let packing = isp::Packing::parse(&c.packing)
+            .ok_or_else(|| format!("unknown packing {}", c.packing))?;
+        let mut isp = isp::Isp::new(
+            order,
+            packing,
+            isp::Turn { rotation: c.rotation, mirror: c.front },
+            c.black_level,
+        );
         let p = pipeline::open(c)?;
-        let range = |id| p.sensor.range(id).map(|(lo, hi, def)| (lo, hi, p.sensor.get(id).unwrap_or(def)));
+        let range =
+            |id| p.sensor.range(id).map(|(lo, hi, def)| (lo, hi, p.sensor.get(id).unwrap_or(def)));
         let mut ae = match (range(v4l2::CID_EXPOSURE), range(v4l2::CID_ANALOGUE_GAIN)) {
             (Some(e), Some(g)) => Some(exposure::Exposure::new(e, g)),
             _ => None,
@@ -202,7 +211,8 @@ impl Worker {
             if frame.data.len() < (p.stream.stride * sh_) as usize {
                 continue; // a short (broken) frame
             }
-            let stats = isp.process(frame.data, p.stream.stride as usize, sw, sh_, buf.make_mut_bytes());
+            let stats =
+                isp.process(frame.data, p.stream.stride as usize, sw, sh_, buf.make_mut_bytes());
             drop(frame);
             isp.balance(&stats);
             if let Some((e, g)) = ae.as_mut().and_then(|ae| ae.update(&stats, isp.gains)) {

@@ -19,18 +19,21 @@ fn pad(spec: &str) -> Result<(&str, u32), String> {
 }
 
 pub fn open(c: &Capture) -> Result<Pipeline, String> {
-    let code = v4l2::bus_code(&c.bayer).ok_or_else(|| format!("unknown Bayer order {}", c.bayer))?;
+    let code =
+        v4l2::bus_code(&c.bayer).ok_or_else(|| format!("unknown Bayer order {}", c.bayer))?;
     let fourcc = v4l2::packed_fourcc(&c.bayer).unwrap_or_default();
     let mut sensor = None;
     for spec in &c.pads {
         let (name, n) = pad(spec)?;
-        let node = v4l2::node_named(Path::new(SYS), "v4l-subdev", name).ok_or_else(|| format!("{name}: not found"))?;
+        let node = v4l2::node_named(Path::new(SYS), "v4l-subdev", name)
+            .ok_or_else(|| format!("{name}: not found"))?;
         let sd = Subdev::open(&node)?;
         sd.set_format(n, c.width, c.height, code).map_err(|e| format!("{name}: {e}"))?;
         sensor.get_or_insert(sd);
     }
     let sensor = sensor.ok_or("no pads in the profile")?;
-    let video = v4l2::node_named(Path::new(SYS), "video", &c.video).ok_or_else(|| format!("{}: not found", c.video))?;
+    let video = v4l2::node_named(Path::new(SYS), "video", &c.video)
+        .ok_or_else(|| format!("{}: not found", c.video))?;
     let stream = Stream::open(&video, c.width, c.height, fourcc, BUFFERS)?;
     Ok(Pipeline { stream, sensor })
 }

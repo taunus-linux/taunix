@@ -21,7 +21,9 @@ pub fn parse(args: &[String]) -> Option<Cmd> {
     match (it.next(), it.next()) {
         (Some("-a"), Some(i)) => iface_ok(i).then(|| Cmd::Add(i.into())),
         (Some("-d"), Some(i)) => iface_ok(i).then(|| Cmd::Delete(i.into())),
-        (Some(i), None) if force && !i.starts_with('-') => iface_ok(i).then(|| Cmd::Delete(i.into())),
+        (Some(i), None) if force && !i.starts_with('-') => {
+            iface_ok(i).then(|| Cmd::Delete(i.into()))
+        }
         (Some("-u"), None) => Some(Cmd::Update),
         _ => None,
     }
@@ -69,8 +71,14 @@ mod tests {
 
     #[test]
     fn merging() {
-        let e = vec![("wlan0".to_string(), "nameserver 192.168.1.1\nsearch lan".to_string()), ("eth0".to_string(), "nameserver 10.0.0.1\n".to_string())];
-        assert_eq!(merge(&e).unwrap(), format!("{HEADER}\nnameserver 10.0.0.1\nnameserver 192.168.1.1\nsearch lan\n"));
+        let e = vec![
+            ("wlan0".to_string(), "nameserver 192.168.1.1\nsearch lan".to_string()),
+            ("eth0".to_string(), "nameserver 10.0.0.1\n".to_string()),
+        ];
+        assert_eq!(
+            merge(&e).unwrap(),
+            format!("{HEADER}\nnameserver 10.0.0.1\nnameserver 192.168.1.1\nsearch lan\n")
+        );
         // no nameserver at all: the old resolv.conf stays
         assert_eq!(merge(&[("wlan0".into(), "search lan\n".into())]), None);
         assert_eq!(merge(&[]), None);

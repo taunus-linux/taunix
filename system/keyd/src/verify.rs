@@ -15,7 +15,13 @@ pub fn peer(s: &UnixStream) -> Result<(i32, u32), String> {
     let mut cr = libc::ucred { pid: 0, uid: 0, gid: 0 };
     let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
     let r = unsafe {
-        libc::getsockopt(s.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, &mut cr as *mut _ as *mut _, &mut len)
+        libc::getsockopt(
+            s.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            &mut cr as *mut _ as *mut _,
+            &mut len,
+        )
     };
     if r != 0 || cr.pid <= 0 {
         return Err("no peer credentials".into());
@@ -25,11 +31,19 @@ pub fn peer(s: &UnixStream) -> Result<(i32, u32), String> {
 
 /// One request line (at most `max` bytes) from the process that connected, if `who` accepts it, before
 /// `deadline`. Returns what `who` said, the peer's uid and the line.
-pub fn request<T>(s: &UnixStream, max: usize, deadline: Instant, who: impl Fn(i32) -> Result<T, String>) -> Result<(T, u32, String), String> {
+pub fn request<T>(
+    s: &UnixStream,
+    max: usize,
+    deadline: Instant,
+    who: impl Fn(i32) -> Result<T, String>,
+) -> Result<(T, u32, String), String> {
     let (pid, uid) = peer(s)?;
     let on: libc::c_int = 1;
     let fd = s.as_raw_fd();
-    if unsafe { libc::setsockopt(fd, libc::SOL_SOCKET, libc::SO_PASSCRED, &on as *const _ as *const _, 4) } != 0 {
+    if unsafe {
+        libc::setsockopt(fd, libc::SOL_SOCKET, libc::SO_PASSCRED, &on as *const _ as *const _, 4)
+    } != 0
+    {
         return Err("SO_PASSCRED".into());
     }
     let t = who(pid)?;
@@ -50,7 +64,14 @@ pub fn request<T>(s: &UnixStream, max: usize, deadline: Instant, who: impl Fn(i3
         let want = (max + 1).saturating_sub(line.len()).min(buf.len());
         let (n, from) = match recv_cred(s, &mut buf[..want]) {
             Ok(r) => r,
-            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => return Err("too slow".into()),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                return Err("too slow".into())
+            }
             Err(e) => return Err(e.to_string()),
         };
         if n == 0 {
@@ -91,7 +112,8 @@ fn recv_cred(s: &UnixStream, buf: &mut [u8]) -> std::io::Result<(usize, Option<i
     while !c.is_null() {
         let h = unsafe { &*c };
         if h.cmsg_level == libc::SOL_SOCKET && h.cmsg_type == libc::SCM_CREDENTIALS {
-            let cr: libc::ucred = unsafe { std::ptr::read_unaligned(libc::CMSG_DATA(c) as *const libc::ucred) };
+            let cr: libc::ucred =
+                unsafe { std::ptr::read_unaligned(libc::CMSG_DATA(c) as *const libc::ucred) };
             from = Some(cr.pid);
         }
         c = unsafe { libc::CMSG_NXTHDR(&msg, c) };
@@ -128,7 +150,8 @@ pub fn verify(pid: i32, exe: &Path) -> Result<(), String> {
     }
     trusted(&real)?;
     let status = std::fs::read_to_string(proc.join("status")).map_err(|e| e.to_string())?;
-    let tracer = status.lines().find_map(|l| l.strip_prefix("TracerPid:")).map(str::trim).unwrap_or("?");
+    let tracer =
+        status.lines().find_map(|l| l.strip_prefix("TracerPid:")).map(str::trim).unwrap_or("?");
     if tracer != "0" {
         return Err(format!("traced by {tracer}"));
     }
@@ -161,16 +184,19 @@ fn started(proc: &Path) -> Result<u64, String> {
     rest.split_whitespace().nth(19).and_then(|v| v.parse().ok()).ok_or_else(|| "bad stat".into())
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::{BufRead, BufReader};
     use std::time::Duration;
 
-    fn serve_one(who: impl Fn(i32) -> Result<(), String> + Send + 'static) -> (UnixStream, std::thread::JoinHandle<Result<String, String>>) {
+    fn serve_one(
+        who: impl Fn(i32) -> Result<(), String> + Send + 'static,
+    ) -> (UnixStream, std::thread::JoinHandle<Result<String, String>>) {
         let (a, b) = UnixStream::pair().unwrap();
-        let h = std::thread::spawn(move || request(&b, 64, Instant::now() + Duration::from_secs(2), who).map(|(_, _, l)| l));
+        let h = std::thread::spawn(move || {
+            request(&b, 64, Instant::now() + Duration::from_secs(2), who).map(|(_, _, l)| l)
+        });
         (a, h)
     }
 
@@ -217,7 +243,10 @@ mod tests {
     fn a_silent_peer_times_out_and_a_long_line_is_refused() {
         let (b_keep, b) = UnixStream::pair().unwrap();
         let t = Instant::now();
-        assert_eq!(request(&b, 64, Instant::now() + Duration::from_millis(300), |_| Ok(())).unwrap_err(), "too slow");
+        assert_eq!(
+            request(&b, 64, Instant::now() + Duration::from_millis(300), |_| Ok(())).unwrap_err(),
+            "too slow"
+        );
         assert!(t.elapsed() < Duration::from_secs(2));
         drop(b_keep);
         let (a, h) = serve_one(|_| Ok(()));

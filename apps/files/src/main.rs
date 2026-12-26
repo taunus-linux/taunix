@@ -41,16 +41,22 @@ impl App for FilesApp {
             taunus_core::lifecycle::busy()
         });
         // `taunus-files <folder>`: shown by the Files that runs already, if one does
-        let folder = request.is_none().then(|| std::env::args_os().nth(1).map(PathBuf::from)).flatten();
+        let folder =
+            request.is_none().then(|| std::env::args_os().nth(1).map(PathBuf::from)).flatten();
         if folder.as_deref().is_some_and(taunus_fs::open::hand) {
             std::process::exit(0);
         }
-        let browser = Browser::new(taunus_fs::Root::home().unwrap_or_else(|e| fail(&text::error(&e))), request);
+        let browser = Browser::new(
+            taunus_fs::Root::home().unwrap_or_else(|e| fail(&text::error(&e))),
+            request,
+        );
         let control = control::wire(ui, browser);
         if control.borrow().browser.request.is_none() {
             let weak = ui.as_weak();
             taunus_fs::open::listen(move |folder| {
-                let _ = weak.upgrade_in_event_loop(move |ui| ui.global::<Files>().invoke_goto(folder.to_string_lossy().as_ref().into()));
+                let _ = weak.upgrade_in_event_loop(move |ui| {
+                    ui.global::<Files>().invoke_goto(folder.to_string_lossy().as_ref().into())
+                });
             });
         }
         if let Some(folder) = folder {

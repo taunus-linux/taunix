@@ -2,9 +2,9 @@
 //! the bundle digest that is signed (`bundle`, also used by xtask to sign), its check (`verify`), and the client of
 //! taunus-skillsd that the assistants use to list and call tools (`client`).
 pub mod bundle;
-pub mod honest;
 #[cfg(feature = "client")]
 pub mod client;
+pub mod honest;
 #[cfg(feature = "verify")]
 pub mod verify;
 

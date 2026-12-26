@@ -38,9 +38,14 @@ pub fn draw(buf: &mut [u32], win_w: usize, win_h: usize, img: &Image) {
     }
     let r = fit(win_w as f64, win_h as f64, img.width as f64, img.height as f64);
     let (x0, y0) = (r.x.round() as usize, r.y.round() as usize);
-    let (w, h) = ((r.w.round() as usize).min(win_w - x0.min(win_w)), (r.h.round() as usize).min(win_h - y0.min(win_h)));
+    let (w, h) = (
+        (r.w.round() as usize).min(win_w - x0.min(win_w)),
+        (r.h.round() as usize).min(win_h - y0.min(win_h)),
+    );
     // source column per destination column, computed once
-    let cols: Vec<usize> = (0..w).map(|x| (x * img.width / r.w.round().max(1.0) as usize).min(img.width - 1)).collect();
+    let cols: Vec<usize> = (0..w)
+        .map(|x| (x * img.width / r.w.round().max(1.0) as usize).min(img.width - 1))
+        .collect();
     for y in 0..h {
         let sy = (y * img.height / r.h.round().max(1.0) as usize).min(img.height - 1);
         let src = &img.pixels[sy * img.width..(sy + 1) * img.width];

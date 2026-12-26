@@ -32,7 +32,11 @@ impl Shared {
         if fd < 0 {
             return Err(PlatformError::Other("eventfd failed".into()));
         }
-        Ok(Arc::new(Self { wake_fd: fd, tasks: Mutex::new(VecDeque::new()), quit: AtomicBool::new(false) }))
+        Ok(Arc::new(Self {
+            wake_fd: fd,
+            tasks: Mutex::new(VecDeque::new()),
+            quit: AtomicBool::new(false),
+        }))
     }
 
     fn wake(&self) {
@@ -153,7 +157,12 @@ impl slint::platform::Platform for FbPlatform {
                 let sz = region.bounding_box_size();
                 if sz.width > 0 && sz.height > 0 {
                     let orig = region.bounding_box_origin();
-                    let rect = (orig.x.max(0) as usize, orig.y.max(0) as usize, sz.width as usize, sz.height as usize);
+                    let rect = (
+                        orig.x.max(0) as usize,
+                        orig.y.max(0) as usize,
+                        sz.width as usize,
+                        sz.height as usize,
+                    );
                     self.fb.borrow_mut().present(&pixels, rect);
                 }
             });
@@ -166,7 +175,11 @@ impl slint::platform::Platform for FbPlatform {
             };
             let mut fds = [
                 libc::pollfd { fd: self.shared.wake_fd, events: libc::POLLIN, revents: 0 },
-                libc::pollfd { fd: touch.as_ref().map_or(-1, TouchInput::fd), events: libc::POLLIN, revents: 0 },
+                libc::pollfd {
+                    fd: touch.as_ref().map_or(-1, TouchInput::fd),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
             ];
             let nfds = if fds[1].fd >= 0 { 2 } else { 1 };
             unsafe { libc::poll(fds.as_mut_ptr(), nfds, timeout_ms) };
@@ -199,7 +212,10 @@ pub fn init() -> Result<(), PlatformError> {
     window.set_size(PhysicalSize::new(lw as u32, lh as u32));
     window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: scale });
     let shared = Shared::new()?;
-    eprintln!("taunus-fb: {}x{} (panel {}x{}, rot {}°, scale {:.2})", lw, lh, fb.panel_w, fb.panel_h, fb.rotation, scale);
+    eprintln!(
+        "taunus-fb: {}x{} (panel {}x{}, rot {}°, scale {:.2})",
+        lw, lh, fb.panel_w, fb.panel_h, fb.rotation, scale
+    );
     slint::platform::set_platform(Box::new(FbPlatform {
         start: Instant::now(),
         shared,

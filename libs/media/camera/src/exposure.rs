@@ -20,7 +20,14 @@ impl Exposure {
     /// `exp`, `gain`: (minimum, maximum, current) of the sensor's controls.
     pub fn new(exp: (i32, i32, i32), gain: (i32, i32, i32)) -> Exposure {
         let unity = gain.0.max(1);
-        Exposure { exp: (exp.0, exp.1), gain: (gain.0, gain.1), unity, exposure: exp.2, gain_now: gain.2, wait: LATENCY }
+        Exposure {
+            exp: (exp.0, exp.1),
+            gain: (gain.0, gain.1),
+            unity,
+            exposure: exp.2,
+            gain_now: gain.2,
+            wait: LATENCY,
+        }
     }
 
     /// The measured frame; Some((exposure, gain)) when the sensor should change.
@@ -40,7 +47,8 @@ impl Exposure {
         let hi = self.exp.1 as f32 * self.gain.1 as f32 / self.unity as f32;
         let want = (now * ratio.powf(0.7)).clamp(lo, hi);
         let exposure = (want.min(self.exp.1 as f32).round() as i32).clamp(self.exp.0, self.exp.1);
-        let gain = ((want / exposure as f32 * self.unity as f32).round() as i32).clamp(self.gain.0, self.gain.1);
+        let gain = ((want / exposure as f32 * self.unity as f32).round() as i32)
+            .clamp(self.gain.0, self.gain.1);
         if (exposure, gain) == (self.exposure, self.gain_now) {
             return None;
         }

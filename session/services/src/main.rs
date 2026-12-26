@@ -13,7 +13,10 @@ use std::time::{Duration, Instant};
 const SCAN_EVERY: Duration = Duration::from_secs(5);
 
 fn roots() -> Vec<PathBuf> {
-    vec![taunus_core::paths::data_dir().join("services"), PathBuf::from("/usr/share/taunus/services")]
+    vec![
+        taunus_core::paths::data_dir().join("services"),
+        PathBuf::from("/usr/share/taunus/services"),
+    ]
 }
 
 fn main() {
@@ -35,7 +38,11 @@ fn main() {
             last_scan = Some(Instant::now());
             let wanted = manifest::scan(&roots());
             // removed or changed: stop; the changed ones start again below
-            let gone: Vec<String> = running.iter().filter(|(id, s)| wanted.get(*id) != Some(&s.manifest)).map(|(id, _)| id.clone()).collect();
+            let gone: Vec<String> = running
+                .iter()
+                .filter(|(id, s)| wanted.get(*id) != Some(&s.manifest))
+                .map(|(id, _)| id.clone())
+                .collect();
             for id in gone {
                 running.remove(&id).unwrap().stop();
             }

@@ -39,19 +39,36 @@ pub struct Image {
 /// is parsed only after this: nothing unsigned is ever interpreted.
 pub fn verify(manifest: &[u8], sig: &str, key: &str) -> Result<Manifest, String> {
     let b64 = base64::engine::general_purpose::STANDARD;
-    let key: [u8; 32] = b64.decode(key.trim()).ok().and_then(|k| k.try_into().ok()).ok_or("the update key is not 32 bytes")?;
+    let key: [u8; 32] = b64
+        .decode(key.trim())
+        .ok()
+        .and_then(|k| k.try_into().ok())
+        .ok_or("the update key is not 32 bytes")?;
     let key = VerifyingKey::from_bytes(&key).map_err(|_| "the update key is not valid")?;
-    let sig: [u8; 64] = b64.decode(sig.trim()).ok().and_then(|s| s.try_into().ok()).ok_or("the signature is not 64 bytes")?;
-    key.verify(manifest, &Signature::from_bytes(&sig)).map_err(|_| "the signature does not match")?;
+    let sig: [u8; 64] = b64
+        .decode(sig.trim())
+        .ok()
+        .and_then(|s| s.try_into().ok())
+        .ok_or("the signature is not 64 bytes")?;
+    key.verify(manifest, &Signature::from_bytes(&sig))
+        .map_err(|_| "the signature does not match")?;
     let m: Manifest = serde_json::from_slice(manifest).map_err(|e| format!("manifest: {e}"))?;
     if m.format != 1 {
         return Err(format!("manifest format {} is not supported", m.format));
     }
     let sum = |s: &str| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit());
-    if !sum(&m.image.sha256) || !sum(&m.image.image_sha256) || m.image.kind != "rootfs" || m.image.size == 0 {
+    if !sum(&m.image.sha256)
+        || !sum(&m.image.image_sha256)
+        || m.image.kind != "rootfs"
+        || m.image.size == 0
+    {
         return Err("the manifest's image entry is not valid".into());
     }
-    let plain = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)) && !s.starts_with('.');
+    let plain = |s: &str| {
+        !s.is_empty()
+            && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+            && !s.starts_with('.')
+    };
     if !plain(&m.image.file) || !plain(&m.version) {
         return Err("the manifest names a file or version that is not a plain name".into());
     }
@@ -61,7 +78,9 @@ pub fn verify(manifest: &[u8], sig: &str, key: &str) -> Result<Manifest, String>
 /// `20261202-175443-release` → ("20261202-175443", "release").
 fn split_build(b: &str) -> Option<(&str, &str)> {
     let (stamp, kind) = b.trim().rsplit_once('-')?;
-    let ok = stamp.len() == 15 && stamp.as_bytes()[8] == b'-' && stamp.bytes().enumerate().all(|(i, c)| i == 8 || c.is_ascii_digit());
+    let ok = stamp.len() == 15
+        && stamp.as_bytes()[8] == b'-'
+        && stamp.bytes().enumerate().all(|(i, c)| i == 8 || c.is_ascii_digit());
     (ok && !kind.is_empty()).then_some((stamp, kind))
 }
 
@@ -78,14 +97,18 @@ pub fn judge(m: &Manifest, device: &str, running: &str) -> Result<Verdict, Strin
     if m.device != device {
         return Err(format!("the update is for {}, this is {device}", m.device));
     }
-    let Some((new, new_kind)) = split_build(&m.build) else { return Err(format!("build id {:?} is not valid", m.build)) };
+    let Some((new, new_kind)) = split_build(&m.build) else {
+        return Err(format!("build id {:?} is not valid", m.build));
+    };
     if new_kind != "release" {
         return Err("only release builds are offered over the air".into());
     }
     match split_build(running) {
         // a development image without a build id takes the update (it has nothing to compare)
         None => Ok(Verdict::Newer),
-        Some((_, kind)) if kind != new_kind => Err(format!("this is a {kind} build; updates are {new_kind} builds (flash an image instead)")),
+        Some((_, kind)) if kind != new_kind => Err(format!(
+            "this is a {kind} build; updates are {new_kind} builds (flash an image instead)"
+        )),
         Some((cur, _)) if new > cur => Ok(Verdict::Newer),
         Some(_) => Ok(Verdict::UpToDate),
     }
@@ -164,7 +187,8 @@ mod tests {
         let t = manifest("athena", "20261202-175443-release");
         let (sig, key) = signed(&t);
         assert!(verify(t.replace("v0.2.0", "v0.3.0").as_bytes(), &sig, &key).is_err());
-        let other = base64::engine::general_purpose::STANDARD.encode(SigningKey::from_bytes(&[8; 32]).verifying_key().to_bytes());
+        let other = base64::engine::general_purpose::STANDARD
+            .encode(SigningKey::from_bytes(&[8; 32]).verifying_key().to_bytes());
         assert!(verify(t.as_bytes(), &sig, &other).is_err());
         assert!(verify(t.as_bytes(), "AAAA", &key).is_err());
         assert!(verify(t.as_bytes(), &sig, "AAAA").is_err());
@@ -173,7 +197,8 @@ mod tests {
     #[test]
     fn signed_but_unsafe_names_are_refused() {
         for bad in ["../../etc/passwd", "a/b", ".hidden", ""] {
-            let t = manifest("athena", "20261202-175443-release").replace("taunus-athena-rootfs.img.gz", bad);
+            let t = manifest("athena", "20261202-175443-release")
+                .replace("taunus-athena-rootfs.img.gz", bad);
             let (sig, key) = signed(&t);
             assert!(verify(t.as_bytes(), &sig, &key).is_err(), "{bad:?}");
         }
@@ -183,13 +208,36 @@ mod tests {
     fn rules_for_taking_an_update() {
         let m = |d: &str, b: &str| verify_unchecked(&manifest(d, b));
         let run = "20261201-100000-release";
-        assert_eq!(judge(&m("athena", "20261202-175443-release"), "athena", run), Ok(Verdict::Newer));
-        assert_eq!(judge(&m("athena", "20261201-100000-release"), "athena", run), Ok(Verdict::UpToDate));
-        assert_eq!(judge(&m("athena", "20261130-100000-release"), "athena", run), Ok(Verdict::UpToDate), "no downgrade");
-        assert!(judge(&m("tabs6lite", "20261202-175443-release"), "athena", run).is_err(), "another device");
-        assert!(judge(&m("athena", "20261202-175443-debug"), "athena", run).is_err(), "debug is never offered");
-        assert!(judge(&m("athena", "20261202-175443-release"), "athena", "20261201-100000-debug").is_err(), "debug device");
-        assert_eq!(judge(&m("athena", "20261202-175443-release"), "athena", "unknown"), Ok(Verdict::Newer));
+        assert_eq!(
+            judge(&m("athena", "20261202-175443-release"), "athena", run),
+            Ok(Verdict::Newer)
+        );
+        assert_eq!(
+            judge(&m("athena", "20261201-100000-release"), "athena", run),
+            Ok(Verdict::UpToDate)
+        );
+        assert_eq!(
+            judge(&m("athena", "20261130-100000-release"), "athena", run),
+            Ok(Verdict::UpToDate),
+            "no downgrade"
+        );
+        assert!(
+            judge(&m("tabs6lite", "20261202-175443-release"), "athena", run).is_err(),
+            "another device"
+        );
+        assert!(
+            judge(&m("athena", "20261202-175443-debug"), "athena", run).is_err(),
+            "debug is never offered"
+        );
+        assert!(
+            judge(&m("athena", "20261202-175443-release"), "athena", "20261201-100000-debug")
+                .is_err(),
+            "debug device"
+        );
+        assert_eq!(
+            judge(&m("athena", "20261202-175443-release"), "athena", "unknown"),
+            Ok(Verdict::Newer)
+        );
         assert!(judge(&m("athena", "garbage"), "athena", run).is_err());
     }
 
@@ -199,12 +247,18 @@ mod tests {
 
     #[test]
     fn urls_and_status() {
-        assert_eq!(url("https://u.example/", "rpi4-touch", "v1.0", "f.gz"), "https://u.example/rpi4-touch/releases/v1.0/f.gz");
+        assert_eq!(
+            url("https://u.example/", "rpi4-touch", "v1.0", "f.gz"),
+            "https://u.example/rpi4-touch/releases/v1.0/f.gz"
+        );
         let s = Status { phase: Phase::Downloading, percent: 40, ..Default::default() };
         let line = serde_json::to_string(&s).unwrap();
         assert!(line.contains(r#""phase":"downloading""#));
         assert_eq!(serde_json::from_str::<Status>(&line).unwrap(), s);
         // a client built before a field existed still reads the line
-        assert_eq!(serde_json::from_str::<Status>(r#"{"phase":"idle"}"#).unwrap().phase, Phase::Idle);
+        assert_eq!(
+            serde_json::from_str::<Status>(r#"{"phase":"idle"}"#).unwrap().phase,
+            Phase::Idle
+        );
     }
 }

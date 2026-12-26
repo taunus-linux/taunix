@@ -19,7 +19,8 @@ pub fn render(ui: &FilesWindow, b: &Browser) {
         Some(n) if b.can_up() => n.to_string_lossy().into_owned(),
         _ => t!("files.home"),
     };
-    let below = b.dir.strip_prefix(b.root.path()).unwrap_or(&b.dir).to_string_lossy().replace('/', " › ");
+    let below =
+        b.dir.strip_prefix(b.root.path()).unwrap_or(&b.dir).to_string_lossy().replace('/', " › ");
     let path = if b.can_up() { format!("{} › {below}", t!("files.home")) } else { String::new() };
     match &b.request {
         None => {
@@ -47,11 +48,12 @@ pub fn render(ui: &FilesWindow, b: &Browser) {
             detail: text::detail(e).into(),
             dir: e.dir,
             checked: b.selected.contains(&e.path),
-            enabled: e.dir || match b.mode() {
-                Some(Mode::Folder) => false,
-                Some(_) => !e.closed,
-                None => true,
-            },
+            enabled: e.dir
+                || match b.mode() {
+                    Some(Mode::Folder) => false,
+                    Some(_) => !e.closed,
+                    None => true,
+                },
         })
         .collect();
     f.set_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
@@ -63,7 +65,13 @@ pub fn render(ui: &FilesWindow, b: &Browser) {
         Some(Mode::OpenMany) => tn!("files.open-n", b.selected.len()).into(),
         _ => text::selected(b.selected.len()).into(),
     });
-    let paste = b.clipboard.as_ref().map(|c| if c.moves { tn!("files.to-move", c.paths.len()) } else { tn!("files.to-copy", c.paths.len()) });
+    let paste = b.clipboard.as_ref().map(|c| {
+        if c.moves {
+            tn!("files.to-move", c.paths.len())
+        } else {
+            tn!("files.to-copy", c.paths.len())
+        }
+    });
     f.set_paste_text(paste.unwrap_or_default().into());
     f.set_paste_moves(b.clipboard.as_ref().is_some_and(|c| c.moves));
 }

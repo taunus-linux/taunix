@@ -26,7 +26,8 @@ pub struct Running {
 
 fn google_accounts() -> usize {
     let file = taunus_core::paths::config_dir().join("accounts.json");
-    let v: serde_json::Value = std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let v: serde_json::Value =
+        std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     v["accounts"].as_array().map_or(0, |a| a.iter().filter(|a| a["kind"] == "google").count())
 }
 
@@ -52,8 +53,13 @@ impl Shell {
     }
 
     fn flow_open(&mut self, flow: Flow, conn: u64) -> Result<(), Error> {
-        let busy = || Error::new(taunus_companion_proto::Code::Busy, "the device is asking something else");
-        if self.companion.flow.is_some() || self.applock.asking() || self.w.dialog.window().is_visible() {
+        let busy = || {
+            Error::new(taunus_companion_proto::Code::Busy, "the device is asking something else")
+        };
+        if self.companion.flow.is_some()
+            || self.applock.asking()
+            || self.w.dialog.window().is_visible()
+        {
             return Err(busy());
         }
         // the rooted-debugging prompts take no input while a guest is connected
@@ -83,7 +89,15 @@ impl Shell {
         timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), || {
             with(|sh| sh.flow_tick());
         });
-        self.companion.flow = Some(Running { flow, conn, since: Instant::now(), seen: false, gone: 0, before, timer });
+        self.companion.flow = Some(Running {
+            flow,
+            conn,
+            since: Instant::now(),
+            seen: false,
+            gone: 0,
+            before,
+            timer,
+        });
         if matches!(flow, Flow::BrowserUnlock | Flow::AodNoLock) {
             // without a passcode there is nothing that locks
             if self.pc.none() {
@@ -106,7 +120,9 @@ impl Shell {
     fn flow_cancel(&mut self) {
         match self.companion.flow.as_ref().map(|f| f.flow) {
             Some(Flow::FactoryReset | Flow::BrowserUnlock | Flow::AodNoLock | Flow::Rooted) => {
-                self.drop_dialogs(|a| matches!(a, Ask::FactoryReset | Ask::DeveloperRoot | Ask::RootPick { .. }));
+                self.drop_dialogs(|a| {
+                    matches!(a, Ask::FactoryReset | Ask::DeveloperRoot | Ask::RootPick { .. })
+                });
                 if self.applock.pending().is_some() {
                     self.auth_cancel();
                 }
@@ -139,7 +155,10 @@ impl Shell {
 
     /// Once a second while a flow runs: how far it got.
     fn flow_tick(&mut self) {
-        let front_settings = self.front().and_then(|h| self.tops.get(&h)).is_some_and(|t| t.app_id == taunus_core::SETTINGS_APP_ID);
+        let front_settings = self
+            .front()
+            .and_then(|h| self.tops.get(&h))
+            .is_some_and(|t| t.app_id == taunus_core::SETTINGS_APP_ID);
         let Some(f) = &self.companion.flow else { return };
         let (flow, since, before) = (f.flow, f.since, f.before);
         let done = match flow {
@@ -159,7 +178,12 @@ impl Shell {
             return self.flow_end(FlowResult::Timeout);
         }
         let asking = self.applock.pending().is_some()
-            || self.dialog_shows(|a| matches!(a, Ask::Developer | Ask::FactoryReset | Ask::DeveloperRoot | Ask::RootPick { .. }));
+            || self.dialog_shows(|a| {
+                matches!(
+                    a,
+                    Ask::Developer | Ask::FactoryReset | Ask::DeveloperRoot | Ask::RootPick { .. }
+                )
+            });
         let Some(f) = &mut self.companion.flow else { return };
         let on_screen = match flow {
             // Settings has its own screens; it was left when it is no longer in front

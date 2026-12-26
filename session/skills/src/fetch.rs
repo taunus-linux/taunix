@@ -19,7 +19,8 @@ pub fn https_host(url: &str) -> Option<String> {
 
 /// Whether a skill allowed `allowed` may fetch `url`.
 pub fn allowed(url: &str, hosts: &[String]) -> Result<(), String> {
-    let host = https_host(url).ok_or_else(|| format!("only https:// URLs without a port: {url}"))?;
+    let host =
+        https_host(url).ok_or_else(|| format!("only https:// URLs without a port: {url}"))?;
     if hosts.iter().any(|h| *h == host) {
         Ok(())
     } else {
@@ -53,9 +54,15 @@ pub fn fetch(params: &Value, hosts: &[String]) -> Result<Value, String> {
     };
     let mut r = r.map_err(|e| e.to_string())?;
     let status = r.status().as_u16();
-    let header = |k: &str| r.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let header =
+        |k: &str| r.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     let (content_type, location) = (header("content-type"), header("location"));
-    let body = r.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(|e| format!("reading the answer: {e}"))?;
+    let body = r
+        .body_mut()
+        .with_config()
+        .limit(MAX_BODY)
+        .read_to_vec()
+        .map_err(|e| format!("reading the answer: {e}"))?;
     let mut out = json!({"status": status, "content_type": content_type, "body": String::from_utf8_lossy(&body)});
     if !location.is_empty() {
         out["location"] = json!(location);
@@ -86,6 +93,9 @@ mod tests {
         ] {
             assert!(allowed(bad, &hosts).is_err(), "{bad}");
         }
-        assert!(fetch(&json!({"url": "https://evil.example/"}), &hosts).is_err(), "refused before any request");
+        assert!(
+            fetch(&json!({"url": "https://evil.example/"}), &hosts).is_err(),
+            "refused before any request"
+        );
     }
 }

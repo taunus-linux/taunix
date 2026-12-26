@@ -51,7 +51,8 @@ impl Wake {
         debug_assert_eq!(pcm.len(), STEP);
         self.raw.drain(..STEP);
         self.raw.extend(pcm.iter().map(|&s| s as f32));
-        let input = tract_ndarray::Array2::from_shape_vec((1, MEL_IN), self.raw.clone())?.into_tensor();
+        let input =
+            tract_ndarray::Array2::from_shape_vec((1, MEL_IN), self.raw.clone())?.into_tensor();
         let out = self.mel.run(tvec!(input.into()))?;
         let spec = out[0].to_array_view::<f32>()?;
         for row in spec.iter().copied().collect::<Vec<f32>>().chunks_exact(32) {
@@ -64,8 +65,10 @@ impl Wake {
         let keep = self.mels.len().saturating_sub(MEL_WINDOW * 2);
         self.mels.drain(..keep);
 
-        let window: Vec<f32> = self.mels[self.mels.len() - MEL_WINDOW..].iter().flatten().copied().collect();
-        let input = tract_ndarray::Array4::from_shape_vec((1, MEL_WINDOW, 32, 1), window)?.into_tensor();
+        let window: Vec<f32> =
+            self.mels[self.mels.len() - MEL_WINDOW..].iter().flatten().copied().collect();
+        let input =
+            tract_ndarray::Array4::from_shape_vec((1, MEL_WINDOW, 32, 1), window)?.into_tensor();
         let out = self.emb.run(tvec!(input.into()))?;
         let e: Vec<f32> = out[0].to_array_view::<f32>()?.iter().copied().collect();
         let mut f = [0f32; 96];
@@ -77,7 +80,11 @@ impl Wake {
             return Ok(None);
         }
 
-        let input = tract_ndarray::Array3::from_shape_vec((1, FEATURES, 96), self.feats.iter().flatten().copied().collect())?.into_tensor();
+        let input = tract_ndarray::Array3::from_shape_vec(
+            (1, FEATURES, 96),
+            self.feats.iter().flatten().copied().collect(),
+        )?
+        .into_tensor();
         let out = self.word.run(tvec!(input.into()))?;
         Ok(out[0].to_array_view::<f32>()?.iter().next().copied())
     }
@@ -95,11 +102,15 @@ mod tests {
     fn run(dir: &Path, file: &str) -> Option<f32> {
         let audio = std::fs::read(dir.join(file)).ok()?;
         let mut w = Wake::load(dir, "hey_jarvis_v0.1.onnx").unwrap();
-        let pcm: Vec<i16> = audio.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+        let pcm: Vec<i16> =
+            audio.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
         let t = std::time::Instant::now();
         let chunks: Vec<_> = pcm.chunks_exact(STEP).collect();
         let best = chunks.iter().filter_map(|c| w.step(c).unwrap()).fold(0f32, f32::max);
-        eprintln!("{file}: best {best:.3}, {:.2} ms per step", t.elapsed().as_secs_f64() * 1000.0 / chunks.len() as f64);
+        eprintln!(
+            "{file}: best {best:.3}, {:.2} ms per step",
+            t.elapsed().as_secs_f64() * 1000.0 / chunks.len() as f64
+        );
         Some(best)
     }
 

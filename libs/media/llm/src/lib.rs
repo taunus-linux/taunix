@@ -29,14 +29,23 @@ pub struct Model {
 
 /// Best first. The default is the first one that is installed (or the first one, to download).
 /// Short on purpose: every token of it is processed before the first answer (slowly, on this CPU).
-const SYSTEM: &str = "You are the assistant on Taunus, a small smart display. Answer briefly and plainly, \
+const SYSTEM: &str =
+    "You are the assistant on Taunus, a small smart display. Answer briefly and plainly, \
 like in a conversation; no tables. If you do not know something, say so.";
 
 /// The system prompt with today's date (the model knows nothing about "now" otherwise). Chat and
 /// voice use the same one, so they share the saved prompt state.
 pub fn system_prompt() -> String {
-    let date = Command::new("date").arg("+%A, %d %B %Y").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
-    if date.is_empty() { SYSTEM.to_string() } else { format!("{SYSTEM} Today is {date}.") }
+    let date = Command::new("date")
+        .arg("+%A, %d %B %Y")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    if date.is_empty() {
+        SYSTEM.to_string()
+    } else {
+        format!("{SYSTEM} Today is {date}.")
+    }
 }
 
 /// Start the server for `model` and make it ready to answer: the processed system prompt comes from
@@ -57,7 +66,11 @@ pub fn start_ready(model: &Model, who: &str) -> Result<Server, String> {
         }
         Err(e) => eprintln!("{who}: warm-up: {e}"),
     }
-    eprintln!("{who}: ready after {} ms (prompt state {})", t.elapsed().as_millis(), if restored { "restored" } else { "computed" });
+    eprintln!(
+        "{who}: ready after {} ms (prompt state {})",
+        t.elapsed().as_millis(),
+        if restored { "restored" } else { "computed" }
+    );
     Ok(s)
 }
 
@@ -78,7 +91,9 @@ pub fn prefetch() {
         let len = f.metadata().map(|m| m.len()).unwrap_or(0);
         // WILLNEED starts readahead of the whole range and returns; read() it too so it is done
         // before we exit (the readahead would continue anyway, but this makes it measurable)
-        unsafe { libc::posix_fadvise(f.as_raw_fd(), 0, len as libc::off_t, libc::POSIX_FADV_WILLNEED) };
+        unsafe {
+            libc::posix_fadvise(f.as_raw_fd(), 0, len as libc::off_t, libc::POSIX_FADV_WILLNEED)
+        };
         let mut buf = vec![0u8; 1 << 20];
         let mut r = std::io::BufReader::new(f);
         while matches!(std::io::Read::read(&mut r, &mut buf), Ok(n) if n > 0) {}
@@ -113,7 +128,9 @@ fn new_key() -> Result<(String, std::path::PathBuf), String> {
     use std::io::Read;
     use std::os::unix::fs::OpenOptionsExt;
     let mut b = [0u8; 24];
-    std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut b)).map_err(|e| format!("random: {e}"))?;
+    std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut b))
+        .map_err(|e| format!("random: {e}"))?;
     let key: String = b.iter().map(|x| format!("{x:02x}")).collect();
     let path = taunus_core::paths::runtime_dir().join("taunus-chat-llama.key");
     let _ = std::fs::remove_file(&path);
@@ -229,7 +246,9 @@ impl Server {
         let end = Instant::now() + Duration::from_secs(120);
         while Instant::now() < end {
             if let Ok(Some(status)) = server.child.try_wait() {
-                return Err(format!("llama-server stopped ({status}); see $XDG_RUNTIME_DIR/taunus-chat-llama.log"));
+                return Err(format!(
+                    "llama-server stopped ({status}); see $XDG_RUNTIME_DIR/taunus-chat-llama.log"
+                ));
             }
             if matches!(server.get("/health"), Ok(200)) {
                 return Ok(server);
@@ -270,11 +289,19 @@ impl Server {
     /// system prompt again (~16 s). A later request that starts the same way reuses it; a changed
     /// tail (the date in the system prompt) is all that is read again.
     pub fn restore(&self, name: &str) -> bool {
-        matches!(self.post("/slots/0?action=restore", &serde_json::json!({ "filename": name }).to_string()), Ok((200, _)))
+        matches!(
+            self.post(
+                "/slots/0?action=restore",
+                &serde_json::json!({ "filename": name }).to_string()
+            ),
+            Ok((200, _))
+        )
     }
 
     pub fn save(&self, name: &str) -> Result<(), String> {
-        match self.post("/slots/0?action=save", &serde_json::json!({ "filename": name }).to_string()) {
+        match self
+            .post("/slots/0?action=save", &serde_json::json!({ "filename": name }).to_string())
+        {
             Ok((200, _)) => Ok(()),
             Ok((code, body)) => Err(error_text(code, &body)),
             Err(e) => Err(e.to_string()),
@@ -284,11 +311,25 @@ impl Server {
     /// Process `system` once so it sits in the server's prompt cache: later requests that start with it
     /// only pay for their new tokens (reading is slow here, ~4 tokens/s for Qwen3 1.7B).
     pub fn warm(&self, system: &str, extra: &str) -> Result<(), String> {
-        let msgs = [serde_json::json!({"role": "system", "content": tools::system(system, &self.tools)}), serde_json::json!({"role": "user", "content": "Hi"})];
-        let extra = if extra.is_empty() { r#""max_tokens":1"#.to_string() } else { format!(r#"{extra},"max_tokens":1"#) };
+        let msgs = [
+            serde_json::json!({"role": "system", "content": tools::system(system, &self.tools)}),
+            serde_json::json!({"role": "user", "content": "Hi"}),
+        ];
+        let extra = if extra.is_empty() {
+            r#""max_tokens":1"#.to_string()
+        } else {
+            format!(r#"{extra},"max_tokens":1"#)
+        };
         // a wedged server must not hold Chat's start forever (reading a long prompt takes minutes here)
         let deadline = Instant::now() + WARM_MAX;
-        self.chat_until(&msgs, &extra, &Arc::new(AtomicBool::new(false)), Some(deadline), &mut |_| {}).map(|_| ())
+        self.chat_until(
+            &msgs,
+            &extra,
+            &Arc::new(AtomicBool::new(false)),
+            Some(deadline),
+            &mut |_| {},
+        )
+        .map(|_| ())
     }
 
     /// Send the conversation; `on_text` gets the answer piece by piece. With skills, the model may call their tools
@@ -355,7 +396,11 @@ impl Server {
                 chunked = true;
             }
         }
-        let mut body: Box<dyn BufRead> = if chunked { Box::new(BufReader::new(Dechunk { r, left: 0, done: false })) } else { Box::new(r) };
+        let mut body: Box<dyn BufRead> = if chunked {
+            Box::new(BufReader::new(Dechunk { r, left: 0, done: false }))
+        } else {
+            Box::new(r)
+        };
         if code != 200 {
             let mut text = String::new();
             let _ = body.read_to_string(&mut text);
@@ -368,7 +413,12 @@ impl Server {
             match body.read_line(&mut line) {
                 Ok(0) => break,
                 Ok(_) => {}
-                Err(e) if e.kind() == std::io::ErrorKind::ConnectionAborted && stop.load(Ordering::Relaxed) => break, // stopped
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::ConnectionAborted
+                        && stop.load(Ordering::Relaxed) =>
+                {
+                    break
+                } // stopped
                 Err(e) => return Err(e.to_string()),
             }
             let Some(data) = line.trim_end().strip_prefix("data: ") else { continue };
@@ -380,14 +430,19 @@ impl Server {
                 on_text(t);
                 turn.text.push_str(t);
             }
-            if let Some(calls) = v.pointer("/choices/0/delta/tool_calls").and_then(|c| c.as_array()) {
+            if let Some(calls) = v.pointer("/choices/0/delta/tool_calls").and_then(|c| c.as_array())
+            {
                 tools::assemble(&mut turn.calls, calls);
             }
             if let Some(tps) = v.pointer("/timings/predicted_per_second").and_then(|t| t.as_f64()) {
                 turn.speed = Some(tps);
             }
             if let Some(e) = v.get("error") {
-                return Err(e.get("message").and_then(|m| m.as_str()).unwrap_or("error").to_string());
+                return Err(e
+                    .get("message")
+                    .and_then(|m| m.as_str())
+                    .unwrap_or("error")
+                    .to_string());
             }
         }
         let _ = closer.shutdown(Shutdown::Both);
@@ -429,10 +484,20 @@ impl Read for Interruptible {
                 return Err(std::io::ErrorKind::ConnectionAborted.into());
             }
             if self.deadline.is_some_and(|d| Instant::now() >= d) {
-                return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "the model server did not answer in time"));
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "the model server did not answer in time",
+                ));
             }
             match self.s.read(buf) {
-                Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => continue,
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    continue
+                }
                 r => return r,
             }
         }
@@ -462,7 +527,9 @@ impl<R: BufRead> Read for Dechunk<R> {
                 }
             }
             let hex = size.trim().split(';').next().unwrap_or("0");
-            self.left = usize::from_str_radix(hex, 16).map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidData, "bad chunk size"))?;
+            self.left = usize::from_str_radix(hex, 16).map_err(|_| {
+                std::io::Error::new(std::io::ErrorKind::InvalidData, "bad chunk size")
+            })?;
             if self.left == 0 {
                 self.done = true;
                 return Ok(0);
@@ -480,7 +547,11 @@ impl<R: BufRead> Read for Dechunk<R> {
 
 /// Download `m` into the models folder (resumes a partial download). `progress` gets 0..1.
 /// Uses wget (busybox has it, with TLS through ssl_client).
-pub fn download(m: &Model, stop: &Arc<AtomicBool>, mut progress: impl FnMut(f32)) -> Result<(), String> {
+pub fn download(
+    m: &Model,
+    stop: &Arc<AtomicBool>,
+    mut progress: impl FnMut(f32),
+) -> Result<(), String> {
     let dir = models_dir();
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let part = dir.join(format!("{}.part", m.file));
@@ -508,7 +579,11 @@ pub fn download(m: &Model, stop: &Arc<AtomicBool>, mut progress: impl FnMut(f32)
             }
             let have = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
             if !status.success() || have != m.size {
-                return Err(if err.trim().is_empty() { format!("download failed ({have} of {} bytes)", m.size) } else { err.trim().to_string() });
+                return Err(if err.trim().is_empty() {
+                    format!("download failed ({have} of {} bytes)", m.size)
+                } else {
+                    err.trim().to_string()
+                });
             }
             std::fs::rename(&part, dir.join(m.file)).map_err(|e| e.to_string())?;
             return Ok(());
@@ -533,7 +608,10 @@ mod tests {
     #[test]
     fn status_and_errors() {
         assert_eq!(status_code("HTTP/1.1 503 Service Unavailable\r\n"), Some(503));
-        assert_eq!(error_text(400, r#"{"error":{"code":400,"message":"context full"}}"#), "context full");
+        assert_eq!(
+            error_text(400, r#"{"error":{"code":400,"message":"context full"}}"#),
+            "context full"
+        );
         assert_eq!(error_text(500, "garbage"), "model server answered 500");
     }
 }

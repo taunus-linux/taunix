@@ -3,13 +3,13 @@
 //! this app only shows them.
 taunus_i18n::load!();
 use chrono::{Datelike, Duration as Days, Local, NaiveDate, TimeZone};
-use taunus_i18n::{t, tn};
 use serde::Deserialize;
 use slint::{Color, ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
+use taunus_i18n::{t, tn};
 use taunus_theme::Look;
 
 slint::include_modules!();
@@ -60,7 +60,11 @@ fn first(d: NaiveDate) -> NaiveDate {
 }
 
 fn midnight(d: NaiveDate) -> i64 {
-    Local.from_local_datetime(&d.and_hms_opt(0, 0, 0).unwrap()).earliest().map(|t| t.timestamp_millis()).unwrap_or(0)
+    Local
+        .from_local_datetime(&d.and_hms_opt(0, 0, 0).unwrap())
+        .earliest()
+        .map(|t| t.timestamp_millis())
+        .unwrap_or(0)
 }
 
 fn now_ms() -> i64 {
@@ -68,7 +72,11 @@ fn now_ms() -> i64 {
 }
 
 fn hm(ms: i64) -> String {
-    Local.timestamp_millis_opt(ms).single().map(|t| t.format("%H:%M").to_string()).unwrap_or_default()
+    Local
+        .timestamp_millis_opt(ms)
+        .single()
+        .map(|t| t.format("%H:%M").to_string())
+        .unwrap_or_default()
 }
 
 fn color(s: &str) -> Color {
@@ -163,11 +171,18 @@ fn item(e: &Ev, d: NaiveDate, now: i64) -> Item {
 /// The next event that has not ended, for the sidebar.
 fn next_text(events: &[Ev], now: i64) -> String {
     // all-day events only once their day has not begun (today's would always be "now")
-    let Some(e) = events.iter().filter(|e| e.end_ms > now && (!e.all_day || e.start_ms > now)).min_by_key(|e| e.start_ms) else { return String::new() };
+    let Some(e) = events
+        .iter()
+        .filter(|e| e.end_ms > now && (!e.all_day || e.start_ms > now))
+        .min_by_key(|e| e.start_ms)
+    else {
+        return String::new();
+    };
     if e.start_ms <= now {
         return t!("calendar.now-until", e.title, hm(e.end_ms));
     }
-    let d = Local.timestamp_millis_opt(e.start_ms).single().map(|t| t.date_naive()).unwrap_or(today());
+    let d =
+        Local.timestamp_millis_opt(e.start_ms).single().map(|t| t.date_naive()).unwrap_or(today());
     let at = if e.all_day { String::new() } else { format!(" {}", hm(e.start_ms)) };
     let when = match (d - today()).num_days() {
         0 => t!("calendar.today-at", at),
@@ -196,13 +211,23 @@ fn render(ui: &CalendarWindow) {
                         dots.push(col);
                     }
                 }
-                Day { num: d.day() as i32, in_month: d.month() == st.month.month(), today: d == t, selected: d == st.selected, dots: ModelRc::new(VecModel::from(dots)) }
+                Day {
+                    num: d.day() as i32,
+                    in_month: d.month() == st.month.month(),
+                    today: d == t,
+                    selected: d == st.selected,
+                    dots: ModelRc::new(VecModel::from(dots)),
+                }
             })
             .collect();
         c.set_days(ModelRc::new(VecModel::from(days)));
 
         let sel = st.selected;
-        c.set_day_title(if sel == t { sel.format("%A, %-d %B").to_string().into() } else { day_name(sel).into() });
+        c.set_day_title(if sel == t {
+            sel.format("%A, %-d %B").to_string().into()
+        } else {
+            day_name(sel).into()
+        });
         let n = st.events.iter().filter(|e| on_day(e, sel)).count();
         let rel = match (sel - t).num_days() {
             0 => t!("calendar.today"),
@@ -256,13 +281,25 @@ fn ago(ms: i64) -> String {
 
 fn message(ui: &CalendarWindow, v: serde_json::Value) {
     if let Some(acc) = v["accounts"].as_array() {
-        let cal: Vec<&serde_json::Value> = acc.iter().filter(|a| a["services"].as_array().is_some_and(|s| s.iter().any(|x| x == "calendar"))).collect();
-        let problem = cal.iter().find_map(|a| a["status"].as_str().filter(|s| !s.is_empty()).map(|s| format!("{}: {s}", a["name"].as_str().unwrap_or(""))));
+        let cal: Vec<&serde_json::Value> = acc
+            .iter()
+            .filter(|a| a["services"].as_array().is_some_and(|s| s.iter().any(|x| x == "calendar")))
+            .collect();
+        let problem = cal.iter().find_map(|a| {
+            a["status"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map(|s| format!("{}: {s}", a["name"].as_str().unwrap_or("")))
+        });
         let synced = cal.iter().filter_map(|a| a["synced_ms"].as_i64()).max().unwrap_or(0);
         ST.with(|st| {
             let mut st = st.borrow_mut();
             st.has_accounts = !cal.is_empty();
-            st.status = if v["syncing"] == true { t!("calendar.syncing") } else { problem.unwrap_or_else(|| ago(synced)) };
+            st.status = if v["syncing"] == true {
+                t!("calendar.syncing")
+            } else {
+                problem.unwrap_or_else(|| ago(synced))
+            };
         });
         render(ui);
     } else if v.get("events_changed").is_some() {
@@ -285,7 +322,10 @@ fn select(ui: &CalendarWindow, d: NaiveDate) {
 
 fn save() {
     let d = ST.with(|st| st.borrow().selected);
-    taunus_core::lifecycle::save_state("calendar", &serde_json::json!({ "selected": d.to_string() }));
+    taunus_core::lifecycle::save_state(
+        "calendar",
+        &serde_json::json!({ "selected": d.to_string() }),
+    );
 }
 
 #[cfg(feature = "shot")]
@@ -294,7 +334,9 @@ fn shot(events: &str, out: &str) -> Result<(), Box<dyn std::error::Error>> {
     use std::rc::Rc;
     struct P(Rc<MinimalSoftwareWindow>);
     impl slint::platform::Platform for P {
-        fn create_window_adapter(&self) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
+        fn create_window_adapter(
+            &self,
+        ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
             Ok(self.0.clone())
         }
     }
@@ -317,7 +359,10 @@ fn shot(events: &str, out: &str) -> Result<(), Box<dyn std::error::Error>> {
         r.render(&mut buf, w as usize);
     });
     let rgb: Vec<u8> = buf.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
-    taunus_wallpaper::write_png(&taunus_wallpaper::Image { w: w as usize, h: h as usize, rgb }, std::path::Path::new(out))?;
+    taunus_wallpaper::write_png(
+        &taunus_wallpaper::Image { w: w as usize, h: h as usize, rgb },
+        std::path::Path::new(out),
+    )?;
     Ok(())
 }
 
@@ -334,7 +379,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     slint::set_xdg_app_id(APP_ID)?;
     taunus_theme::attach!(ui);
     // back on the day it showed (also after being ended in the background)
-    if let Some(d) = taunus_core::lifecycle::load_state("calendar").and_then(|v| v["selected"].as_str().and_then(|s| s.parse::<NaiveDate>().ok())) {
+    if let Some(d) = taunus_core::lifecycle::load_state("calendar")
+        .and_then(|v| v["selected"].as_str().and_then(|s| s.parse::<NaiveDate>().ok()))
+    {
         ST.with(|st| {
             let mut st = st.borrow_mut();
             st.selected = d;
@@ -384,7 +431,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     c.on_add_account(|| {
-        let _ = std::process::Command::new("taunus-settings").arg("accounts").stdin(std::process::Stdio::null()).spawn().map(|mut ch| std::thread::spawn(move || ch.wait()));
+        let _ = std::process::Command::new("taunus-settings")
+            .arg("accounts")
+            .stdin(std::process::Stdio::null())
+            .spawn()
+            .map(|mut ch| std::thread::spawn(move || ch.wait()));
     });
     c.on_sync(|| send(serde_json::json!({"sync": true})));
 

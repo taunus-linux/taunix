@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub fn socket_dir() -> PathBuf {
-    let run = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| format!("/run/user/{}", unsafe { libc::getuid() }));
+    let run = std::env::var("XDG_RUNTIME_DIR")
+        .unwrap_or_else(|_| format!("/run/user/{}", unsafe { libc::getuid() }));
     Path::new(&run).join("taunus-devtools")
 }
 
@@ -56,7 +57,11 @@ pub fn collect(filter: &str) -> Result<String, String> {
         }
     }
     if out.is_empty() {
-        return Err(if filter.is_empty() { "no Slint app answered".into() } else { format!("no app matches `{filter}`") });
+        return Err(if filter.is_empty() {
+            "no Slint app answered".into()
+        } else {
+            format!("no app matches `{filter}`")
+        });
     }
     Ok(out)
 }

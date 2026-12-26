@@ -15,7 +15,8 @@ pub fn roots() -> Vec<PathBuf> {
 /// A bundle, if it is ours and well-formed.
 pub fn load(dir: &Path, key: &[u8; 32]) -> Result<Skill, String> {
     taunus_skills_api::verify::bundle(dir, key)?;
-    let text = std::fs::read_to_string(dir.join(taunus_skills_api::MANIFEST)).map_err(|e| e.to_string())?;
+    let text = std::fs::read_to_string(dir.join(taunus_skills_api::MANIFEST))
+        .map_err(|e| e.to_string())?;
     manifest::parse(dir, &text)
 }
 
@@ -25,7 +26,8 @@ pub fn scan(roots: &[PathBuf], key: &[u8; 32], refused: &mut Vec<String>) -> Vec
     let mut now_refused = Vec::new();
     for root in roots {
         let Ok(entries) = std::fs::read_dir(root) else { continue };
-        let mut dirs: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+        let mut dirs: Vec<PathBuf> =
+            entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
         dirs.sort();
         for d in dirs {
             match load(&d, key) {

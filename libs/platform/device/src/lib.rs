@@ -205,7 +205,8 @@ impl<'de> Deserialize<'de> for Code {
         }
         match Raw::deserialize(d)? {
             Raw::Num(n) => Ok(Code(n)),
-            Raw::Name(s) => Code::named(&s).ok_or_else(|| serde::de::Error::custom(format!("unknown input event code {s:?}"))),
+            Raw::Name(s) => Code::named(&s)
+                .ok_or_else(|| serde::de::Error::custom(format!("unknown input event code {s:?}"))),
         }
     }
 }
@@ -214,7 +215,11 @@ impl Usb {
     /// The serial number from a kernel command line, if the profile names its key and it is there.
     pub fn serial(&self, cmdline: &str) -> Option<String> {
         let key = self.serial_cmdline.as_deref()?;
-        cmdline.split_whitespace().find_map(|w| w.strip_prefix(key)?.strip_prefix('=')).filter(|v| !v.is_empty()).map(str::to_string)
+        cmdline
+            .split_whitespace()
+            .find_map(|w| w.strip_prefix(key)?.strip_prefix('='))
+            .filter(|v| !v.is_empty())
+            .map(str::to_string)
     }
 }
 
@@ -235,12 +240,17 @@ impl Profile {
     pub fn parse(text: &str) -> Result<Profile, String> {
         let p: Profile = toml::from_str(text).map_err(|e| e.to_string().trim_end().to_string())?;
         if !matches!(p.display.rotation, 0 | 90 | 180 | 270) {
-            return Err(format!("display.rotation must be 0, 90, 180 or 270, not {}", p.display.rotation));
+            return Err(format!(
+                "display.rotation must be 0, 90, 180 or 270, not {}",
+                p.display.rotation
+            ));
         }
         if p.display.refresh.as_ref().is_some_and(|r| r.min == 0 || r.min >= r.max) {
             return Err("display.refresh: 0 < min < max".into());
         }
-        if p.id.is_empty() || !p.id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') {
+        if p.id.is_empty()
+            || !p.id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        {
             return Err(format!("id {:?}: lower case letters, digits and '-' only", p.id));
         }
         if p.audio.as_ref().and_then(|a| a.initial_volume).is_some_and(|v| v > 100) {
@@ -263,7 +273,10 @@ impl Profile {
 
 /// The profile's path: $TAUNUS_DEVICE_PROFILE or PATH.
 pub fn path() -> PathBuf {
-    std::env::var_os(ENV).filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| PATH.into())
+    std::env::var_os(ENV)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PATH.into())
 }
 
 /// This device's profile, read once.
@@ -327,15 +340,24 @@ mod tests {
         assert_eq!(p.keys.device.as_deref(), Some("gpio-keys"));
         assert_eq!((p.keys.volume_up, p.keys.volume_down), (Some(Code(115)), Some(Code(114))));
         assert_eq!((p.keys.mute_switch, p.keys.camera_cover), (Some(Code(14)), Some(Code(9))));
-        assert_eq!((p.keys.power, p.keys.ignore.as_slice()), (None, ["mtk-pmic-keys".to_string()].as_slice()));
-        assert_eq!((p.storage.system.as_str(), p.storage.boot.as_str(), p.storage.userdata.as_str()), ("system", "boot", "userdata"));
+        assert_eq!(
+            (p.keys.power, p.keys.ignore.as_slice()),
+            (None, ["mtk-pmic-keys".to_string()].as_slice())
+        );
+        assert_eq!(
+            (p.storage.system.as_str(), p.storage.boot.as_str(), p.storage.userdata.as_str()),
+            ("system", "boot", "userdata")
+        );
         assert_eq!(p.storage.data_label, "athena-data");
         assert_eq!(p.usb.serial("ro androidboot.serialno=G0123 quiet").as_deref(), Some("G0123"));
         assert_eq!(p.usb.serial("ro androidboot.serialno= quiet"), None);
         assert_eq!(p.audio.as_ref().unwrap().initial_volume, Some(35));
         assert_eq!(p.camera.sensor_drivers, ["ov13855"]);
         let c = p.camera.capture.as_ref().unwrap();
-        assert_eq!((c.video.as_str(), c.width, c.height, c.bayer.as_str(), c.black_level, c.front), ("1a050510.camsv video stream", 2112, 1568, "BGGR", 64, true));
+        assert_eq!(
+            (c.video.as_str(), c.width, c.height, c.bayer.as_str(), c.black_level, c.front),
+            ("1a050510.camsv video stream", 2112, 1568, "BGGR", 64, true)
+        );
         assert_eq!(c.packing, "lsb");
         assert_eq!(c.pads.first().map(String::as_str), Some("ov13855 2-0036:0"));
     }
@@ -350,17 +372,37 @@ mod tests {
             // the touch rule in the overlay sets what the profile says
             if let Some(t) = &p.touch {
                 let rules = std::fs::read_dir(e.path().join("overlay/etc/udev/rules.d"))
-                    .map(|d| d.flatten().filter_map(|f| std::fs::read_to_string(f.path()).ok()).collect::<String>())
+                    .map(|d| {
+                        d.flatten()
+                            .filter_map(|f| std::fs::read_to_string(f.path()).ok())
+                            .collect::<String>()
+                    })
                     .unwrap_or_default();
-                assert!(rules.contains(&format!("ATTRS{{name}}==\"{}\"", t.name)), "{}: no udev rule for {}", p.id, t.name);
+                assert!(
+                    rules.contains(&format!("ATTRS{{name}}==\"{}\"", t.name)),
+                    "{}: no udev rule for {}",
+                    p.id,
+                    t.name
+                );
                 if let Some(m) = t.calibration {
                     let m: Vec<String> = m.iter().map(|v| v.to_string()).collect();
-                    assert!(rules.contains(&format!("LIBINPUT_CALIBRATION_MATRIX}}=\"{}\"", m.join(" "))), "{}: calibration", p.id);
+                    assert!(
+                        rules.contains(&format!(
+                            "LIBINPUT_CALIBRATION_MATRIX}}=\"{}\"",
+                            m.join(" ")
+                        )),
+                        "{}: calibration",
+                        p.id
+                    );
                 }
             }
             // the root label in the overlay's fstab
             if let Ok(fstab) = std::fs::read_to_string(e.path().join("overlay/etc/fstab")) {
-                assert!(fstab.contains(&format!("LABEL={} ", p.storage.root_label)), "{}: fstab", p.id);
+                assert!(
+                    fstab.contains(&format!("LABEL={} ", p.storage.root_label)),
+                    "{}: fstab",
+                    p.id
+                );
             }
             n += 1;
         }
@@ -388,9 +430,19 @@ mod tests {
                 let generic = repo().join("image/rootfs").join(f.strip_prefix(&ov).unwrap());
                 let Ok(g) = std::fs::read_to_string(&generic) else { continue };
                 let mine = std::fs::read_to_string(&f).unwrap();
-                let code = |l: &&str| !l.trim().is_empty() && !l.trim_start().starts_with('#') && !l.trim_start().starts_with("<!--");
+                let code = |l: &&str| {
+                    !l.trim().is_empty()
+                        && !l.trim_start().starts_with('#')
+                        && !l.trim_start().starts_with("<!--")
+                };
                 for l in g.lines().filter(code) {
-                    assert!(mine.lines().any(|m| m == l), "{} lacks {:?} of {}", f.display(), l, generic.display());
+                    assert!(
+                        mine.lines().any(|m| m == l),
+                        "{} lacks {:?} of {}",
+                        f.display(),
+                        l,
+                        generic.display()
+                    );
                 }
                 n += 1;
             }
@@ -400,16 +452,34 @@ mod tests {
 
     #[test]
     fn mistakes_are_errors() {
-        assert!(Profile::parse(&MIN.replace("[display]", "[display]\nrotation = 45")).unwrap_err().contains("rotation"));
-        assert!(Profile::parse(&MIN.replace("[usb]", "[keys]\nvolume_up = \"KEY_NOPE\"\n[usb]")).unwrap_err().contains("KEY_NOPE"));
+        assert!(Profile::parse(&MIN.replace("[display]", "[display]\nrotation = 45"))
+            .unwrap_err()
+            .contains("rotation"));
+        assert!(Profile::parse(&MIN.replace("[usb]", "[keys]\nvolume_up = \"KEY_NOPE\"\n[usb]"))
+            .unwrap_err()
+            .contains("KEY_NOPE"));
         // a typo is not silently ignored
         assert!(Profile::parse(&MIN.replace("[display]", "[display]\nrotaton = 90")).is_err());
         assert!(Profile::parse(&MIN.replace("id = \"dev\"", "id = \"Dev 1\"")).is_err());
         assert!(Profile::parse("id = \"x\"").is_err());
-        let refresh = |min| MIN.replace("[storage]", &format!("[display.refresh]\ncontrol = \"/x\"\nmin = {min}\nmax = 60\n[storage]"));
-        assert_eq!(Profile::parse(&refresh(1)).unwrap().display.refresh.map(|r| (r.min, r.max)), Some((1, 60)));
+        let refresh = |min| {
+            MIN.replace(
+                "[storage]",
+                &format!("[display.refresh]\ncontrol = \"/x\"\nmin = {min}\nmax = 60\n[storage]"),
+            )
+        };
+        assert_eq!(
+            Profile::parse(&refresh(1)).unwrap().display.refresh.map(|r| (r.min, r.max)),
+            Some((1, 60))
+        );
         assert!(Profile::parse(&refresh(60)).unwrap_err().contains("refresh"));
-        assert_eq!(Profile::parse(&MIN.replace("[usb]", "[keys]\nvolume_up = 7\n[usb]")).unwrap().keys.volume_up, Some(Code(7)));
+        assert_eq!(
+            Profile::parse(&MIN.replace("[usb]", "[keys]\nvolume_up = 7\n[usb]"))
+                .unwrap()
+                .keys
+                .volume_up,
+            Some(Code(7))
+        );
     }
 
     #[test]

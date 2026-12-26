@@ -34,7 +34,12 @@ pub struct Ringtone {
 
 impl Ringtone {
     pub fn builtin() -> Ringtone {
-        Ringtone { id: BUILTIN.into(), name: taunus_i18n::t!("ringtones.chime"), artist: "Taunus".into(), path: None }
+        Ringtone {
+            id: BUILTIN.into(),
+            name: taunus_i18n::t!("ringtones.chime"),
+            artist: "Taunus".into(),
+            path: None,
+        }
     }
 }
 
@@ -53,7 +58,12 @@ pub fn resolve(id: &str) -> Ringtone {
 }
 
 fn all_in(dir: &Path) -> Vec<Ringtone> {
-    let mut files: Vec<Ringtone> = std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| read(&e.path())).collect();
+    let mut files: Vec<Ringtone> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| read(&e.path()))
+        .collect();
     files.sort_by_cached_key(|r| (r.name.to_lowercase(), r.id.clone()));
     files.insert(0, Ringtone::builtin());
     files
@@ -73,13 +83,18 @@ fn read(path: &Path) -> Option<Ringtone> {
         return None;
     }
     // by the content: the extension alone does not tell lofty every kind (.oga)
-    let file = Probe::open(path).ok().and_then(|p| p.guess_file_type().ok()).and_then(|p| p.read().ok());
+    let file =
+        Probe::open(path).ok().and_then(|p| p.guess_file_type().ok()).and_then(|p| p.read().ok());
     // the first tag that has it (a file may carry several kinds)
     let tag = |get: fn(&Tag) -> Option<String>| {
         let f = file.as_ref()?;
-        f.primary_tag().into_iter().chain(f.tags()).find_map(|t| get(t).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()))
+        f.primary_tag()
+            .into_iter()
+            .chain(f.tags())
+            .find_map(|t| get(t).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()))
     };
-    let name = tag(|t| t.title().map(|s| s.into_owned())).unwrap_or_else(|| path.file_stem().unwrap_or_default().to_string_lossy().into_owned());
+    let name = tag(|t| t.title().map(|s| s.into_owned()))
+        .unwrap_or_else(|| path.file_stem().unwrap_or_default().to_string_lossy().into_owned());
     let artist = tag(|t| t.artist().map(|s| s.into_owned())).unwrap_or_default();
     Some(Ringtone { id, name, artist, path: Some(path.to_path_buf()) })
 }
@@ -113,8 +128,18 @@ mod tests {
         std::fs::write(d.path().join("notes.txt"), "x").unwrap();
         wav(&d.path().join(".hidden.wav"));
         let all = all_in(d.path());
-        let seen: Vec<_> = all.iter().map(|r| (r.id.as_str(), r.name.as_str(), r.artist.as_str())).collect();
-        assert_eq!(seen, [("", "Chime", "Taunus"), ("z.wav", "Alpha", "Somebody"), ("y.oga", "Beta", "Other"), ("broken.mp3", "broken", ""), ("plain tone.wav", "plain tone", "")]);
+        let seen: Vec<_> =
+            all.iter().map(|r| (r.id.as_str(), r.name.as_str(), r.artist.as_str())).collect();
+        assert_eq!(
+            seen,
+            [
+                ("", "Chime", "Taunus"),
+                ("z.wav", "Alpha", "Somebody"),
+                ("y.oga", "Beta", "Other"),
+                ("broken.mp3", "broken", ""),
+                ("plain tone.wav", "plain tone", "")
+            ]
+        );
     }
 
     #[test]

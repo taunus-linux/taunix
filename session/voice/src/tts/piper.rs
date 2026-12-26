@@ -29,7 +29,8 @@ impl Config {
         let f = |k: &str, d: f64| inf[k].as_f64().unwrap_or(d) as f32;
         Ok(Config {
             rate: v["audio"]["sample_rate"].as_u64().unwrap_or(22050) as u32,
-            espeak: (v["phoneme_type"].as_str() != Some("text")).then(|| v["espeak"]["voice"].as_str().unwrap_or("en-us").to_string()),
+            espeak: (v["phoneme_type"].as_str() != Some("text"))
+                .then(|| v["espeak"]["voice"].as_str().unwrap_or("en-us").to_string()),
             ids,
             scales: [f("noise_scale", 0.667), f("length_scale", 1.0), f("noise_w", 0.8)],
         })
@@ -113,7 +114,8 @@ fn runtime() -> bool {
             version: unsafe extern "C" fn() -> *const libc::c_char,
         }
         let get: unsafe extern "C" fn() -> *const Base = unsafe { std::mem::transmute(sym) };
-        let v = unsafe { std::ffi::CStr::from_ptr(((*get()).version)()) }.to_string_lossy().to_string();
+        let v =
+            unsafe { std::ffi::CStr::from_ptr(((*get()).version)()) }.to_string_lossy().to_string();
         let minor = v.split('.').nth(1).and_then(|m| m.parse::<u32>().ok()).unwrap_or(0);
         if minor < ort::MINOR_VERSION {
             eprintln!("taunus-voice: onnxruntime {v} is too old for spoken answers");
@@ -132,8 +134,10 @@ mod tests {
 
     #[test]
     fn ids_like_piper() {
-        let c = Config::parse(r#"{"audio":{"sample_rate":16000},"espeak":{"voice":"de"},
-            "phoneme_id_map":{"_":[0],"^":[1],"$":[2]," ":[3],"a":[14],"ˈ":[120]}}"#)
+        let c = Config::parse(
+            r#"{"audio":{"sample_rate":16000},"espeak":{"voice":"de"},
+            "phoneme_id_map":{"_":[0],"^":[1],"$":[2]," ":[3],"a":[14],"ˈ":[120]}}"#,
+        )
         .unwrap();
         assert_eq!((c.rate, c.espeak.as_deref()), (16000, Some("de")));
         assert_eq!(c.ids("ˈa a?"), [1, 0, 120, 0, 14, 0, 3, 0, 14, 0, 2], "unknown ? is left out");

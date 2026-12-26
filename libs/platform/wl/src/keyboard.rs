@@ -88,7 +88,10 @@ pub fn set_pointer_hook(f: impl FnMut(&slint::Window, LogicalPosition) + 'static
 }
 
 /// Run a boxed hook with no borrow held, so it may re-enter (a hook that dispatches to another window).
-fn call<T: ?Sized, R>(cell: &'static std::thread::LocalKey<RefCell<Option<Box<T>>>>, f: impl FnOnce(&mut Box<T>) -> R) -> Option<R> {
+fn call<T: ?Sized, R>(
+    cell: &'static std::thread::LocalKey<RefCell<Option<Box<T>>>>,
+    f: impl FnOnce(&mut Box<T>) -> R,
+) -> Option<R> {
     let mut b = cell.with(|c| c.borrow_mut().take())?;
     let r = f(&mut b);
     cell.with(|c| {
@@ -178,9 +181,15 @@ impl Kbd {
     }
 }
 
-
 impl Dispatch<WlKeyboard, ()> for State {
-    fn event(st: &mut Self, _: &WlKeyboard, ev: wl_keyboard::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+    fn event(
+        st: &mut Self,
+        _: &WlKeyboard,
+        ev: wl_keyboard::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
         match ev {
             wl_keyboard::Event::Keymap { .. } => {} // the fd closes as it drops
             wl_keyboard::Event::Enter { surface, .. } => {

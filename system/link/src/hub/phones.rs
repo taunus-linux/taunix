@@ -9,11 +9,27 @@ impl Hub {
             .store
             .companions()
             .iter()
-            .map(|c| Phone { id: c.id.clone(), name: c.name.clone(), role: Role::Companion, added: c.added, last_seen: c.last_seen, connected: connected(&c.id), this: asking == Some(c.id.as_str()) })
+            .map(|c| Phone {
+                id: c.id.clone(),
+                name: c.name.clone(),
+                role: Role::Companion,
+                added: c.added,
+                last_seen: c.last_seen,
+                connected: connected(&c.id),
+                this: asking == Some(c.id.as_str()),
+            })
             .collect();
         for (id, name) in &self.guests {
             let now = store::now();
-            v.push(Phone { id: id.clone(), name: name.clone(), role: Role::Guest, added: now, last_seen: now, connected: connected(id), this: asking == Some(id.as_str()) });
+            v.push(Phone {
+                id: id.clone(),
+                name: name.clone(),
+                role: Role::Guest,
+                added: now,
+                last_seen: now,
+                connected: connected(id),
+                this: asking == Some(id.as_str()),
+            });
         }
         v
     }

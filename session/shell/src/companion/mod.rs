@@ -10,7 +10,8 @@ use taunus_companion_proto::api::{FieldKind, InputFocus, InputPointer};
 use taunus_companion_proto::Role;
 
 /// Apps that ask for the passcode while a guest is connected.
-const GUEST_LOCKED: &[&str] = &[taunus_core::SETTINGS_APP_ID, "org.taunus.Files", "org.taunus.FileChooser"];
+const GUEST_LOCKED: &[&str] =
+    &[taunus_core::SETTINGS_APP_ID, "org.taunus.Files", "org.taunus.FileChooser"];
 const BROWSER_APP_ID: &str = "org.taunus.Browser";
 
 #[derive(Default)]
@@ -120,7 +121,8 @@ impl Shell {
         // unknown counts as none here: no guests until the auth service says there is a passcode
         let passcode = self.pc.digits() > 0;
         let seen = Settings::load();
-        let done = !self.in_setup() && seen.get("setup_seen").is_some_and(|s| s.get("security").is_some());
+        let done =
+            !self.in_setup() && seen.get("setup_seen").is_some_and(|s| s.get("security").is_some());
         if self.companion.told != Some((passcode, done)) {
             self.companion.told = Some((passcode, done));
             self.companion.send(ToLink::State { passcode, setup_done: done });
@@ -133,7 +135,10 @@ impl Shell {
         self.companion.peers = peers;
         let guest = self.companion.guest();
         if guest != guest_before {
-            eprintln!("taunus-shell: guest {}", if guest { "connected: Settings and Files ask for the passcode" } else { "gone" });
+            eprintln!(
+                "taunus-shell: guest {}",
+                if guest { "connected: Settings and Files ask for the passcode" } else { "gone" }
+            );
             // the assistant's tools read this (session/skills)
             let marker = taunus_core::paths::guest_marker();
             if guest {
@@ -178,7 +183,10 @@ impl Shell {
     /// The app in front changed: the browser is used with a pointer.
     pub fn companion_front(&mut self, anyway: bool) {
         let pointer = self.nav.state == State::App
-            && self.front().and_then(|h| self.tops.get(&h)).is_some_and(|t| t.app_id == BROWSER_APP_ID);
+            && self
+                .front()
+                .and_then(|h| self.tops.get(&h))
+                .is_some_and(|t| t.app_id == BROWSER_APP_ID);
         if pointer != self.companion.pointer || anyway {
             self.companion.pointer = pointer;
             self.companion.event("input.pointer", InputPointer { active: pointer });

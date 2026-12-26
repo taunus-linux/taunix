@@ -25,12 +25,15 @@ pub const SERVICE_SOCKET: &str = crate::authd::SOCKET;
 
 /// The nonce is random bytes from the asking program: 16 to 64 of them.
 pub fn nonce_ok(nonce_hex: &str) -> bool {
-    (32..=128).contains(&nonce_hex.len()) && nonce_hex.len() % 2 == 0 && nonce_hex.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    (32..=128).contains(&nonce_hex.len())
+        && nonce_hex.len() % 2 == 0
+        && nonce_hex.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
 /// A purpose names what the proof is for ("factory-reset", "vault.open"): lower case letters, digits, `.` `-` `_`.
 pub fn purpose_ok(p: &str) -> bool {
-    (1..=64).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+    (1..=64).contains(&p.len())
+        && p.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
 }
 
 /// What is signed.
@@ -39,7 +42,14 @@ pub fn message(uid: u32, purpose: &str, nonce_hex: &str, issued: u64, expires: u
 }
 
 /// The token for a signature.
-pub fn token(uid: u32, purpose: &str, nonce_hex: &str, issued: u64, expires: u64, signature: &[u8]) -> String {
+pub fn token(
+    uid: u32,
+    purpose: &str,
+    nonce_hex: &str,
+    issued: u64,
+    expires: u64,
+    signature: &[u8],
+) -> String {
     format!("{VERSION}.{uid}.{purpose}.{nonce_hex}.{issued}.{expires}.{}", hex::encode(signature))
 }
 
@@ -53,7 +63,13 @@ pub struct Proof {
 
 /// Check a token against the service's public key, the purpose and the nonce it was asked for, at time `now`
 /// (seconds since 1970).
-pub fn verify_with(public_key: &[u8; 32], token: &str, purpose: &str, nonce_hex: &str, now: u64) -> Result<Proof, String> {
+pub fn verify_with(
+    public_key: &[u8; 32],
+    token: &str,
+    purpose: &str,
+    nonce_hex: &str,
+    now: u64,
+) -> Result<Proof, String> {
     let f: Vec<&str> = token.trim().split('.').collect();
     // the version contains no dot, the purpose may
     if f.len() < 7 || f[0] != VERSION {
@@ -63,7 +79,8 @@ pub fn verify_with(public_key: &[u8; 32], token: &str, purpose: &str, nonce_hex:
     let (sig_hex, expires, issued, tok_nonce) = (f[n - 1], f[n - 2], f[n - 3], f[n - 4]);
     let tok_purpose = f[2..n - 4].join(".");
     let uid: u32 = f[1].parse().map_err(|_| "bad user")?;
-    let (issued, expires): (u64, u64) = (issued.parse().map_err(|_| "bad time")?, expires.parse().map_err(|_| "bad time")?);
+    let (issued, expires): (u64, u64) =
+        (issued.parse().map_err(|_| "bad time")?, expires.parse().map_err(|_| "bad time")?);
     if tok_purpose != purpose {
         return Err("the proof is for something else".into());
     }
@@ -73,7 +90,8 @@ pub fn verify_with(public_key: &[u8; 32], token: &str, purpose: &str, nonce_hex:
     let sig = hex::decode(sig_hex).map_err(|_| "bad signature")?;
     let sig = Signature::from_slice(&sig).map_err(|_| "bad signature")?;
     let key = VerifyingKey::from_bytes(public_key).map_err(|_| "bad public key")?;
-    key.verify(message(uid, purpose, nonce_hex, issued, expires).as_bytes(), &sig).map_err(|_| "signature does not match")?;
+    key.verify(message(uid, purpose, nonce_hex, issued, expires).as_bytes(), &sig)
+        .map_err(|_| "signature does not match")?;
     if now < issued.saturating_sub(5) || now > expires {
         return Err("the proof has expired".into());
     }
@@ -82,12 +100,19 @@ pub fn verify_with(public_key: &[u8; 32], token: &str, purpose: &str, nonce_hex:
 
 /// The service's public key.
 pub fn public_key() -> Result<[u8; 32], String> {
-    let s = std::fs::read_to_string(PUBLIC_KEY_FILE).map_err(|e| format!("{PUBLIC_KEY_FILE}: {e}"))?;
-    hex::decode(s.trim()).ok().and_then(|b| <[u8; 32]>::try_from(b.as_slice()).ok()).ok_or_else(|| "bad public key file".into())
+    let s =
+        std::fs::read_to_string(PUBLIC_KEY_FILE).map_err(|e| format!("{PUBLIC_KEY_FILE}: {e}"))?;
+    hex::decode(s.trim())
+        .ok()
+        .and_then(|b| <[u8; 32]>::try_from(b.as_slice()).ok())
+        .ok_or_else(|| "bad public key file".into())
 }
 
 pub fn now() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 /// `verify_with` with the installed key and the current time.
@@ -106,7 +131,8 @@ pub fn request(purpose: &str, nonce_hex: &str) -> Result<String, String> {
     if !purpose_ok(purpose) || !nonce_ok(nonce_hex) {
         return Err("bad purpose or nonce".into());
     }
-    let mut s = UnixStream::connect(request_socket()).map_err(|e| format!("the shell is not reachable: {e}"))?;
+    let mut s = UnixStream::connect(request_socket())
+        .map_err(|e| format!("the shell is not reachable: {e}"))?;
     s.set_read_timeout(Some(Duration::from_secs(125))).ok();
     writeln!(s, "{purpose} {nonce_hex}").map_err(|e| e.to_string())?;
     let mut out = String::new();
@@ -165,14 +191,33 @@ mod tests {
         assert!(verify_with(&pk, &t, "other", &nonce, 1010).is_err());
         assert!(verify_with(&pk, &t, "vault.open", &"cd".repeat(16), 1010).is_err());
         assert!(verify_with(&pk, &t, "vault.open", &nonce, 1061).is_err());
-        assert!(verify_with(&SigningKey::from_bytes(&[8u8; 32]).verifying_key().to_bytes(), &t, "vault.open", &nonce, 1010).is_err());
+        assert!(verify_with(
+            &SigningKey::from_bytes(&[8u8; 32]).verifying_key().to_bytes(),
+            &t,
+            "vault.open",
+            &nonce,
+            1010
+        )
+        .is_err());
         assert!(verify_with(&pk, &t.replace(".1000.", ".0."), "vault.open", &nonce, 1010).is_err());
     }
 
     #[test]
     fn inputs_are_checked() {
-        assert!(nonce_ok(&"0f".repeat(16)) && !nonce_ok("0f") && !nonce_ok(&"0F".repeat(16)) && !nonce_ok(&"zz".repeat(16)));
-        assert!(purpose_ok("factory-reset") && purpose_ok("a.b_c") && !purpose_ok("") && !purpose_ok("A") && !purpose_ok("a b") && !purpose_ok("a|b"));
+        assert!(
+            nonce_ok(&"0f".repeat(16))
+                && !nonce_ok("0f")
+                && !nonce_ok(&"0F".repeat(16))
+                && !nonce_ok(&"zz".repeat(16))
+        );
+        assert!(
+            purpose_ok("factory-reset")
+                && purpose_ok("a.b_c")
+                && !purpose_ok("")
+                && !purpose_ok("A")
+                && !purpose_ok("a b")
+                && !purpose_ok("a|b")
+        );
     }
 
     #[test]
@@ -180,6 +225,8 @@ mod tests {
         let sk = SigningKey::from_bytes(&[3u8; 32]);
         let nonce = "11".repeat(16);
         let t = issue(&sk, "app.vault.open", &nonce, 50);
-        assert!(verify_with(&sk.verifying_key().to_bytes(), &t, "app.vault.open", &nonce, 60).is_ok());
+        assert!(
+            verify_with(&sk.verifying_key().to_bytes(), &t, "app.vault.open", &nonce, 60).is_ok()
+        );
     }
 }

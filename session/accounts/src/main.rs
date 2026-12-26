@@ -122,7 +122,8 @@ impl Daemon {
             self.resync = true;
             return;
         }
-        let accounts: Vec<Account> = self.store.accounts.iter().filter(|a| a.has_calendar()).cloned().collect();
+        let accounts: Vec<Account> =
+            self.store.accounts.iter().filter(|a| a.has_calendar()).cloned().collect();
         self.last_sync = now_ms();
         if accounts.is_empty() {
             if !self.events.is_empty() {
@@ -155,9 +156,14 @@ impl Daemon {
         for (started, a, r) in out {
             // removed while syncing
             let Some(cur) = self.store.get(a.id) else { continue };
-            let keep_on: Vec<(String, bool)> = cur.calendars.iter().map(|c| (c.id.clone(), c.on)).collect();
+            let keep_on: Vec<(String, bool)> =
+                cur.calendars.iter().map(|c| (c.id.clone(), c.on)).collect();
             // signed in again while syncing: the new tokens stay (else the sync's, which may have been refreshed)
-            let tokens = if cur.refresh == started { (a.secret.clone(), a.refresh.clone(), a.expires_ms) } else { (cur.secret.clone(), cur.refresh.clone(), cur.expires_ms) };
+            let tokens = if cur.refresh == started {
+                (a.secret.clone(), a.refresh.clone(), a.expires_ms)
+            } else {
+                (cur.secret.clone(), cur.refresh.clone(), cur.expires_ms)
+            };
             match r {
                 Ok(f) => {
                     *cur = a.clone();
@@ -168,8 +174,11 @@ impl Daemon {
                         }
                     }
                     // calendars that could not be read keep their events
-                    self.events.retain(|e| e.account != a.id || f.failed.iter().any(|(id, _)| *id == e.cal));
-                    let on: Vec<String> = cur.calendars.iter().filter(|c| c.on).map(|c| c.id.clone()).collect();
+                    self.events.retain(|e| {
+                        e.account != a.id || f.failed.iter().any(|(id, _)| *id == e.cal)
+                    });
+                    let on: Vec<String> =
+                        cur.calendars.iter().filter(|c| c.on).map(|c| c.id.clone()).collect();
                     self.events.extend(f.events.into_iter().filter(|e| on.contains(&e.cal)));
                 }
                 Err(e) => {
@@ -208,13 +217,23 @@ impl Daemon {
                     }
                     "ollama" => {
                         // debug builds: no address = the computer (found again whenever it changes)
-                        a.url = if taunus_core::DEBUG_BUILD && matches!(a.url.trim(), "" | ollama::AUTO) { ollama::AUTO.into() } else { ollama::clean(&a.url)? };
+                        a.url = if taunus_core::DEBUG_BUILD
+                            && matches!(a.url.trim(), "" | ollama::AUTO)
+                        {
+                            ollama::AUTO.into()
+                        } else {
+                            ollama::clean(&a.url)?
+                        };
                         let (_, pick) = ollama::check(&ollama::resolve(&a.url)?)?;
                         if a.model.is_empty() {
                             a.model = pick;
                         }
                         if a.name.is_empty() {
-                            a.name = if a.url == ollama::AUTO { "This computer".into() } else { a.url.split("://").nth(1).unwrap_or(&a.url).to_string() };
+                            a.name = if a.url == ollama::AUTO {
+                                "This computer".into()
+                            } else {
+                                a.url.split("://").nth(1).unwrap_or(&a.url).to_string()
+                            };
                         }
                     }
                     "claude" => {
@@ -230,7 +249,11 @@ impl Daemon {
                         if a.name.is_empty() {
                             a.name = match a.kind.as_str() {
                                 "icloud" | "caldav" => a.user.clone(),
-                                _ => a.calendars.first().map(|c| c.name.clone()).unwrap_or_else(|| "Calendar".into()),
+                                _ => a
+                                    .calendars
+                                    .first()
+                                    .map(|c| c.name.clone())
+                                    .unwrap_or_else(|| "Calendar".into()),
                             };
                         }
                     }
@@ -251,7 +274,11 @@ impl Daemon {
         let tx = self.tx.clone();
         std::thread::spawn(move || {
             if !client.ready() {
-                let _ = tx.send(Ev::LoginDone(gen, "google", Err("This build has no Google sign-in.".into())));
+                let _ = tx.send(Ev::LoginDone(
+                    gen,
+                    "google",
+                    Err("This build has no Google sign-in.".into()),
+                ));
                 return;
             }
             let ag = agent();
@@ -263,24 +290,41 @@ impl Daemon {
                     return;
                 }
             };
-            let _ = tx.send(Ev::Login(json!({"kind":"google","stage":"browser","url":flow.url,"gen":gen})));
-            let code = match flow.wait(|| cur.load(Ordering::SeqCst) != gen, Duration::from_secs(15 * 60)) {
+            let _ = tx.send(Ev::Login(
+                json!({"kind":"google","stage":"browser","url":flow.url,"gen":gen}),
+            ));
+            let code = match flow
+                .wait(|| cur.load(Ordering::SeqCst) != gen, Duration::from_secs(15 * 60))
+            {
                 google::Wait::Code(c) => c,
                 google::Wait::Cancelled => return,
                 google::Wait::Denied(_) => {
-                    let _ = tx.send(Ev::LoginDone(gen, "google", Err("Sign-in was declined.".into())));
+                    let _ =
+                        tx.send(Ev::LoginDone(gen, "google", Err("Sign-in was declined.".into())));
                     return;
                 }
                 google::Wait::Timeout => {
-                    let _ = tx.send(Ev::LoginDone(gen, "google", Err("Sign-in took too long. Try again.".into())));
+                    let _ = tx.send(Ev::LoginDone(
+                        gen,
+                        "google",
+                        Err("Sign-in took too long. Try again.".into()),
+                    ));
                     return;
                 }
             };
             let _ = tx.send(Ev::Login(json!({"kind":"google","stage":"finishing","gen":gen})));
             let r = (|| {
-                let (access, refresh, expires_ms) = google::exchange(&ag, &ep, &client, &flow, &code)?;
+                let (access, refresh, expires_ms) =
+                    google::exchange(&ag, &ep, &client, &flow, &code)?;
                 let name = google::email(&ag, &ep, &access).unwrap_or_else(|_| "Google".into());
-                Ok(Account { kind: "google".into(), name, secret: access, refresh, expires_ms, ..Default::default() })
+                Ok(Account {
+                    kind: "google".into(),
+                    name,
+                    secret: access,
+                    refresh,
+                    expires_ms,
+                    ..Default::default()
+                })
             })();
             let _ = tx.send(Ev::LoginDone(gen, "google", r));
         });
@@ -308,7 +352,11 @@ impl Daemon {
             loop {
                 std::thread::sleep(Duration::from_secs(wait));
                 if now_ms() > until {
-                    let _ = tx.send(Ev::LoginDone(gen, "microsoft", Err("The code expired. Try again.".into())));
+                    let _ = tx.send(Ev::LoginDone(
+                        gen,
+                        "microsoft",
+                        Err("The code expired. Try again.".into()),
+                    ));
                     return;
                 }
                 // cancelled or restarted
@@ -324,7 +372,14 @@ impl Daemon {
                     }
                     graph::Poll::Done { access, refresh, expires_ms } => {
                         let name = graph::me(&ag, &access).unwrap_or_else(|_| "Microsoft".into());
-                        let a = Account { kind: "microsoft".into(), name, secret: access, refresh, expires_ms, ..Default::default() };
+                        let a = Account {
+                            kind: "microsoft".into(),
+                            name,
+                            secret: access,
+                            refresh,
+                            expires_ms,
+                            ..Default::default()
+                        };
                         let _ = tx.send(Ev::LoginDone(gen, "microsoft", Ok(a)));
                         return;
                     }
@@ -335,10 +390,11 @@ impl Daemon {
 
     fn handle(&mut self, cid: u64, req: Value) {
         if let Some(a) = req.get("add") {
-            match serde_json::from_value::<Account>(json!({"id":0,"kind":a["kind"],"name":a["name"].as_str().unwrap_or(""),
+            match serde_json::from_value::<Account>(
+                json!({"id":0,"kind":a["kind"],"name":a["name"].as_str().unwrap_or(""),
                 "url":a["url"].as_str().unwrap_or(""),"user":a["user"].as_str().unwrap_or("").trim(),"secret":a["secret"].as_str().unwrap_or("").trim(),
-                "model":a["model"].as_str().unwrap_or("")}))
-            {
+                "model":a["model"].as_str().unwrap_or("")}),
+            ) {
                 Ok(acc) => self.check(cid, req.clone(), acc),
                 Err(e) => self.reply(cid, &req, json!({"error": e.to_string()})),
             }
@@ -347,7 +403,12 @@ impl Daemon {
         } else if let Some(m) = req.get("set_model") {
             self.set_model(m["account"].as_u64().unwrap_or(0), m["model"].as_str().unwrap_or(""));
         } else if let Some(id) = req.get("remove").and_then(|v| v.as_u64()) {
-            if self.store.accounts.iter().any(|a| a.id == id && a.kind == "ollama" && a.url == ollama::AUTO) {
+            if self
+                .store
+                .accounts
+                .iter()
+                .any(|a| a.id == id && a.kind == "ollama" && a.url == ollama::AUTO)
+            {
                 self.store.ollama_auto_off = true;
             }
             self.store.accounts.retain(|a| a.id != id);
@@ -357,7 +418,11 @@ impl Daemon {
             self.changed();
             self.broadcast(&json!({"events_changed": true}));
         } else if let Some(c) = req.get("calendar") {
-            let (id, cal, on) = (c["account"].as_u64().unwrap_or(0), c["cal"].as_str().unwrap_or(""), c["on"].as_bool().unwrap_or(true));
+            let (id, cal, on) = (
+                c["account"].as_u64().unwrap_or(0),
+                c["cal"].as_str().unwrap_or(""),
+                c["on"].as_bool().unwrap_or(true),
+            );
             if let Some(a) = self.store.get(id) {
                 if let Some(x) = a.calendars.iter_mut().find(|x| x.id == cal) {
                     x.on = on;
@@ -375,8 +440,10 @@ impl Daemon {
         } else if req.get("sync").is_some() {
             self.sync();
         } else if let Some(r) = req.get("events") {
-            let (from, to) = (r["from"].as_i64().unwrap_or(0), r["to"].as_i64().unwrap_or(i64::MAX));
-            let ev: Vec<&Event> = self.events.iter().filter(|e| e.start_ms < to && e.end_ms > from).collect();
+            let (from, to) =
+                (r["from"].as_i64().unwrap_or(0), r["to"].as_i64().unwrap_or(i64::MAX));
+            let ev: Vec<&Event> =
+                self.events.iter().filter(|e| e.start_ms < to && e.end_ms > from).collect();
             let v = json!({"events": ev});
             self.reply(cid, &req, v);
         } else if let Some(l) = req.get("login").and_then(|v| v.as_str()) {
@@ -439,7 +506,10 @@ fn main() {
             }
         });
     }
-    let events = std::fs::read(cache_file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let events = std::fs::read(cache_file())
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
     let mut d = Daemon {
         store: Store::load(),
         events,
@@ -508,7 +578,9 @@ fn main() {
                 Err(e) => d.reply(cid, &req, json!({"error": e})),
             },
             Ev::Login(v) => {
-                if v["gen"].as_u64() == Some(d.login_gen.load(Ordering::SeqCst)) && !d.login.is_null() {
+                if v["gen"].as_u64() == Some(d.login_gen.load(Ordering::SeqCst))
+                    && !d.login.is_null()
+                {
                     d.login = v;
                     d.changed();
                 }
@@ -521,7 +593,9 @@ fn main() {
                 match r {
                     Ok(a) => {
                         // signing in again replaces the old account of the same address
-                        if let Some(old) = d.store.accounts.iter_mut().find(|o| o.kind == kind && o.name == a.name) {
+                        if let Some(old) =
+                            d.store.accounts.iter_mut().find(|o| o.kind == kind && o.name == a.name)
+                        {
                             old.secret = a.secret;
                             old.refresh = a.refresh;
                             old.expires_ms = a.expires_ms;

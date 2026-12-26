@@ -1,11 +1,11 @@
 //! An interpreted window gets the focus engine as a compiled one does: arrows move between the theme's widgets
 //! (found by the element ids the debug info keeps) and OK presses the focused button.
+use slint::platform::Key;
 use slint::ComponentHandle;
 use slint_interpreter::Value;
+use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
-use std::cell::Cell;
-use slint::platform::Key;
 
 fn key(k: Key) -> String {
     slint::SharedString::from(k).to_string()
@@ -17,7 +17,13 @@ fn arrows_and_ok_reach_the_button() {
     std::env::set_var("TAUNUS_LANG", "en");
     let _shot = taunus_theme::shot::begin().expect("software platform");
     let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../apps/hello");
-    let def = taunus_ui::compile::compile(&app.join("ui/app.slint"), None, Some(&app.join("lang")), "org.taunus.Hello").unwrap();
+    let def = taunus_ui::compile::compile(
+        &app.join("ui/app.slint"),
+        None,
+        Some(&app.join("lang")),
+        "org.taunus.Hello",
+    )
+    .unwrap();
     let ui = def.create().unwrap();
     // as ffi/window.rs does; without it Slint picks by $LANG (none in CI: keys)
     taunus_theme::follow_language();

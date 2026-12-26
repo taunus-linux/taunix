@@ -24,7 +24,12 @@ thread_local! {
 
 pub fn new(rows: Vec<J>) -> u64 {
     let id = NEXT.with(|n| n.replace(n.get() + 1));
-    let m = Rc::new(JsonModel { id, rows: RefCell::new(rows), ty: RefCell::new(Type::Invalid), notify: ModelNotify::default() });
+    let m = Rc::new(JsonModel {
+        id,
+        rows: RefCell::new(rows),
+        ty: RefCell::new(Type::Invalid),
+        notify: ModelNotify::default(),
+    });
     MODELS.with(|r| r.borrow_mut().insert(id, m));
     id
 }
@@ -50,7 +55,12 @@ impl JsonModel {
             return;
         }
         *self.ty.borrow_mut() = t;
-        let rows: Vec<J> = self.rows.borrow().iter().map(|r| self.norm(r.clone()).unwrap_or_else(|_| r.clone())).collect();
+        let rows: Vec<J> = self
+            .rows
+            .borrow()
+            .iter()
+            .map(|r| self.norm(r.clone()).unwrap_or_else(|_| r.clone()))
+            .collect();
         *self.rows.borrow_mut() = rows;
     }
 
@@ -58,7 +68,11 @@ impl JsonModel {
     /// shows; a row the type does not take fails at the program's call.
     fn norm(&self, row: J) -> Result<J, String> {
         let t = self.ty.borrow();
-        if *t == Type::Invalid { Ok(row) } else { from_json(&t, &row).map(|v| to_json(&v)) }
+        if *t == Type::Invalid {
+            Ok(row)
+        } else {
+            from_json(&t, &row).map(|v| to_json(&v))
+        }
     }
 
     pub fn len(&self) -> usize {

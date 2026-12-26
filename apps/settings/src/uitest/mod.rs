@@ -13,7 +13,9 @@ mod touch;
 
 struct P(Rc<MinimalSoftwareWindow>);
 impl slint::platform::Platform for P {
-    fn create_window_adapter(&self) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
+    fn create_window_adapter(
+        &self,
+    ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
         Ok(self.0.clone())
     }
 }
@@ -122,8 +124,14 @@ impl Rig {
     pub fn tap(&self, x: f32, y: f32) {
         let position = slint::LogicalPosition::new(x, y);
         self.win.dispatch_event(WindowEvent::PointerMoved { position });
-        self.win.dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
-        self.win.dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
+        self.win.dispatch_event(WindowEvent::PointerPressed {
+            position,
+            button: PointerEventButton::Left,
+        });
+        self.win.dispatch_event(WindowEvent::PointerReleased {
+            position,
+            button: PointerEventButton::Left,
+        });
         self.settle();
     }
     /// The window as a PNG (for looking at).
@@ -132,7 +140,11 @@ impl Rig {
         let rgb: Vec<u8> = self.draw().iter().flat_map(|p| [p.r, p.g, p.b]).collect();
         let (w, h) = (self.size.0 as usize, self.size.1 as usize);
         std::fs::create_dir_all(std::path::Path::new(path).parent().unwrap()).unwrap();
-        taunus_wallpaper::write_png(&taunus_wallpaper::Image { w, h, rgb }, std::path::Path::new(path)).unwrap();
+        taunus_wallpaper::write_png(
+            &taunus_wallpaper::Image { w, h, rgb },
+            std::path::Path::new(path),
+        )
+        .unwrap();
     }
     /// `<form>-<name>.png` into the shots folder, if there is one.
     pub fn shot(&self, name: &str) {

@@ -25,11 +25,8 @@ impl Backlight {
             Some(n) => names.into_iter().find(|p| p.file_name().is_some_and(|f| f == n)),
             None => names.into_iter().next(),
         };
-        let max = dir
-            .as_ref()
-            .and_then(|d| read_u32(&d.join("max_brightness")))
-            .unwrap_or(1)
-            .max(1);
+        let max =
+            dir.as_ref().and_then(|d| read_u32(&d.join("max_brightness"))).unwrap_or(1).max(1);
         Backlight { dir, max }
     }
     /// There is a backlight to set (a TV panel behind HDMI has none).
@@ -88,18 +85,8 @@ pub fn spawn(cmd: &[&str]) {
 
 /// Parse `wpctl get-volume` output: "Volume: 0.42" or "Volume: 0.42 [MUTED]" (muted reads as 0).
 pub fn parse_wpctl_volume(out: &str) -> Option<f32> {
-    let v = out
-        .trim()
-        .strip_prefix("Volume:")?
-        .split_whitespace()
-        .next()?
-        .parse::<f32>()
-        .ok()?;
-    Some(if out.contains("[MUTED]") {
-        0.0
-    } else {
-        v.clamp(0.0, 1.0)
-    })
+    let v = out.trim().strip_prefix("Volume:")?.split_whitespace().next()?.parse::<f32>().ok()?;
+    Some(if out.contains("[MUTED]") { 0.0 } else { v.clamp(0.0, 1.0) })
 }
 
 /// Volume of the default PipeWire sink (the speaker), 0..1 on wpctl's cubic scale (like `amixer -M`).
@@ -167,11 +154,8 @@ const KEY_A: u32 = 30;
 
 /// Does a /sys `capabilities/key` bitmask (space separated hex words, most significant first) have `bit`?
 fn has_key_bit(mask: &str, bit: u32) -> bool {
-    let words: Vec<u64> = mask
-        .split_whitespace()
-        .rev()
-        .filter_map(|w| u64::from_str_radix(w, 16).ok())
-        .collect();
+    let words: Vec<u64> =
+        mask.split_whitespace().rev().filter_map(|w| u64::from_str_radix(w, 16).ok()).collect();
     let (word, within) = ((bit / 64) as usize, bit % 64);
     words.get(word).is_some_and(|w| w >> within & 1 == 1)
 }
@@ -216,7 +200,8 @@ pub fn mouse_present() -> bool {
         .map(|d| {
             d.flatten().any(|e| {
                 e.file_name().to_string_lossy().starts_with("event")
-                    && std::fs::read_to_string(e.path().join("device/capabilities/rel")).is_ok_and(|m| is_mouse(&m))
+                    && std::fs::read_to_string(e.path().join("device/capabilities/rel"))
+                        .is_ok_and(|m| is_mouse(&m))
             })
         })
         .unwrap_or(false)
@@ -257,15 +242,15 @@ mod tests {
         let bl = Backlight::at(d.path().to_str().unwrap());
         assert_eq!(bl.get(), 0.25);
         bl.set(0.5);
-        assert_eq!(
-            std::fs::read_to_string(b.join("brightness")).unwrap(),
-            "100"
-        );
+        assert_eq!(std::fs::read_to_string(b.join("brightness")).unwrap(), "100");
         assert_eq!(Backlight::at("/nonexistent").get(), 0.5);
         // by name (the profile's)
         std::fs::create_dir(d.path().join("a-first")).unwrap();
         assert!(Backlight::at(d.path().to_str().unwrap()).dir.unwrap().ends_with("a-first"));
-        assert!(Backlight::named(d.path().to_str().unwrap(), Some("panel")).dir.unwrap().ends_with("panel"));
+        assert!(Backlight::named(d.path().to_str().unwrap(), Some("panel"))
+            .dir
+            .unwrap()
+            .ends_with("panel"));
         assert!(Backlight::named(d.path().to_str().unwrap(), Some("other")).dir.is_none());
     }
 

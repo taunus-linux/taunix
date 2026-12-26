@@ -14,7 +14,9 @@ fn ruby_smoke() {
     let deps = exe.parent().unwrap();
     let dirs = [deps, deps.parent().unwrap()];
     let lib = dirs.iter().map(|d| d.join("libtaunus_ui.so")).find(|l| l.is_file());
-    let lib = lib.unwrap_or_else(|| panic!("libtaunus_ui.so is not built in {} or its parent", deps.display()));
+    let lib = lib.unwrap_or_else(|| {
+        panic!("libtaunus_ui.so is not built in {} or its parent", deps.display())
+    });
     let sdk = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../sdk/ruby");
     let out = Command::new("ruby")
         .current_dir(&sdk)
@@ -25,6 +27,7 @@ fn ruby_smoke() {
         .env_remove("TAUNUS_FORM_FACTOR")
         .output()
         .unwrap();
-    let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    let text =
+        format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     assert!(out.status.success() && text.contains("ui smoke: ok"), "{text}");
 }

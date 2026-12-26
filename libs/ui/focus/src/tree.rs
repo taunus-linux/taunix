@@ -95,7 +95,8 @@ pub fn rect(item: &ItemRc) -> Rect {
 pub fn focusable(item: &ItemRc) -> bool {
     if let Some(f) = item.downcast::<FocusScope>() {
         let f = f.as_pin_ref();
-        return FocusScope::FIELD_OFFSETS.enabled().apply_pin(f).get() && FocusScope::FIELD_OFFSETS.focus_on_tab_navigation().apply_pin(f).get();
+        return FocusScope::FIELD_OFFSETS.enabled().apply_pin(f).get()
+            && FocusScope::FIELD_OFFSETS.focus_on_tab_navigation().apply_pin(f).get();
     }
     text_input(item)
 }
@@ -104,15 +105,18 @@ pub fn focusable(item: &ItemRc) -> bool {
 pub fn text_input(item: &ItemRc) -> bool {
     item.downcast::<TextInput>().is_some_and(|t| {
         let t = t.as_pin_ref();
-        TextInput::FIELD_OFFSETS.enabled().apply_pin(t).get() && !TextInput::FIELD_OFFSETS.read_only().apply_pin(t).get()
+        TextInput::FIELD_OFFSETS.enabled().apply_pin(t).get()
+            && !TextInput::FIELD_OFFSETS.read_only().apply_pin(t).get()
     })
 }
 
 fn gone(item: &ItemRc) -> bool {
-    item.downcast::<Opacity>().is_some_and(|o| Opacity::FIELD_OFFSETS.opacity().apply_pin(o.as_pin_ref()).get() < 0.01)
+    item.downcast::<Opacity>()
+        .is_some_and(|o| Opacity::FIELD_OFFSETS.opacity().apply_pin(o.as_pin_ref()).get() < 0.01)
         || item.downcast::<Clip>().is_some_and(|c| {
             let c = c.as_pin_ref();
-            Clip::FIELD_OFFSETS.is_visibility_clip().apply_pin(c).get() && Clip::FIELD_OFFSETS.clip().apply_pin(c).get()
+            Clip::FIELD_OFFSETS.is_visibility_clip().apply_pin(c).get()
+                && Clip::FIELD_OFFSETS.clip().apply_pin(c).get()
         })
 }
 
@@ -125,11 +129,14 @@ pub fn is_flickable(item: &ItemRc) -> bool {
 }
 
 pub fn selected(item: &ItemRc) -> bool {
-    item.accessible_string_property(AccessibleStringProperty::ItemSelected).is_some_and(|s| s == "true")
+    item.accessible_string_property(AccessibleStringProperty::ItemSelected)
+        .is_some_and(|s| s == "true")
 }
 
 pub fn label(item: &ItemRc) -> Option<String> {
-    item.accessible_string_property(AccessibleStringProperty::Label).map(|s| s.to_string()).filter(|s| !s.is_empty())
+    item.accessible_string_property(AccessibleStringProperty::Label)
+        .map(|s| s.to_string())
+        .filter(|s| !s.is_empty())
 }
 
 /// A focus stop: a focusable element that is not inside another stop.
@@ -164,7 +171,9 @@ impl Scan {
     /// Indexes of the stops inside the topmost trap.
     pub fn scope(&self) -> Vec<usize> {
         let t = self.trap();
-        (0..self.stops.len()).filter(|&i| t.is_none_or(|t| within(&self.stops[i].item, t))).collect()
+        (0..self.stops.len())
+            .filter(|&i| t.is_none_or(|t| within(&self.stops[i].item, t)))
+            .collect()
     }
 
     /// The stop that is `item` or contains it.

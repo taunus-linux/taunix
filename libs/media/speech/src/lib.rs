@@ -8,5 +8,9 @@ mod store;
 mod voices;
 
 pub use catalog::{find, Model, MODELS};
-pub use store::{active, chosen, dir, download, in_use, installed, remove, set_active, Progress, MAX_ACTIVE};
-pub use voices::{download_voice, remove_voice, speak_answers, voice, voice_dir, voice_files, Voice, VOICES};
+pub use store::{
+    active, chosen, dir, download, in_use, installed, remove, set_active, Progress, MAX_ACTIVE,
+};
+pub use voices::{
+    download_voice, remove_voice, speak_answers, voice, voice_dir, voice_files, Voice, VOICES,
+};

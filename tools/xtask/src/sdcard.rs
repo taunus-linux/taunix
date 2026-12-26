@@ -51,25 +51,14 @@ pub fn partuuid(signature: u32, number: u8) -> String {
 /// cmdline.txt with its @PARTUUID@ (the disk signature the root partition is found by) filled in.
 pub fn cmdline(template: &str, signature: u32) -> String {
     let id = partuuid(signature, 2);
-    let one_line: Vec<&str> = template
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .collect();
-    one_line
-        .join(" ")
-        .replace("@PARTUUID@-02", &id)
-        .replace("@PARTUUID@", &id[..8])
-        + "\n"
+    let one_line: Vec<&str> =
+        template.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
+    one_line.join(" ").replace("@PARTUUID@-02", &id).replace("@PARTUUID@", &id[..8]) + "\n"
 }
 
 /// The first of the device folders (the device itself, then what it extends) that has `boot/<name>`.
 fn boot_file(c: &Config, name: &str) -> Option<PathBuf> {
-    c.device_dirs()
-        .into_iter()
-        .rev()
-        .map(|d| d.join("boot").join(name))
-        .find(|p| p.is_file())
+    c.device_dirs().into_iter().rev().map(|d| d.join("boot").join(name)).find(|p| p.is_file())
 }
 
 /// Files of the boot partition that come from the packages in the root image (/boot).
@@ -135,9 +124,7 @@ fn boot_volume(c: &Config, root_img: &Path, signature: u32, to: &Path) -> Result
     let label = *b"TAUNUS     ";
     fatfs::format_volume(
         &mut buf,
-        fatfs::FormatVolumeOptions::new()
-            .fat_type(fatfs::FatType::Fat32)
-            .volume_label(label),
+        fatfs::FormatVolumeOptions::new().fat_type(fatfs::FatType::Fat32).volume_label(label),
     )
     .map_err(fail("format"))?;
     let fs = fatfs::FileSystem::new(buf, fatfs::FsOptions::new()).map_err(fail("fat"))?;
@@ -156,34 +143,20 @@ fn boot_volume(c: &Config, root_img: &Path, signature: u32, to: &Path) -> Result
             }
         }
         let overlays = root.create_dir("overlays").map_err(fail("overlays"))?;
-        for e in std::fs::read_dir(boot.join("overlays"))
-            .map_err(fail("/boot/overlays"))?
-            .flatten()
+        for e in std::fs::read_dir(boot.join("overlays")).map_err(fail("/boot/overlays"))?.flatten()
         {
             let name = e.file_name().to_string_lossy().into_owned();
             if name.ends_with(".dtbo") || name == "overlay_map.dtb" {
-                put(
-                    &overlays,
-                    &name,
-                    &std::fs::read(e.path()).map_err(fail(&name))?,
-                )?;
+                put(&overlays, &name, &std::fs::read(e.path()).map_err(fail(&name))?)?;
             }
         }
         let config = boot_file(c, "config.txt")
             .ok_or_else(|| format!("devices/{}/boot/config.txt is missing", c.device))?;
-        put(
-            &root,
-            "config.txt",
-            &std::fs::read(&config).map_err(fail("config.txt"))?,
-        )?;
+        put(&root, "config.txt", &std::fs::read(&config).map_err(fail("config.txt"))?)?;
         let template = boot_file(c, "cmdline.txt")
             .ok_or_else(|| format!("devices/{}/boot/cmdline.txt is missing", c.device))?;
         let template = std::fs::read_to_string(&template).map_err(fail("cmdline.txt"))?;
-        put(
-            &root,
-            "cmdline.txt",
-            cmdline(&template, signature).as_bytes(),
-        )?;
+        put(&root, "cmdline.txt", cmdline(&template, signature).as_bytes())?;
         eprintln!(
             "  boot partition: {n} firmware files, kernel, overlays, config.txt, cmdline.txt"
         );
@@ -204,7 +177,8 @@ fn patch_hidden_sectors(path: &Path, hidden: u32) -> Result<()> {
     f.read_exact(&mut boot).map_err(fail("read boot sector"))?;
     let bps = u16::from_le_bytes([boot[11], boot[12]]) as u64;
     let backup = u16::from_le_bytes([boot[50], boot[51]]);
-    for sector in [0u64].into_iter().chain((backup != 0 && backup != 0xFFFF).then(|| backup as u64)) {
+    for sector in [0u64].into_iter().chain((backup != 0 && backup != 0xFFFF).then(|| backup as u64))
+    {
         f.seek(SeekFrom::Start(sector * bps + 28)).map_err(fail("seek"))?;
         f.write_all(&hidden.to_le_bytes()).map_err(fail("write"))?;
     }
@@ -218,19 +192,12 @@ fn sectors(bytes: u64) -> Result<u32> {
 
 /// out/sdcard-<device>[-debug].<ext>
 fn out(c: &Config, ext: &str) -> PathBuf {
-    c.out.join(format!(
-        "sdcard-{}{}.{ext}",
-        c.device,
-        if c.debug { "-debug" } else { "" }
-    ))
+    c.out.join(format!("sdcard-{}{}.{ext}", c.device, if c.debug { "-debug" } else { "" }))
 }
 
 pub fn build(c: &Config, force: bool, no_test: bool) -> Result<()> {
     if boot_file(c, "config.txt").is_none() {
-        return Err(format!(
-            "{} has no boot/config.txt: it is not an SD card device",
-            c.device
-        ));
+        return Err(format!("{} has no boot/config.txt: it is not an SD card device", c.device));
     }
     image::rootfs(c, force, no_test)?;
     let root_img = c.rootfs("img");
@@ -248,11 +215,7 @@ pub fn build(c: &Config, force: bool, no_test: bool) -> Result<()> {
         return Ok(());
     }
     stamps.forget(&step);
-    say(&format!(
-        "sd card image for {} ({} build)",
-        c.device,
-        c.build_type()
-    ));
+    say(&format!("sd card image for {} ({} build)", c.device, c.build_type()));
     let text =
         std::fs::read_to_string(c.devdir.join("device.toml")).map_err(fail("device.toml"))?;
     let data_label = value(&text, "data_label");
@@ -271,31 +234,16 @@ pub fn build(c: &Config, force: bool, no_test: bool) -> Result<()> {
             .arg(&data)
             .arg(format!("{}M", DATA_SIZE / MIB)),
     )?;
-    let root_size = std::fs::metadata(&root_img)
-        .map_err(fail("root image"))?
-        .len()
-        .div_ceil(MIB)
-        * MIB;
+    let root_size =
+        std::fs::metadata(&root_img).map_err(fail("root image"))?.len().div_ceil(MIB) * MIB;
     let (p1, p2, p3) = (FIRST, FIRST + BOOT_SIZE, FIRST + BOOT_SIZE + root_size);
     let total = p3 + DATA_SIZE;
     let table = mbr(
         signature,
         &[
-            Part {
-                kind: 0x0c,
-                start: sectors(p1)?,
-                sectors: sectors(BOOT_SIZE)?,
-            },
-            Part {
-                kind: 0x83,
-                start: sectors(p2)?,
-                sectors: sectors(root_size)?,
-            },
-            Part {
-                kind: 0x83,
-                start: sectors(p3)?,
-                sectors: sectors(DATA_SIZE)?,
-            },
+            Part { kind: 0x0c, start: sectors(p1)?, sectors: sectors(BOOT_SIZE)? },
+            Part { kind: 0x83, start: sectors(p2)?, sectors: sectors(root_size)? },
+            Part { kind: 0x83, start: sectors(p3)?, sectors: sectors(DATA_SIZE)? },
         ],
     );
     let _ = std::fs::remove_file(&img);
@@ -342,10 +290,15 @@ mod tests {
     fn hidden_sectors_patched_in_boot_and_backup() {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join("boot.fat");
-        let file = OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&p).unwrap();
+        let file =
+            OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&p).unwrap();
         file.set_len(BOOT_SIZE).unwrap();
         let mut buf = fscommon::BufStream::new(file);
-        fatfs::format_volume(&mut buf, fatfs::FormatVolumeOptions::new().fat_type(fatfs::FatType::Fat32)).unwrap();
+        fatfs::format_volume(
+            &mut buf,
+            fatfs::FormatVolumeOptions::new().fat_type(fatfs::FatType::Fat32),
+        )
+        .unwrap();
         drop(buf);
         patch_hidden_sectors(&p, 2048).unwrap();
         let mut f = File::open(&p).unwrap();
@@ -365,28 +318,14 @@ mod tests {
         let t = mbr(
             0xDEADBEEF,
             &[
-                Part {
-                    kind: 0x0c,
-                    start: 2048,
-                    sectors: 524288,
-                },
-                Part {
-                    kind: 0x83,
-                    start: 526336,
-                    sectors: 100,
-                },
+                Part { kind: 0x0c, start: 2048, sectors: 524288 },
+                Part { kind: 0x83, start: 526336, sectors: 100 },
             ],
         );
         assert_eq!(&t[0x1B8..0x1BC], &[0xEF, 0xBE, 0xAD, 0xDE]);
         assert_eq!(t[0x1BE + 4], 0x0c);
-        assert_eq!(
-            u32::from_le_bytes(t[0x1BE + 8..0x1BE + 12].try_into().unwrap()),
-            2048
-        );
-        assert_eq!(
-            u32::from_le_bytes(t[0x1CE + 8..0x1CE + 12].try_into().unwrap()),
-            526336
-        );
+        assert_eq!(u32::from_le_bytes(t[0x1BE + 8..0x1BE + 12].try_into().unwrap()), 2048);
+        assert_eq!(u32::from_le_bytes(t[0x1CE + 8..0x1CE + 12].try_into().unwrap()), 526336);
         assert_eq!(t[0x1DE + 4], 0, "no third partition");
         assert_eq!(&t[510..], &[0x55, 0xAA]);
     }
@@ -400,10 +339,7 @@ mod tests {
     #[test]
     fn command_line() {
         let t = "# comment\nroot=PARTUUID=@PARTUUID@-02 rootwait\n\n  init=/init\n";
-        assert_eq!(
-            cmdline(t, 0xABCDEF12),
-            "root=PARTUUID=abcdef12-02 rootwait init=/init\n"
-        );
+        assert_eq!(cmdline(t, 0xABCDEF12), "root=PARTUUID=abcdef12-02 rootwait init=/init\n");
     }
 
     #[test]

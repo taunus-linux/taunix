@@ -5,10 +5,11 @@ impl Shell {
     pub fn own_tdtd(&self) -> Option<u32> {
         let uid = unsafe { libc::getuid() };
         hw::pids_of("tdtd").into_iter().find(|pid| {
-            std::fs::read_to_string(format!("/proc/{pid}/status"))
-                .ok()
-                .and_then(|s| s.lines().find(|l| l.starts_with("Uid:")).and_then(|l| l.split_whitespace().nth(1)?.parse::<u32>().ok()))
-                == Some(uid)
+            std::fs::read_to_string(format!("/proc/{pid}/status")).ok().and_then(|s| {
+                s.lines()
+                    .find(|l| l.starts_with("Uid:"))
+                    .and_then(|l| l.split_whitespace().nth(1)?.parse::<u32>().ok())
+            }) == Some(uid)
         })
     }
 
@@ -62,7 +63,10 @@ impl Shell {
     // (taunus_core::rootdebug). Release builds: one computer, with the passcode; debug builds: a tap, all of them.
 
     /// Ask taunus-authd off the UI thread; `then` gets its answer on the UI thread.
-    pub fn authd(line: String, then: impl FnOnce(&mut Shell, Result<String, String>) + Send + 'static) {
+    pub fn authd(
+        line: String,
+        then: impl FnOnce(&mut Shell, Result<String, String>) + Send + 'static,
+    ) {
         std::thread::spawn(move || {
             let r = taunus_core::attest::service(&line);
             let _ = slint::invoke_from_event_loop(move || {
@@ -81,7 +85,8 @@ impl Shell {
 
     /// Debug builds: on for every allowed computer, no passcode.
     pub fn root_on_all(&mut self) {
-        let keys: Vec<String> = tdt::keys().into_iter().map(|(k, _)| k).filter(|k| rootdebug::key_ok(k)).collect();
+        let keys: Vec<String> =
+            tdt::keys().into_iter().map(|(k, _)| k).filter(|k| rootdebug::key_ok(k)).collect();
         if keys.is_empty() {
             self.ask(overlays::Ask::RootInfo(overlays::RootInfo::NoComputer));
             return;
@@ -120,7 +125,8 @@ impl Shell {
             self.ask(overlays::Ask::RootInfo(overlays::RootInfo::Passcode));
             return;
         }
-        let keys: Vec<(String, String)> = tdt::keys().into_iter().filter(|(k, _)| rootdebug::key_ok(k)).collect();
+        let keys: Vec<(String, String)> =
+            tdt::keys().into_iter().filter(|(k, _)| rootdebug::key_ok(k)).collect();
         if keys.is_empty() {
             self.ask(overlays::Ask::RootInfo(overlays::RootInfo::NoComputer));
             return;
@@ -140,19 +146,24 @@ impl Shell {
         if left.is_empty() || !taunus_core::DEBUG_BUILD {
             Self::root_off();
         } else {
-            Self::authd(format!("rootdebug on - {}", left.join(" ")), |_, r| eprintln!("taunus-shell: rooted debugging computers: {r:?}"));
+            Self::authd(format!("rootdebug on - {}", left.join(" ")), |_, r| {
+                eprintln!("taunus-shell: rooted debugging computers: {r:?}")
+            });
         }
     }
 
     /// Debug builds: a computer the user just allowed on the device joins rooted debugging that is on.
     pub fn developer_root_add(&mut self, key: &str) {
         let Some(on) = rootdebug::state() else { return };
-        if !taunus_core::DEBUG_BUILD || !rootdebug::key_ok(key) || on.keys.iter().any(|k| k == key) {
+        if !taunus_core::DEBUG_BUILD || !rootdebug::key_ok(key) || on.keys.iter().any(|k| k == key)
+        {
             return;
         }
         let mut keys = on.keys.clone();
         keys.push(key.to_string());
-        Self::authd(format!("rootdebug on - {}", keys.join(" ")), |_, r| eprintln!("taunus-shell: rooted debugging computers: {r:?}"));
+        Self::authd(format!("rootdebug on - {}", keys.join(" ")), |_, r| {
+            eprintln!("taunus-shell: rooted debugging computers: {r:?}")
+        });
     }
 
     /// Shell start. Debug builds: rooted debugging that was on before the restart waits for Keep (release builds
@@ -171,8 +182,10 @@ impl Shell {
     }
 
     pub fn tdt_auth_request(&mut self, key: &str, peer: &str) {
-        let ok = key.len() == 64 && key.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
-        let peer: String = peer.chars().filter(|c| c.is_alphanumeric() || ".:-_".contains(*c)).take(40).collect();
+        let ok = key.len() == 64
+            && key.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
+        let peer: String =
+            peer.chars().filter(|c| c.is_alphanumeric() || ".:-_".contains(*c)).take(40).collect();
         let peer = if peer.is_empty() { "unknown".to_string() } else { peer };
         if !ok || !Settings::load().developer() || self.lock.locked {
             // never pair a computer past the lock
@@ -183,5 +196,4 @@ impl Shell {
         }
         self.ask(overlays::Ask::TdtAuth { key: key.into(), peer });
     }
-
 }

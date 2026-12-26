@@ -22,7 +22,8 @@ impl Radio {
 fn devices(conn: &Connection, radio: Radio) -> Result<Vec<(String, bool)>, String> {
     let (service, iface) = radio.bus();
     let objects = managed(conn, service).map_err(|e| format!("{service}: {e}"))?;
-    let found: Vec<_> = of(&objects, iface).into_iter().map(|(path, p)| (path.clone(), pb(p, "Powered"))).collect();
+    let found: Vec<_> =
+        of(&objects, iface).into_iter().map(|(path, p)| (path.clone(), pb(p, "Powered"))).collect();
     if found.is_empty() {
         return Err(format!("no {radio:?} hardware"));
     }
@@ -38,7 +39,8 @@ pub fn set_powered(radio: Radio, on: bool) -> Result<(), String> {
     let conn = Connection::system().map_err(|e| e.to_string())?;
     let (service, iface) = radio.bus();
     for (path, _) in devices(&conn, radio)? {
-        set_bool(&conn, service, &path, iface, "Powered", on).map_err(|e| format!("{radio:?}: {e}"))?;
+        set_bool(&conn, service, &path, iface, "Powered", on)
+            .map_err(|e| format!("{radio:?}: {e}"))?;
     }
     Ok(())
 }

@@ -55,12 +55,21 @@ pub fn valid_id(id: &str) -> bool {
 }
 
 fn tool_name(n: &str) -> bool {
-    n.len() <= 32 && n.starts_with(|c: char| c.is_ascii_lowercase()) && n.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') && !n.contains("__")
+    n.len() <= 32
+        && n.starts_with(|c: char| c.is_ascii_lowercase())
+        && n.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        && !n.contains("__")
 }
 
 fn host(h: &str) -> bool {
-    !h.is_empty() && h.len() <= 253 && h.split('.').count() >= 2
-        && h.split('.').all(|p| !p.is_empty() && !p.starts_with('-') && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'))
+    !h.is_empty()
+        && h.len() <= 253
+        && h.split('.').count() >= 2
+        && h.split('.').all(|p| {
+            !p.is_empty()
+                && !p.starts_with('-')
+                && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        })
 }
 
 fn s<'a>(v: &'a Value, k: &str) -> Result<&'a str, String> {
@@ -81,21 +90,38 @@ pub fn parse(dir: &Path, text: &str) -> Result<Skill, String> {
         return Err(format!("the folder must be named {id}"));
     }
     let entry = v["entry"].as_str().unwrap_or("main.rb");
-    if entry.starts_with('/') || entry.split('/').any(|p| p == ".." || p.is_empty()) || !entry.ends_with(".rb") || !dir.join(entry).is_file() {
+    if entry.starts_with('/')
+        || entry.split('/').any(|p| p == ".." || p.is_empty())
+        || !entry.ends_with(".rb")
+        || !dir.join(entry).is_file()
+    {
         return Err(format!("\"entry\" must be a Ruby file in the skill: {entry}"));
     }
-    let short: String = id.rsplit('.').next().unwrap_or(id).to_ascii_lowercase().chars().map(|c| if c == '-' { '_' } else { c }).take(24).collect();
+    let short: String = id
+        .rsplit('.')
+        .next()
+        .unwrap_or(id)
+        .to_ascii_lowercase()
+        .chars()
+        .map(|c| if c == '-' { '_' } else { c })
+        .take(24)
+        .collect();
     let mut tools: Vec<Tool> = Vec::new();
     for t in v["tools"].as_array().ok_or("\"tools\" is missing")? {
         let name = s(t, "name")?;
         if !tool_name(name) || tools.iter().any(|x| x.name == name) {
-            return Err(format!("tool name must be unique, lowercase letters, digits and _: {name}"));
+            return Err(format!(
+                "tool name must be unique, lowercase letters, digits and _: {name}"
+            ));
         }
         let description = s(t, "description")?;
         if description.len() > 1024 {
             return Err(format!("{name}: the description is longer than 1024 bytes"));
         }
-        let input_schema = t.get("input_schema").cloned().unwrap_or(serde_json::json!({"type": "object", "properties": {}}));
+        let input_schema = t
+            .get("input_schema")
+            .cloned()
+            .unwrap_or(serde_json::json!({"type": "object", "properties": {}}));
         if input_schema["type"] != "object" {
             return Err(format!("{name}: input_schema must be of type object"));
         }
@@ -103,7 +129,12 @@ pub fn parse(dir: &Path, text: &str) -> Result<Skill, String> {
         if !matches!(effect, "read" | "act") {
             return Err(format!("{name}: effect must be read or act"));
         }
-        tools.push(Tool { name: name.into(), description: description.into(), input_schema, effect: effect.into() });
+        tools.push(Tool {
+            name: name.into(),
+            description: description.into(),
+            input_schema,
+            effect: effect.into(),
+        });
     }
     if tools.is_empty() {
         return Err("no tools".into());
@@ -129,12 +160,17 @@ fn perms(p: &Value) -> Result<Perms, String> {
         match k.as_str() {
             "net" => {
                 for h in v.as_array().ok_or("\"net\" must be a list of host names")? {
-                    let h = h.as_str().filter(|h| host(h)).ok_or_else(|| format!("not a host name: {h}"))?;
+                    let h = h
+                        .as_str()
+                        .filter(|h| host(h))
+                        .ok_or_else(|| format!("not a host name: {h}"))?;
                     out.net.push(h.into());
                 }
             }
             "calendar" if v == "read" => out.calendar = true,
-            "clock" if v.as_array().is_some_and(|a| a.iter().all(|x| x == "timer")) => out.timer = !v.as_array().unwrap().is_empty(),
+            "clock" if v.as_array().is_some_and(|a| a.iter().all(|x| x == "timer")) => {
+                out.timer = !v.as_array().unwrap().is_empty()
+            }
             "storage" if v.is_boolean() => out.storage = v == true,
             "location" if v.is_boolean() => out.location = v == true,
             "settings" if v.is_boolean() => out.settings = v == true,
@@ -169,7 +205,10 @@ mod tests {
     fn reads_a_skill() {
         let (_t, d) = bundle("org.taunus.weather", &weather());
         let s = parse(&d, &std::fs::read_to_string(d.join("skill.json")).unwrap()).unwrap();
-        assert_eq!((s.short.as_str(), s.entry.as_str(), s.tools[0].effect.as_str()), ("weather", "main.rb", "read"));
+        assert_eq!(
+            (s.short.as_str(), s.entry.as_str(), s.tools[0].effect.as_str()),
+            ("weather", "main.rb", "read")
+        );
         assert_eq!(s.perms, Perms { net: vec!["api.open-meteo.com".into()], ..Default::default() });
     }
 

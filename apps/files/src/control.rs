@@ -88,7 +88,14 @@ fn back(ui: &FilesWindow, c: &mut Control) -> bool {
 
 pub fn wire(ui: &FilesWindow, browser: Browser) -> Shared {
     let name = browser.request.as_ref().and_then(|r| r.name.clone()).unwrap_or_default();
-    let shared: Shared = Rc::new(RefCell::new(Control { browser, pending: Pending::None, job: None, answer: None, watch: Timer::default(), show: Default::default() }));
+    let shared: Shared = Rc::new(RefCell::new(Control {
+        browser,
+        pending: Pending::None,
+        job: None,
+        answer: None,
+        watch: Timer::default(),
+        show: Default::default(),
+    }));
     let f = ui.global::<Files>();
     f.set_name(name.into());
     f.set_ask(Ask::None);

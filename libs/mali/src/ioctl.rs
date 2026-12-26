@@ -16,7 +16,10 @@ const IOC_WRITE: u32 = 1;
 const IOC_READ: u32 = 2;
 
 const fn ioc(dir: u32, ty: u32, nr: u32, size: usize) -> u32 {
-    (dir << DIR_SHIFT) | (ty << TYPE_SHIFT) | (nr << NR_SHIFT) | (((size as u32) & ((1 << SIZE_BITS) - 1)) << SIZE_SHIFT)
+    (dir << DIR_SHIFT)
+        | (ty << TYPE_SHIFT)
+        | (nr << NR_SHIFT)
+        | (((size as u32) & ((1 << SIZE_BITS) - 1)) << SIZE_SHIFT)
 }
 // Direction helpers kept for the ioctls added later (fences, disjoint query…).
 #[allow(dead_code)]

@@ -15,7 +15,12 @@ pub enum Mode {
     Save,
 }
 
-const MODES: [(&str, Mode); 4] = [("open", Mode::Open), ("open-many", Mode::OpenMany), ("folder", Mode::Folder), ("save", Mode::Save)];
+const MODES: [(&str, Mode); 4] = [
+    ("open", Mode::Open),
+    ("open-many", Mode::OpenMany),
+    ("folder", Mode::Folder),
+    ("save", Mode::Save),
+];
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Request {
@@ -39,20 +44,33 @@ impl Request {
 
     pub fn parse(text: &str) -> Result<Request, String> {
         let v: Value = serde_json::from_str(text).map_err(|e| format!("request: {e}"))?;
-        let mode = v["mode"].as_str().and_then(|m| MODES.iter().find(|x| x.0 == m)).ok_or("request: unknown \"mode\"")?.1;
+        let mode = v["mode"]
+            .as_str()
+            .and_then(|m| MODES.iter().find(|x| x.0 == m))
+            .ok_or("request: unknown \"mode\"")?
+            .1;
         let text = |k: &str| v[k].as_str().map(str::to_string);
         Ok(Request {
             mode,
             title: text("title"),
             name: text("name"),
-            extensions: v["extensions"].as_array().into_iter().flatten().filter_map(|e| e.as_str()).map(|e| e.trim_start_matches('.').to_lowercase()).collect(),
+            extensions: v["extensions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|e| e.as_str())
+                .map(|e| e.trim_start_matches('.').to_lowercase())
+                .collect(),
             start: text("start").map(PathBuf::from),
         })
     }
 
     /// Is a file of this name offered?
     pub fn accepts(&self, name: &str) -> bool {
-        self.extensions.is_empty() || name.rsplit_once('.').is_some_and(|(_, e)| self.extensions.iter().any(|x| e.eq_ignore_ascii_case(x)))
+        self.extensions.is_empty()
+            || name
+                .rsplit_once('.')
+                .is_some_and(|(_, e)| self.extensions.iter().any(|x| e.eq_ignore_ascii_case(x)))
     }
 }
 
@@ -63,7 +81,8 @@ pub fn answer(paths: &[PathBuf]) -> String {
 
 fn parse_answer(out: &str) -> Option<Vec<PathBuf>> {
     let v: Value = out.lines().find_map(|l| serde_json::from_str(l).ok())?;
-    let paths: Vec<PathBuf> = v["paths"].as_array()?.iter().filter_map(|p| p.as_str()).map(PathBuf::from).collect();
+    let paths: Vec<PathBuf> =
+        v["paths"].as_array()?.iter().filter_map(|p| p.as_str()).map(PathBuf::from).collect();
     (!paths.is_empty()).then_some(paths)
 }
 
@@ -73,7 +92,10 @@ pub fn choose(request: &Request) -> Result<Option<Vec<PathBuf>>, String> {
 }
 
 /// [`choose`] with extra environment for the chooser: the shell starts it with the apps' Wayland socket.
-pub fn choose_with(request: &Request, env: &[(&str, &str)]) -> Result<Option<Vec<PathBuf>>, String> {
+pub fn choose_with(
+    request: &Request,
+    env: &[(&str, &str)],
+) -> Result<Option<Vec<PathBuf>>, String> {
     let out = Command::new(PROGRAM)
         .envs(env.iter().copied())
         .arg(request.to_json().to_string())
@@ -91,7 +113,13 @@ mod tests {
 
     #[test]
     fn protocol() {
-        let r = Request { mode: Mode::Save, title: Some("T".into()), name: Some("a.txt".into()), extensions: vec!["txt".into()], start: Some("/home/pad".into()) };
+        let r = Request {
+            mode: Mode::Save,
+            title: Some("T".into()),
+            name: Some("a.txt".into()),
+            extensions: vec!["txt".into()],
+            start: Some("/home/pad".into()),
+        };
         assert_eq!(Request::parse(&r.to_json().to_string()).unwrap(), r);
         assert!(r.accepts("x.TXT") && !r.accepts("x.png") && !r.accepts("txt"));
         assert!(Request::parse(r#"{"mode":"delete"}"#).is_err());

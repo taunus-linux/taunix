@@ -72,7 +72,16 @@ fn bt_rows(b: &net::Bluetooth) -> Vec<NetRow> {
         .map(|d| NetRow {
             id: d.path.as_str().into(),
             title: d.name.as_str().into(),
-            subtitle: if d.busy { t!("network.working") } else if d.connected { t!("network.connected") } else if d.paired { t!("network.paired") } else { String::new() }.into(),
+            subtitle: if d.busy {
+                t!("network.working")
+            } else if d.connected {
+                t!("network.connected")
+            } else if d.paired {
+                t!("network.paired")
+            } else {
+                String::new()
+            }
+            .into(),
             level: 0,
             secured: false,
             kind: bt_kind(&d.icon).into(),
@@ -132,7 +141,9 @@ fn handle(ui: &SettingsWindow, ev: Event) {
         }
         Event::AskPassword(name) => b.set_ask_password(name.unwrap_or_default().into()),
         Event::WifiConnected(_) => {} // the network's row says how it went
-        Event::BluetoothDone(Some(err)) => b.set_bt_status(err.rsplit(':').next().unwrap_or("").trim().into()),
+        Event::BluetoothDone(Some(err)) => {
+            b.set_bt_status(err.rsplit(':').next().unwrap_or("").trim().into())
+        }
         Event::BluetoothDone(None) => {}
         Event::AskPair(request) => {
             let request = request.map(|r| (r.name, r.code.unwrap_or_default())).unwrap_or_default();
@@ -228,6 +239,9 @@ mod tests {
 
     #[test]
     fn device_kinds() {
-        assert_eq!(["phone", "audio-headset", "audio-card", "input-gaming", "modem"].map(bt_kind), ["phone", "headphones", "speaker", "gamepad", ""]);
+        assert_eq!(
+            ["phone", "audio-headset", "audio-card", "input-gaming", "modem"].map(bt_kind),
+            ["phone", "headphones", "speaker", "gamepad", ""]
+        );
     }
 }

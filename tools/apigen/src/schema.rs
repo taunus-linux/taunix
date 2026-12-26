@@ -109,7 +109,10 @@ impl Ty {
         }
         if let Some(inner) = s.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
             return match inner.rsplit_once(';') {
-                Some((t, n)) => Ok(Ty::Array(Box::new(Ty::parse(t)?), n.trim().parse().map_err(|_| format!("bad length in \"{s}\""))?)),
+                Some((t, n)) => Ok(Ty::Array(
+                    Box::new(Ty::parse(t)?),
+                    n.trim().parse().map_err(|_| format!("bad length in \"{s}\""))?,
+                )),
                 None => Ok(Ty::List(Box::new(Ty::parse(inner)?))),
             };
         }
@@ -119,7 +122,11 @@ impl Ty {
             "i64" => Ty::I64,
             "bool" => Ty::Bool,
             "string" => Ty::Str,
-            n if n.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && n.chars().all(|c| c.is_ascii_alphanumeric()) => Ty::Named(n.into()),
+            n if n.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+                && n.chars().all(|c| c.is_ascii_alphanumeric()) =>
+            {
+                Ty::Named(n.into())
+            }
             _ => return Err(format!("unknown type \"{s}\"")),
         })
     }
@@ -128,10 +135,15 @@ impl Ty {
 /// A constant as a JSON literal.
 pub fn json_literal(v: &toml::Value) -> Result<String, String> {
     match v {
-        toml::Value::String(s) => Ok(format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))),
+        toml::Value::String(s) => {
+            Ok(format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")))
+        }
         toml::Value::Boolean(b) => Ok(b.to_string()),
         toml::Value::Integer(i) => Ok(i.to_string()),
-        other => Err(format!("a constant of type {}: only text, booleans and integers", other.type_str())),
+        other => Err(format!(
+            "a constant of type {}: only text, booleans and integers",
+            other.type_str()
+        )),
     }
 }
 
@@ -144,7 +156,13 @@ impl Api {
 
     fn check(&self) -> Result<(), String> {
         let names: Vec<&str> = self.types.iter().map(|t| t.name.as_str()).collect();
-        let fields = self.types.iter().chain(&self.events).chain(&self.requests).chain(&self.replies).flat_map(|m| m.fields.iter().map(move |f| (m, f)));
+        let fields = self
+            .types
+            .iter()
+            .chain(&self.events)
+            .chain(&self.requests)
+            .chain(&self.replies)
+            .flat_map(|m| m.fields.iter().map(move |f| (m, f)));
         for (m, f) in fields {
             let ty = Ty::parse(&f.ty).map_err(|e| format!("{}.{}: {e}", m.name, f.name))?;
             check_named(&ty, &names).map_err(|e| format!("{}.{}: {e}", m.name, f.name))?;

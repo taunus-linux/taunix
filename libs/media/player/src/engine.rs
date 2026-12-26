@@ -63,7 +63,12 @@ impl Player {
 }
 
 /// Ok when it ends or the [`Player`] is gone.
-fn run(path: &Path, open: &Open, commands: &Receiver<Command>, status: &Mutex<Status>) -> Result<(), String> {
+fn run(
+    path: &Path,
+    open: &Open,
+    commands: &Receiver<Command>,
+    status: &Mutex<Status>,
+) -> Result<(), String> {
     let set = |f: &dyn Fn(&mut Status)| f(&mut status.lock().unwrap_or_else(|p| p.into_inner()));
     let mut source = Source::open(path)?;
     let mut sink: Option<Box<dyn Sink>> = None;
@@ -142,7 +147,8 @@ mod tests {
 
     /// Mono 8 kHz, one second a thousand samples apart in value.
     fn wav(path: &Path, secs: u32) {
-        let pcm: Vec<u8> = (0..secs * 8000).flat_map(|i| ((i / 8000 * 1000) as i16).to_le_bytes()).collect();
+        let pcm: Vec<u8> =
+            (0..secs * 8000).flat_map(|i| ((i / 8000 * 1000) as i16).to_le_bytes()).collect();
         let mut w = b"RIFF".to_vec();
         w.extend((36 + pcm.len() as u32).to_le_bytes());
         w.extend(b"WAVEfmt ");
@@ -176,7 +182,8 @@ mod tests {
         wav(&file, secs);
         let got = Arc::new(Mutex::new(Vec::new()));
         let out = got.clone();
-        let player = Player::with_sink(&file, Box::new(move |_, _| Ok(Box::new(Fake(out.clone(), slow)))));
+        let player =
+            Player::with_sink(&file, Box::new(move |_, _| Ok(Box::new(Fake(out.clone(), slow)))));
         (d, player, got)
     }
 
@@ -212,14 +219,22 @@ mod tests {
         wait(&p, |s| s.ended);
         let got = got.lock().unwrap();
         // from the twentieth second on
-        assert!(got[0] >= 19000 && got[0] <= 20000 && got.len() <= 11 * 8000, "{} {}", got[0], got.len());
+        assert!(
+            got[0] >= 19000 && got[0] <= 20000 && got.len() <= 11 * 8000,
+            "{} {}",
+            got[0],
+            got.len()
+        );
     }
 
     #[test]
     fn not_a_sound_file() {
         let d = tempfile::tempdir().unwrap();
         std::fs::write(d.path().join("x.mp3"), "text").unwrap();
-        let p = Player::with_sink(&d.path().join("x.mp3"), Box::new(|_, _| Err(std::io::Error::other("unused"))));
+        let p = Player::with_sink(
+            &d.path().join("x.mp3"),
+            Box::new(|_, _| Err(std::io::Error::other("unused"))),
+        );
         wait(&p, |s| s.error.is_some());
     }
 }

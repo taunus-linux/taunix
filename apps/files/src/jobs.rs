@@ -44,7 +44,8 @@ pub fn start(ui: &FilesWindow, root: Root, work: Work) -> Job {
                         return;
                     }
                     told = Instant::now();
-                    let (fraction, name) = (p.done as f32 / p.total.max(1) as f32, p.name.to_string());
+                    let (fraction, name) =
+                        (p.done as f32 / p.total.max(1) as f32, p.name.to_string());
                     let _ = weak.upgrade_in_event_loop(move |ui| {
                         ui.global::<Files>().set_progress(fraction);
                         ui.global::<Files>().set_ask_text(name.into());

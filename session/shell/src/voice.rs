@@ -3,11 +3,11 @@
 //! Recents) and shows what happens. Dismissing the panel or a locked device cancels the question.
 use crate::{later, with, Shell};
 use slint::ComponentHandle;
-use taunus_i18n::t;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use taunus_i18n::t;
 
 /// Shown after an answer is complete, then the panel goes.
 const LINGER: Duration = Duration::from_secs(12);
@@ -26,7 +26,9 @@ fn socket() -> std::path::PathBuf {
 impl Shell {
     pub fn setup_voice(&mut self) {
         self.w.home.on_voice_dismiss(|| later(|sh| sh.voice_dismiss()));
-        self.w.home.on_voice_quiet(|| later(|sh| sh.voice_send(serde_json::json!({ "quiet": true }))));
+        self.w
+            .home
+            .on_voice_quiet(|| later(|sh| sh.voice_send(serde_json::json!({ "quiet": true }))));
         let conn = self.voice.conn.clone();
         std::thread::Builder::new()
             .name("taunus-voice-client".into())
@@ -37,7 +39,9 @@ impl Shell {
                     }
                     for line in BufReader::new(s).lines() {
                         let Ok(line) = line else { break };
-                        let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+                        let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else {
+                            continue;
+                        };
                         let _ = slint::invoke_from_event_loop(move || {
                             with(|sh| sh.voice_event(v));
                         });
@@ -85,8 +89,12 @@ impl Shell {
                     home.set_voice_status(t!("voice.listening").into());
                     self.voice_show(true);
                 }
-                "transcribing" if self.voice.shown => home.set_voice_status(t!("voice.listening").into()),
-                "thinking" if self.voice.shown => home.set_voice_status(t!("voice.thinking").into()),
+                "transcribing" if self.voice.shown => {
+                    home.set_voice_status(t!("voice.listening").into())
+                }
+                "thinking" if self.voice.shown => {
+                    home.set_voice_status(t!("voice.thinking").into())
+                }
                 "answering" if self.voice.shown => home.set_voice_status("".into()),
                 // the panel stays while the answer is read out; it goes a while after "done"
                 "speaking" if self.voice.shown => self.voice.hide = None,

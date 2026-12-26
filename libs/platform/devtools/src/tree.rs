@@ -14,8 +14,8 @@
 use i_slint_core::graphics::{Brush, Color, Image};
 use i_slint_core::item_tree::ItemRc;
 use i_slint_core::items::{
-    BasicBorderRectangle, BorderRectangle, ClippedImage, ComplexText, Flickable, ImageItem, Opacity, Rectangle, SimpleText, TextInput,
-    TouchArea,
+    BasicBorderRectangle, BorderRectangle, ClippedImage, ComplexText, Flickable, ImageItem,
+    Opacity, Rectangle, SimpleText, TextInput, TouchArea,
 };
 use i_slint_core::window::WindowInner;
 use std::fmt::Write;
@@ -47,7 +47,12 @@ fn children(item: &ItemRc) -> impl Iterator<Item = ItemRc> {
 /// Markup for one window (see the module docs).
 pub fn dump(window: &slint::Window, app: &str, name: &str) -> String {
     let s = window.size();
-    let mut out = format!("// {app} · {name} · {}x{} px · scale {}\n", s.width, s.height, window.scale_factor());
+    let mut out = format!(
+        "// {app} · {name} · {}x{} px · scale {}\n",
+        s.width,
+        s.height,
+        window.scale_factor()
+    );
     node(&root(window), 0, &mut out);
     out
 }
@@ -61,7 +66,8 @@ pub fn bounds(window: &slint::Window) -> Vec<Bounds> {
         let g = item.geometry();
         if g.size.width >= 1.0 && g.size.height >= 1.0 {
             let p = item.map_to_window(g.origin); // (maps a point of the parent: add its own x/y)
-            let kind = if item.downcast::<TouchArea>().is_some() { Kind::Touch } else { Kind::Other };
+            let kind =
+                if item.downcast::<TouchArea>().is_some() { Kind::Touch } else { Kind::Other };
             out.push(Bounds { x: p.x, y: p.y, w: g.size.width, h: g.size.height, kind });
         }
         for c in children(item) {
@@ -75,7 +81,8 @@ pub fn bounds(window: &slint::Window) -> Vec<Bounds> {
 
 /// Faded out completely (an `opacity: 0` subtree): nothing of it is on screen.
 fn hidden(item: &ItemRc) -> bool {
-    item.downcast::<Opacity>().is_some_and(|o| Opacity::FIELD_OFFSETS.opacity().apply_pin(o.as_pin_ref()).get() < 0.01)
+    item.downcast::<Opacity>()
+        .is_some_and(|o| Opacity::FIELD_OFFSETS.opacity().apply_pin(o.as_pin_ref()).get() < 0.01)
 }
 
 /// `ListRow /* Rectangle */`, `pw := TextField /* TextInput */`, or the built-in name alone.
@@ -171,7 +178,11 @@ fn image(i: &Image) -> String {
         Some(p) => format!("@image-url({})", quote(&p.display().to_string())),
         None => {
             let s = i.size();
-            if s.width == 0 { "none".into() } else { format!("/* image {}x{} */", s.width, s.height) }
+            if s.width == 0 {
+                "none".into()
+            } else {
+                format!("/* image {}x{} */", s.width, s.height)
+            }
         }
     }
 }
@@ -248,8 +259,14 @@ fn props(item: &ItemRc) -> Vec<(&'static str, String)> {
 /// They are left out and their children shown in their place (same coordinates).
 fn is_scaffold(item: &ItemRc) -> bool {
     let g = item.geometry();
-    let named = (0..item.element_count().unwrap_or(0)).any(|e| item.element_type_names_and_ids(e).is_some_and(|c| c.iter().any(|(t, _)| !t.is_empty())));
-    !named && builtin(item).is_empty() && g.origin.x == 0.0 && g.origin.y == 0.0 && (g.size.width == 0.0 || g.size.height == 0.0)
+    let named = (0..item.element_count().unwrap_or(0)).any(|e| {
+        item.element_type_names_and_ids(e).is_some_and(|c| c.iter().any(|(t, _)| !t.is_empty()))
+    });
+    !named
+        && builtin(item).is_empty()
+        && g.origin.x == 0.0
+        && g.origin.y == 0.0
+        && (g.size.width == 0.0 || g.size.height == 0.0)
 }
 
 fn visible_children(item: &ItemRc) -> Vec<ItemRc> {
@@ -302,6 +319,9 @@ mod tests {
         assert_eq!(color(Color::from_argb_u8(0x80, 0x12, 0x34, 0x56)), "#12345680");
         assert_eq!(quote("a \"b\"\nc"), r#""a \"b\"\nc""#);
         assert_eq!(layout_name("v-box"), "VerticalLayout");
-        assert_eq!((px(14.400001), px(56.0), px(2.25)), ("14.4px".into(), "56px".into(), "2.25px".into()));
+        assert_eq!(
+            (px(14.400001), px(56.0), px(2.25)),
+            ("14.4px".into(), "56px".into(), "2.25px".into())
+        );
     }
 }

@@ -111,16 +111,29 @@ fn refresh(ui: &AlarmWindow) {
                 let left = t.left(now);
                 c.set_timer_state(if t.end_ms.is_some() { "running" } else { "paused" }.into());
                 c.set_timer_left(hms(left).into());
-                c.set_timer_progress(if t.total_ms > 0 { 1.0 - left as f32 / t.total_ms as f32 } else { 0.0 });
-                c.set_timer_ends(match t.end_ms {
-                    Some(e) => {
-                        let (h, mi, _) = taunus_clockd::hm(e);
-                        t!("alarm.rings-at", hhmm(h, mi))
+                c.set_timer_progress(if t.total_ms > 0 {
+                    1.0 - left as f32 / t.total_ms as f32
+                } else {
+                    0.0
+                });
+                c.set_timer_ends(
+                    match t.end_ms {
+                        Some(e) => {
+                            let (h, mi, _) = taunus_clockd::hm(e);
+                            t!("alarm.rings-at", hhmm(h, mi))
+                        }
+                        None => t!("alarm.paused"),
                     }
-                    None => t!("alarm.paused"),
-                }
-                .into());
-                c.set_timer_summary(if t.end_ms.is_none() { t!("alarm.paused-summary", hms(left)) } else { hms(left) }.into());
+                    .into(),
+                );
+                c.set_timer_summary(
+                    if t.end_ms.is_none() {
+                        t!("alarm.paused-summary", hms(left))
+                    } else {
+                        hms(left)
+                    }
+                    .into(),
+                );
             }
             None => {
                 c.set_timer_state("idle".into());
@@ -147,7 +160,12 @@ fn update(ui: &AlarmWindow, m: Model_) {
             if !a.label.is_empty() {
                 detail = format!("{} · {detail}", a.label);
             }
-            AlarmItem { id: a.id as i32, time: hhmm(a.hour, a.minute).into(), detail: detail.into(), on: a.on }
+            AlarmItem {
+                id: a.id as i32,
+                time: hhmm(a.hour, a.minute).into(),
+                detail: detail.into(),
+                on: a.on,
+            }
         })
         .collect();
     c.set_alarms(ModelRc::new(VecModel::from(items)));
@@ -189,7 +207,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     SAVE_PAGE.with(|f| {
         *f.borrow_mut() = Some(Box::new(move || {
             if let Some(ui) = weak.upgrade() {
-                taunus_core::lifecycle::save_state("alarm", &serde_json::json!({ "page": ui.global::<Clock>().get_page() }));
+                taunus_core::lifecycle::save_state(
+                    "alarm",
+                    &serde_json::json!({ "page": ui.global::<Clock>().get_page() }),
+                );
             }
         }))
     });
@@ -251,9 +272,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         send(serde_json::json!({ "delete": c.get_edit_id() }));
         c.set_edit_id(-1);
     });
-    c.on_timer(|what: SharedString, ms| send(serde_json::json!({ "timer": what.as_str(), "ms": ms })));
+    c.on_timer(|what: SharedString, ms| {
+        send(serde_json::json!({ "timer": what.as_str(), "ms": ms }))
+    });
     c.on_stopwatch(|what: SharedString| send(serde_json::json!({ "stopwatch": what.as_str() })));
-    c.on_set_timer_ringtone(|id: SharedString| send(serde_json::json!({ "timer_ringtone": id.as_str() })));
+    c.on_set_timer_ringtone(|id: SharedString| {
+        send(serde_json::json!({ "timer_ringtone": id.as_str() }))
+    });
     sounds::connect(&ui);
 
     // ---- the service: state pushed on every change
@@ -261,7 +286,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     std::thread::spawn(move || loop {
         if let Some(s) = connect() {
             if let Ok(w) = s.try_clone() {
-                let _ = weak.upgrade_in_event_loop(move |_| CONN.with(|c| *c.borrow_mut() = Some(w)));
+                let _ =
+                    weak.upgrade_in_event_loop(move |_| CONN.with(|c| *c.borrow_mut() = Some(w)));
             }
             for line in BufReader::new(s).lines() {
                 let Ok(line) = line else { break };

@@ -9,7 +9,8 @@ pub fn config() -> slint_build::CompilerConfiguration {
 
 /// Like [`config`], with more `@name` libraries (e.g. `("browser", taunus-browser's ui dir)` for its WebView).
 pub fn config_with(libs: &[(&str, &str)]) -> slint_build::CompilerConfiguration {
-    let mut paths = HashMap::from([("taunus".to_string(), std::path::PathBuf::from(crate::SLINT_DIR))]);
+    let mut paths =
+        HashMap::from([("taunus".to_string(), std::path::PathBuf::from(crate::SLINT_DIR))]);
     for (name, dir) in libs {
         paths.insert(name.to_string(), dir.into());
     }
@@ -19,7 +20,9 @@ pub fn config_with(libs: &[(&str, &str)]) -> slint_build::CompilerConfiguration 
         .with_debug_info(true);
     match translations(libs) {
         // keys stand alone, without the component's name as context
-        Some(dir) => config.with_bundled_translations(dir).with_default_translation_context(slint_build::DefaultTranslationContext::None),
+        Some(dir) => config
+            .with_bundled_translations(dir)
+            .with_default_translation_context(slint_build::DefaultTranslationContext::None),
         None => config,
     }
 }
@@ -34,7 +37,10 @@ fn translations(libs: &[(&str, &str)]) -> Option<PathBuf> {
     }
     let beside = |ui: &Path| manifest.join(ui).join("../lang");
     let mut dirs: Vec<PathBuf> = Vec::new();
-    for dir in std::iter::once(beside(Path::new(crate::SLINT_DIR))).chain(libs.iter().map(|(_, ui)| beside(Path::new(ui)))).chain([own]) {
+    for dir in std::iter::once(beside(Path::new(crate::SLINT_DIR)))
+        .chain(libs.iter().map(|(_, ui)| beside(Path::new(ui))))
+        .chain([own])
+    {
         if let Ok(dir) = dir.canonicalize() {
             println!("cargo:rerun-if-changed={}", dir.display());
             if !dirs.contains(&dir) {

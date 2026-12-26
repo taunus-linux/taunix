@@ -34,8 +34,13 @@ fn settings_call(state: &Arc<Mutex<State>>, r: &Request) -> Result<Value, Error>
         "settings.schema" => ok(Schema { settings: settings::schema() }),
         "settings.get" => {
             let get: Get = params(p)?;
-            let names: Vec<String> = if get.names.is_empty() { settings::names().map(str::to_string).collect() } else { get.names };
-            let values = names.into_iter().filter_map(|n| settings::get(&n).map(|v| (n, v))).collect();
+            let names: Vec<String> = if get.names.is_empty() {
+                settings::names().map(str::to_string).collect()
+            } else {
+                get.names
+            };
+            let values =
+                names.into_iter().filter_map(|n| settings::get(&n).map(|v| (n, v))).collect();
             ok(Values { values })
         }
         "settings.set" => {
@@ -81,7 +86,14 @@ mod tests {
     use taunus_companion_proto::Role;
 
     fn ask(m: &str, p: Value) -> Result<Value, Error> {
-        let r = Request { conn: 1, id: Some(1), role: Role::Companion, bluetooth: true, m: m.into(), p };
+        let r = Request {
+            conn: 1,
+            id: Some(1),
+            role: Role::Companion,
+            bluetooth: true,
+            m: m.into(),
+            p,
+        };
         call(&Arc::default(), &r)
     }
 
@@ -91,6 +103,8 @@ mod tests {
         assert!(ask("audio.set", json!({"volume": "loud"})).is_err());
         assert!(ask("settings.set", json!({"name": "passcode", "value": 1})).is_err());
         assert!(ask("subscribe", json!({"topics": ["wifi"]})).is_ok());
-        assert!(ask("settings.get", json!({"names": ["font"]})).unwrap()["values"]["font"].is_string());
+        assert!(
+            ask("settings.get", json!({"names": ["font"]})).unwrap()["values"]["font"].is_string()
+        );
     }
 }

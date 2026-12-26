@@ -7,21 +7,29 @@ use std::collections::BTreeSet;
 
 /// packages gone from packages.txt (doas, Flatpak, portals, macropad's gcompat, weston of old images)
 const GONE: &str = "doas flatpak bazaar xdg-desktop-portal xdg-desktop-portal-gtk gcompat weston weston-backend-drm weston-shell-desktop weston-terminal";
-const DEBUG_TOOLS: &str = "libinput-tools evtest wayland-utils fastfetch wlr-randr firefox spotifyd spotifyd-openrc";
+const DEBUG_TOOLS: &str =
+    "libinput-tools evtest wayland-utils fastfetch wlr-randr firefox spotifyd spotifyd-openrc";
 const RINGTONES: &str = "/usr/share/taunus/ringtones";
 /// installed by Alpine itself
-const BASE_PACKAGES: &[&str] = &["alpine-baselayout", "alpine-keys", "alpine-release", "apk-tools", "busybox", "musl-utils"];
+const BASE_PACKAGES: &[&str] =
+    &["alpine-baselayout", "alpine-keys", "alpine-release", "apk-tools", "busybox", "musl-utils"];
 
 /// Installed by hand: in the device's world, not in packages.txt.
 pub fn extra(world: &str, wanted: &[String]) -> Vec<String> {
-    let names: BTreeSet<&str> = world.split_whitespace().filter_map(|w| w.split(['<', '>', '=', '~']).next()).collect();
-    names.into_iter().filter(|n| !BASE_PACKAGES.contains(n) && !wanted.iter().any(|w| w == n)).map(String::from).collect()
+    let names: BTreeSet<&str> =
+        world.split_whitespace().filter_map(|w| w.split(['<', '>', '=', '~']).next()).collect();
+    names
+        .into_iter()
+        .filter(|n| !BASE_PACKAGES.contains(n) && !wanted.iter().any(|w| w == n))
+        .map(String::from)
+        .collect()
 }
 
 /// Wanted packages the device's world does not name yet (`!name` entries included): none, no apk run (it would
 /// fetch the repositories' indexes over the device's network for nothing).
 pub fn missing(world: &str, wanted: &[String]) -> Vec<String> {
-    let names: BTreeSet<&str> = world.split_whitespace().filter_map(|w| w.split(['<', '>', '=', '~']).next()).collect();
+    let names: BTreeSet<&str> =
+        world.split_whitespace().filter_map(|w| w.split(['<', '>', '=', '~']).next()).collect();
     wanted.iter().filter(|w| !names.contains(w.as_str())).cloned().collect()
 }
 
@@ -53,7 +61,9 @@ pub fn live(c: &Config, force: bool) -> Result<()> {
     // the device has exactly these ringtones: removed ones go too
     let ringtones = c.root.join("res/ringtones");
     send::send(std::slice::from_ref(&ringtones), RINGTONES, true, &mut |_| {})?;
-    for name in root_output(&format!("ls -A {RINGTONES}"))?.lines().filter(|n| !ringtones.join(n).is_file()) {
+    for name in
+        root_output(&format!("ls -A {RINGTONES}"))?.lines().filter(|n| !ringtones.join(n).is_file())
+    {
         root_shell(&format!("rm -rf '{RINGTONES}/{}'", name.replace('\'', "'\\''")))?;
     }
     device::push(&[&c.devdir.join("device.toml")], "/usr/share/taunus/device.toml")?;
@@ -67,15 +77,17 @@ pub fn live(c: &Config, force: bool) -> Result<()> {
     say("packages");
     // before the new set goes in
     let gone = if c.debug { GONE.to_string() } else { format!("{GONE} {DEBUG_TOOLS}") };
-    root_shell(&format!("p=$(apk info -e {gone}); [ -z \"$p\" ] || apk del -q $p")).map_err(|_| "apk del failed (see above)")?;
+    root_shell(&format!("p=$(apk info -e {gone}); [ -z \"$p\" ] || apk del -q $p"))
+        .map_err(|_| "apk del failed (see above)")?;
     let wanted = c.packages()?;
     let new = missing(&root_output("cat /etc/apk/world")?, &wanted);
     if new.is_empty() {
         println!("packages: all there");
     } else {
         println!("packages: adding {}", new.join(" "));
-        root_shell(&format!("apk add -q {}", wanted.join(" ")))
-            .map_err(|_| "apk add failed (see above): the device has a mix of old and new packages")?;
+        root_shell(&format!("apk add -q {}", wanted.join(" "))).map_err(|_| {
+            "apk add failed (see above): the device has a mix of old and new packages"
+        })?;
     }
     if !c.debug {
         root_shell("for f in /bin/bbsuid /usr/sbin/sshd /root/.ssh/authorized_keys; do [ ! -e $f ] || { echo \"$f is still there\"; exit 1; }; done")
@@ -83,11 +95,16 @@ pub fn live(c: &Config, force: bool) -> Result<()> {
     }
     let extra = extra(&root_output("cat /etc/apk/world")?, &wanted);
     if !extra.is_empty() {
-        println!("installed on the device but not in packages.txt (lost on the next deploy): {}", extra.join(" "));
+        println!(
+            "installed on the device but not in packages.txt (lost on the next deploy): {}",
+            extra.join(" ")
+        );
     }
     screen.set(90);
     say("reload udev rules + labwc config");
-    root_shell("udevadm control --reload; udevadm trigger -s input -c change; pkill -HUP -x labwc || true")?;
+    root_shell(
+        "udevadm control --reload; udevadm trigger -s input -c change; pkill -HUP -x labwc || true",
+    )?;
     // Programs still running an older binary than the one now installed are stopped: the session's own (shell,
     // daemons) come back by themselves (labwc autostart loops), apps when opened again. Root services need a reboot.
     screen.set(95);

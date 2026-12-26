@@ -42,7 +42,12 @@ pub struct Sync {
 
 impl Sync {
     /// A new snapshot of the transport: its path (None: no phone) and the phone's slider (None until it has one).
-    pub fn transport(&mut self, path: Option<&str>, phone: Option<u16>, speaker: impl FnOnce() -> f32) -> Option<Act> {
+    pub fn transport(
+        &mut self,
+        path: Option<&str>,
+        phone: Option<u16>,
+        speaker: impl FnOnce() -> f32,
+    ) -> Option<Act> {
         let Some(path) = path else {
             *self = Sync::default();
             return None;
@@ -140,7 +145,11 @@ mod tests {
         s.written(true);
         assert_eq!(s.transport(Some("/t"), Some(68), || 0.0), None, "its nearest step");
         assert_eq!(s.speaker(0.56), None, "the speaker stays where it was put");
-        assert_eq!(s.transport(Some("/t"), Some(60), || 0.0), Some(Act::Speaker(60.0 / 127.0)), "then the user again");
+        assert_eq!(
+            s.transport(Some("/t"), Some(60), || 0.0),
+            Some(Act::Speaker(60.0 / 127.0)),
+            "then the user again"
+        );
     }
 
     #[test]

@@ -1,11 +1,11 @@
 //! Info banner (+ the hardware keys that feed it), lock screen, dialogs, screen off.
+use crate::quickshare::Phase;
 use crate::{with, DialogButton, Shell};
 use slint::{ComponentHandle, VecModel};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use taunus_core::motion::Spring;
 use taunus_core::{rootdebug, settings::Settings, tdt};
-use crate::quickshare::Phase;
 use taunus_i18n::t;
 use taunus_nav::State;
 use taunus_wl::Touch;
@@ -46,20 +46,34 @@ pub enum Ask {
     /// debug builds: it was on before the restart
     RootBoot,
     /// release builds: which allowed computer gets rooted debugging (one at a time, with its fingerprint)
-    RootPick { keys: Vec<(String, String)>, at: usize },
+    RootPick {
+        keys: Vec<(String, String)>,
+        at: usize,
+    },
     /// why rooted debugging could not be turned on
     RootInfo(RootInfo),
-    TdtAuth { key: String, peer: String },
+    TdtAuth {
+        key: String,
+        peer: String,
+    },
     /// a system update is being installed (shown by `cargo xtask deploy`); no buttons, it ends with the restart
-    Update { wipe: bool },
+    Update {
+        wipe: bool,
+    },
     /// Settings › About › Factory reset: are you sure? (the passcode comes after)
     FactoryReset,
     /// the reset has been started; no buttons, it ends with the restart
     Erasing,
     /// the assistant wants to restart or turn off the device (power.rs)
-    Power { restart: bool },
+    Power {
+        restart: bool,
+    },
     /// a phone wants to become a companion (companion/): yes, then the passcode
-    PairPhone { conn: u64, name: String, nonce: String },
+    PairPhone {
+        conn: u64,
+        name: String,
+        nonce: String,
+    },
     /// something a phone sends (quickshare/): asked, followed, reported
     Share(zbus::zvariant::OwnedObjectPath),
 }
@@ -93,7 +107,8 @@ impl Dialogs {
 
 /// The update's progress, written by taunus-flash while it checks the image: "percent" in /run/taunus-update-progress.
 fn update_progress() -> Option<f32> {
-    let v: f32 = std::fs::read_to_string("/run/taunus-update-progress").ok()?.trim().parse().ok()?;
+    let v: f32 =
+        std::fs::read_to_string("/run/taunus-update-progress").ok()?.trim().parse().ok()?;
     Some((v / 100.0).clamp(0.0, 1.0))
 }
 
@@ -128,12 +143,16 @@ impl Shell {
         }
         self.hud.p.to(1.0, None, None);
         let t = slint::Timer::default();
-        t.start(slint::TimerMode::SingleShot, Duration::from_secs(Settings::load().hud_seconds() as u64), || {
-            with(|sh| {
-                sh.hud.p.to(0.0, None, None);
-                sh.animate();
-            });
-        });
+        t.start(
+            slint::TimerMode::SingleShot,
+            Duration::from_secs(Settings::load().hud_seconds() as u64),
+            || {
+                with(|sh| {
+                    sh.hud.p.to(0.0, None, None);
+                    sh.animate();
+                });
+            },
+        );
         self.hud.timer = Some(t);
         self.animate();
     }
@@ -185,7 +204,9 @@ impl Shell {
                 self.media_key_volume(v);
                 // Settings in front on its Sound page: its slider moves instead of the banner
                 let settings_front = self.nav.state == State::App
-                    && self.front().is_some_and(|id| self.tops.get(&id).is_some_and(|t| t.app_id == taunus_core::SETTINGS_APP_ID));
+                    && self.front().is_some_and(|id| {
+                        self.tops.get(&id).is_some_and(|t| t.app_id == taunus_core::SETTINGS_APP_ID)
+                    });
                 if settings_front {
                     std::thread::spawn(move || {
                         if !taunus_core::settings_ipc::send_volume(v) {
@@ -199,14 +220,26 @@ impl Shell {
                 }
             }
             HwEvent::Mute(on) => {
-                let t = if on { t!("overlays.mic-camera-off") } else { t!("overlays.mic-camera-on") };
-                self.hud_show(if on { ic.get_visibility_off() } else { ic.get_mic() }, &t, "", None);
+                let t =
+                    if on { t!("overlays.mic-camera-off") } else { t!("overlays.mic-camera-on") };
+                self.hud_show(
+                    if on { ic.get_visibility_off() } else { ic.get_mic() },
+                    &t,
+                    "",
+                    None,
+                );
             }
             HwEvent::MuteState(_) | HwEvent::Power => {}
             HwEvent::Screenshot => self.screenshot(false),
             HwEvent::Cover(closed) => {
-                let t = if closed { t!("overlays.cover-closed") } else { t!("overlays.cover-open") };
-                self.hud_show(if closed { ic.get_visibility_off() } else { ic.get_videocam() }, &t, "", None);
+                let t =
+                    if closed { t!("overlays.cover-closed") } else { t!("overlays.cover-open") };
+                self.hud_show(
+                    if closed { ic.get_visibility_off() } else { ic.get_videocam() },
+                    &t,
+                    "",
+                    None,
+                );
             }
         }
     }
@@ -226,7 +259,12 @@ impl Shell {
                 .and_then(|h| self.tops.get(&h))
                 .and_then(|t| self.proto.as_ref().and_then(|p| p.ident_for(&t.app_id, &t.title)));
             if ident.is_none() {
-                self.hud_show(ic.get_screenshot(), &t!("overlays.nothing-capture"), &t!("overlays.open-app-first"), None);
+                self.hud_show(
+                    ic.get_screenshot(),
+                    &t!("overlays.nothing-capture"),
+                    &t!("overlays.open-app-first"),
+                    None,
+                );
                 return;
             }
             ident
@@ -247,15 +285,31 @@ impl Shell {
             if let Some(i) = &ident {
                 cmd.args(["-T", i]);
             }
-            let ok = cmd.arg(&path).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok_and(|s| s.success());
-            let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let ok = cmd
+                .arg(&path)
+                .stdin(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success());
+            let name =
+                path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
             let _ = slint::invoke_from_event_loop(move || {
                 with(|sh| {
                     let ic = sh.w.hud.global::<crate::Icon>();
                     if ok {
-                        sh.hud_show(ic.get_screenshot(), &t!("overlays.screenshot-saved"), &name, None);
+                        sh.hud_show(
+                            ic.get_screenshot(),
+                            &t!("overlays.screenshot-saved"),
+                            &name,
+                            None,
+                        );
                     } else {
-                        sh.hud_show(ic.get_screenshot(), &t!("overlays.screenshot-failed"), "", None);
+                        sh.hud_show(
+                            ic.get_screenshot(),
+                            &t!("overlays.screenshot-failed"),
+                            "",
+                            None,
+                        );
                     }
                 });
             });
@@ -313,7 +367,11 @@ impl Shell {
         }
         let ui = &self.w.lock;
         ui.set_length(self.pc.length() as i32);
-        let wait = self.lock.until.map(|u| u.saturating_duration_since(Instant::now())).unwrap_or_default();
+        let wait = self
+            .lock
+            .until
+            .map(|u| u.saturating_duration_since(Instant::now()))
+            .unwrap_or_default();
         if !wait.is_zero() {
             ui.set_blocked(true);
             ui.set_message(t!("overlays.too-many", wait.as_secs() + 1).into());
@@ -401,7 +459,13 @@ impl Shell {
         }
         let a = self.dialogs.queue.remove(0);
         let btn = |t: &str, kind: i32| DialogButton { text: t.into(), kind };
-        let (title, body, buttons, values, timeout): (String, String, Vec<DialogButton>, Vec<Option<bool>>, Option<u64>) = match &a {
+        let (title, body, buttons, values, timeout): (
+            String,
+            String,
+            Vec<DialogButton>,
+            Vec<Option<bool>>,
+            Option<u64>,
+        ) = match &a {
             Ask::Developer => (
                 t!("dialog.dev-title"),
                 t!("dialog.dev-body"),
@@ -440,7 +504,11 @@ impl Shell {
                         "dialog.root-pick-body",
                         rootdebug::LIFETIME / 3600,
                         name,
-                        if keys.len() > 1 { t!("dialog.of", at % keys.len() + 1, keys.len()) } else { String::new() },
+                        if keys.len() > 1 {
+                            t!("dialog.of", at % keys.len() + 1, keys.len())
+                        } else {
+                            String::new()
+                        },
                         rootdebug::fingerprint(key)
                     ),
                     b,
@@ -478,13 +546,9 @@ impl Shell {
                 vec![None, Some(true)],
                 None,
             ),
-            Ask::Erasing => (
-                t!("dialog.erasing-title"),
-                t!("dialog.erasing-body"),
-                vec![],
-                vec![],
-                None,
-            ),
+            Ask::Erasing => {
+                (t!("dialog.erasing-title"), t!("dialog.erasing-body"), vec![], vec![], None)
+            }
             // unanswered is no
             Ask::Power { restart } => (
                 if *restart { t!("dialog.restart-title") } else { t!("dialog.poweroff-title") },
@@ -514,9 +578,14 @@ impl Shell {
             Ask::Share(transfer) => {
                 let (buttons, values) = match self.share(transfer).map(|s| &s.phase) {
                     // Decline, another folder, Accept
-                    Some(Phase::Asking) => (vec![btn("", 0), btn("", 0), btn("", 1)], vec![None, Some(false), Some(true)]),
+                    Some(Phase::Asking) => (
+                        vec![btn("", 0), btn("", 0), btn("", 1)],
+                        vec![None, Some(false), Some(true)],
+                    ),
                     // Hide, Cancel
-                    Some(Phase::Receiving { .. }) => (vec![btn("", 0), btn("", 0)], vec![Some(true), Some(false)]),
+                    Some(Phase::Receiving { .. }) => {
+                        (vec![btn("", 0), btn("", 0)], vec![Some(true), Some(false)])
+                    }
                     // Close, Open folder
                     Some(Phase::Saved) => (vec![btn("", 0), btn("", 1)], vec![None, Some(true)]),
                     // Close
@@ -528,7 +597,10 @@ impl Shell {
         self.dialogs.serial += 1;
         let serial = self.dialogs.serial;
         // a phone's held keys do not reach these questions (companion/input.rs)
-        if matches!(a, Ask::DeveloperRoot | Ask::RootBoot | Ask::RootPick { .. } | Ask::TdtAuth { .. }) {
+        if matches!(
+            a,
+            Ask::DeveloperRoot | Ask::RootBoot | Ask::RootPick { .. } | Ask::TdtAuth { .. }
+        ) {
             self.companion_release();
         }
         let ui = &self.w.dialog;
@@ -552,7 +624,9 @@ impl Shell {
                     let ui = &sh.w.dialog;
                     if let Some(p) = update_progress() {
                         ui.set_progress(p);
-                        ui.set_progress_text(t!("dialog.checking-update-percent", (p * 100.0).round() as i32).into());
+                        ui.set_progress_text(
+                            t!("dialog.checking-update-percent", (p * 100.0).round() as i32).into(),
+                        );
                     }
                 });
             });
@@ -681,10 +755,13 @@ impl Shell {
                 }
             }
             Ask::Share(transfer) => self.share_answered(transfer, v),
-            Ask::PairPhone { conn, name, nonce } => self.pair_answered(conn, name, nonce, v == Some(true)),
+            Ask::PairPhone { conn, name, nonce } => {
+                self.pair_answered(conn, name, nonce, v == Some(true))
+            }
             Ask::TdtAuth { key, peer } => {
                 if v == Some(true) {
-                    let mut keys: Vec<(String, String)> = tdt::keys().into_iter().filter(|(k, _)| *k != key).collect();
+                    let mut keys: Vec<(String, String)> =
+                        tdt::keys().into_iter().filter(|(k, _)| *k != key).collect();
                     keys.push((key.clone(), peer));
                     if let Err(e) = tdt::save_keys(&keys) {
                         eprintln!("taunus-shell: tdt keys: {e}");

@@ -34,7 +34,10 @@ pub fn first_frame() -> Option<BootWindow> {
     }
     // the top layer for now: overlay surfaces created later would stack above it (see on_top)
     let w = make(layer_spec(LayerKind::Top, Anchor::all(), "taunus-boot"), BootWindow::new);
-    let fill = std::fs::read_to_string(FILL).ok().and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(0.9);
+    let fill = std::fs::read_to_string(FILL)
+        .ok()
+        .and_then(|s| s.trim().parse::<f32>().ok())
+        .unwrap_or(0.9);
     w.set_fill(fill.clamp(0.0, 0.99));
     let _ = w.show();
     let weak = w.as_weak();
@@ -51,7 +54,11 @@ pub fn first_frame() -> Option<BootWindow> {
     }
     // uptime: against labwc's start (/proc/<pid>/stat) it tells how long the screen was black
     let up = std::fs::read_to_string("/proc/uptime").unwrap_or_default();
-    eprintln!("taunus-shell: boot screen up after {} ms (uptime {})", since.elapsed().as_millis(), up.split_whitespace().next().unwrap_or("?"));
+    eprintln!(
+        "taunus-shell: boot screen up after {} ms (uptime {})",
+        since.elapsed().as_millis(),
+        up.split_whitespace().next().unwrap_or("?")
+    );
     Some(w)
 }
 
@@ -87,7 +94,8 @@ impl Shell {
         if known {
             self.lock_tick(); // no passcode: the lock goes before anyone sees it
         }
-        let wallpaper_in = self.boot.look.is_some_and(|t| t.elapsed() >= taunus_theme::fade::WALLPAPER);
+        let wallpaper_in =
+            self.boot.look.is_some_and(|t| t.elapsed() >= taunus_theme::fade::WALLPAPER);
         if !(known && wallpaper_in) && self.boot.started.elapsed() < LATEST {
             return;
         }
@@ -109,7 +117,10 @@ impl Shell {
                     let _ = w.hide();
                 }
                 sh.boot._timers.clear();
-                eprintln!("taunus-shell: boot screen done after {} ms", sh.boot.started.elapsed().as_millis());
+                eprintln!(
+                    "taunus-shell: boot screen done after {} ms",
+                    sh.boot.started.elapsed().as_millis()
+                );
             });
             let _ = std::fs::write(READY, "");
         });

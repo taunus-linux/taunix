@@ -29,7 +29,8 @@ impl Hub {
             return Err(Error::failed("the device is not ready yet"));
         }
         if !self.setup_possible_ever() && !self.guests_allowed() {
-            return Err(Error::new(Code::Forbidden, "set a passcode on the device first").because(reason::NO_PASSCODE));
+            return Err(Error::new(Code::Forbidden, "set a passcode on the device first")
+                .because(reason::NO_PASSCODE));
         }
         let (code, left) = self.codes.start(now).map_err(Error::rate)?;
         if !self.card.contains(&conn) {
@@ -48,18 +49,26 @@ impl Hub {
         let (code, _) = self.codes.live(now).ok_or_else(expired)?;
         let (pake, mine) = Pake::start(Side::Device, code);
         let c = self.conns.get_mut(&conn).ok_or_else(Error::busy)?;
-        let keys = pake.finish(&theirs, &c.exporter).ok_or_else(|| Error::invalid("not a code message"))?;
+        let keys = pake
+            .finish(&theirs, &c.exporter)
+            .ok_or_else(|| Error::invalid("not a code message"))?;
         c.pake = Some((generation, keys));
         Ok(json!(PakeMsg { msg: B64.encode(mine) }))
     }
 
     /// Ok: the device's MAC; the caller sends it and then calls [`Hub::proven`].
-    pub(super) fn code_confirm(&mut self, conn: u64, p: Value, now: Instant) -> Result<Value, Error> {
+    pub(super) fn code_confirm(
+        &mut self,
+        conn: u64,
+        p: Value,
+        now: Instant,
+    ) -> Result<Value, Error> {
         let theirs: Confirm = parse(p)?;
         let theirs = B64.decode(theirs.mac).map_err(|_| Error::invalid("not base64"))?;
         let c = self.conns.get_mut(&conn).ok_or_else(Error::busy)?;
         // one MAC per exchange
-        let (generation, keys) = c.pake.take().ok_or_else(|| Error::invalid("code.pake comes first"))?;
+        let (generation, keys) =
+            c.pake.take().ok_or_else(|| Error::invalid("code.pake comes first"))?;
         if generation != self.codes.generation() || self.codes.live(now).is_none() {
             return Err(expired());
         }
@@ -75,7 +84,9 @@ impl Hub {
 
     /// The code was right: setup on a device never claimed, else guest.
     pub(super) fn proven(&mut self, conn: u64) {
-        let Some((id, name)) = self.conns.get(&conn).map(|c| (c.id.clone(), c.name.clone())) else { return };
+        let Some((id, name)) = self.conns.get(&conn).map(|c| (c.id.clone(), c.name.clone())) else {
+            return;
+        };
         if self.setup_possible_ever() {
             // one setup phone: the last to type a code
             if let Some((old, _)) = self.setup.replace((id.clone(), name)) {
@@ -109,10 +120,16 @@ impl Hub {
         self.card.clear();
     }
 
-    pub(super) fn pair_request(&mut self, conn: u64, p: Value, now: Instant) -> Result<Value, Error> {
+    pub(super) fn pair_request(
+        &mut self,
+        conn: u64,
+        p: Value,
+        now: Instant,
+    ) -> Result<Value, Error> {
         let name = p.get("name").and_then(Value::as_str).map(super::clean_name);
         if !self.guests_allowed() {
-            return Err(Error::new(Code::Forbidden, "set a passcode on the device first").because(reason::NO_PASSCODE));
+            return Err(Error::new(Code::Forbidden, "set a passcode on the device first")
+                .because(reason::NO_PASSCODE));
         }
         if self.pairing.is_some() {
             return Err(Error::busy());
@@ -125,7 +142,13 @@ impl Hub {
         // the proof answers this phone and this request only
         let mut random = [0u8; 32];
         getrandom::getrandom(&mut random).map_err(|_| Error::failed("no random numbers"))?;
-        let nonce = hex::encode(Sha256::new().chain_update(b"taunus-pair").chain_update(id.as_bytes()).chain_update(random).finalize());
+        let nonce = hex::encode(
+            Sha256::new()
+                .chain_update(b"taunus-pair")
+                .chain_update(id.as_bytes())
+                .chain_update(random)
+                .finalize(),
+        );
         if !self.to_shell(FromLink::Pair(Some(PairCard { conn, name, nonce: nonce.clone() }))) {
             return Err(Error::failed("the device is not ready"));
         }
@@ -147,7 +170,10 @@ impl Hub {
 
     /// The shell's proof that the passcode was entered for this pairing.
     pub(super) fn pair_token(&mut self, conn: u64, token: &str) {
-        let Some(nonce) = self.pairing.as_ref().filter(|p| p.conn == conn).map(|p| p.nonce.clone()) else { return };
+        let Some(nonce) = self.pairing.as_ref().filter(|p| p.conn == conn).map(|p| p.nonce.clone())
+        else {
+            return;
+        };
         match self.check_token(token, &nonce) {
             Ok(()) => self.paired(conn),
             Err(e) => {
@@ -159,8 +185,15 @@ impl Hub {
 
     fn check_token(&self, token: &str, nonce: &str) -> Result<(), String> {
         let key = std::fs::read_to_string(&self.settings.authd_key).map_err(|e| e.to_string())?;
-        let key: [u8; 32] = hex::decode(key.trim()).ok().and_then(|k| k.try_into().ok()).ok_or("bad public key")?;
-        let proof = taunus_core::attest::verify_with(&key, token, PAIR_PURPOSE, nonce, taunus_core::attest::now())?;
+        let key: [u8; 32] =
+            hex::decode(key.trim()).ok().and_then(|k| k.try_into().ok()).ok_or("bad public key")?;
+        let proof = taunus_core::attest::verify_with(
+            &key,
+            token,
+            PAIR_PURPOSE,
+            nonce,
+            taunus_core::attest::now(),
+        )?;
         if proof.uid != crate::SESSION_UID {
             return Err("the proof was made for another user".into());
         }
@@ -169,14 +202,19 @@ impl Hub {
 
     /// Debug builds without a passcode: a tap on the device is enough, as for tdt.
     pub(super) fn pair_tap(&mut self, conn: u64) {
-        if taunus_core::DEBUG_BUILD && !self.passcode && self.pairing.as_ref().is_some_and(|p| p.conn == conn) {
+        if taunus_core::DEBUG_BUILD
+            && !self.passcode
+            && self.pairing.as_ref().is_some_and(|p| p.conn == conn)
+        {
             self.paired(conn);
         }
     }
 
     fn paired(&mut self, conn: u64) {
         self.end_pairing();
-        let Some((id, name)) = self.conns.get(&conn).map(|c| (c.id.clone(), c.name.clone())) else { return };
+        let Some((id, name)) = self.conns.get(&conn).map(|c| (c.id.clone(), c.name.clone())) else {
+            return;
+        };
         if !self.store.add(&id, &name, store::now()) {
             self.send(conn, &ToPhone::event("pair.failed", PairFailed { reason: "failed".into() }));
             return;
@@ -213,7 +251,8 @@ impl Hub {
         }
         eprintln!("taunus-linkd: the setup phone is the companion");
         self.update_wanted();
-        let conns: Vec<u64> = self.conns.iter().filter(|(_, c)| c.id == id).map(|(n, _)| *n).collect();
+        let conns: Vec<u64> =
+            self.conns.iter().filter(|(_, c)| c.id == id).map(|(n, _)| *n).collect();
         for conn in conns {
             self.set_role(conn, Role::Companion);
         }

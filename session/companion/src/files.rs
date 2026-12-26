@@ -28,7 +28,9 @@ pub fn root() -> Result<Root, Error> {
 /// A path of the protocol (relative to home, "" is home) as a path below the root. Not checked against links yet.
 pub fn below(root: &Root, path: &str) -> Result<PathBuf, Error> {
     let p = Path::new(path);
-    let plain = p.components().all(|c| matches!(c, Component::Normal(n) if !n.as_encoded_bytes().starts_with(b".")));
+    let plain = p
+        .components()
+        .all(|c| matches!(c, Component::Normal(n) if !n.as_encoded_bytes().starts_with(b".")));
     if !plain || path.contains('\0') {
         return Err(Error::invalid("not a path of the home folder"));
     }
@@ -46,7 +48,11 @@ pub fn readable(root: &Root, path: &str) -> Result<PathBuf, Error> {
 }
 
 fn entry(name: String, meta: &std::fs::Metadata) -> Entry {
-    let mtime = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
     Entry { name, dir: meta.is_dir(), size: if meta.is_dir() { 0 } else { meta.len() }, mtime }
 }
 
@@ -55,7 +61,12 @@ fn list(root: &Root, l: List) -> Result<Listing, Error> {
     let mut page = Listing::default();
     let mut bytes = 0;
     for (i, e) in all.iter().enumerate().skip(l.offset as usize).filter(|(_, e)| !e.closed) {
-        let one = Entry { name: e.name.clone(), dir: e.dir, size: if e.dir { 0 } else { e.size }, mtime: e.modified.max(0) as u64 };
+        let one = Entry {
+            name: e.name.clone(),
+            dir: e.dir,
+            size: if e.dir { 0 } else { e.size },
+            mtime: e.modified.max(0) as u64,
+        };
         bytes += one.name.len() * 2 + 64;
         if bytes > PAGE_BYTES {
             page.next = Some(i as u32);
@@ -73,13 +84,18 @@ pub fn call(method: &str, p: Value) -> Result<Value, Error> {
         "files.stat" => {
             let at: api::Path = params(p)?;
             let real = readable(&root, &at.path)?;
-            let name = Path::new(&at.path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = Path::new(&at.path)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
             ok(entry(name, &real.metadata().map_err(|e| Error::failed(e.to_string()))?))
         }
         "files.mkdir" => {
             let at: api::Path = params(p)?;
             let full = below(&root, &at.path)?;
-            let (Some(dir), Some(name)) = (full.parent(), full.file_name().and_then(|n| n.to_str())) else {
+            let (Some(dir), Some(name)) =
+                (full.parent(), full.file_name().and_then(|n| n.to_str()))
+            else {
                 return Err(Error::invalid("no name"));
             };
             taunus_fs::mkdir(&root, dir, name).map_err(error)?;
@@ -116,7 +132,9 @@ mod tests {
         std::os::unix::fs::symlink(out.path(), d.path().join("away")).unwrap();
         std::os::unix::fs::symlink(d.path().join(".ssh/id"), d.path().join("key")).unwrap();
         let root = Root::new(d.path()).unwrap();
-        for p in ["../x", "/etc/passwd", ".ssh/id", "Pictures/../.ssh/id", "away/secret", "key", "away"] {
+        for p in
+            ["../x", "/etc/passwd", ".ssh/id", "Pictures/../.ssh/id", "away/secret", "key", "away"]
+        {
             assert!(readable(&root, p).is_err(), "{p}");
         }
         assert!(readable(&root, "Pictures/a.txt").is_ok() && readable(&root, "").is_ok());

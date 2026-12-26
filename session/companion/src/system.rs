@@ -33,7 +33,9 @@ fn status() -> Status {
     Status {
         name: crate::look::info().name,
         model: profile.map(|p| p.name.clone()).unwrap_or_default(),
-        build: std::fs::read_to_string("/etc/taunus-build").map(|s| s.trim().to_string()).unwrap_or_default(),
+        build: std::fs::read_to_string("/etc/taunus-build")
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default(),
         addresses: taunus_companion_ipc::addresses(),
         storage_free,
         storage_total,
@@ -69,7 +71,8 @@ pub fn update(command: &str) -> Result<UpdateState, Error> {
     writeln!(s, "{command}").map_err(down)?;
     let mut line = String::new();
     BufReader::new(s).read_line(&mut line).map_err(down)?;
-    let status: update::Status = serde_json::from_str(&line).map_err(|e| Error::failed(e.to_string()))?;
+    let status: update::Status =
+        serde_json::from_str(&line).map_err(|e| Error::failed(e.to_string()))?;
     Ok(update_of(&status))
 }
 
@@ -97,7 +100,11 @@ fn open(o: Open) -> Result<Value, Error> {
         }
         (None, Some(path)) => {
             let full = crate::files::readable(&crate::files::root()?, &path)?;
-            let folder = if full.is_dir() { full.clone() } else { full.parent().map(PathBuf::from).unwrap_or_default() };
+            let folder = if full.is_dir() {
+                full.clone()
+            } else {
+                full.parent().map(PathBuf::from).unwrap_or_default()
+            };
             start("taunus-files", folder.as_os_str())?;
         }
         _ => return Err(Error::invalid("a url or a path")),
@@ -124,7 +131,10 @@ pub fn call(method: &str, p: Value) -> Result<Value, Error> {
         "system.new_wallpaper" => shell("wallpaper new"),
         "system.keyboard" => shell("kbd toggle"),
         "system.run_setup" => {
-            let mut child = std::process::Command::new("/usr/local/bin/taunus-setup").arg("--all").spawn().map_err(|e| Error::failed(e.to_string()))?;
+            let mut child = std::process::Command::new("/usr/local/bin/taunus-setup")
+                .arg("--all")
+                .spawn()
+                .map_err(|e| Error::failed(e.to_string()))?;
             std::thread::spawn(move || child.wait());
             Ok(json!({}))
         }
@@ -132,7 +142,9 @@ pub fn call(method: &str, p: Value) -> Result<Value, Error> {
         "update.status" => ok(update("status")?),
         "update.check" => ok(update("check")?),
         "update.install" => ok(update("install")?),
-        "developer.computers" => ok(Computers { computers: tdt::keys().into_iter().map(|(key, name)| Computer { key, name }).collect() }),
+        "developer.computers" => ok(Computers {
+            computers: tdt::keys().into_iter().map(|(key, name)| Computer { key, name }).collect(),
+        }),
         "developer.remove_computer" => {
             let which: ComputerKey = params(p)?;
             let keys: Vec<_> = tdt::keys().into_iter().filter(|(k, _)| *k != which.key).collect();

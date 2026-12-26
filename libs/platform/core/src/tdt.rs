@@ -45,7 +45,10 @@ mod tests {
     fn round_trip() {
         let d = tempfile::tempdir().unwrap();
         assert!(keys_in(d.path()).is_empty());
-        let k = vec![("ab12".to_string(), "oc's laptop".to_string()), ("cd34".to_string(), String::new())];
+        let k = vec![
+            ("ab12".to_string(), "oc's laptop".to_string()),
+            ("cd34".to_string(), String::new()),
+        ];
         save_keys_in(d.path(), &k).unwrap();
         assert_eq!(keys_in(d.path()), k);
         answer_in(d.path(), "ab12", "allow").unwrap();

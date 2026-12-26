@@ -86,7 +86,9 @@ fn find_device(want: &str) -> Option<PathBuf> {
 fn read_abs(fd: RawFd, mt: u16, single: u16, fallback_max: i32) -> (i32, i32) {
     for axis in [mt, single] {
         let mut info = InputAbsInfo::default();
-        if unsafe { libc::ioctl(fd, eviocgabs(axis) as _, &mut info) } == 0 && info.maximum > info.minimum {
+        if unsafe { libc::ioctl(fd, eviocgabs(axis) as _, &mut info) } == 0
+            && info.maximum > info.minimum
+        {
             return (info.minimum, info.maximum);
         }
     }
@@ -97,7 +99,11 @@ impl TouchInput {
     pub fn open(panel_w: usize, panel_h: usize, rotation: u16, scale: f32) -> Option<Self> {
         let want = taunus_device::get().ok()?.touch.as_ref()?.name.clone();
         let path = find_device(&want)?;
-        let file = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(&path).ok()?;
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&path)
+            .ok()?;
         let fd = file.as_raw_fd();
         let (min_x, max_x) = read_abs(fd, ABS_MT_POSITION_X, ABS_X, panel_w as i32 - 1);
         let (min_y, max_y) = read_abs(fd, ABS_MT_POSITION_Y, ABS_Y, panel_h as i32 - 1);
@@ -126,8 +132,12 @@ impl TouchInput {
     fn map_pos(&self) -> (f32, f32) {
         let span_x = (self.max_x - self.min_x).max(1) as f32;
         let span_y = (self.max_y - self.min_y).max(1) as f32;
-        let fx = (((self.raw_x - self.min_x) as f32 / span_x).clamp(0.0, 1.0) * (self.panel_w.saturating_sub(1)) as f32).round() as usize;
-        let fy = (((self.raw_y - self.min_y) as f32 / span_y).clamp(0.0, 1.0) * (self.panel_h.saturating_sub(1)) as f32).round() as usize;
+        let fx = (((self.raw_x - self.min_x) as f32 / span_x).clamp(0.0, 1.0)
+            * (self.panel_w.saturating_sub(1)) as f32)
+            .round() as usize;
+        let fy = (((self.raw_y - self.min_y) as f32 / span_y).clamp(0.0, 1.0)
+            * (self.panel_h.saturating_sub(1)) as f32)
+            .round() as usize;
         let (lx, ly) = logical_xy(self.rotation, self.panel_w, self.panel_h, fx, fy);
         (lx as f32 / self.scale, ly as f32 / self.scale)
     }
@@ -140,7 +150,10 @@ impl TouchInput {
                     let count = n / std::mem::size_of::<InputEvent>();
                     for i in 0..count {
                         let ev: InputEvent = unsafe {
-                            std::ptr::read_unaligned(buf.as_ptr().add(i * std::mem::size_of::<InputEvent>()) as *const InputEvent)
+                            std::ptr::read_unaligned(
+                                buf.as_ptr().add(i * std::mem::size_of::<InputEvent>())
+                                    as *const InputEvent,
+                            )
                         };
                         self.handle(ev, out);
                     }

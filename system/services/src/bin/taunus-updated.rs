@@ -65,7 +65,11 @@ impl Daemon {
 }
 
 fn agent(timeout: Duration) -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(15))).timeout_global(Some(timeout)).build().into()
+    ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_global(Some(timeout))
+        .build()
+        .into()
 }
 
 fn get_small(ag: &ureq::Agent, url: &str, max: u64) -> Result<Vec<u8>, String> {
@@ -78,8 +82,10 @@ fn check(d: &Shared) {
         let ag = agent(Duration::from_secs(30));
         let url = format!("{}/{}/stable/latest.json", d.base, d.device);
         let man = get_small(&ag, &url, 64 * 1024)?;
-        let sig = String::from_utf8(get_small(&ag, &format!("{url}.sig"), 1024)?).map_err(|_| "the signature is not text")?;
-        let key = std::fs::read_to_string(update::KEY_FILE).map_err(|e| format!("{}: {e}", update::KEY_FILE))?;
+        let sig = String::from_utf8(get_small(&ag, &format!("{url}.sig"), 1024)?)
+            .map_err(|_| "the signature is not text")?;
+        let key = std::fs::read_to_string(update::KEY_FILE)
+            .map_err(|e| format!("{}: {e}", update::KEY_FILE))?;
         let m = update::verify(&man, &sig, &key)?;
         let v = update::judge(&m, &d.device, &running_build())?;
         Ok((m, v))
@@ -102,7 +108,8 @@ fn check(d: &Shared) {
 fn free_bytes(path: &str) -> Option<u64> {
     let p = std::ffi::CString::new(path).ok()?;
     let mut v: libc::statvfs = unsafe { std::mem::zeroed() };
-    (unsafe { libc::statvfs(p.as_ptr(), &mut v) } == 0).then(|| v.f_bavail as u64 * v.f_frsize as u64)
+    (unsafe { libc::statvfs(p.as_ptr(), &mut v) } == 0)
+        .then(|| v.f_bavail as u64 * v.f_frsize as u64)
 }
 
 fn install(d: &Shared) {
@@ -127,10 +134,12 @@ fn download(d: &Shared, m: &Manifest) -> Result<(), String> {
     let dir = Path::new(update::DIR);
     let _ = std::fs::remove_dir_all(dir);
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(|e| e.to_string())?;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+        .map_err(|e| e.to_string())?;
     let url = update::url(&d.base, &d.device, &m.version, &m.image.file);
     log(TAG, &format!("downloading {url}"));
-    let mut r = agent(Duration::from_secs(4 * 3600)).get(&url).call().map_err(|e| format!("{url}: {e}"))?;
+    let mut r =
+        agent(Duration::from_secs(4 * 3600)).get(&url).call().map_err(|e| format!("{url}: {e}"))?;
     let mut body = r.body_mut().with_config().limit(m.image.size + 1).reader();
     let mut out = std::fs::File::create(dir.join("system.img.gz")).map_err(|e| e.to_string())?;
     let (mut sum, mut got, mut buf) = (Sha256::new(), 0u64, vec![0u8; 1 << 20]);
@@ -150,7 +159,12 @@ fn download(d: &Shared, m: &Manifest) -> Result<(), String> {
         return Err("the download does not match the signed manifest".into());
     }
     // what taunus-flash checks after unpacking, from the signed manifest
-    write_atomic(&dir.join("system.sha256"), format!("{}  system.img\n", m.image.image_sha256).as_bytes(), 0o600).map_err(|e| e.to_string())?;
+    write_atomic(
+        &dir.join("system.sha256"),
+        format!("{}  system.img\n", m.image.image_sha256).as_bytes(),
+        0o600,
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -170,7 +184,15 @@ fn flash_it() -> Result<(), String> {
 fn peer_uid(s: &UnixStream) -> Option<u32> {
     let mut cred: libc::ucred = unsafe { std::mem::zeroed() };
     let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
-    let r = unsafe { libc::getsockopt(s.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, &mut cred as *mut _ as *mut libc::c_void, &mut len) };
+    let r = unsafe {
+        libc::getsockopt(
+            s.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            &mut cred as *mut _ as *mut libc::c_void,
+            &mut len,
+        )
+    };
     (r == 0).then_some(cred.uid)
 }
 
@@ -186,7 +208,11 @@ fn client(d: Shared, mut s: UnixStream, session_uid: Option<u32>) {
     }
     match line.trim() {
         "check" => {
-            d.start(&[Phase::Idle, Phase::Available, Phase::UpToDate, Phase::Error], Phase::Checking, check);
+            d.start(
+                &[Phase::Idle, Phase::Available, Phase::UpToDate, Phase::Error],
+                Phase::Checking,
+                check,
+            );
         }
         "install" => {
             d.start(&[Phase::Available], Phase::Downloading, install);
@@ -199,7 +225,10 @@ fn client(d: Shared, mut s: UnixStream, session_uid: Option<u32>) {
 
 fn main() {
     let profile = taunus_system::profile(TAG);
-    let base = std::env::var("TAUNUS_UPDATE_URL").unwrap_or_else(|_| update::BASE_URL.into()).trim_end_matches('/').to_string();
+    let base = std::env::var("TAUNUS_UPDATE_URL")
+        .unwrap_or_else(|_| update::BASE_URL.into())
+        .trim_end_matches('/')
+        .to_string();
     let d: Shared = Arc::new(Daemon {
         status: Mutex::new(Status { running: running_build(), ..Default::default() }),
         offered: Mutex::new(None),

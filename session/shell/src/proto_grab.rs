@@ -60,7 +60,14 @@ impl Proto {
 }
 
 impl Dispatch<ZwpInputMethodKeyboardGrabV2, ()> for St {
-    fn event(st: &mut Self, _: &ZwpInputMethodKeyboardGrabV2, ev: grab::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
+    fn event(
+        st: &mut Self,
+        _: &ZwpInputMethodKeyboardGrabV2,
+        ev: grab::Event,
+        _: &(),
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+    ) {
         match ev {
             grab::Event::Keymap { format, fd, size } => {
                 let (Some(vkm), Some(seat)) = (&st.grab.vkm, &st.grab.seat) else { return };

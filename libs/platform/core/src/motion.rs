@@ -147,8 +147,10 @@ impl Tracker {
             if den > 0.0 {
                 let mx = pts.iter().map(|p| p.1 as f64).sum::<f64>() / n;
                 let my = pts.iter().map(|p| p.2 as f64).sum::<f64>() / n;
-                self.vx = (pts.iter().map(|p| (p.0 - mt) * (p.1 as f64 - mx)).sum::<f64>() / den) as f32;
-                self.vy = (pts.iter().map(|p| (p.0 - mt) * (p.2 as f64 - my)).sum::<f64>() / den) as f32;
+                self.vx =
+                    (pts.iter().map(|p| (p.0 - mt) * (p.1 as f64 - mx)).sum::<f64>() / den) as f32;
+                self.vy =
+                    (pts.iter().map(|p| (p.0 - mt) * (p.2 as f64 - my)).sum::<f64>() / den) as f32;
             }
         }
         if self.axis.is_none() && dx.hypot(dy) > SLOP {

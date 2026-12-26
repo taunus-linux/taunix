@@ -28,7 +28,9 @@ pub fn stage(c: &Config, built: &Path) -> Result<Vec<&'static str>> {
         new.push("libtaunus_ui.so");
     }
     let theme = c.root.join("libs/ui/theme");
-    if tree(&theme.join("slint"), &c.stage("usr/share/taunus/theme/slint"))? | tree(&theme.join("lang"), &c.stage("usr/share/taunus/theme/lang"))? {
+    if tree(&theme.join("slint"), &c.stage("usr/share/taunus/theme/slint"))?
+        | tree(&theme.join("lang"), &c.stage("usr/share/taunus/theme/lang"))?
+    {
         new.push("theme sources");
     }
     // site_ruby without a version: on the load path of every Ruby

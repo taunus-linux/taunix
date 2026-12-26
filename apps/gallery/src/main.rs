@@ -3,8 +3,8 @@
 //! text size. Does not touch settings.json. On the device it is an app of debug builds only (xtask).
 taunus_i18n::load!();
 use slint::ComponentHandle;
-use taunus_theme::Look;
 use taunus_core::settings::TEXT_STEPS;
+use taunus_theme::Look;
 use taunus_wallpaper as wp;
 
 slint::include_modules!();
@@ -13,7 +13,9 @@ slint::include_modules!();
 mod focus_tests;
 
 fn random_seed() -> u64 {
-    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos() as u64);
     (t ^ (t >> 17) ^ std::process::id() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) % 1_000_000
 }
 
@@ -32,7 +34,9 @@ fn apply(ui: &Gallery, seed: u64, res: Loaded) {
             let scale = ui.global::<Theme>().get_text_scale(); // the toolbar's text size, not settings.json
             taunus_theme::apply!(ui.global::<Theme>(), &look);
             ui.global::<Theme>().set_text_scale(scale);
-            ui.set_info(taunus_i18n::t!("gallery.info", seed, ms, wp::hex(look.scheme.accent)).into());
+            ui.set_info(
+                taunus_i18n::t!("gallery.info", seed, ms, wp::hex(look.scheme.accent)).into(),
+            );
         }
         Err(e) => ui.set_info(taunus_i18n::t!("gallery.wallpaper-error", e).into()),
     }
@@ -50,12 +54,19 @@ fn load(ui: &Gallery, seed: u64) {
 
 /// --shot DIR: draw every page with the software renderer into DIR/<page>.png (no window). With `tv`: the
 /// TV look on its 1280×720 canvas, every element drawn focused.
-fn shots(dir: &std::path::Path, seed: u64, step: usize, tv: bool) -> Result<(), Box<dyn std::error::Error>> {
+fn shots(
+    dir: &std::path::Path,
+    seed: u64,
+    step: usize,
+    tv: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
     use std::rc::Rc;
     struct P(Rc<MinimalSoftwareWindow>);
     impl slint::platform::Platform for P {
-        fn create_window_adapter(&self) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
+        fn create_window_adapter(
+            &self,
+        ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
             Ok(self.0.clone())
         }
     }
@@ -75,7 +86,9 @@ fn shots(dir: &std::path::Path, seed: u64, step: usize, tv: bool) -> Result<(), 
     ui.show()?;
     std::fs::create_dir_all(dir)?;
     ui.set_camera_state(CameraState::Missing);
-    for (i, name) in ["home", "settings", "lock", "controls", "overlays", "camera", "map"].iter().enumerate() {
+    for (i, name) in
+        ["home", "settings", "lock", "controls", "overlays", "camera", "map"].iter().enumerate()
+    {
         ui.set_page(i as i32);
         for _ in 0..12 {
             slint::platform::update_timers_and_animations();
@@ -87,7 +100,10 @@ fn shots(dir: &std::path::Path, seed: u64, step: usize, tv: bool) -> Result<(), 
             r.render(&mut buf, w as usize);
         });
         let rgb: Vec<u8> = buf.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
-        wp::write_png(&wp::Image { w: w as usize, h: h as usize, rgb }, &dir.join(format!("{name}.png")))?;
+        wp::write_png(
+            &wp::Image { w: w as usize, h: h as usize, rgb },
+            &dir.join(format!("{name}.png")),
+        )?;
     }
     Ok(())
 }
@@ -112,7 +128,8 @@ fn main() -> Result<(), slint::PlatformError> {
         }
         return Ok(());
     }
-    let no_display = std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os("DISPLAY").is_none();
+    let no_display =
+        std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os("DISPLAY").is_none();
     let use_fb = fb || (no_display && taunus_fb::available());
     if use_fb {
         taunus_fb::init()?;
@@ -175,16 +192,17 @@ fn main() -> Result<(), slint::PlatformError> {
             *camera.borrow_mut() = None; // stops the old one first
             if on {
                 let weak = weak.clone();
-                *camera.borrow_mut() = Some(taunus_camera::Viewfinder::start(move |state, frame| {
-                    let Some(ui) = weak.upgrade() else { return };
-                    if let taunus_camera::State::Error(e) = &state {
-                        ui.set_camera_message(e.into());
-                    }
-                    ui.set_camera_state(taunus_camera::view_state!(CameraState, state));
-                    if let Some(f) = frame {
-                        ui.set_camera_frame(f);
-                    }
-                }));
+                *camera.borrow_mut() =
+                    Some(taunus_camera::Viewfinder::start(move |state, frame| {
+                        let Some(ui) = weak.upgrade() else { return };
+                        if let taunus_camera::State::Error(e) = &state {
+                            ui.set_camera_message(e.into());
+                        }
+                        ui.set_camera_state(taunus_camera::view_state!(CameraState, state));
+                        if let Some(f) = frame {
+                            ui.set_camera_frame(f);
+                        }
+                    }));
             }
         });
     }

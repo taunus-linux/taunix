@@ -18,7 +18,9 @@ pub fn set(config: &Path, on: bool) -> std::io::Result<bool> {
     let now = std::fs::read_to_string(&file).ok();
     match (on, now) {
         (true, Some(_)) => std::fs::remove_file(&file)?,
-        (false, now) if now.as_deref() != Some(OFF) => taunus_core::paths::write_atomic(&file, OFF.as_bytes(), None)?,
+        (false, now) if now.as_deref() != Some(OFF) => {
+            taunus_core::paths::write_atomic(&file, OFF.as_bytes(), None)?
+        }
         _ => return Ok(false),
     }
     Ok(true)
@@ -35,7 +37,9 @@ mod tests {
         assert!(!set(&d, true).unwrap(), "on is the system's default: nothing written");
         assert!(!file.exists());
         assert!(set(&d, false).unwrap());
-        assert!(std::fs::read_to_string(&file).unwrap().contains("override.bluez5.roles = [ a2dp_source ]"));
+        assert!(std::fs::read_to_string(&file)
+            .unwrap()
+            .contains("override.bluez5.roles = [ a2dp_source ]"));
         assert!(!set(&d, false).unwrap());
         assert!(set(&d, true).unwrap());
         assert!(!file.exists());

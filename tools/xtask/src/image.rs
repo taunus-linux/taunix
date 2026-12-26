@@ -17,7 +17,10 @@ pub fn has_kernel(c: &Config) -> bool {
 
 pub fn kernel(c: &Config) -> Result<()> {
     if !has_kernel(c) {
-        return Err(format!("{} has no kernel build (devices/{}/kernel): its kernel comes with the image", c.device, c.device));
+        return Err(format!(
+            "{} has no kernel build (devices/{}/kernel): its kernel comes with the image",
+            c.device, c.device
+        ));
     }
     let t5 = techo5(c);
     if !t5.is_dir() {
@@ -27,10 +30,25 @@ pub fn kernel(c: &Config) -> Result<()> {
     let kbuild = c.base.join("kbuild");
     run::run(Command::new(c.devdir.join("kernel/build-kernel.sh")).arg(&t5).arg(&kbuild))?;
     say("boot image: fill speaker tuning from the stock boot image");
-    let stock = std::env::var_os("STOCK_BOOT").map_or_else(|| c.base.join("backup/boot.img"), PathBuf::from);
+    let stock = std::env::var_os("STOCK_BOOT")
+        .map_or_else(|| c.base.join("backup/boot.img"), PathBuf::from);
     let boot = c.out.join("boot.img");
-    run::run(Command::new("python3").arg("-I").arg(c.devdir.join("kernel/make-boot.py")).arg(&t5).arg(kbuild.join("out/boot-athena.img")).arg(stock).arg(&boot))?;
-    run::run(Command::new("python3").arg("-I").arg(t5.join("tools/linux/athena/kernel/check-boot.py")).arg("--filled").arg(&boot))?;
+    run::run(
+        Command::new("python3")
+            .arg("-I")
+            .arg(c.devdir.join("kernel/make-boot.py"))
+            .arg(&t5)
+            .arg(kbuild.join("out/boot-athena.img"))
+            .arg(stock)
+            .arg(&boot),
+    )?;
+    run::run(
+        Command::new("python3")
+            .arg("-I")
+            .arg(t5.join("tools/linux/athena/kernel/check-boot.py"))
+            .arg("--filled")
+            .arg(&boot),
+    )?;
     let sum = run::sha256_file(&boot)?;
     std::fs::write(c.out.join("boot.sha256"), sum + "\n").map_err(|e| format!("boot.sha256: {e}"))
 }
@@ -38,7 +56,9 @@ pub fn kernel(c: &Config) -> Result<()> {
 pub fn kernel_stale(c: &Config) -> bool {
     let time = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
     let Some(boot) = time(&c.out.join("boot.img")) else { return true };
-    ["kernel/kernel.fragment", "kernel/build-kernel.sh"].iter().any(|f| time(&c.devdir.join(f)).is_some_and(|t| t > boot))
+    ["kernel/kernel.fragment", "kernel/build-kernel.sh"]
+        .iter()
+        .any(|f| time(&c.devdir.join(f)).is_some_and(|t| t > boot))
 }
 
 /// Everything that goes into the image (Alpine's packages are only known by name: --force fetches newer ones).
@@ -90,16 +110,24 @@ pub fn rootfs(c: &Config, force: bool, no_test: bool) -> Result<()> {
         let _ = std::fs::remove_file(p);
     }
     // <stamp>-<build type>: taunus-updated reads both parts (docs/OTA.md)
-    let id = format!("{}-{}", run::output(Command::new("date").arg("+%Y%m%d-%H%M%S"))?, c.build_type());
-    say(&format!("rootfs {id}, {} build for {} ({} packages from image/packages.txt)", c.build_type(), c.device, c.packages()?.len()));
-    run::run(Command::new(c.root.join("image/build-rootfs.sh"))
-        .arg("-o")
-        .arg(&img)
-        .env("BUILD_ID", &id)
-        .env("BUILD_TYPE", c.build_type())
-        .env("DEVICE", &c.device)
-        .env("WORK", c.base.join("rootfs-build"))
-        .env("STAGE", c.stage("")))?;
+    let id =
+        format!("{}-{}", run::output(Command::new("date").arg("+%Y%m%d-%H%M%S"))?, c.build_type());
+    say(&format!(
+        "rootfs {id}, {} build for {} ({} packages from image/packages.txt)",
+        c.build_type(),
+        c.device,
+        c.packages()?.len()
+    ));
+    run::run(
+        Command::new(c.root.join("image/build-rootfs.sh"))
+            .arg("-o")
+            .arg(&img)
+            .env("BUILD_ID", &id)
+            .env("BUILD_TYPE", c.build_type())
+            .env("DEVICE", &c.device)
+            .env("WORK", c.base.join("rootfs-build"))
+            .env("STAGE", c.stage("")),
+    )?;
     check::image(c)?;
     say("compress for deploy");
     let gzip = if run::found("pigz") { "pigz" } else { "gzip" };
@@ -108,7 +136,9 @@ pub fn rootfs(c: &Config, force: bool, no_test: bool) -> Result<()> {
         z.args(["-p", &run::cores().to_string()]);
     }
     run::run(z.args(["-1", "-k"]).arg(&img))?;
-    let write = |p: PathBuf, s: &str| std::fs::write(&p, format!("{s}\n")).map_err(|e| format!("{}: {e}", p.display()));
+    let write = |p: PathBuf, s: &str| {
+        std::fs::write(&p, format!("{s}\n")).map_err(|e| format!("{}: {e}", p.display()))
+    };
     write(c.rootfs("sha256"), &run::sha256_file(&img)?)?;
     write(c.rootfs("build"), &id)?;
     stamps.save(&step, &hash)?;

@@ -91,7 +91,9 @@ impl Image {
 
 /// "Mode:  0755": everything for the owner, read and execute for others
 fn executable(stat: &str) -> bool {
-    let Some(mode) = stat.split("Mode:").nth(1).and_then(|s| s.split_whitespace().next()) else { return false };
+    let Some(mode) = stat.split("Mode:").nth(1).and_then(|s| s.split_whitespace().next()) else {
+        return false;
+    };
     let d: Vec<char> = mode.trim_start_matches('0').chars().collect();
     d.len() == 3 && d[0] == '7' && d[2] == '5'
 }
@@ -101,7 +103,9 @@ fn files(dir: &Path, below: &Path, out: &mut Vec<String>) {
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         match e.file_type() {
             Ok(t) if t.is_dir() => files(&e.path(), below, out),
-            Ok(t) if t.is_file() => out.extend(e.path().strip_prefix(below).ok().map(|p| p.to_string_lossy().into_owned())),
+            Ok(t) if t.is_file() => out.extend(
+                e.path().strip_prefix(below).ok().map(|p| p.to_string_lossy().into_owned()),
+            ),
             _ => {}
         }
     }
@@ -141,7 +145,9 @@ pub fn image(c: &Config) -> Result<()> {
         bad.push(format!("MISSING /{f} ({} overlay)", c.device));
     }
     // the second phase of an update runs while / is overwritten: nothing may come from there
-    if img.dump("/usr/local/sbin/taunus-flash", &tmp).is_empty() || !is_static(&tmp).unwrap_or(false) {
+    if img.dump("/usr/local/sbin/taunus-flash", &tmp).is_empty()
+        || !is_static(&tmp).unwrap_or(false)
+    {
         bad.push("taunus-flash is not static".into());
     }
     for f in GONE.split_whitespace().filter(|f| img.has(f)) {
@@ -163,14 +169,22 @@ pub fn image(c: &Config) -> Result<()> {
     if !c.debug && img.has("/etc/ssh/sshd_config.d") {
         bad.push("/etc/ssh/sshd_config.d must not be in a release build".into());
     }
-    let console = img.ask("cat /etc/inittab").lines().any(|l| l.starts_with("ttyGS0:") && l.contains("--autologin root"));
+    let console = img
+        .ask("cat /etc/inittab")
+        .lines()
+        .any(|l| l.starts_with("ttyGS0:") && l.contains("--autologin root"));
     if console != c.debug {
-        bad.push(format!("{} root login on ttyGS0 in a {kind} build", if console { "a" } else { "no" }));
+        bad.push(format!(
+            "{} root login on ttyGS0 in a {kind} build",
+            if console { "a" } else { "no" }
+        ));
     }
     let other = if c.debug { "release" } else { "debug" };
     for f in TYPED.split_whitespace() {
         let data = img.dump(f, &tmp);
-        if !contains(&data, &format!("taunus-build-type={kind}")) || contains(&data, &format!("taunus-build-type={other}")) {
+        if !contains(&data, &format!("taunus-build-type={kind}"))
+            || contains(&data, &format!("taunus-build-type={other}"))
+        {
             bad.push(format!("{f} is not a {kind} build"));
         }
     }
@@ -184,7 +198,10 @@ pub fn image(c: &Config) -> Result<()> {
     }
     // taunus-linkd: its own user, and a data directory nobody else reads
     let link = img.ask("cat /etc/init.d/taunus-linkd");
-    for line in ["command_user=taunus-link:taunus-link", "checkpath -d -o taunus-link:taunus-link -m 0700 /data/link"] {
+    for line in [
+        "command_user=taunus-link:taunus-link",
+        "checkpath -d -o taunus-link:taunus-link -m 0700 /data/link",
+    ] {
         if !link.contains(line) {
             bad.push(format!("/etc/init.d/taunus-linkd: no `{line}`"));
         }
@@ -236,6 +253,10 @@ mod tests {
     fn modes() {
         let stat = |m: &str| format!("Inode: 12   Type: regular    Mode:  {m}   Flags: 0x80000");
         assert!(executable(&stat("0755")) && executable(&stat("0775")));
-        assert!(!executable(&stat("0644")) && !executable(&stat("0700")) && !executable("File not found"));
+        assert!(
+            !executable(&stat("0644"))
+                && !executable(&stat("0700"))
+                && !executable("File not found")
+        );
     }
 }

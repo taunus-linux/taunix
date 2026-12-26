@@ -22,11 +22,16 @@ fn snake(pascal: &str) -> String {
 /// A name that is safe as an argument or attribute.
 fn ident(s: &str) -> String {
     const KEYWORDS: &[&str] = &[
-        "alias", "and", "begin", "break", "case", "class", "def", "defined?", "do", "else", "elsif", "end", "ensure", "false", "for", "if", "in",
-        "module", "next", "nil", "not", "or", "redo", "rescue", "retry", "return", "self", "super", "then", "true", "undef", "unless", "until",
-        "when", "while", "yield",
+        "alias", "and", "begin", "break", "case", "class", "def", "defined?", "do", "else",
+        "elsif", "end", "ensure", "false", "for", "if", "in", "module", "next", "nil", "not", "or",
+        "redo", "rescue", "retry", "return", "self", "super", "then", "true", "undef", "unless",
+        "until", "when", "while", "yield",
     ];
-    if KEYWORDS.contains(&s) { format!("{s}_") } else { s.to_string() }
+    if KEYWORDS.contains(&s) {
+        format!("{s}_")
+    } else {
+        s.to_string()
+    }
 }
 
 fn comment(out: &mut String, indent: &str, doc: &str) {
@@ -77,7 +82,11 @@ fn to_json(t: &Ty, v: &str) -> String {
 fn record(out: &mut String, m: &Message, class: &str) -> Result<(), String> {
     comment(out, "  ", &m.doc);
     let _ = writeln!(out, "  class {class}");
-    let fields: Vec<(&Field, Ty, String)> = m.fields.iter().map(|f| Ty::parse(&f.ty).map(|t| (f, t, ident(&f.name)))).collect::<Result<_, _>>()?;
+    let fields: Vec<(&Field, Ty, String)> = m
+        .fields
+        .iter()
+        .map(|f| Ty::parse(&f.ty).map(|t| (f, t, ident(&f.name))))
+        .collect::<Result<_, _>>()?;
     for (f, _, name) in &fields {
         comment(out, "    ", &f.doc);
         let _ = writeln!(out, "    attr_accessor :{name}");
@@ -109,18 +118,28 @@ fn record(out: &mut String, m: &Message, class: &str) -> Result<(), String> {
 
 fn literal(v: &toml::Value) -> Result<String, String> {
     match v {
-        toml::Value::String(_) | toml::Value::Boolean(_) | toml::Value::Integer(_) => json_literal(v),
-        other => Err(format!("a constant of type {}: only text, booleans and integers", other.type_str())),
+        toml::Value::String(_) | toml::Value::Boolean(_) | toml::Value::Integer(_) => {
+            json_literal(v)
+        }
+        other => Err(format!(
+            "a constant of type {}: only text, booleans and integers",
+            other.type_str()
+        )),
     }
 }
 
 fn reply_class(api: &Api, name: &str) -> String {
-    if api.replies.iter().any(|m| m.name == name) { format!("{name}Reply") } else { format!("{name}Event") }
+    if api.replies.iter().any(|m| m.name == name) {
+        format!("{name}Reply")
+    } else {
+        format!("{name}Event")
+    }
 }
 
 fn request(out: &mut String, api: &Api, r: &Message) -> Result<(), String> {
     comment(out, "    ", &r.doc);
-    let mut params: Vec<String> = r.fields.iter().map(|f| ident(f.param.as_deref().unwrap_or(&f.name))).collect();
+    let mut params: Vec<String> =
+        r.fields.iter().map(|f| ident(f.param.as_deref().unwrap_or(&f.name))).collect();
     let mut parts: Vec<String> = Vec::new();
     for (k, v) in &r.constants {
         parts.push(format!("\"{k}\" => {}", literal(v)?));
@@ -131,12 +150,23 @@ fn request(out: &mut String, api: &Api, r: &Message) -> Result<(), String> {
     let hash = format!("{{ {} }}", parts.join(", "));
     match &r.reply {
         None => {
-            let args = if params.is_empty() { String::new() } else { format!("({})", params.join(", ")) };
-            let _ = writeln!(out, "    def {}{args}\n      send_json({hash})\n    end\n", snake(&r.name));
+            let args =
+                if params.is_empty() { String::new() } else { format!("({})", params.join(", ")) };
+            let _ = writeln!(
+                out,
+                "    def {}{args}\n      send_json({hash})\n    end\n",
+                snake(&r.name)
+            );
         }
         Some(name) => {
             params.push("timeout: 10".into());
-            let _ = writeln!(out, "    def {}({})\n      {}.from_h(request({hash}, timeout))\n    end\n", snake(&r.name), params.join(", "), reply_class(api, name));
+            let _ = writeln!(
+                out,
+                "    def {}({})\n      {}.from_h(request({hash}, timeout))\n    end\n",
+                snake(&r.name),
+                params.join(", "),
+                reply_class(api, name)
+            );
         }
     }
     Ok(())
@@ -148,10 +178,18 @@ fn command(out: &mut String, socket: &str, c: &Command) {
     let args = if params.is_empty() { String::new() } else { format!("({})", params.join(", ")) };
     let mut line = c.line.replace('\\', "\\\\").replace('"', "\\\"").replace("#{", "\\#{");
     for a in &c.fields {
-        line = line.replace(&format!("{{{}}}", a.name), &format!("#{{Taunus::Command.arg({})}}", ident(&a.name)));
+        line = line.replace(
+            &format!("{{{}}}", a.name),
+            &format!("#{{Taunus::Command.arg({})}}", ident(&a.name)),
+        );
     }
     let call = format!("Taunus::Command.send_line(\"{socket}\", \"{line}\", {})", c.timeout_s);
-    let _ = writeln!(out, "    def {}{args}\n      {call}{}\n    end\n", snake(&c.name), if c.returns { "" } else { "\n      nil" });
+    let _ = writeln!(
+        out,
+        "    def {}{args}\n      {call}{}\n    end\n",
+        snake(&c.name),
+        if c.returns { "" } else { "\n      nil" }
+    );
 }
 
 /// `taunus/<service>.rb`.
@@ -185,12 +223,21 @@ pub fn generate(api: &Api, source: &str) -> Result<String, String> {
     let _ = writeln!(out, "    def initialize\n      super(\"{}\")\n    end\n", api.socket);
     for e in &api.events {
         comment(&mut out, "    ", &e.doc);
-        let _ = writeln!(out, "    def on_{n}(&block)\n      on(:{n}, &block)\n    end\n", n = snake(&e.name));
+        let _ = writeln!(
+            out,
+            "    def on_{n}(&block)\n      on(:{n}, &block)\n    end\n",
+            n = snake(&e.name)
+        );
     }
     out.push_str("    private\n\n    def handle(message)\n");
     for e in &api.events {
         let key = &e.fields.first().ok_or(format!("event {} has no fields", e.name))?.name;
-        let _ = writeln!(out, "      return emit(:{}, {}Event.from_h(message)) if message.key?(\"{key}\")", snake(&e.name), e.name);
+        let _ = writeln!(
+            out,
+            "      return emit(:{}, {}Event.from_h(message)) if message.key?(\"{key}\")",
+            snake(&e.name),
+            e.name
+        );
     }
     out.push_str("    end\n");
     // requests are public, after the private handler

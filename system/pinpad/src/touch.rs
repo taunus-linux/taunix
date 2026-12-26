@@ -53,7 +53,12 @@ mod tests {
     const SIZE: (f32, f32) = (1280.0, 800.0);
 
     fn map(calibration: Option<[f32; 6]>, rotation: u16) -> TouchMap {
-        TouchMap { x: Axis { min: 0, max: 1000 }, y: Axis { min: 0, max: 500 }, calibration, rotation }
+        TouchMap {
+            x: Axis { min: 0, max: 1000 },
+            y: Axis { min: 0, max: 500 },
+            calibration,
+            rotation,
+        }
     }
 
     fn near(a: (f32, f32), b: (f32, f32)) -> bool {

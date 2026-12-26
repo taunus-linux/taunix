@@ -33,9 +33,15 @@ impl Source {
             .format(&hint, stream, &FormatOptions::default(), &MetadataOptions::default())
             .map_err(|e| e.to_string())?
             .format;
-        let track = format.tracks().iter().find(|t| t.codec_params.codec != CODEC_TYPE_NULL).ok_or("no sound in the file")?;
+        let track = format
+            .tracks()
+            .iter()
+            .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
+            .ok_or("no sound in the file")?;
         let (track, params) = (track.id, track.codec_params.clone());
-        let decoder = symphonia::default::get_codecs().make(&params, &DecoderOptions::default()).map_err(|e| e.to_string())?;
+        let decoder = symphonia::default::get_codecs()
+            .make(&params, &DecoderOptions::default())
+            .map_err(|e| e.to_string())?;
         Ok(Source { format, decoder, track })
     }
 
@@ -44,7 +50,9 @@ impl Source {
         loop {
             let packet = match self.format.next_packet() {
                 Ok(p) => p,
-                Err(Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+                Err(Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
+                    return Ok(None)
+                }
                 Err(e) => return Err(e.to_string()),
             };
             if packet.track_id() != self.track {
@@ -55,7 +63,11 @@ impl Source {
                     let spec = *audio.spec();
                     let mut buf = SampleBuffer::<i16>::new(audio.capacity() as u64, spec);
                     buf.copy_interleaved_ref(audio);
-                    return Ok(Some(Block { rate: spec.rate, channels: spec.channels.count() as u16, samples: buf.samples().to_vec() }));
+                    return Ok(Some(Block {
+                        rate: spec.rate,
+                        channels: spec.channels.count() as u16,
+                        samples: buf.samples().to_vec(),
+                    }));
                 }
                 // one bad packet is not the end of the song
                 Err(Error::DecodeError(_)) => continue,

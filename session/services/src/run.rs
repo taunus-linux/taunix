@@ -36,7 +36,11 @@ impl Service {
         let m = &self.manifest;
         let started = log_file(&m.id).and_then(|log| {
             let mut cmd = Command::new(m.program());
-            cmd.args(&m.exec[1..]).current_dir(&m.dir).stdin(Stdio::null()).stdout(log.try_clone()?).stderr(log);
+            cmd.args(&m.exec[1..])
+                .current_dir(&m.dir)
+                .stdin(Stdio::null())
+                .stdout(log.try_clone()?)
+                .stderr(log);
             // ends with the supervisor, so a restarted supervisor does not start it twice
             unsafe {
                 cmd.pre_exec(|| {
@@ -70,7 +74,11 @@ impl Service {
         if let Some((c, since)) = &mut self.child {
             if let Ok(Some(status)) = c.try_wait() {
                 let ran = since.elapsed();
-                eprintln!("taunus-servicesd: {} ended ({status}) after {}s", self.manifest.id, ran.as_secs());
+                eprintln!(
+                    "taunus-servicesd: {} ended ({status}) after {}s",
+                    self.manifest.id,
+                    ran.as_secs()
+                );
                 self.child = None;
                 if ran >= HEALTHY {
                     self.failures = 0;
@@ -122,7 +130,11 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("run.sh"), script).unwrap();
         let exec = r#"["sh", "run.sh"]"#;
-        std::fs::write(d.join("service.json"), format!(r#"{{"id":"com.example.T","exec":{exec},"restart":{restart}}}"#)).unwrap();
+        std::fs::write(
+            d.join("service.json"),
+            format!(r#"{{"id":"com.example.T","exec":{exec},"restart":{restart}}}"#),
+        )
+        .unwrap();
         Service::new(Manifest::read(&d).unwrap())
     }
 
@@ -134,11 +146,17 @@ mod tests {
         let count = t.path().join("com.example.T/count");
         s.tick();
         let until = Instant::now() + Duration::from_secs(5);
-        while std::fs::read_to_string(&count).map_or(0, |c| c.lines().count()) < 2 && Instant::now() < until {
+        while std::fs::read_to_string(&count).map_or(0, |c| c.lines().count()) < 2
+            && Instant::now() < until
+        {
             s.tick();
             std::thread::sleep(Duration::from_millis(50));
         }
-        assert_eq!(std::fs::read_to_string(&count).unwrap().lines().count(), 2, "restarted after 1 s");
+        assert_eq!(
+            std::fs::read_to_string(&count).unwrap().lines().count(),
+            2,
+            "restarted after 1 s"
+        );
 
         let mut s = service(t.path(), "exec sleep 30\n", false);
         s.tick();

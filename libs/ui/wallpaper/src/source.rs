@@ -21,7 +21,9 @@ pub fn pictures_in(dir: &Path) -> Vec<PathBuf> {
         .filter(|p| {
             let hidden = p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'));
             let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase());
-            !hidden && p.is_file() && matches!(ext.as_deref(), Some("jpg" | "jpeg" | "png" | "webp"))
+            !hidden
+                && p.is_file()
+                && matches!(ext.as_deref(), Some("jpg" | "jpeg" | "png" | "webp"))
         })
         .collect();
     list.sort();
@@ -40,11 +42,15 @@ pub fn pictures() -> Vec<PathBuf> {
 
 pub fn picture_id(path: &Path) -> u64 {
     let meta = std::fs::metadata(path).ok();
-    let time = meta.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+    let time = meta
+        .as_ref()
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     let name = path.file_name().map(|n| n.as_encoded_bytes()).unwrap_or_default();
     // the same name in two collections is two pictures
-    let folder = path.parent().and_then(|p| p.file_name()).map(|n| n.as_encoded_bytes()).unwrap_or_default();
+    let folder =
+        path.parent().and_then(|p| p.file_name()).map(|n| n.as_encoded_bytes()).unwrap_or_default();
     let name = [folder, b"/", name].concat();
     let stamp = [time.map_or(0, |t| t.as_nanos() as u64), meta.map_or(0, |m| m.len())];
     for b in name.iter().copied().chain(stamp.iter().flat_map(|v| v.to_le_bytes())) {
@@ -68,7 +74,11 @@ fn random() -> u64 {
     std::fs::File::open("/dev/urandom")
         .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut b))
         .map(|_| u32::from_le_bytes(b) as u64 % 1_000_000)
-        .unwrap_or_else(|_| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_micros() as u64 % 1_000_000))
+        .unwrap_or_else(|_| {
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(1, |d| d.as_micros() as u64 % 1_000_000)
+        })
 }
 
 fn save(key: &str, value: impl Into<serde_json::Value>) {
@@ -83,7 +93,11 @@ fn new_shape() -> u64 {
 
 /// The pictures marked in Settings ("wallpaper_pictures", file names); none marked, or none of them left: all.
 fn marked(all: Vec<PathBuf>, names: &[String]) -> Vec<PathBuf> {
-    let some: Vec<PathBuf> = all.iter().filter(|p| names.iter().any(|n| p.file_name().is_some_and(|f| f == n.as_str()))).cloned().collect();
+    let some: Vec<PathBuf> = all
+        .iter()
+        .filter(|p| names.iter().any(|n| p.file_name().is_some_and(|f| f == n.as_str())))
+        .cloned()
+        .collect();
     if some.is_empty() {
         all
     } else {
@@ -107,7 +121,9 @@ pub fn change_every(s: &Settings) -> u64 {
 }
 
 pub fn now_minute() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 60)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() / 60)
 }
 
 /// A clock set back counts as due, so that a wrong time cannot stop the pictures for good.
@@ -164,7 +180,10 @@ pub fn new_seed() -> u64 {
         let list = turns(&s);
         if let Some(i) = chosen(&list, s.str("wallpaper_picture")) {
             let next = &list[(i + 1) % list.len()];
-            save("wallpaper_picture", next.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+            save(
+                "wallpaper_picture",
+                next.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            );
             save("wallpaper_since", now_minute());
             return picture_id(next);
         }

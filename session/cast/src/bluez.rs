@@ -20,7 +20,9 @@ fn val(v: &Value) -> Val {
         Value::I64(i) => Val::Int(*i),
         Value::U64(i) => Val::Int(*i as i64),
         Value::Value(inner) => val(inner),
-        Value::Array(a) if a.element_signature() == "y" => Val::Bytes(a.iter().filter_map(|b| u8::try_from(b).ok()).collect()),
+        Value::Array(a) if a.element_signature() == "y" => {
+            Val::Bytes(a.iter().filter_map(|b| u8::try_from(b).ok()).collect())
+        }
         Value::Dict(d) => Val::Dict(
             d.iter()
                 .filter_map(|(k, v)| match k {
@@ -36,12 +38,23 @@ fn val(v: &Value) -> Val {
 /// Every object of BlueZ's, with the interfaces this cares about.
 pub fn snapshot(c: &Connection) -> zbus::Result<Objects> {
     type Managed = HashMap<OwnedObjectPath, HashMap<String, HashMap<String, OwnedValue>>>;
-    let reply = c.call_method(Some(BLUEZ), "/", Some("org.freedesktop.DBus.ObjectManager"), "GetManagedObjects", &())?;
+    let reply = c.call_method(
+        Some(BLUEZ),
+        "/",
+        Some("org.freedesktop.DBus.ObjectManager"),
+        "GetManagedObjects",
+        &(),
+    )?;
     let managed: Managed = reply.body().deserialize()?;
     Ok(managed
         .into_iter()
         .map(|(path, ifs)| {
-            let ifs = ifs.into_iter().map(|(iface, props)| (iface, props.iter().map(|(k, v)| (k.clone(), val(v))).collect())).collect();
+            let ifs = ifs
+                .into_iter()
+                .map(|(iface, props)| {
+                    (iface, props.iter().map(|(k, v)| (k.clone(), val(v))).collect())
+                })
+                .collect();
             (path.to_string(), ifs)
         })
         .collect())
@@ -50,7 +63,13 @@ pub fn snapshot(c: &Connection) -> zbus::Result<Objects> {
 /// The phone's volume slider (AVRCP absolute volume).
 pub fn set_volume(c: &Connection, transport: &str, v: u16) -> zbus::Result<()> {
     let value = Value::U16(v.min(127));
-    c.call_method(Some(BLUEZ), transport, Some("org.freedesktop.DBus.Properties"), "Set", &(TRANSPORT, "Volume", value))?;
+    c.call_method(
+        Some(BLUEZ),
+        transport,
+        Some("org.freedesktop.DBus.Properties"),
+        "Set",
+        &(TRANSPORT, "Volume", value),
+    )?;
     Ok(())
 }
 
@@ -68,10 +87,14 @@ pub fn control(c: &Connection, player: &str, what: &str) -> zbus::Result<()> {
 }
 
 /// Calls `nudge` on every signal from BlueZ and when BlueZ (re)starts, from two threads.
-pub fn watch(c: &Connection, nudge: impl Fn() -> bool + Send + Clone + 'static) -> zbus::Result<()> {
+pub fn watch(
+    c: &Connection,
+    nudge: impl Fn() -> bool + Send + Clone + 'static,
+) -> zbus::Result<()> {
     let (c1, n1) = (c.clone(), nudge.clone());
     std::thread::spawn(move || -> zbus::Result<()> {
-        let rule = zbus::MatchRule::builder().msg_type(zbus::message::Type::Signal).sender(BLUEZ)?.build();
+        let rule =
+            zbus::MatchRule::builder().msg_type(zbus::message::Type::Signal).sender(BLUEZ)?.build();
         for _ in zbus::blocking::MessageIterator::for_match_rule(rule, &c1, Some(64))? {
             if !n1() {
                 break;

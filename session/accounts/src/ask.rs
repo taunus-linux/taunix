@@ -1,12 +1,12 @@
 //! The assistant side of taunus-accountsd: which account answers (`assistant`), asking it, and (debug builds) the
 //! Ollama server on the computer.
-use taunus_skills_api::honest;
 use crate::{send, Daemon, Ev, CONVERSATION_MS};
 use serde_json::{json, Value};
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 use taunus_accounts::*;
+use taunus_skills_api::honest;
 
 struct Snapshot {
     events: Vec<Event>,
@@ -19,7 +19,8 @@ impl assist::Tools for Snapshot {
     }
     fn clock(&mut self, req: Value) -> Result<(), String> {
         let path = taunus_core::paths::runtime_dir().join("taunus-clockd.sock");
-        let mut s = UnixStream::connect(path).map_err(|_| "The clock service is not running.".to_string())?;
+        let mut s = UnixStream::connect(path)
+            .map_err(|_| "The clock service is not running.".to_string())?;
         if send(&mut s, &req) {
             Ok(())
         } else {
@@ -51,8 +52,14 @@ impl Daemon {
     /// Debug builds: the Ollama server on the computer comes and goes; its account is added once (unless the user
     /// removed it) and says whether it is there.
     pub fn ollama_seen(&mut self, found: Option<(String, String)>) {
-        let status = if found.is_some() { String::new() } else { "Not running on the computer right now.".to_string() };
-        if let Some(a) = self.store.accounts.iter_mut().find(|a| a.kind == "ollama" && a.url == ollama::AUTO) {
+        let status = if found.is_some() {
+            String::new()
+        } else {
+            "Not running on the computer right now.".to_string()
+        };
+        if let Some(a) =
+            self.store.accounts.iter_mut().find(|a| a.kind == "ollama" && a.url == ollama::AUTO)
+        {
             if a.status != status {
                 a.status = status;
                 self.store.save();
@@ -60,7 +67,13 @@ impl Daemon {
             }
         } else if let (Some((_, model)), false) = (found, self.store.ollama_auto_off) {
             eprintln!("taunus-accountsd: Ollama found on the computer ({model})");
-            let a = Account { kind: "ollama".into(), name: "This computer".into(), url: ollama::AUTO.into(), model, ..Default::default() };
+            let a = Account {
+                kind: "ollama".into(),
+                name: "This computer".into(),
+                url: ollama::AUTO.into(),
+                model,
+                ..Default::default()
+            };
             self.store.add(a);
             self.store.save();
             self.changed();
@@ -78,7 +91,8 @@ impl Daemon {
             self.history_kind = kind.to_string();
         }
         // Chat brings its own conversation (earlier turns and their tool calls); voice shares the recent one kept here
-        let own = req["conversation"].as_array().map(|c| crate::convo::conversation(c, kind == "claude"));
+        let own =
+            req["conversation"].as_array().map(|c| crate::convo::conversation(c, kind == "claude"));
         if now_ms() - self.asked_ms > CONVERSATION_MS {
             self.history.clear();
         }
@@ -103,15 +117,23 @@ impl Daemon {
             let mut on_step = move |s: assist::Step| {
                 match &s {
                     assist::Step::Tool(name, _) => running = name.to_string(),
-                    assist::Step::ToolDone(_, false) if !taunus_skills_api::honest::only_reads(&running) => acted_now.set(true),
+                    assist::Step::ToolDone(_, false)
+                        if !taunus_skills_api::honest::only_reads(&running) =>
+                    {
+                        acted_now.set(true)
+                    }
                     _ => {}
                 }
                 if stream {
                     let v = match s {
                         assist::Step::Text(p) => json!({"delta": p}),
                         assist::Step::Thinking(p) => json!({"thinking": p}),
-                        assist::Step::Tool(name, input) => json!({"tool": {"name": name, "input": input}}),
-                        assist::Step::ToolDone(text, error) => json!({"tool_result": {"text": text, "error": error}}),
+                        assist::Step::Tool(name, input) => {
+                            json!({"tool": {"name": name, "input": input}})
+                        }
+                        assist::Step::ToolDone(text, error) => {
+                            json!({"tool_result": {"text": text, "error": error}})
+                        }
                     };
                     let _ = t2.send(Ev::Reply(cid, r2.clone(), v));
                 }
@@ -125,7 +147,9 @@ impl Daemon {
             // (Home Assistant acts by itself, without telling)
             let r = r.map(|answer| match kind {
                 "claude" | "ollama" if !acted.get() && honest::claims_action(&answer) => {
-                    eprintln!("taunus-accountsd: the answer claims an action no tool did: {answer:?}");
+                    eprintln!(
+                        "taunus-accountsd: the answer claims an action no tool did: {answer:?}"
+                    );
                     let instead = honest::nothing_done(&answer).to_string();
                     // nor does the model get to remember it as done
                     if let Some(last) = history.last_mut().filter(|m| m["role"] == "assistant") {
@@ -141,14 +165,22 @@ impl Daemon {
 
     /// The models of an Ollama account's server, for choosing one.
     pub fn ollama_models(&mut self, cid: u64, req: Value, id: u64) {
-        let Some(url) = self.store.accounts.iter().find(|a| a.id == id && a.kind == "ollama").map(|a| a.url.clone()) else {
+        let Some(url) = self
+            .store
+            .accounts
+            .iter()
+            .find(|a| a.id == id && a.kind == "ollama")
+            .map(|a| a.url.clone())
+        else {
             self.reply(cid, &req, json!({"error": "No such account."}));
             return;
         };
         let tx = self.tx.clone();
         std::thread::spawn(move || {
             let v = match ollama::resolve(&url).and_then(|u| ollama::models(&u)) {
-                Ok(m) => json!({"models": m.into_iter().map(|(name, tools)| json!({"name": name, "tools": tools})).collect::<Vec<_>>()}),
+                Ok(m) => {
+                    json!({"models": m.into_iter().map(|(name, tools)| json!({"name": name, "tools": tools})).collect::<Vec<_>>()})
+                }
                 Err(e) => json!({"error": e}),
             };
             let _ = tx.send(Ev::Reply(cid, req, v));
@@ -167,7 +199,8 @@ impl Daemon {
 /// Debug builds: look for Ollama on the computer every 30 s (tdt-peer, the USB cable).
 pub fn watch_ollama(tx: Sender<Ev>) {
     std::thread::spawn(move || loop {
-        let found = ollama::detect().and_then(|url| ollama::check(&url).ok().map(|(_, m)| (url, m)));
+        let found =
+            ollama::detect().and_then(|url| ollama::check(&url).ok().map(|(_, m)| (url, m)));
         if tx.send(Ev::Ollama(found)).is_err() {
             return;
         }

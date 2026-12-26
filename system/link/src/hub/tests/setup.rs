@@ -66,11 +66,16 @@ fn only_the_setup_phone_may_and_only_for_the_first_passcode() {
     let (mut e, mut p) = setup_phone();
     // a guest or companion cannot
     let mut g = e.connect(2, Link::Bluetooth);
-    assert!(e.call(&mut g, "setup.passcode", json!({"do": "open"})).is_err_and(|x| x.code == taunus_companion_proto::Code::Forbidden));
+    assert!(e
+        .call(&mut g, "setup.passcode", json!({"do": "open"}))
+        .is_err_and(|x| x.code == taunus_companion_proto::Code::Forbidden));
     // once there is a passcode, authd refuses to open it again
     AUTHD.with(|a| a.borrow_mut().0 = true);
     assert!(e.call(&mut p, "setup.passcode", json!({"do": "open"})).is_err());
-    assert_eq!(e.call(&mut p, "setup.passcode", json!({"do": "state"})).unwrap(), json!({"set": true, "open": false}));
+    assert_eq!(
+        e.call(&mut p, "setup.passcode", json!({"do": "state"})).unwrap(),
+        json!({"set": true, "open": false})
+    );
 }
 
 #[test]

@@ -15,7 +15,9 @@ fn run(root: &Root, header: Header, send: &[u8]) -> (Vec<Reply>, Vec<u8>) {
     let mut replies = Vec::new();
     let mut at = 0;
     while let Some(end) = all[at..].iter().position(|&b| b == b'\n') {
-        let Some(r) = std::str::from_utf8(&all[at..at + end]).ok().and_then(Reply::parse) else { break };
+        let Some(r) = std::str::from_utf8(&all[at..at + end]).ok().and_then(Reply::parse) else {
+            break;
+        };
         at += end + 1;
         let data = matches!(r, Reply::Ok(Accept::Get { .. }));
         replies.push(r);
@@ -28,7 +30,13 @@ fn run(root: &Root, header: Header, send: &[u8]) -> (Vec<Reply>, Vec<u8>) {
 
 fn upload(data: &[u8], name: &str, conflict: Conflict) -> Header {
     let sha256 = hex(&Sha256::digest(data));
-    Header::Put(Put { dir: "Downloads/new".into(), name: name.into(), size: data.len() as u64, sha256, conflict })
+    Header::Put(Put {
+        dir: "Downloads/new".into(),
+        name: name.into(),
+        size: data.len() as u64,
+        sha256,
+        conflict,
+    })
 }
 
 fn done(path: &str, skipped: bool) -> Reply {
@@ -45,7 +53,10 @@ fn an_upload_resumes_after_a_dropped_connection() {
     assert!(matches!(first[1], Reply::Err(_)));
     assert!(!d.path().join("Downloads/new/a.bin").exists());
     let (second, _) = run(&root, upload(&data, "a.bin", Conflict::Ask), &data[70_000..]);
-    assert_eq!(second, [Reply::Ok(Accept::Put { offset: 70_000 }), done("Downloads/new/a.bin", false)]);
+    assert_eq!(
+        second,
+        [Reply::Ok(Accept::Put { offset: 70_000 }), done("Downloads/new/a.bin", false)]
+    );
     assert_eq!(std::fs::read(d.path().join("Downloads/new/a.bin")).unwrap(), data);
     // no part file is left
     assert_eq!(std::fs::read_dir(d.path().join("Downloads/new")).unwrap().count(), 1);
@@ -84,13 +95,26 @@ fn downloads_from_an_offset_and_stays_home() {
     std::os::unix::fs::symlink(out.path().join("secret"), d.path().join("link")).unwrap();
     std::os::unix::fs::symlink(out.path(), d.path().join("away")).unwrap();
     let (r, bytes) = run(&root, Header::Get(Get { path: "f".into(), offset: 4 }), b"");
-    assert_eq!(r, [Reply::Ok(Accept::Get { size: 10, sha256: hex(&Sha256::digest(b"0123456789")) })]);
+    assert_eq!(
+        r,
+        [Reply::Ok(Accept::Get { size: 10, sha256: hex(&Sha256::digest(b"0123456789")) })]
+    );
     assert_eq!(bytes, b"456789");
     for path in ["link", "away/secret", "../f", ".bashrc"] {
         let (r, bytes) = run(&root, Header::Get(Get { path: path.into(), offset: 0 }), b"");
         assert!(matches!(r[0], Reply::Err(_)) && bytes.is_empty(), "{path}");
     }
-    let (r, _) = run(&root, Header::Put(Put { dir: "away".into(), name: "x".into(), size: 1, sha256: hex(&Sha256::digest(b"x")), conflict: Conflict::Ask }), b"x");
+    let (r, _) = run(
+        &root,
+        Header::Put(Put {
+            dir: "away".into(),
+            name: "x".into(),
+            size: 1,
+            sha256: hex(&Sha256::digest(b"x")),
+            conflict: Conflict::Ask,
+        }),
+        b"x",
+    );
     assert!(matches!(r[0], Reply::Err(_)));
     assert!(!out.path().join("x").exists());
 }

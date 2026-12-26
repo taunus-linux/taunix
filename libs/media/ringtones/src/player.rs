@@ -18,7 +18,9 @@ impl Player {
         let (s, id, role) = (stop.clone(), id.to_string(), role.to_string());
         std::thread::spawn(move || {
             let file = resolve(&id).path;
-            looping(file.as_deref(), &s, |path| Command::new("pw-play").args(["--media-role", &role]).arg(path).spawn());
+            looping(file.as_deref(), &s, |path| {
+                Command::new("pw-play").args(["--media-role", &role]).arg(path).spawn()
+            });
         });
         Player { stop }
     }

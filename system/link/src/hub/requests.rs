@@ -23,7 +23,8 @@ impl Default for Bucket {
 
 impl Bucket {
     fn take(&mut self, now: Instant) -> bool {
-        self.tokens = (self.tokens + now.saturating_duration_since(self.at).as_secs_f64() * RATE).min(BURST);
+        self.tokens =
+            (self.tokens + now.saturating_duration_since(self.at).as_secs_f64() * RATE).min(BURST);
         self.at = now;
         let ok = self.tokens >= 1.0;
         if ok {
@@ -42,7 +43,9 @@ fn input_ok(method: &str, p: &Value) -> bool {
         "remote.key" => is::<KeyPress>(p).is_some(),
         "remote.text" => is::<Text>(p).is_some_and(|t| t.text.chars().count() <= MAX_TEXT),
         "remote.edit" => is::<Edit>(p).is_some_and(|e| e.delete as usize <= MAX_TEXT),
-        "remote.pointer" | "remote.scroll" => is::<Motion>(p).is_some_and(|m| m.dx.abs() <= 10_000.0 && m.dy.abs() <= 10_000.0),
+        "remote.pointer" | "remote.scroll" => {
+            is::<Motion>(p).is_some_and(|m| m.dx.abs() <= 10_000.0 && m.dy.abs() <= 10_000.0)
+        }
         _ => true,
     }
 }
@@ -51,7 +54,9 @@ impl Hub {
     /// One line of a phone after its hello. False: the connection is not to be read on.
     pub fn line(&mut self, conn: u64, line: &str, now: Instant) -> bool {
         match ToDevice::parse(line) {
-            Ok(ToDevice::Request { id, method, params }) => self.request(conn, id, &method, params, now),
+            Ok(ToDevice::Request { id, method, params }) => {
+                self.request(conn, id, &method, params, now)
+            }
             _ => self.close(conn),
         }
         self.conns.contains_key(&conn)
@@ -100,7 +105,14 @@ impl Hub {
             m if m.starts_with("remote.") => {
                 if !input_ok(m, &p) {
                     Err(Error::invalid("bad input"))
-                } else if self.to_shell(FromLink::Request(Request { conn, id: None, role: who, bluetooth: link == Link::Bluetooth, m: m.into(), p })) {
+                } else if self.to_shell(FromLink::Request(Request {
+                    conn,
+                    id: None,
+                    role: who,
+                    bluetooth: link == Link::Bluetooth,
+                    m: m.into(),
+                    p,
+                })) {
                     Ok(json!({}))
                 } else {
                     Err(Error::failed("the device is not ready"))
@@ -113,9 +125,20 @@ impl Hub {
                         return self.reply(conn, id, Err(e));
                     }
                 }
-                let req = FromLink::Request(Request { conn, id, role: who, bluetooth: link == Link::Bluetooth, m: m.into(), p });
+                let req = FromLink::Request(Request {
+                    conn,
+                    id,
+                    role: who,
+                    bluetooth: link == Link::Bluetooth,
+                    m: m.into(),
+                    p,
+                });
                 // flows are the shell's own screens; the rest is companiond's
-                let sent = if m.starts_with("flow.") { self.to_shell(req) } else { self.to_companion(req) };
+                let sent = if m.starts_with("flow.") {
+                    self.to_shell(req)
+                } else {
+                    self.to_companion(req)
+                };
                 if sent {
                     return;
                 }

@@ -74,7 +74,8 @@ pub fn write_frame<W: Write>(w: &mut W, kind: Kind, payload: &[u8]) -> io::Resul
 pub fn read_frame<R: Read>(r: &mut R) -> io::Result<(Kind, Vec<u8>)> {
     let mut head = [0u8; 5];
     r.read_exact(&mut head)?;
-    let kind = Kind::from_u8(head[0]).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "unknown frame"))?;
+    let kind = Kind::from_u8(head[0])
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "unknown frame"))?;
     let len = u32::from_be_bytes([head[1], head[2], head[3], head[4]]) as usize;
     if len > MAX_FRAME {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "frame too large"));

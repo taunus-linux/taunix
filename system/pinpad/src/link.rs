@@ -33,6 +33,7 @@ impl Link {
     }
 
     pub fn set(&mut self, old: Option<&str>, new: Option<&str>) -> String {
-        self.ask(&format!("passcode {} {}", old.unwrap_or("-"), new.unwrap_or("-"))).unwrap_or_default()
+        self.ask(&format!("passcode {} {}", old.unwrap_or("-"), new.unwrap_or("-")))
+            .unwrap_or_default()
     }
 }

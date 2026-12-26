@@ -47,7 +47,8 @@ pub fn visible(cx: f64, cy: f64, zoom: u8, w: f64, h: f64) -> Vec<Visible> {
     // whole pixels: tiles never sit between pixels (seams, shimmer)
     let (left, top) = ((cx - w / 2.0).round(), (cy - h / 2.0).round());
     let (tx0, tx1) = ((left / t).floor() as i64, ((left + w) / t).ceil() as i64 - 1);
-    let (ty0, ty1) = (((top / t).floor() as i64).max(0), (((top + h) / t).ceil() as i64 - 1).min(n - 1));
+    let (ty0, ty1) =
+        (((top / t).floor() as i64).max(0), (((top + h) / t).ceil() as i64 - 1).min(n - 1));
     let mut out = Vec::new();
     for ty in ty0..=ty1 {
         for tx in tx0..=tx1 {
@@ -64,7 +65,8 @@ mod tests {
 
     #[test]
     fn round_trip() {
-        for (lat, lon) in [(50.1109, 8.6821), (-33.8688, 151.2093), (0.0, 0.0), (64.1466, -21.9426)] {
+        for (lat, lon) in [(50.1109, 8.6821), (-33.8688, 151.2093), (0.0, 0.0), (64.1466, -21.9426)]
+        {
             for z in [2, 10, 18] {
                 assert!((lat_of(world_y(lat, z), z) - lat).abs() < 1e-9);
                 assert!((lon_of(world_x(lon, z), z) - lon).abs() < 1e-9);

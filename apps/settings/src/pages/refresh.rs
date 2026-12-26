@@ -46,7 +46,8 @@ pub fn show(ui: &SettingsWindow) {
         return;
     }
     // a rate set from elsewhere (a shell) shows as the choice nearest to it
-    let step = rates.iter().enumerate().min_by_key(|(_, hz)| hz.abs_diff(now)).map_or(0, |(i, _)| i);
+    let step =
+        rates.iter().enumerate().min_by_key(|(_, hz)| hz.abs_diff(now)).map_or(0, |(i, _)| i);
     b.set_dev_refresh_step(step as i32);
 }
 

@@ -79,7 +79,14 @@ mod tests {
 
     const C: Catalog = &[
         ("de", &[("a.hello", &["Hallo {}"])]),
-        ("en", &[("a.count", &["{n} alarm", "{n} alarms"]), ("a.hello", &["Hello {}"]), ("a.only", &["Only"])]),
+        (
+            "en",
+            &[
+                ("a.count", &["{n} alarm", "{n} alarms"]),
+                ("a.hello", &["Hello {}"]),
+                ("a.only", &["Only"]),
+            ],
+        ),
     ];
 
     #[test]

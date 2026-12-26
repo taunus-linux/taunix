@@ -15,7 +15,9 @@ pub extern "C" fn render(seed: u32, w: u32, h: u32) -> bool {
     let s = scheme(&pal);
     let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     let mut cols = [0u8; 18];
-    for (i, c) in [s.accent, s.on_accent, s.background, s.surface, s.surface_high, pal.bg].iter().enumerate() {
+    for (i, c) in
+        [s.accent, s.on_accent, s.background, s.surface, s.surface_high, pal.bg].iter().enumerate()
+    {
         for k in 0..3 {
             cols[i * 3 + k] = byte(c[k]);
         }

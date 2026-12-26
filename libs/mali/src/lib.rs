@@ -23,6 +23,8 @@ pub mod ioctl;
 pub mod job;
 mod props;
 
-pub use base::{CoreReq, Dependency, Dep, EventCode, EventV2, AtomV2, MemAllocFlags, Prio, SyncSetOp};
+pub use base::{
+    AtomV2, CoreReq, Dep, Dependency, EventCode, EventV2, MemAllocFlags, Prio, SyncSetOp,
+};
 pub use device::{Device, GpuMem};
 pub use props::GpuProps;

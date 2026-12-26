@@ -45,7 +45,10 @@ fn lane(code: &'static str, path: PathBuf, rx: Receiver<LaneCmd>) {
     let t = Instant::now();
     let model = stt::Stt::load(&path);
     match &model {
-        Ok(_) => eprintln!("taunus-voice: speech recognition {code} loaded in {} ms", t.elapsed().as_millis()),
+        Ok(_) => eprintln!(
+            "taunus-voice: speech recognition {code} loaded in {} ms",
+            t.elapsed().as_millis()
+        ),
         Err(e) => eprintln!("taunus-voice: speech recognition {code}: {e}"),
     }
     let mut rec: Option<stt::Rec> = None;
@@ -91,7 +94,9 @@ pub fn spawn_stt(tx: Sender<Ev>) -> Sender<SttCmd> {
                 Ok(())
             }
         };
-        let send = |lanes: &[Lane], c: &dyn Fn() -> LaneCmd| lanes.iter().for_each(|l| drop(l.tx.send(c())));
+        let send = |lanes: &[Lane], c: &dyn Fn() -> LaneCmd| {
+            lanes.iter().for_each(|l| drop(l.tx.send(c())))
+        };
         for cmd in crx {
             match cmd {
                 SttCmd::Load => {
@@ -116,11 +121,18 @@ pub fn spawn_stt(tx: Sender<Ev>) -> Sender<SttCmd> {
                     let results: Vec<_> = rrx.iter().collect();
                     for (c, r) in &results {
                         if let Ok(h) = r {
-                            eprintln!("taunus-voice: {c} heard {:?} (score {:.2})", h.text, h.score);
+                            eprintln!(
+                                "taunus-voice: {c} heard {:?} (score {:.2})",
+                                h.text, h.score
+                            );
                         }
                     }
                     let r = pick(results);
-                    eprintln!("taunus-voice: recognised in {} ms after the end ({} ms in all)", t.elapsed().as_millis(), began.elapsed().as_millis());
+                    eprintln!(
+                        "taunus-voice: recognised in {} ms after the end ({} ms in all)",
+                        t.elapsed().as_millis(),
+                        began.elapsed().as_millis()
+                    );
                     let _ = tx.send(Ev::Text(r.map(|(c, h)| (c, h.text))));
                 }
             }
@@ -130,7 +142,9 @@ pub fn spawn_stt(tx: Sender<Ev>) -> Sender<SttCmd> {
 }
 
 /// The surest language's words; an error only when no lane worked (none: no model on the device).
-fn pick(results: Vec<(&'static str, Result<stt::Heard, String>)>) -> Result<(&'static str, stt::Heard), String> {
+fn pick(
+    results: Vec<(&'static str, Result<stt::Heard, String>)>,
+) -> Result<(&'static str, stt::Heard), String> {
     let mut err = None;
     let mut best: Option<(&'static str, stt::Heard)> = None;
     for (c, r) in results {
@@ -154,9 +168,15 @@ mod tests {
 
     #[test]
     fn surest_language_wins() {
-        let r = pick(vec![("en", h("Was ist das wetter", 0.4)), ("de", h("Wie ist das Wetter", 1.7))]).unwrap();
+        let r =
+            pick(vec![("en", h("Was ist das wetter", 0.4)), ("de", h("Wie ist das Wetter", 1.7))])
+                .unwrap();
         assert_eq!(r.0, "de");
-        assert_eq!(pick(vec![("en", h("Hi", 0.5)), ("de", h("Hai", 0.5))]).unwrap().0, "en", "a tie: the first");
+        assert_eq!(
+            pick(vec![("en", h("Hi", 0.5)), ("de", h("Hai", 0.5))]).unwrap().0,
+            "en",
+            "a tie: the first"
+        );
         assert_eq!(pick(vec![("en", Err("x".into())), ("de", h("Hallo", 0.3))]).unwrap().0, "de");
         assert!(pick(vec![("en", Err("broken".into()))]).is_err());
     }

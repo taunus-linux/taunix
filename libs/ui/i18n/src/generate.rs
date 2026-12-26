@@ -11,15 +11,19 @@ pub type Languages = BTreeMap<String, BTreeMap<String, Forms>>;
 pub fn read_file(file: &Path) -> Result<BTreeMap<String, Forms>, String> {
     let fail = |e: String| format!("{}: {e}", file.display());
     let data = std::fs::read(file).map_err(|e| fail(e.to_string()))?;
-    let map: serde_json::Map<String, Value> = serde_json::from_slice(&data).map_err(|e| fail(e.to_string()))?;
+    let map: serde_json::Map<String, Value> =
+        serde_json::from_slice(&data).map_err(|e| fail(e.to_string()))?;
     map.into_iter()
         .map(|(key, v)| {
             let forms = match &v {
                 Value::String(s) => Some(vec![s.clone()]),
-                Value::Array(a) if a.len() == 2 => a.iter().map(|v| v.as_str().map(str::to_string)).collect(),
+                Value::Array(a) if a.len() == 2 => {
+                    a.iter().map(|v| v.as_str().map(str::to_string)).collect()
+                }
                 _ => None,
             };
-            let forms = forms.ok_or_else(|| fail(format!("{key}: must be a text or [one, other]")))?;
+            let forms =
+                forms.ok_or_else(|| fail(format!("{key}: must be a text or [one, other]")))?;
             Ok((key, forms))
         })
         .collect()
@@ -30,7 +34,11 @@ pub fn read_file(file: &Path) -> Result<BTreeMap<String, Forms>, String> {
 pub fn load(dirs: &[PathBuf]) -> Result<Languages, String> {
     let mut all = Languages::new();
     for dir in dirs {
-        let mut files: Vec<PathBuf> = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?.flatten().map(|e| e.path()).collect();
+        let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?
+            .flatten()
+            .map(|e| e.path())
+            .collect();
         files.retain(|f| f.extension().is_some_and(|x| x == "json"));
         files.sort();
         for f in files {
@@ -38,7 +46,10 @@ pub fn load(dirs: &[PathBuf]) -> Result<Languages, String> {
             let lang = all.entry(code).or_default();
             for (key, forms) in read_file(&f)? {
                 if lang.insert(key.clone(), forms).is_some() {
-                    return Err(format!("{}: {key} is already defined in a shared library", f.display()));
+                    return Err(format!(
+                        "{}: {key} is already defined in a shared library",
+                        f.display()
+                    ));
                 }
             }
         }
@@ -46,7 +57,8 @@ pub fn load(dirs: &[PathBuf]) -> Result<Languages, String> {
     let english = all.get(crate::DEFAULT).cloned().unwrap_or_default();
     for (code, lang) in &mut all {
         for (key, forms) in &english {
-            let fallback = if code == "template" { vec![key.clone(); forms.len()] } else { forms.clone() };
+            let fallback =
+                if code == "template" { vec![key.clone(); forms.len()] } else { forms.clone() };
             lang.entry(key.clone()).or_insert(fallback);
         }
     }
@@ -66,7 +78,8 @@ fn rust_source(all: &Languages) -> String {
 }
 
 fn quoted(text: &str) -> String {
-    let escaped = text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\t', "\\t");
+    let escaped =
+        text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\t', "\\t");
     format!("\"{escaped}\"")
 }
 
@@ -92,19 +105,27 @@ fn write_changed(file: &Path, text: &str) -> Result<(), String> {
     if std::fs::read_to_string(file).is_ok_and(|old| old == text) {
         return Ok(());
     }
-    std::fs::create_dir_all(file.parent().unwrap_or(Path::new("."))).and_then(|_| std::fs::write(file, text)).map_err(|e| format!("{}: {e}", file.display()))
+    std::fs::create_dir_all(file.parent().unwrap_or(Path::new(".")))
+        .and_then(|_| std::fs::write(file, text))
+        .map_err(|e| format!("{}: {e}", file.display()))
 }
 
 /// `<out>/<code>/LC_MESSAGES/<domain>.po` for every language of the folders.
 pub fn po(dirs: &[PathBuf], domain: &str, out: &Path) -> Result<(), String> {
     for (code, entries) in load(dirs)? {
-        write_changed(&out.join(code).join("LC_MESSAGES").join(format!("{domain}.po")), &po_source(&entries))?;
+        write_changed(
+            &out.join(code).join("LC_MESSAGES").join(format!("{domain}.po")),
+            &po_source(&entries),
+        )?;
     }
     Ok(())
 }
 
 fn env(name: &str) -> PathBuf {
-    PathBuf::from(std::env::var_os(name).unwrap_or_else(|| panic!("{name} is not set: call this from build.rs")))
+    PathBuf::from(
+        std::env::var_os(name)
+            .unwrap_or_else(|| panic!("{name} is not set: call this from build.rs")),
+    )
 }
 
 /// From a build.rs: the crate's `lang/` (none is fine) into `$OUT_DIR/lang.rs`, for `load!()`.
@@ -117,7 +138,8 @@ pub fn rust() {
     } else {
         Languages::new()
     };
-    write_changed(&env("OUT_DIR").join("lang.rs"), &rust_source(&all)).unwrap_or_else(|e| panic!("{e}"));
+    write_changed(&env("OUT_DIR").join("lang.rs"), &rust_source(&all))
+        .unwrap_or_else(|e| panic!("{e}"));
 }
 
 #[cfg(test)]
@@ -134,7 +156,11 @@ mod tests {
 
     #[test]
     fn missing_texts_are_filled_in() {
-        let d = dir(&[("en.json", r#"{"a.x":"X","a.n":["one","many"]}"#), ("de.json", "{}"), ("template.json", "{}")]);
+        let d = dir(&[
+            ("en.json", r#"{"a.x":"X","a.n":["one","many"]}"#),
+            ("de.json", "{}"),
+            ("template.json", "{}"),
+        ]);
         let all = load(&[d.path().into()]).unwrap();
         assert_eq!(all["de"]["a.x"], ["X"]);
         assert_eq!(all["template"]["a.n"], ["a.n", "a.n"]);

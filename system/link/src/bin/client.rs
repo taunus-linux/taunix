@@ -21,7 +21,9 @@ fn identity() -> Result<Identity, String> {
         return Ok(Identity { cert, key });
     }
     let id = Identity::generate().map_err(|e| e.to_string())?;
-    std::fs::write(c, &id.cert).and_then(|()| std::fs::write(k, &id.key)).map_err(|e| e.to_string())?;
+    std::fs::write(c, &id.cert)
+        .and_then(|()| std::fs::write(k, &id.key))
+        .map_err(|e| e.to_string())?;
     Ok(id)
 }
 
@@ -78,7 +80,8 @@ async fn session<S: AsyncRead + AsyncWrite + Unpin>(io: S) -> Result<(), String>
     let config = tls::client_config(&me, None).map_err(|e| e.to_string())?;
     let name = ServerName::try_from(tls::SERVER_NAME).map_err(|e| e.to_string())?;
     let started = Instant::now();
-    let stream = TlsConnector::from(config).connect(name, io).await.map_err(|e| format!("TLS: {e}"))?;
+    let stream =
+        TlsConnector::from(config).connect(name, io).await.map_err(|e| format!("TLS: {e}"))?;
     let exporter = tls::exporter(stream.get_ref().1).map_err(|e| e.to_string())?;
     println!("TLS in {:?}, device {:?}", started.elapsed(), tls::peer(stream.get_ref().1));
     let mut p = Phone { stream, lines: Default::default(), next: 0 };
@@ -144,13 +147,19 @@ async fn run(args: Vec<String>) -> Result<(), String> {
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
     match a[..] {
         ["tcp", host] => {
-            let io = tokio::net::TcpStream::connect((host, discovery::TCP_PORT)).await.map_err(|e| e.to_string())?;
+            let io = tokio::net::TcpStream::connect((host, discovery::TCP_PORT))
+                .await
+                .map_err(|e| e.to_string())?;
             session(io).await
         }
         ["ble", addr, psm, ref rest @ ..] => {
             let addr = l2cap::parse_bdaddr(addr).ok_or("bad address")?;
             let psm: u16 = psm.parse().map_err(|_| "bad PSM")?;
-            let kind = if rest.first() == Some(&"random") { l2cap::BDADDR_LE_RANDOM } else { l2cap::BDADDR_LE_PUBLIC };
+            let kind = if rest.first() == Some(&"random") {
+                l2cap::BDADDR_LE_RANDOM
+            } else {
+                l2cap::BDADDR_LE_PUBLIC
+            };
             let started = Instant::now();
             let io = l2cap::Stream::connect(addr, kind, psm).map_err(|e| format!("L2CAP: {e}"))?;
             println!("L2CAP connected in {:?}", started.elapsed());

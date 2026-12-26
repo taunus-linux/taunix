@@ -7,11 +7,26 @@ use std::sync::mpsc::{channel, Sender};
 use std::sync::Arc;
 
 /// Starts the player; `done` runs when it has finished or was stopped.
-pub fn start(rate: u32, stop: Arc<AtomicBool>, done: impl FnOnce() + Send + 'static) -> Sender<Vec<i16>> {
+pub fn start(
+    rate: u32,
+    stop: Arc<AtomicBool>,
+    done: impl FnOnce() + Send + 'static,
+) -> Sender<Vec<i16>> {
     let (tx, rx) = channel::<Vec<i16>>();
     std::thread::spawn(move || {
         let child = Command::new("pw-play")
-            .args(["--rate", &rate.to_string(), "--channels", "1", "--format", "s16", "--media-role", "Assistant", "--raw", "-"])
+            .args([
+                "--rate",
+                &rate.to_string(),
+                "--channels",
+                "1",
+                "--format",
+                "s16",
+                "--media-role",
+                "Assistant",
+                "--raw",
+                "-",
+            ])
             .env("PIPEWIRE_PROPS", "{ node.name = taunus-voice-speech }")
             .stdin(Stdio::piped())
             .stderr(Stdio::inherit())

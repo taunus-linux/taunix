@@ -35,20 +35,31 @@ pub fn active(dir: &Path, chosen: &[String], device_lang: &str) -> Vec<&'static 
     }
     if out.is_empty() {
         let base = device_lang.split(['-', '_']).next().unwrap_or("");
-        out.extend([device_lang, base, "en"].into_iter().find_map(|c| have.iter().find(|h| **h == c).copied()).or(have.first().copied()));
+        out.extend(
+            [device_lang, base, "en"]
+                .into_iter()
+                .find_map(|c| have.iter().find(|h| **h == c).copied())
+                .or(have.first().copied()),
+        );
     }
     out
 }
 
 /// settings.json `speech_languages`: what the user chose (may name models that are not on the device).
 pub fn chosen(s: &Settings) -> Vec<String> {
-    s.get("speech_languages").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|c| c.as_str().map(str::to_string)).collect()).unwrap_or_default()
+    s.get("speech_languages")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
+        .unwrap_or_default()
 }
 
 /// The languages in use now and their model folders (what taunus-voice loads).
 pub fn in_use() -> Vec<(&'static str, PathBuf)> {
     let d = dir();
-    active(&d, &chosen(&Settings::load()), &taunus_i18n::current()).into_iter().map(|c| (c, d.join(c))).collect()
+    active(&d, &chosen(&Settings::load()), &taunus_i18n::current())
+        .into_iter()
+        .map(|c| (c, d.join(c)))
+        .collect()
 }
 
 /// Bytes so far and in all (0 = not known yet).
@@ -65,12 +76,20 @@ pub fn download(dir: &Path, m: &Model, progress: Progress) -> Result<(), String>
 }
 
 pub(crate) fn fetch(url: &str, to: &Path, progress: Progress) -> Result<(), String> {
-    let ag: ureq::Agent = ureq::Agent::config_builder().timeout_connect(Some(std::time::Duration::from_secs(15))).build().into();
+    let ag: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_connect(Some(std::time::Duration::from_secs(15)))
+        .build()
+        .into();
     let mut r = ag.get(url).call().map_err(|e| match e {
         ureq::Error::StatusCode(c) => format!("the server answered {c}"),
         _ => "no connection to the internet".to_string(),
     })?;
-    let total = r.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()).unwrap_or(0);
+    let total = r
+        .headers()
+        .get("content-length")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
     let mut body = r.body_mut().with_config().limit(1 << 30).reader();
     let mut f = std::fs::File::create(to).map_err(|e| e.to_string())?;
     let (mut buf, mut got) = (vec![0u8; 1 << 16], 0u64);
@@ -127,7 +146,10 @@ fn unpack(zip_path: &Path, dir: &Path, m: &Model) -> Result<(), String> {
 /// `MAX_ACTIVE`, or it is the last one).
 pub fn set_active(code: &str, on: bool) -> Result<bool, String> {
     let d = dir();
-    let mut list: Vec<String> = active(&d, &chosen(&Settings::load()), &taunus_i18n::current()).into_iter().map(str::to_string).collect();
+    let mut list: Vec<String> = active(&d, &chosen(&Settings::load()), &taunus_i18n::current())
+        .into_iter()
+        .map(str::to_string)
+        .collect();
     let has = list.iter().any(|c| c == code);
     if on && !has {
         if list.len() >= MAX_ACTIVE || !installed(&d).contains(&code) {

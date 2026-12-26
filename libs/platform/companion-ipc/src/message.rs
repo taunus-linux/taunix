@@ -78,7 +78,10 @@ pub enum FromLink {
     /// this connection is gone: release its keys, forget what it asked for
     Gone(u64),
     /// (companiond) a file transfer: connect again with [`ToLink::Transfer`] and speak the transfer protocol
-    Transfer { conn: u64, header: Header },
+    Transfer {
+        conn: u64,
+        header: Header,
+    },
     /// (companiond) the answer to [`ToLink::PhoneAccess`] and similar, and what the Phones page shows (Settings)
     Admin(AdminState),
 }
@@ -97,7 +100,17 @@ pub struct Info {
 
 impl Info {
     pub fn role_info(&self, role: Role, id: String, build: String) -> RoleInfo {
-        RoleInfo { role, id, build, lang: self.lang.clone(), seed: self.seed, hue: self.hue, font: self.font.clone(), addresses: Vec::new(), port: None }
+        RoleInfo {
+            role,
+            id,
+            build,
+            lang: self.lang.clone(),
+            seed: self.seed,
+            hue: self.hue,
+            font: self.font.clone(),
+            addresses: Vec::new(),
+            port: None,
+        }
     }
 }
 
@@ -110,20 +123,40 @@ pub enum ToLink {
     /// the first line of a transfer's own connection; raw transfer protocol follows
     Transfer(u64),
     /// (shell) on connecting and on change
-    State { passcode: bool, setup_done: bool },
+    State {
+        passcode: bool,
+        setup_done: bool,
+    },
     /// (companiond)
     Info(Info),
     /// (shell) the user closed the code card
     CodeDismissed,
     /// (shell) the proof of the passcode for [`PairCard`]
-    PairToken { conn: u64, token: String },
+    PairToken {
+        conn: u64,
+        token: String,
+    },
     /// (shell, debug builds without a passcode) a tap said yes
-    PairTap { conn: u64 },
+    PairTap {
+        conn: u64,
+    },
     /// (shell) "declined", "timeout", "busy", "failed"
-    PairFailed { conn: u64, reason: String },
-    Reply { conn: u64, id: u32, ok: Option<Value>, err: Option<Error> },
+    PairFailed {
+        conn: u64,
+        reason: String,
+    },
+    Reply {
+        conn: u64,
+        id: u32,
+        ok: Option<Value>,
+        err: Option<Error>,
+    },
     /// an event for every phone whose role receives it, or only for `conn`
-    Event { name: String, p: Value, conn: Option<u64> },
+    Event {
+        name: String,
+        p: Value,
+        conn: Option<u64>,
+    },
     /// (Settings) ask for [`FromLink::Admin`]
     Admin,
     /// (Settings)

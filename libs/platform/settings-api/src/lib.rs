@@ -103,7 +103,11 @@ pub fn schema() -> Vec<SettingInfo> {
             let mut choices = stored::choices(name);
             choices.extend(live::choices(name));
             if name == "launcher_apps" {
-                choices = taunus_core::apps::all().into_iter().filter(|a| a.should_show() && !a.is_taunus()).map(|a| a.id.into()).collect();
+                choices = taunus_core::apps::all()
+                    .into_iter()
+                    .filter(|a| a.should_show() && !a.is_taunus())
+                    .map(|a| a.id.into())
+                    .collect();
             }
             let percent = matches!(name, "volume" | "brightness");
             SettingInfo {
@@ -138,7 +142,10 @@ pub fn set(name: &str, v: &Value) -> Result<(), Error> {
         return Err(Error::unsupported(format!("{name}: not available on this device")));
     }
     if let Some(flow) = needs_flow(name, v) {
-        let flow = serde_json::to_value(flow).ok().and_then(|f| f.as_str().map(str::to_string)).unwrap_or_default();
+        let flow = serde_json::to_value(flow)
+            .ok()
+            .and_then(|f| f.as_str().map(str::to_string))
+            .unwrap_or_default();
         return Err(Error::new(Code::Forbidden, flow).because(reason::NEEDS_FLOW));
     }
     match name {

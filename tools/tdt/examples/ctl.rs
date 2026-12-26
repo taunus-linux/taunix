@@ -10,7 +10,8 @@ fn main() {
     let (_, hello) = read_frame(&mut s).unwrap();
     let key = tdt::keys::host_key().unwrap();
     let sig = tdt::keys::sign(&key, &hello[1..]);
-    write_frame(&mut s, Kind::Auth, &[&key.verifying_key().to_bytes()[..], &sig[..]].concat()).unwrap();
+    write_frame(&mut s, Kind::Auth, &[&key.verifying_key().to_bytes()[..], &sig[..]].concat())
+        .unwrap();
     assert_eq!(read_frame(&mut s).unwrap().0, Kind::Ok);
     write_frame(&mut s, Kind::Req, b"control\n").unwrap();
     for line in std::io::stdin().lock().lines().map(|l| l.unwrap()) {

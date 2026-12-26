@@ -65,7 +65,8 @@ fn a_skill_reaches_nothing_but_its_broker() {
     let mut r = match Running::start(&s, &launch) {
         Ok(r) => r,
         Err(e) => {
-            let log = std::fs::read_to_string("/tmp/taunus-skill-org.taunus.probe.log").unwrap_or_default();
+            let log = std::fs::read_to_string("/tmp/taunus-skill-org.taunus.probe.log")
+                .unwrap_or_default();
             if log.contains("unshare") {
                 eprintln!("SKIPPED: no user namespaces here: {log}");
                 return;
@@ -92,7 +93,10 @@ fn a_skill_reaches_nothing_but_its_broker() {
     assert!(v["fetch"].as_str().unwrap().contains("HostError"), "the broker said no: {v}");
     assert_eq!(asked.borrow()[0].0, "taunus/fetch");
     // a tool's error is the model's business; the skill keeps running
-    assert_eq!(r.call("fail", &json!({}), &mut |_, _| Err("no".into())).unwrap(), Err("it broke".into()));
+    assert_eq!(
+        r.call("fail", &json!({}), &mut |_, _| Err("no".into())).unwrap(),
+        Err("it broke".into())
+    );
     assert!(r.alive());
 }
 
@@ -101,10 +105,18 @@ fn a_skill_reaches_nothing_but_its_broker() {
 #[ignore]
 fn weather_skill_answers() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../skills/org.taunus.weather");
-    let s = manifest::parse(&dir, &std::fs::read_to_string(dir.join("skill.json")).unwrap()).unwrap();
+    let s =
+        manifest::parse(&dir, &std::fs::read_to_string(dir.join("skill.json")).unwrap()).unwrap();
     let sdk = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../sdk/ruby/lib");
-    let mut r = Running::start(&s, &Launch { exe: env!("CARGO_BIN_EXE_taunus-skillsd").into(), sdk }).unwrap();
-    let out = r.call("forecast", &json!({"place": "Berlin", "days": 2}), &mut |m, p| taunus_skills::broker::handle(&s, m, p)).unwrap().unwrap();
+    let mut r =
+        Running::start(&s, &Launch { exe: env!("CARGO_BIN_EXE_taunus-skillsd").into(), sdk })
+            .unwrap();
+    let out = r
+        .call("forecast", &json!({"place": "Berlin", "days": 2}), &mut |m, p| {
+            taunus_skills::broker::handle(&s, m, p)
+        })
+        .unwrap()
+        .unwrap();
     eprintln!("{out}");
     let v: Value = serde_json::from_str(&out).unwrap();
     assert!(v["place"].as_str().unwrap().contains("Berlin"));
@@ -119,10 +131,13 @@ fn weather_without_a_location_says_so() {
         return;
     }
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../skills/org.taunus.weather");
-    let s = manifest::parse(&dir, &std::fs::read_to_string(dir.join("skill.json")).unwrap()).unwrap();
+    let s =
+        manifest::parse(&dir, &std::fs::read_to_string(dir.join("skill.json")).unwrap()).unwrap();
     assert!(s.perms.location);
     let sdk = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../sdk/ruby/lib");
-    let mut r = Running::start(&s, &Launch { exe: env!("CARGO_BIN_EXE_taunus-skillsd").into(), sdk }).unwrap();
+    let mut r =
+        Running::start(&s, &Launch { exe: env!("CARGO_BIN_EXE_taunus-skillsd").into(), sdk })
+            .unwrap();
     let mut asked = Vec::new();
     let out = r
         .call("forecast", &json!({}), &mut |m, _| {

@@ -106,30 +106,46 @@ impl Plan {
             app_id: format!("com.example.{pascal}"),
             title: pascal,
             socket: format!("{name}.sock"),
-            description: format!("Greets a person by name. Use it when someone asks {name} to say hello."),
+            description: format!(
+                "Greets a person by name. Use it when someone asks {name} to say hello."
+            ),
             sdk: None,
         }
     }
 
     /// The paths it will write, relative to its folder.
     pub fn files(&self) -> Vec<String> {
-        templates::files(self.kind, self.lang).iter().map(|(rel, _, _)| templates::fill(self, rel)).collect()
+        templates::files(self.kind, self.lang)
+            .iter()
+            .map(|(rel, _, _)| templates::fill(self, rel))
+            .collect()
     }
 
     pub fn check(&self) -> Result<(), String> {
         names::check_package(&self.name)?;
         names::check_app_id(&self.app_id)?;
         if !self.kind.langs().contains(&self.lang) {
-            return Err(format!("a {} cannot be written in {} yet", self.kind.label(), self.lang.name()));
+            return Err(format!(
+                "a {} cannot be written in {} yet",
+                self.kind.label(),
+                self.lang.name()
+            ));
         }
         if self.dir.exists() {
             return Err(format!("{} exists already", self.dir.display()));
         }
         match (&self.kind, &self.lang, &self.sdk) {
-            (Kind::App, Lang::Ruby, Some(Sdk::Path(root))) if !root.join("sdk/ruby/lib/taunus/ui.rb").is_file() => {
-                Err(format!("{} is not a checkout of taunix (no sdk/ruby/lib/taunus/ui.rb)", root.display()))
+            (Kind::App, Lang::Ruby, Some(Sdk::Path(root)))
+                if !root.join("sdk/ruby/lib/taunus/ui.rb").is_file() =>
+            {
+                Err(format!(
+                    "{} is not a checkout of taunix (no sdk/ruby/lib/taunus/ui.rb)",
+                    root.display()
+                ))
             }
-            (Kind::App, Lang::Ruby, Some(Sdk::Git(_)) | None) => Err("Ruby apps need the SDK as files: --sdk-path DIR (a checkout of taunix)".into()),
+            (Kind::App, Lang::Ruby, Some(Sdk::Git(_)) | None) => {
+                Err("Ruby apps need the SDK as files: --sdk-path DIR (a checkout of taunix)".into())
+            }
             _ => Ok(()),
         }
     }
@@ -154,13 +170,20 @@ impl Plan {
 /// A checkout of taunix to offer by default: TAUNUS_SDK, else the one this tool was built from (if it is still there).
 pub fn default_checkout() -> Option<PathBuf> {
     let built = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    std::env::var_os("TAUNUS_SDK").map(PathBuf::from).into_iter().chain([built]).find(|p| p.join("sdk/ruby/lib").is_dir()).and_then(|p| p.canonicalize().ok())
+    std::env::var_os("TAUNUS_SDK")
+        .map(PathBuf::from)
+        .into_iter()
+        .chain([built])
+        .find(|p| p.join("sdk/ruby/lib").is_dir())
+        .and_then(|p| p.canonicalize().ok())
 }
 
 pub fn run(args: &[String]) -> Result<(), String> {
     if args.is_empty() {
         if !std::io::stdin().is_terminal() {
-            return Err("which folder? cargo taunus new PATH (or run it in a terminal to be asked)".into());
+            return Err(
+                "which folder? cargo taunus new PATH (or run it in a terminal to be asked)".into(),
+            );
         }
         let Some(plan) = wizard::ask()? else { return Ok(()) };
         return create(&plan);
@@ -173,14 +196,19 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "--id" => id = Some(value("--id")?),
             "--lang" => lang = Lang::parse(&value("--lang")?)?,
             "--kind" => kind = Kind::parse(&value("--kind")?)?,
-            "--sdk-path" => sdk = Some(Sdk::Path(Path::new(&value("--sdk-path")?).canonicalize().map_err(|e| e.to_string())?)),
+            "--sdk-path" => {
+                sdk = Some(Sdk::Path(
+                    Path::new(&value("--sdk-path")?).canonicalize().map_err(|e| e.to_string())?,
+                ))
+            }
             "--sdk-git" => sdk = Some(Sdk::Git(value("--sdk-git")?)),
             p if !p.starts_with('-') && path.is_none() => path = Some(PathBuf::from(p)),
             other => return Err(format!("unexpected \"{other}\"")),
         }
     }
     let path = path.ok_or("which folder? cargo taunus new PATH")?;
-    let name = path.file_name().and_then(|n| n.to_str()).ok_or("the folder needs a name")?.to_string();
+    let name =
+        path.file_name().and_then(|n| n.to_str()).ok_or("the folder needs a name")?.to_string();
     let mut plan = Plan::new(kind, lang, path, &name);
     if let Some(id) = id {
         plan.app_id = id;
@@ -213,7 +241,8 @@ fn write_file(root: &Path, rel: &str, text: &str, exec: bool) -> Result<(), Stri
     std::fs::write(&to, text).map_err(|e| format!("{}: {e}", to.display()))?;
     if exec {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o755)).map_err(|e| format!("{}: {e}", to.display()))?;
+        std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o755))
+            .map_err(|e| format!("{}: {e}", to.display()))?;
     }
     Ok(())
 }

@@ -99,11 +99,24 @@ mod tests {
 
     #[test]
     fn the_examples_of_the_spec() {
-        let same = |a: &str, b: &str| assert_eq!(serde_json::from_str::<Value>(a.trim()).unwrap(), serde_json::from_str::<Value>(b).unwrap());
-        for l in [r#"{"put":{"dir":"Downloads","name":"a.jpg","size":123,"sha256":"..","conflict":"keep_both"}}"#, r#"{"get":{"path":"Pictures/a.jpg","offset":0}}"#] {
+        let same = |a: &str, b: &str| {
+            assert_eq!(
+                serde_json::from_str::<Value>(a.trim()).unwrap(),
+                serde_json::from_str::<Value>(b).unwrap()
+            )
+        };
+        for l in [
+            r#"{"put":{"dir":"Downloads","name":"a.jpg","size":123,"sha256":"..","conflict":"keep_both"}}"#,
+            r#"{"get":{"path":"Pictures/a.jpg","offset":0}}"#,
+        ] {
             same(&Header::parse(l).unwrap().to_line(), l);
         }
-        for l in [r#"{"ok":{"offset":0}}"#, r#"{"ok":{"size":123,"sha256":".."}}"#, r#"{"done":{"path":"..","skipped":false}}"#, r#"{"err":{"code":"exists","text":"x"}}"#] {
+        for l in [
+            r#"{"ok":{"offset":0}}"#,
+            r#"{"ok":{"size":123,"sha256":".."}}"#,
+            r#"{"done":{"path":"..","skipped":false}}"#,
+            r#"{"err":{"code":"exists","text":"x"}}"#,
+        ] {
             same(&Reply::parse(l).unwrap().to_line(), l);
         }
         assert_eq!(Header::parse(r#"{"hello":1,"name":"x"}"#), None);

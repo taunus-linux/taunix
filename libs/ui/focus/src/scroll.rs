@@ -28,11 +28,17 @@ fn range(item: &ItemRc, d: Dir) -> Option<(f32, f32)> {
     Some(match d {
         Dir::Up | Dir::Down => {
             let content = Flickable::FIELD_OFFSETS.content_height().apply_pin(f).get().get();
-            (Flickable::FIELD_OFFSETS.content_y().apply_pin(f).get().get(), (g.size.height - content).min(0.0))
+            (
+                Flickable::FIELD_OFFSETS.content_y().apply_pin(f).get().get(),
+                (g.size.height - content).min(0.0),
+            )
         }
         Dir::Left | Dir::Right => {
             let content = Flickable::FIELD_OFFSETS.content_width().apply_pin(f).get().get();
-            (Flickable::FIELD_OFFSETS.content_x().apply_pin(f).get().get(), (g.size.width - content).min(0.0))
+            (
+                Flickable::FIELD_OFFSETS.content_x().apply_pin(f).get().get(),
+                (g.size.width - content).min(0.0),
+            )
         }
     })
 }
@@ -58,7 +64,11 @@ pub fn scroll(fl: &ItemRc, d: Dir, frac: f32, instant: bool) -> bool {
     let set = move |fl: &ItemRc, v: f32| {
         if let Some(f) = fl.downcast::<Flickable>() {
             let f = f.as_pin_ref();
-            let p = if matches!(d, Dir::Up | Dir::Down) { Flickable::FIELD_OFFSETS.content_y() } else { Flickable::FIELD_OFFSETS.content_x() };
+            let p = if matches!(d, Dir::Up | Dir::Down) {
+                Flickable::FIELD_OFFSETS.content_y()
+            } else {
+                Flickable::FIELD_OFFSETS.content_x()
+            };
             p.apply_pin(f).set(LogicalLength::new(v));
         }
     };

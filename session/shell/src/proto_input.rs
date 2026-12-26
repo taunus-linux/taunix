@@ -4,7 +4,9 @@ use super::*;
 use std::sync::atomic::{AtomicU32, Ordering};
 use wayland_client::protocol::wl_pointer::{Axis, AxisSource, ButtonState};
 use wayland_client::WEnum;
-use wayland_protocols::wp::text_input::zv3::client::zwp_text_input_v3::{ContentHint, ContentPurpose};
+use wayland_protocols::wp::text_input::zv3::client::zwp_text_input_v3::{
+    ContentHint, ContentPurpose,
+};
 
 const BTN_LEFT: u32 = 0x110;
 /// Text sent to a phone is the end of the field, at most this many characters.
@@ -22,7 +24,8 @@ pub struct Field {
 impl Field {
     pub(super) fn content(&mut self, hint: WEnum<ContentHint>, purpose: WEnum<ContentPurpose>) {
         let hidden = matches!(hint, WEnum::Value(h) if h.intersects(ContentHint::HiddenText | ContentHint::SensitiveData));
-        self.password = hidden || matches!(purpose, WEnum::Value(ContentPurpose::Password | ContentPurpose::Pin));
+        self.password = hidden
+            || matches!(purpose, WEnum::Value(ContentPurpose::Password | ContentPurpose::Pin));
         self.url = matches!(purpose, WEnum::Value(ContentPurpose::Url));
     }
 

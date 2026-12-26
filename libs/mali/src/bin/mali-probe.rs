@@ -47,7 +47,11 @@ fn run() -> io::Result<()> {
         if out_flags & (1 << 14) != 0 { " (needs mmap)" } else { " (same va)" }
     ));
     let mut mem = dev.mem_map(gpu_va, out_flags, 64 * 1024)?;
-    say(&format!("mem_map: mapped at {:#x} (gpu va {:#x})", mem.as_bytes().as_ptr() as u64, mem.gpu_va()));
+    say(&format!(
+        "mem_map: mapped at {:#x} (gpu va {:#x})",
+        mem.as_bytes().as_ptr() as u64,
+        mem.gpu_va()
+    ));
     mem.as_bytes_mut()[..8].copy_from_slice(&0x47_50_55_5F_4F_4B_21_00u64.to_le_bytes()); // "GPU_OK!"
     dev.sync(&mem, SyncSetOp::MSYNC)?; // clean CPU -> memory
     dev.sync(&mem, SyncSetOp::CSYNC)?; // invalidate CPU -> memory
@@ -70,9 +74,9 @@ fn write_value_job(dev: &Device) -> io::Result<()> {
     mem.as_bytes_mut()[..job.len()].copy_from_slice(&job);
     dev.sync(&mem, SyncSetOp::MSYNC)?;
     dev.submit(&[AtomV2::new(1, CoreReq::CS, mem.gpu_va())])?;
-    let ev = dev
-        .wait_event(Some(Duration::from_secs(5)))?
-        .ok_or_else(|| io::Error::new(io::ErrorKind::TimedOut, "write-value job: no event in 5 s"))?;
+    let ev = dev.wait_event(Some(Duration::from_secs(5)))?.ok_or_else(|| {
+        io::Error::new(io::ErrorKind::TimedOut, "write-value job: no event in 5 s")
+    })?;
     dev.sync(&mem, SyncSetOp::CSYNC)?;
     let got = u64::from_le_bytes(mem.as_bytes()[256..264].try_into().unwrap());
     let status = job::JobHeader::exception_status(mem.as_bytes());

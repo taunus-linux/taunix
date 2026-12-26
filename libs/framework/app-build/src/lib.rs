@@ -25,7 +25,10 @@ fn try_compile() -> Result<(), String> {
 
     let ui = dir.join(&manifest.ui);
     if !ui.is_file() {
-        return Err(format!("{}: no such file (set `ui` in [package.metadata.taunus])", ui.display()));
+        return Err(format!(
+            "{}: no such file (set `ui` in [package.metadata.taunus])",
+            ui.display()
+        ));
     }
     let entry = out.join("taunus-entry.slint");
     let text = format!(
@@ -35,5 +38,6 @@ fn try_compile() -> Result<(), String> {
     std::fs::write(&entry, text)
         .and_then(|()| taunus_theme::build::backdate(&entry))
         .map_err(|e| format!("{}: {e}", entry.display()))?;
-    taunus_theme::build::compile(entry.to_str().ok_or("path is not UTF-8")?).map_err(|e| e.to_string())
+    taunus_theme::build::compile(entry.to_str().ok_or("path is not UTF-8")?)
+        .map_err(|e| e.to_string())
 }

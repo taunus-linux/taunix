@@ -28,7 +28,10 @@ pub fn models_arrived(b: &Backend, v: &Value) {
         .as_array()
         .into_iter()
         .flatten()
-        .map(|m| ModelRow { name: m["name"].as_str().unwrap_or("").into(), tools: m["tools"] == true })
+        .map(|m| ModelRow {
+            name: m["name"].as_str().unwrap_or("").into(),
+            tools: m["tools"] == true,
+        })
         .collect();
     b.set_acc_models(ModelRc::new(VecModel::from(rows)));
 }

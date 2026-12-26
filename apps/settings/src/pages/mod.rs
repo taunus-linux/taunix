@@ -1,6 +1,6 @@
 //! One module per page: each connects its part of the `Backend` global to the system.
-use crate::SettingsWindow;
 use crate::Backend;
+use crate::SettingsWindow;
 use slint::ComponentHandle;
 
 mod about;
@@ -10,7 +10,6 @@ mod accounts_web;
 mod casting;
 mod developer;
 mod display;
-pub mod wallpaper;
 mod keyboard;
 mod language;
 mod location;
@@ -24,6 +23,7 @@ mod sound;
 mod speech;
 mod sysinfo;
 mod update;
+pub mod wallpaper;
 
 pub fn connect(ui: &SettingsWindow) {
     display::connect(ui);

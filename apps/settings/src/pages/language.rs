@@ -8,7 +8,11 @@ type Language = (&'static str, &'static str);
 
 /// The languages to offer, and which one is chosen. The template only for developers (or while it is chosen).
 fn choices(developer: bool, chosen: &str) -> (Vec<Language>, usize) {
-    let offered: Vec<Language> = LANGUAGES.iter().copied().filter(|&(c, _)| c != "template" || developer || chosen == c).collect();
+    let offered: Vec<Language> = LANGUAGES
+        .iter()
+        .copied()
+        .filter(|&(c, _)| c != "template" || developer || chosen == c)
+        .collect();
     let find = |code: &str| offered.iter().position(|&(c, _)| c == code);
     let at = find(chosen).or_else(|| find(taunus_i18n::DEFAULT)).unwrap_or(0);
     (offered, at)

@@ -40,7 +40,11 @@ impl<R: Read> Read for Counted<R> {
 
 /// Unpack a gzip stream into `out` (None: only checksum it). Returns (sha256 hex, bytes). `tick` gets the number
 /// of compressed bytes read so far, after each chunk.
-pub fn unpack(gz: impl Read, mut out: Option<&mut dyn Write>, mut tick: impl FnMut(u64, u64)) -> io::Result<(String, u64)> {
+pub fn unpack(
+    gz: impl Read,
+    mut out: Option<&mut dyn Write>,
+    mut tick: impl FnMut(u64, u64),
+) -> io::Result<(String, u64)> {
     let mut src = flate2::read::MultiGzDecoder::new(Counted { inner: gz, n: 0 });
     let mut sha = Sha256::new();
     let mut buf = vec![0u8; 1 << 20];
@@ -70,7 +74,10 @@ pub fn sha_prefix(mut r: impl Read, len: u64, mut tick: impl FnMut(u64)) -> io::
     while left > 0 {
         let k = r.read(&mut buf[..left.min(1 << 20) as usize])?;
         if k == 0 {
-            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, format!("{} bytes short", left)));
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                format!("{} bytes short", left),
+            ));
         }
         sha.update(&buf[..k]);
         left -= k as u64;
@@ -137,7 +144,10 @@ mod tests {
     #[test]
     fn sums() {
         let s = "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855  system.img\n";
-        assert_eq!(parse_sum(s).unwrap(), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+        assert_eq!(
+            parse_sum(s).unwrap(),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
         assert_eq!(parse_sum("abc  x"), None);
         assert_eq!(parse_sum(""), None);
         assert_eq!(parse_sum(&"g".repeat(64)), None);

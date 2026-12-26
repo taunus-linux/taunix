@@ -66,7 +66,10 @@ fn all_states_reachable_and_consistent() {
     let states: HashSet<_> = seen.iter().map(|p| p.0).collect();
     assert_eq!(states, State::ALL.into_iter().collect());
     assert!(seen.iter().all(|&(_, u)| u.is_base()));
-    assert!(seen.iter().filter(|p| p.0.is_base()).all(|&(s, u)| s == u), "Home/App must be their own under");
+    assert!(
+        seen.iter().filter(|p| p.0.is_base()).all(|&(s, u)| s == u),
+        "Home/App must be their own under"
+    );
 }
 
 #[test]
@@ -93,7 +96,11 @@ fn scenarios() {
         if matches!(e, AppShown | AppGone) {
             continue;
         }
-        assert_eq!(fresh(Drag, Home).can(e), matches!(e, ReleaseHome | ReleaseCancel | Hold), "{e:?}");
+        assert_eq!(
+            fresh(Drag, Home).can(e),
+            matches!(e, ReleaseHome | ReleaseCancel | Hold),
+            "{e:?}"
+        );
     }
     // app closes while recents is up: under follows, closing recents lands on Home
     assert_eq!(run(App, &[ShowRecents, AppGone, Close]).state, Home);

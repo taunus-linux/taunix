@@ -24,7 +24,9 @@ thread_local! {
 pub fn __keep(app_id: &'static str, get: impl Fn() -> Option<serde_json::Value> + 'static) {
     let timer = slint::Timer::default();
     timer.start(slint::TimerMode::Repeated, EVERY, save_now);
-    KEEPER.with(|k| *k.borrow_mut() = Some(Keeper { app_id, get: Box::new(get), last: None, _timer: timer }));
+    KEEPER.with(|k| {
+        *k.borrow_mut() = Some(Keeper { app_id, get: Box::new(get), last: None, _timer: timer })
+    });
 }
 
 /// Saves the state now if it changed (the framework does this by itself; for an app that wants it at once,

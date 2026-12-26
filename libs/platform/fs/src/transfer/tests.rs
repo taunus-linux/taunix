@@ -20,14 +20,24 @@ impl Home {
         self.1.path().join(s)
     }
     fn go(&self, from: &str, to: &str, mv: bool, clash: OnClash) -> Result<()> {
-        transfer(&self.1, &[self.p(from)], &self.p(to), mv, clash, &AtomicBool::new(false), &mut |_| {})
+        transfer(
+            &self.1,
+            &[self.p(from)],
+            &self.p(to),
+            mv,
+            clash,
+            &AtomicBool::new(false),
+            &mut |_| {},
+        )
     }
     fn read(&self, s: &str) -> String {
         std::fs::read_to_string(self.p(s)).unwrap()
     }
     /// no hidden leftovers
     fn clean(&self, dir: &str) -> bool {
-        std::fs::read_dir(self.p(dir)).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().starts_with('.'))
+        std::fs::read_dir(self.p(dir))
+            .unwrap()
+            .all(|e| !e.unwrap().file_name().to_string_lossy().starts_with('.'))
     }
 }
 
@@ -57,7 +67,10 @@ fn never_overwrites_unasked() {
     let c = clashes(&h.1, &[h.p("src/a.txt")], &h.p("dest")).unwrap();
     assert_eq!(c, [Clash { name: "a.txt".into(), replaceable: true }]);
     for mv in [false, true] {
-        assert_eq!(h.go("src/a.txt", "dest", mv, OnClash::Fail), Err(Error::Exists("a.txt".into())));
+        assert_eq!(
+            h.go("src/a.txt", "dest", mv, OnClash::Fail),
+            Err(Error::Exists("a.txt".into()))
+        );
         h.go("src/a.txt", "dest", mv, OnClash::Skip).unwrap();
         assert_eq!((h.read("dest/a.txt"), h.read("src/a.txt")), ("old".into(), "new".into()));
     }
@@ -99,7 +112,9 @@ fn refuses_into_itself_and_outside() {
 fn cancelled_or_failed_leaves_nothing() {
     let h = home();
     let cancel = AtomicBool::new(false);
-    let r = transfer(&h.1, &[h.p("src")], &h.p("dest"), false, OnClash::Fail, &cancel, &mut |_| cancel.store(true, Ordering::Relaxed));
+    let r = transfer(&h.1, &[h.p("src")], &h.p("dest"), false, OnClash::Fail, &cancel, &mut |_| {
+        cancel.store(true, Ordering::Relaxed)
+    });
     assert_eq!(r, Err(Error::Cancelled));
     assert_eq!(std::fs::read_dir(h.p("dest")).unwrap().count(), 0);
     let pipe = std::ffi::CString::new(h.p("src/pipe").to_str().unwrap()).unwrap();

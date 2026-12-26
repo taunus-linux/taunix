@@ -2,14 +2,16 @@
 //! full-screen surface, mapped only while something is on it) draws the app shrinking into its
 //! card under the finger and the carousel it turns into. Geometry comes from springs stepped in
 //! `Shell::frame`, the cards are handed to Slint as plain rectangles.
-use crate::{clamp01, now_ms, with, Card, Shell, HOLD_MIN_PX, HOLD_SPEED, HOLD_TIME, HOME_PROJECTED};
+use crate::lifecycle::Key;
+use crate::{
+    clamp01, now_ms, with, Card, Shell, HOLD_MIN_PX, HOLD_SPEED, HOLD_TIME, HOME_PROJECTED,
+};
 use slint::{ComponentHandle, Model, VecModel};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use taunus_core::motion::{lerp, project, rubber, Axis, Spring, Tracker};
 use taunus_nav::Event as Ev;
 use taunus_wl::Touch;
-use crate::lifecycle::Key;
 use wayland_client::backend::ObjectId;
 
 pub const CARD_W: f32 = 640.0;
@@ -116,7 +118,9 @@ impl Stage {
 
     fn card_at(&self, x: f32, y: f32, size: (f32, f32)) -> Option<Key> {
         let mut v: Vec<&CardS> = self.cards.iter().filter(|c| !c.gone).collect();
-        v.sort_by(|a, b| (a.x.value - self.scroll.value).abs().total_cmp(&(b.x.value - self.scroll.value).abs()));
+        v.sort_by(|a, b| {
+            (a.x.value - self.scroll.value).abs().total_cmp(&(b.x.value - self.scroll.value).abs())
+        });
         v.into_iter()
             .find(|c| {
                 let (cx, cy, w, h) = self.rect(c, size);
@@ -298,7 +302,11 @@ impl Shell {
             return;
         }
         let order = self.recents_order();
-        let old = if self.stage.mode == Mode::Drag && !self.stage.cards.is_empty() { Some(self.stage.cards.remove(0)) } else { None };
+        let old = if self.stage.mode == Mode::Drag && !self.stage.cards.is_empty() {
+            Some(self.stage.cards.remove(0))
+        } else {
+            None
+        };
         let fresh = self.stage.mode == Mode::Idle;
         let mut cards = Vec::new();
         let mut old = old;
@@ -378,7 +386,8 @@ impl Shell {
             return;
         }
         let h = self.size.1;
-        let alive: Vec<Key> = self.stage.cards.iter().map(|c| c.id.clone()).filter(|k| self.key_alive(k)).collect();
+        let alive: Vec<Key> =
+            self.stage.cards.iter().map(|c| c.id.clone()).filter(|k| self.key_alive(k)).collect();
         for c in &mut self.stage.cards {
             if !c.gone && !alive.contains(&c.id) {
                 c.gone = true;
@@ -424,7 +433,10 @@ impl Shell {
                 self.recents_emptied();
             }
         }
-        if self.stage.mode == Mode::Drag && self.stage.cards.len() > 1 && self.stage.rec.value < 0.02 {
+        if self.stage.mode == Mode::Drag
+            && self.stage.cards.len() > 1
+            && self.stage.rec.value < 0.02
+        {
             self.stage.cards.truncate(1);
         }
         if !busy && self.stage.reset_when_settled {
@@ -446,7 +458,9 @@ impl Shell {
         // through: the card is solid from the first pixel of the pull and the area around it is the wallpaper. Only
         // with a snapshot to show (else the real app stays until Recents).
         let cover = match st.cards.first() {
-            Some(c) if st.mode == Mode::Drag && self.key_thumb(&c.id).is_some() => clamp01(c.m.value / 0.06),
+            Some(c) if st.mode == Mode::Drag && self.key_thumb(&c.id).is_some() => {
+                clamp01(c.m.value / 0.06)
+            }
             _ => 0.0,
         };
         let scroll = st.scroll.value;
@@ -454,21 +468,29 @@ impl Shell {
         let mut order: Vec<&CardS> = st.cards.iter().collect();
         // nearest the middle drawn last (on top), the selected card above all
         order.sort_by(|a, b| {
-            let ka = -(a.x.value - scroll).abs() + if Some(&a.id) == st.selected.as_ref() { 1e6 } else { 0.0 };
-            let kb = -(b.x.value - scroll).abs() + if Some(&b.id) == st.selected.as_ref() { 1e6 } else { 0.0 };
+            let ka = -(a.x.value - scroll).abs()
+                + if Some(&a.id) == st.selected.as_ref() { 1e6 } else { 0.0 };
+            let kb = -(b.x.value - scroll).abs()
+                + if Some(&b.id) == st.selected.as_ref() { 1e6 } else { 0.0 };
             ka.total_cmp(&kb)
         });
         let mut out = Vec::with_capacity(order.len());
         for c in order {
             let (x, y, w, h) = st.rect(c, size);
             let m = clamp01(c.m.value);
-            let mut a = clamp01(m * 3.0).max(if Some(&c.id) == first.as_ref() { cover } else { 0.0 }) * fade;
+            let mut a =
+                clamp01(m * 3.0).max(if Some(&c.id) == first.as_ref() { cover } else { 0.0 })
+                    * fade;
             if Some(&c.id) != first.as_ref() && Some(&c.id) != st.selected.as_ref() {
                 a *= rec;
             }
             a *= clamp01(1.0 + c.y.value / (size.1 * 0.45));
             let thumb = self.key_thumb(&c.id);
-            let (focus, close_focus) = st.cards.iter().position(|x| x.id == c.id).map_or((false, false), |i| st.focus_flags(i));
+            let (focus, close_focus) = st
+                .cards
+                .iter()
+                .position(|x| x.id == c.id)
+                .map_or((false, false), |i| st.focus_flags(i));
             out.push(Card {
                 x,
                 y,
@@ -518,7 +540,9 @@ impl Shell {
                 st.scroll.snap(st.scroll.value, 0.0); // catch the carousel mid-flight
                 st.scroll0 = st.scroll.value;
                 st.hit = st.card_at(x, y, self.size);
-                if let Some(c) = st.hit.as_ref().and_then(|h| st.cards.iter_mut().find(|c| &c.id == h)) {
+                if let Some(c) =
+                    st.hit.as_ref().and_then(|h| st.cards.iter_mut().find(|c| &c.id == h))
+                {
                     c.y.snap(c.y.value, 0.0);
                 }
             }
@@ -533,12 +557,20 @@ impl Shell {
                     Some(Axis::X) => {
                         let lim = (st.live() as f32 - 1.0).max(0.0) * PITCH;
                         let v = st.scroll0 - st.trk.dx;
-                        let v = if v < 0.0 { -rubber(-v, 120.0) } else if v > lim { lim + rubber(v - lim, 120.0) } else { v };
+                        let v = if v < 0.0 {
+                            -rubber(-v, 120.0)
+                        } else if v > lim {
+                            lim + rubber(v - lim, 120.0)
+                        } else {
+                            v
+                        };
                         st.scroll.snap(v, 0.0);
                     }
                     Some(Axis::Y) => {
                         let dy = st.trk.dy;
-                        if let Some(c) = st.hit.as_ref().and_then(|h| st.cards.iter_mut().find(|c| &c.id == h)) {
+                        if let Some(c) =
+                            st.hit.as_ref().and_then(|h| st.cards.iter_mut().find(|c| &c.id == h))
+                        {
                             c.y.snap(if dy < 0.0 { dy } else { rubber(dy, 70.0) }, 0.0);
                         }
                     }
@@ -633,7 +665,15 @@ impl Shell {
 
     fn pill_sync_finger(&mut self, cancelled: bool) {
         let t = &self.pill.trk;
-        self.pill.f = Finger { dx: t.dx, dy: t.dy, vx: t.vx, vy: t.vy, axis: t.axis, down: t.down, cancelled };
+        self.pill.f = Finger {
+            dx: t.dx,
+            dy: t.dy,
+            vx: t.vx,
+            vy: t.vy,
+            axis: t.axis,
+            down: t.down,
+            cancelled,
+        };
     }
 
     fn pill_speed(&self) -> f32 {
@@ -677,7 +717,10 @@ impl Shell {
             if f.axis == Some(Axis::Y) && f.dy < 0.0 && self.media_visible() {
                 // like an app: the bar takes it away, home is under it
                 self.pill.state = PillState::Media;
-            } else if f.axis == Some(Axis::Y) && f.dy < 0.0 && self.nav.state == taunus_nav::State::Recents {
+            } else if f.axis == Some(Axis::Y)
+                && f.dy < 0.0
+                && self.nav.state == taunus_nav::State::Recents
+            {
                 // pulling the bar up always goes Home, also from Recents
                 self.pill.state = PillState::RecentsUp;
             } else if f.axis == Some(Axis::Y) && f.dy < 0.0 {
@@ -696,7 +739,8 @@ impl Shell {
                     self.pill.state = PillState::Ignore;
                 }
             } else {
-                self.pill.state = if f.axis == Some(Axis::X) { PillState::Side } else { PillState::Ignore };
+                self.pill.state =
+                    if f.axis == Some(Axis::X) { PillState::Side } else { PillState::Ignore };
             }
         }
         if matches!(self.pill.state, PillState::Drag | PillState::RecentsUp | PillState::Media) {
@@ -720,7 +764,10 @@ impl Shell {
         let now = Instant::now();
         if self.pill_speed() > HOLD_SPEED {
             self.pill.moving = now;
-        } else if -self.pill.f.dy > HOLD_MIN_PX && (now - self.pill.moving).as_secs_f32() > HOLD_TIME && self.fire(Ev::Hold) {
+        } else if -self.pill.f.dy > HOLD_MIN_PX
+            && (now - self.pill.moving).as_secs_f32() > HOLD_TIME
+            && self.fire(Ev::Hold)
+        {
             self.pill.state = PillState::Recents;
             self.pill.open_dy = self.pill.f.dy;
             self.pill.p.to(0.0, Some(0.25), None);

@@ -31,7 +31,10 @@ impl Phone {
         let pin = shared.hub().fingerprint();
         let config = tls::client_config(me, Some(pin)).unwrap();
         let name = ServerName::try_from(tls::SERVER_NAME).unwrap();
-        Phone { tls: TlsConnector::from(config).connect(name, near).await.unwrap(), lines: Default::default() }
+        Phone {
+            tls: TlsConnector::from(config).connect(name, near).await.unwrap(),
+            lines: Default::default(),
+        }
     }
 
     async fn send(&mut self, line: &str) {
@@ -53,7 +56,8 @@ impl Phone {
     }
 
     async fn call(&mut self, id: u32, method: &str, params: Value) -> Value {
-        self.send(&ToDevice::Request { id: Some(id), method: method.into(), params }.to_line()).await;
+        self.send(&ToDevice::Request { id: Some(id), method: method.into(), params }.to_line())
+            .await;
         loop {
             if let ToPhone::Reply { id: got, result } = self.read().await.expect("open") {
                 assert_eq!(got, id);

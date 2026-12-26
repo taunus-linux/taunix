@@ -21,22 +21,58 @@ fn ask(cmd: &str) -> Option<Status> {
 }
 
 fn megabytes(b: u64) -> String {
-    if b >= 1 << 30 { format!("{:.1} GB", b as f64 / (1u64 << 30) as f64) } else { format!("{} MB", b >> 20) }
+    if b >= 1 << 30 {
+        format!("{:.1} GB", b as f64 / (1u64 << 30) as f64)
+    } else {
+        format!("{} MB", b >> 20)
+    }
 }
 
 /// (title, value, footer, busy, tappable) of the row for a status.
 fn texts(st: Option<&Status>) -> (String, String, String, bool, bool) {
     let none = String::new;
-    let Some(st) = st else { return (t!("about.update-check"), t!("about.update-unavailable"), none(), false, false) };
+    let Some(st) = st else {
+        return (t!("about.update-check"), t!("about.update-unavailable"), none(), false, false);
+    };
     match st.phase {
         Phase::Idle => (t!("about.update-check"), none(), none(), false, true),
-        Phase::Checking => (t!("about.update-check"), t!("about.update-checking"), none(), true, false),
-        Phase::UpToDate => (t!("about.update-check"), t!("about.update-uptodate"), none(), false, true),
-        Phase::Available => (t!("about.update-install", st.version), megabytes(st.size), t!("about.update-footer"), false, true),
-        Phase::Downloading => (t!("about.update-install", st.version), t!("about.update-downloading", st.percent), t!("about.update-footer"), true, false),
-        Phase::Verifying => (t!("about.update-install", st.version), t!("about.update-verifying"), t!("about.update-footer"), true, false),
-        Phase::Installing => (t!("about.update-install", st.version), t!("about.update-installing"), none(), true, false),
-        Phase::Error => (t!("about.update-check"), none(), t!("about.update-error", st.error), false, true),
+        Phase::Checking => {
+            (t!("about.update-check"), t!("about.update-checking"), none(), true, false)
+        }
+        Phase::UpToDate => {
+            (t!("about.update-check"), t!("about.update-uptodate"), none(), false, true)
+        }
+        Phase::Available => (
+            t!("about.update-install", st.version),
+            megabytes(st.size),
+            t!("about.update-footer"),
+            false,
+            true,
+        ),
+        Phase::Downloading => (
+            t!("about.update-install", st.version),
+            t!("about.update-downloading", st.percent),
+            t!("about.update-footer"),
+            true,
+            false,
+        ),
+        Phase::Verifying => (
+            t!("about.update-install", st.version),
+            t!("about.update-verifying"),
+            t!("about.update-footer"),
+            true,
+            false,
+        ),
+        Phase::Installing => (
+            t!("about.update-install", st.version),
+            t!("about.update-installing"),
+            none(),
+            true,
+            false,
+        ),
+        Phase::Error => {
+            (t!("about.update-check"), none(), t!("about.update-error", st.error), false, true)
+        }
     }
 }
 

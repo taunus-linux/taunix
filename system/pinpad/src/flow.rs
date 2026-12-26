@@ -40,7 +40,14 @@ pub struct Flow {
 impl Flow {
     pub fn start(kind: Kind) -> Flow {
         let step = if kind == Kind::On { Step::New } else { Step::Current };
-        Flow { kind, step, entry: String::new(), first: String::new(), current: None, message: String::new() }
+        Flow {
+            kind,
+            step,
+            entry: String::new(),
+            first: String::new(),
+            current: None,
+            message: String::new(),
+        }
     }
 
     pub fn title(&self) -> String {
@@ -70,11 +77,14 @@ impl Flow {
 
     /// A digit key. Returns the completed code when the step has a fixed length and it is reached.
     pub fn digit(&mut self, d: &str, current_length: Option<usize>) -> Option<String> {
-        if self.entry.len() >= self.auto_length(current_length).unwrap_or(MAX) || !d.chars().all(|c| c.is_ascii_digit()) {
+        if self.entry.len() >= self.auto_length(current_length).unwrap_or(MAX)
+            || !d.chars().all(|c| c.is_ascii_digit())
+        {
             return None;
         }
         self.entry.push_str(d);
-        (Some(self.entry.len()) == self.auto_length(current_length)).then(|| std::mem::take(&mut self.entry))
+        (Some(self.entry.len()) == self.auto_length(current_length))
+            .then(|| std::mem::take(&mut self.entry))
     }
 
     /// The current passcode the user entered (none when turning it on).
@@ -114,7 +124,9 @@ impl Flow {
                 self.step = Step::Confirm;
                 Outcome::Next
             }
-            Step::Confirm if code == self.first => Outcome::Finished(Some(code.to_string()), "Passcode set"),
+            Step::Confirm if code == self.first => {
+                Outcome::Finished(Some(code.to_string()), "Passcode set")
+            }
             Step::Confirm => {
                 self.message = t!("passcode.mismatch");
                 self.step = Step::New;
@@ -145,7 +157,10 @@ mod tests {
         assert_eq!(f.accept("1234", |_| false), Outcome::Next);
         // confirm has a known length: completes by itself
         assert_eq!(type_code(&mut f, "1234", None).as_deref(), Some("1234"));
-        assert_eq!(f.accept("1234", |_| false), Outcome::Finished(Some("1234".into()), "Passcode set"));
+        assert_eq!(
+            f.accept("1234", |_| false),
+            Outcome::Finished(Some("1234".into()), "Passcode set")
+        );
         assert_eq!(f.current(), None);
     }
 
@@ -154,7 +169,10 @@ mod tests {
         let mut f = Flow::start(Kind::On);
         f.accept("1234", |_| false);
         f.accept("1235", |_| false);
-        assert_eq!((f.step, f.message.as_str()), (Step::New, "The passcodes did not match. Try again."));
+        assert_eq!(
+            (f.step, f.message.as_str()),
+            (Step::New, "The passcodes did not match. Try again.")
+        );
     }
 
     #[test]
@@ -174,7 +192,10 @@ mod tests {
         assert_eq!(f.step, Step::New);
         assert_eq!(f.current(), Some("1234"));
         f.accept("567890", |_| false);
-        assert_eq!(f.accept("567890", |_| false), Outcome::Finished(Some("567890".into()), "Passcode set"));
+        assert_eq!(
+            f.accept("567890", |_| false),
+            Outcome::Finished(Some("567890".into()), "Passcode set")
+        );
         assert_eq!(f.current(), Some("1234"));
     }
 

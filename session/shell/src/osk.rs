@@ -116,7 +116,11 @@ impl Kbd {
         if self.shift == 0 {
             return ch;
         }
-        kbd::SHIFT_DIGITS.iter().find(|(d, _)| *d == ch).map(|(_, s)| *s).unwrap_or_else(|| kbd::upper(ch))
+        kbd::SHIFT_DIGITS
+            .iter()
+            .find(|(d, _)| *d == ch)
+            .map(|(_, s)| *s)
+            .unwrap_or_else(|| kbd::upper(ch))
     }
 }
 
@@ -140,7 +144,12 @@ impl Shell {
         let (sw, sh) = self.size;
         let x = self.kbd.fx.unwrap_or((sw - FLOAT_W) / 2.0);
         let y = self.kbd.fy.unwrap_or(sh - FLOAT_H - PILL_HEIGHT - 20.0);
-        (x.clamp(0.0, (sw - FLOAT_W).max(0.0)), y.clamp(0.0, (sh - FLOAT_H).max(0.0)), FLOAT_W, FLOAT_H)
+        (
+            x.clamp(0.0, (sw - FLOAT_W).max(0.0)),
+            y.clamp(0.0, (sh - FLOAT_H).max(0.0)),
+            FLOAT_W,
+            FLOAT_H,
+        )
     }
 
     fn dock_rect(&self) -> Rect {
@@ -159,9 +168,15 @@ impl Shell {
     fn kbd_go(&mut self, r: Rect, snap: bool) {
         // apps move their text fields out of the keyboard's way: tell them where it is going to be
         let on_screen = r.1 < self.size.1 - 1.0;
-        taunus_core::keyboard::publish(on_screen.then_some(taunus_core::keyboard::Rect { x: r.0, y: r.1, w: r.2, h: r.3 }));
+        taunus_core::keyboard::publish(on_screen.then_some(taunus_core::keyboard::Rect {
+            x: r.0,
+            y: r.1,
+            w: r.2,
+            h: r.3,
+        }));
         let k = &mut self.kbd;
-        for (s, v) in [&mut k.x, &mut k.y, &mut k.w, &mut k.h].into_iter().zip([r.0, r.1, r.2, r.3]) {
+        for (s, v) in [&mut k.x, &mut k.y, &mut k.w, &mut k.h].into_iter().zip([r.0, r.1, r.2, r.3])
+        {
             if snap {
                 s.snap(v, 0.0);
             } else {
@@ -213,9 +228,9 @@ impl Shell {
 
     fn key_at(&self, x: f32, y: f32) -> Option<(kbd::Key, KeyId, Rect)> {
         let g = GAP / 2.0;
-        self.layout(self.kbd.rect())
-            .into_iter()
-            .find(|(_, _, (kx, ky, kw, kh))| kx - g <= x && x <= kx + kw + g && ky - g <= y && y <= ky + kh + g)
+        self.layout(self.kbd.rect()).into_iter().find(|(_, _, (kx, ky, kw, kh))| {
+            kx - g <= x && x <= kx + kw + g && ky - g <= y && y <= ky + kh + g
+        })
     }
 
     // ---- show / hide
@@ -277,7 +292,9 @@ impl Shell {
             if hw || taunus_core::hw::remote_control_active() {
                 return;
             }
-            if !self.lock.locked && matches!(self.nav.state, taunus_nav::State::App | taunus_nav::State::Home) {
+            if !self.lock.locked
+                && matches!(self.nav.state, taunus_nav::State::App | taunus_nav::State::Home)
+            {
                 self.kbd_show();
             }
         } else {
@@ -317,7 +334,10 @@ impl Shell {
             crate::input(self.w.kbd.window(), None); // never lose the finger while dragging
         } else {
             let (x, y, w, h) = self.kbd.rect();
-            crate::input(self.w.kbd.window(), Some(&[(x as i32, y as i32 - 4, w as i32 + 1, h as i32 + 8)]));
+            crate::input(
+                self.w.kbd.window(),
+                Some(&[(x as i32, y as i32 - 4, w as i32 + 1, h as i32 + 8)]),
+            );
         }
     }
 
@@ -338,8 +358,11 @@ impl Shell {
         ui.set_snap_hint(k.snap_hint);
         ui.set_dock_y(self.size.1 - DOCK_H);
         let ic = ui.global::<crate::Icon>();
-        let pressed: HashMap<KeyId, bool> =
-            k.touches.values().filter_map(|t| if let T::Key { id, .. } = t { Some((*id, true)) } else { None }).collect();
+        let pressed: HashMap<KeyId, bool> = k
+            .touches
+            .values()
+            .filter_map(|t| if let T::Key { id, .. } = t { Some((*id, true)) } else { None })
+            .collect();
         let mut caps = Vec::new();
         for (key, id, (kx, ky, kw, kh)) in self.layout((x, y, w, h)) {
             let (focus, down) = self.osk_focus(id);
@@ -416,18 +439,35 @@ impl Shell {
                 w: pw,
                 h: ph,
                 cell,
-                items: Rc::new(VecModel::from(items.iter().map(|c| slint::SharedString::from(c.to_string())).collect::<Vec<_>>())).into(),
+                items: Rc::new(VecModel::from(
+                    items
+                        .iter()
+                        .map(|c| slint::SharedString::from(c.to_string()))
+                        .collect::<Vec<_>>(),
+                ))
+                .into(),
                 sel: if popup.is_some() { *sel as i32 } else { -1 },
             });
         }
         // the focused key's alternates (TV: OK held)
         if let (Some((items, sel)), Some(f)) = (&k.nav.popup, k.nav.focus) {
-            if let Some((_, _, (kx, ky, kw, kh))) = self.layout((x, y, w, h)).into_iter().find(|(_, id, _)| *id == f) {
+            if let Some((_, _, (kx, ky, kw, kh))) =
+                self.layout((x, y, w, h)).into_iter().find(|(_, id, _)| *id == f)
+            {
                 let cell = kh * 0.9;
                 let (pw, ph) = (items.len() as f32 * cell, kh * 1.15);
                 let px = (kx + kw / 2.0 - pw / 2.0).clamp(4.0, (self.size.0 - pw - 4.0).max(4.0));
-                let it: Vec<slint::SharedString> = items.iter().map(|c| c.to_string().into()).collect();
-                pops.push(KeyPopup { x: px, y: ky - ph - 8.0, w: pw, h: ph, cell, items: Rc::new(VecModel::from(it)).into(), sel: *sel as i32 });
+                let it: Vec<slint::SharedString> =
+                    items.iter().map(|c| c.to_string().into()).collect();
+                pops.push(KeyPopup {
+                    x: px,
+                    y: ky - ph - 8.0,
+                    w: pw,
+                    h: ph,
+                    cell,
+                    items: Rc::new(VecModel::from(it)).into(),
+                    sel: *sel as i32,
+                });
             }
         }
         k.popups.set_vec(pops);
@@ -470,7 +510,15 @@ impl Shell {
                 self.kbd.touches.insert(tid, T::Hide);
             } else {
                 self.kbd.touches.insert(tid, T::Drag);
-                self.kbd.drag = Some(DragS { tid, x0: x, y0: y, moved: false, gx: (x - rx) / rw.max(1.0), gy: y - ry, pos: (rx, ry) });
+                self.kbd.drag = Some(DragS {
+                    tid,
+                    x0: x,
+                    y0: y,
+                    moved: false,
+                    gx: (x - rx) / rw.max(1.0),
+                    gy: y - ry,
+                    pos: (rx, ry),
+                });
             }
             return;
         }
@@ -503,7 +551,9 @@ impl Shell {
 
     fn open_popup(&mut self, tid: i32, gen: u64) {
         let up = self.kbd.shift > 0;
-        let Some(T::Key { key, popup, sel, gen: g, .. }) = self.kbd.touches.get_mut(&tid) else { return };
+        let Some(T::Key { key, popup, sel, gen: g, .. }) = self.kbd.touches.get_mut(&tid) else {
+            return;
+        };
         if *g != gen {
             return;
         }
@@ -518,7 +568,9 @@ impl Shell {
 
     fn t_move(&mut self, tid: i32, x: f32, y: f32) {
         match self.kbd.touches.get_mut(&tid) {
-            Some(T::Drag) if self.kbd.drag.as_ref().is_some_and(|d| d.tid == tid) => self.drag_move(x, y),
+            Some(T::Drag) if self.kbd.drag.as_ref().is_some_and(|d| d.tid == tid) => {
+                self.drag_move(x, y)
+            }
             Some(T::Key { rect: (kx, _, kw, kh), popup: Some(items), sel, .. }) => {
                 let n = items.len();
                 let cell = *kh * 0.9;
@@ -579,7 +631,11 @@ impl Shell {
                             self.kbd_go(r, false);
                         }
                         let k = &self.kbd;
-                        let num = |v: Option<f32>| v.and_then(|v| serde_json::Number::from_f64(v as f64)).map(serde_json::Value::Number).unwrap_or(serde_json::Value::Null);
+                        let num = |v: Option<f32>| {
+                            v.and_then(|v| serde_json::Number::from_f64(v as f64))
+                                .map(serde_json::Value::Number)
+                                .unwrap_or(serde_json::Value::Null)
+                        };
                         let _ = Settings::save([
                             ("kbd_docked".to_string(), serde_json::Value::Bool(k.docked)),
                             ("kbd_x".to_string(), num(k.fx)),
@@ -616,7 +672,9 @@ impl Shell {
     fn press(&mut self, key: kbd::Key, popup: Option<Vec<char>>, sel: usize) {
         match key.kind {
             Kind::Char => {
-                let ch = popup.and_then(|p| p.get(sel).copied()).unwrap_or_else(|| self.kbd.face(first(key.value)));
+                let ch = popup
+                    .and_then(|p| p.get(sel).copied())
+                    .unwrap_or_else(|| self.kbd.face(first(key.value)));
                 self.type_char(ch);
                 if self.kbd.shift == 1 {
                     self.kbd.shift = 0;
@@ -654,7 +712,16 @@ impl Shell {
         let touches: Vec<String> = k
             .touches
             .iter()
-            .map(|(id, t)| format!("{id}:{}", match t { T::Hide => "hide", T::Drag => "drag", T::Key { .. } => "key" }))
+            .map(|(id, t)| {
+                format!(
+                    "{id}:{}",
+                    match t {
+                        T::Hide => "hide",
+                        T::Drag => "drag",
+                        T::Key { .. } => "key",
+                    }
+                )
+            })
             .collect();
         format!(
             "kbd visible {} docked {} rect [{}, {}, {}, {}] layer {} shift {} touches [{}] drag {}\n",

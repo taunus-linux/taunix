@@ -56,7 +56,8 @@ fn ask(ui: &SettingsWindow, msg: Value) {
 }
 
 fn open(ui: &SettingsWindow) -> Option<UnixStream> {
-    let s = UnixStream::connect(taunus_core::paths::runtime_dir().join("taunus-voice.sock")).ok()?;
+    let s =
+        UnixStream::connect(taunus_core::paths::runtime_dir().join("taunus-voice.sock")).ok()?;
     let r = s.try_clone().ok()?;
     let weak = ui.as_weak();
     std::thread::spawn(move || {

@@ -6,9 +6,18 @@ mod ffi {
     use std::ffi::{c_char, c_int, c_void};
     #[link(name = "espeak-ng")]
     extern "C" {
-        pub fn espeak_Initialize(output: c_int, buflength: c_int, path: *const c_char, options: c_int) -> c_int;
+        pub fn espeak_Initialize(
+            output: c_int,
+            buflength: c_int,
+            path: *const c_char,
+            options: c_int,
+        ) -> c_int;
         pub fn espeak_SetVoiceByName(name: *const c_char) -> c_int;
-        pub fn espeak_TextToPhonemes(textptr: *mut *const c_void, textmode: c_int, phonememode: c_int) -> *const c_char;
+        pub fn espeak_TextToPhonemes(
+            textptr: *mut *const c_void,
+            textmode: c_int,
+            phonememode: c_int,
+        ) -> *const c_char;
     }
     pub const AUDIO_OUTPUT_RETRIEVAL: c_int = 1;
     pub const CHARS_UTF8: c_int = 1;
@@ -22,7 +31,9 @@ pub fn phonemes(voice: &str, text: &str) -> Result<String, String> {
     use std::sync::Once;
     static INIT: Once = Once::new();
     static mut RATE: i32 = -1;
-    INIT.call_once(|| unsafe { RATE = ffi::espeak_Initialize(ffi::AUDIO_OUTPUT_RETRIEVAL, 0, std::ptr::null(), 0) });
+    INIT.call_once(|| unsafe {
+        RATE = ffi::espeak_Initialize(ffi::AUDIO_OUTPUT_RETRIEVAL, 0, std::ptr::null(), 0)
+    });
     if unsafe { RATE } < 0 {
         return Err("espeak-ng could not start".into());
     }
@@ -59,7 +70,10 @@ pub fn phonemes(_voice: &str, _text: &str) -> Result<String, String> {
 #[cfg_attr(not(tts), allow(dead_code))]
 fn closing(clause: &str) -> Option<char> {
     let c: Vec<char> = clause.chars().collect();
-    (0..c.len()).rev().find(|&i| ".,;:!?".contains(c[i]) && c.get(i + 1).is_none_or(|n| n.is_whitespace())).map(|i| c[i])
+    (0..c.len())
+        .rev()
+        .find(|&i| ".,;:!?".contains(c[i]) && c.get(i + 1).is_none_or(|n| n.is_whitespace()))
+        .map(|i| c[i])
 }
 
 #[cfg(test)]

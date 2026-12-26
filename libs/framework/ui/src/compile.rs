@@ -31,18 +31,29 @@ fn spin<F: std::future::Future>(f: F) -> F::Output {
 
 /// The .po files of the theme's and the app's `lang/` (if any), into a cache folder; None when there are none.
 fn translations(lang: Option<&Path>, domain: &str) -> Result<Option<PathBuf>, String> {
-    let dirs: Vec<PathBuf> = [Some(theme_dir().join("lang")), lang.map(Path::to_path_buf)].into_iter().flatten().filter(|d| d.is_dir()).collect();
+    let dirs: Vec<PathBuf> = [Some(theme_dir().join("lang")), lang.map(Path::to_path_buf)]
+        .into_iter()
+        .flatten()
+        .filter(|d| d.is_dir())
+        .collect();
     if dirs.is_empty() {
         return Ok(None);
     }
-    let cache = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")));
+    let cache = std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")));
     let out = cache.unwrap_or_else(std::env::temp_dir).join("taunus-ui").join(domain).join("po");
     taunus_i18n::generate::po(&dirs, domain, &out)?;
     Ok(Some(out))
 }
 
 /// The window component of `ui` (`component` names it; else the file's last exported one).
-pub fn compile(ui: &Path, component: Option<&str>, lang: Option<&Path>, domain: &str) -> Result<ComponentDefinition, String> {
+pub fn compile(
+    ui: &Path,
+    component: Option<&str>,
+    lang: Option<&Path>,
+    domain: &str,
+) -> Result<ComponentDefinition, String> {
     let ui = ui.canonicalize().map_err(|e| format!("{}: {e}", ui.display()))?;
     let mut c = Compiler::default();
     c.set_library_paths(HashMap::from([("taunus".to_string(), theme_dir().join("slint"))]));
@@ -58,12 +69,22 @@ pub fn compile(ui: &Path, component: Option<&str>, lang: Option<&Path>, domain: 
     );
     let entry = ui.with_file_name(".taunus-entry.slint");
     let r = spin(c.build_from_source(src, entry));
-    let errors: Vec<String> = r.diagnostics().filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error).map(|d| d.to_string()).collect();
+    let errors: Vec<String> = r
+        .diagnostics()
+        .filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error)
+        .map(|d| d.to_string())
+        .collect();
     if !errors.is_empty() {
         return Err(errors.join("\n"));
     }
     match component {
-        Some(n) => r.component(n).ok_or_else(|| format!("{} has no exported component {n}", ui.display())),
-        None => r.component_names().last().and_then(|n| r.component(n)).ok_or_else(|| format!("{} exports no component", ui.display())),
+        Some(n) => {
+            r.component(n).ok_or_else(|| format!("{} has no exported component {n}", ui.display()))
+        }
+        None => r
+            .component_names()
+            .last()
+            .and_then(|n| r.component(n))
+            .ok_or_else(|| format!("{} exports no component", ui.display())),
     }
 }

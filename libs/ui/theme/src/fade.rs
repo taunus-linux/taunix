@@ -22,7 +22,11 @@ thread_local! {
 
 /// Ease in and out (cubic).
 fn ease(t: f32) -> f32 {
-    if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0 }
+    if t < 0.5 {
+        4.0 * t * t * t
+    } else {
+        1.0 - (-2.0 * t + 2.0).powi(3) / 2.0
+    }
 }
 
 /// Call `step` every frame for `dur` with the eased progress 0..=1 (the last call gets exactly 1).

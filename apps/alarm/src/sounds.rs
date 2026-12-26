@@ -12,7 +12,14 @@ fn name(all: &[Ringtone], id: &str) -> String {
 pub fn connect(ui: &AlarmWindow) {
     let all = taunus_ringtones::all();
     let c = ui.global::<Clock>();
-    let items: Vec<RingtoneItem> = all.iter().map(|r| RingtoneItem { id: r.id.as_str().into(), name: r.name.as_str().into(), artist: r.artist.as_str().into() }).collect();
+    let items: Vec<RingtoneItem> = all
+        .iter()
+        .map(|r| RingtoneItem {
+            id: r.id.as_str().into(),
+            name: r.name.as_str().into(),
+            artist: r.artist.as_str().into(),
+        })
+        .collect();
     c.set_ringtones(ModelRc::new(VecModel::from(items)));
     c.on_ringtone_name(move |id: SharedString| name(&all, &id).into());
 }

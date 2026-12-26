@@ -5,21 +5,31 @@ use std::path::Path;
 
 /// The installed public key (`KEY_FILE`).
 pub fn installed_key() -> Result<[u8; 32], String> {
-    let text = std::fs::read_to_string(crate::KEY_FILE).map_err(|e| format!("{}: {e}", crate::KEY_FILE))?;
+    let text = std::fs::read_to_string(crate::KEY_FILE)
+        .map_err(|e| format!("{}: {e}", crate::KEY_FILE))?;
     parse_key(&text)
 }
 
 pub fn parse_key(text: &str) -> Result<[u8; 32], String> {
-    B64.decode(text.trim()).ok().and_then(|k| k.try_into().ok()).ok_or_else(|| "the skill key is not 32 bytes of base64".into())
+    B64.decode(text.trim())
+        .ok()
+        .and_then(|k| k.try_into().ok())
+        .ok_or_else(|| "the skill key is not 32 bytes of base64".into())
 }
 
 /// Ok when the folder is exactly what was signed.
 pub fn bundle(dir: &Path, key: &[u8; 32]) -> Result<(), String> {
-    let sig = std::fs::read_to_string(dir.join(crate::SIG_FILE)).map_err(|_| "not signed (no skill.sig)".to_string())?;
-    let sig: [u8; 64] = B64.decode(sig.trim()).ok().and_then(|s| s.try_into().ok()).ok_or("skill.sig is not 64 bytes of base64")?;
+    let sig = std::fs::read_to_string(dir.join(crate::SIG_FILE))
+        .map_err(|_| "not signed (no skill.sig)".to_string())?;
+    let sig: [u8; 64] = B64
+        .decode(sig.trim())
+        .ok()
+        .and_then(|s| s.try_into().ok())
+        .ok_or("skill.sig is not 64 bytes of base64")?;
     let message = crate::bundle::message(dir)?;
     let key = VerifyingKey::from_bytes(key).map_err(|_| "the skill key is not valid")?;
-    key.verify(&message, &Signature::from_bytes(&sig)).map_err(|_| "the signature does not match (changed, or not signed by Taunus)".into())
+    key.verify(&message, &Signature::from_bytes(&sig))
+        .map_err(|_| "the signature does not match (changed, or not signed by Taunus)".into())
 }
 
 #[cfg(test)]

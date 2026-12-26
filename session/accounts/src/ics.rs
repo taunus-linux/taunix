@@ -9,7 +9,12 @@ pub fn fetch(ag: &ureq::Agent, url: &str) -> Result<String, String> {
     if !r.status().is_success() {
         return Err(crate::status_text(r.status().as_u16()));
     }
-    let text = r.body_mut().with_config().limit(32 << 20).read_to_string().map_err(|e| crate::net_text(&e))?;
+    let text = r
+        .body_mut()
+        .with_config()
+        .limit(32 << 20)
+        .read_to_string()
+        .map_err(|e| crate::net_text(&e))?;
     if !text.contains("BEGIN:VCALENDAR") {
         return Err(taunus_i18n::t!("accounts.not-a-calendar"));
     }
@@ -17,11 +22,18 @@ pub fn fetch(ag: &ureq::Agent, url: &str) -> Result<String, String> {
 }
 
 pub fn calendar_name(text: &str) -> Option<String> {
-    text.lines().find_map(|l| l.strip_prefix("X-WR-CALNAME:")).map(|s| s.trim().replace("\\,", ",")).filter(|s| !s.is_empty())
+    text.lines()
+        .find_map(|l| l.strip_prefix("X-WR-CALNAME:"))
+        .map(|s| s.trim().replace("\\,", ","))
+        .filter(|s| !s.is_empty())
 }
 
 fn local_ms(n: NaiveDateTime) -> i64 {
-    Local.from_local_datetime(&n).earliest().map(|d| d.timestamp_millis()).unwrap_or_else(|| n.and_utc().timestamp_millis())
+    Local
+        .from_local_datetime(&n)
+        .earliest()
+        .map(|d| d.timestamp_millis())
+        .unwrap_or_else(|| n.and_utc().timestamp_millis())
 }
 
 fn day_ms(d: NaiveDate) -> i64 {
@@ -35,11 +47,15 @@ pub fn when(d: &DatePerhapsTime) -> Option<(i64, bool)> {
         DatePerhapsTime::DateTime(c) => Some((
             match c {
                 CalendarDateTime::Floating(n) => local_ms(*n),
-                other => other.try_into_utc().map(|u| u.timestamp_millis()).or_else(|| match other {
-                    // unknown TZID (e.g. a Windows zone name): read it as local time
-                    CalendarDateTime::WithTimezone { date_time, .. } => Some(local_ms(*date_time)),
-                    _ => None,
-                })?,
+                other => {
+                    other.try_into_utc().map(|u| u.timestamp_millis()).or_else(|| match other {
+                        // unknown TZID (e.g. a Windows zone name): read it as local time
+                        CalendarDateTime::WithTimezone { date_time, .. } => {
+                            Some(local_ms(*date_time))
+                        }
+                        _ => None,
+                    })?
+                }
             },
             false,
         )),
@@ -47,7 +63,13 @@ pub fn when(d: &DatePerhapsTime) -> Option<(i64, bool)> {
 }
 
 fn unescape(s: &str) -> String {
-    s.replace("\\n", " ").replace("\\N", " ").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\").trim().to_string()
+    s.replace("\\n", " ")
+        .replace("\\N", " ")
+        .replace("\\,", ",")
+        .replace("\\;", ";")
+        .replace("\\\\", "\\")
+        .trim()
+        .to_string()
 }
 
 /// All events of `text` that overlap [from, to).
@@ -79,7 +101,9 @@ pub fn events(text: &str, from: i64, to: i64) -> Vec<Event> {
         let uid = ev.get_uid().unwrap_or("").to_string();
         let base = Event {
             uid: uid.clone(),
-            title: unescape(&ev.get_summary().map_or_else(|| taunus_i18n::t!("accounts.event"), str::to_string)),
+            title: unescape(
+                &ev.get_summary().map_or_else(|| taunus_i18n::t!("accounts.event"), str::to_string),
+            ),
             location: unescape(ev.get_location().unwrap_or("")),
             all_day,
             start_ms: start,
@@ -93,7 +117,11 @@ pub fn events(text: &str, from: i64, to: i64) -> Vec<Event> {
             }
             continue;
         }
-        let tz = |ms: i64| DateTime::<Utc>::from_timestamp_millis(ms).unwrap_or_default().with_timezone(&icalendar::Tz::UTC);
+        let tz = |ms: i64| {
+            DateTime::<Utc>::from_timestamp_millis(ms)
+                .unwrap_or_default()
+                .with_timezone(&icalendar::Tz::UTC)
+        };
         let set = match ev.get_recurrence() {
             Ok(s) => s.after(tz(from - len)).before(tz(to)),
             Err(e) => {
@@ -138,7 +166,12 @@ END:VCALENDAR\r\n";
         let choir: Vec<_> = ev.iter().filter(|e| e.uid == "week").map(|e| e.start_ms).collect();
         assert_eq!(
             choir,
-            vec![ms("2026-11-02T17:00:00Z"), ms("2026-11-09T17:00:00Z"), ms("2026-11-23T19:00:00Z"), ms("2026-11-30T17:00:00Z")],
+            vec![
+                ms("2026-11-02T17:00:00Z"),
+                ms("2026-11-09T17:00:00Z"),
+                ms("2026-11-23T19:00:00Z"),
+                ms("2026-11-30T17:00:00Z")
+            ],
             "{titles:?}"
         );
         let d = ev.iter().find(|e| e.uid == "one").unwrap();
@@ -159,4 +192,3 @@ END:VCALENDAR\r\n";
         assert_eq!(ev[0].uid, "one");
     }
 }
-

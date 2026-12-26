@@ -17,7 +17,11 @@ fn setup_wifi_password_popup_takes_typing() {
     // the popup is up: typing goes into its field without tapping it first
     r.type_text("hunter22x");
     r.key(slint::platform::Key::Return);
-    assert_eq!(got.borrow().as_slice(), &[("hunter22x".to_string(), true)], "the password typed into the popup must arrive");
+    assert_eq!(
+        got.borrow().as_slice(),
+        &[("hunter22x".to_string(), true)],
+        "the password typed into the popup must arrive"
+    );
 }
 
 #[test]
@@ -51,7 +55,9 @@ fn accounts_rig(kind: &str) -> (Rig, Sent) {
     b.set_acc_view("form".into());
     let sent: Sent = Rc::default();
     let s = sent.clone();
-    b.on_acc_submit(move |n, u, us, se| s.borrow_mut().push((n.to_string(), u.to_string(), us.to_string(), se.to_string())));
+    b.on_acc_submit(move |n, u, us, se| {
+        s.borrow_mut().push((n.to_string(), u.to_string(), us.to_string(), se.to_string()))
+    });
     r.settle();
     (r, sent)
 }
@@ -68,7 +74,11 @@ fn account_popups_take_typing_at_once_and_enter_moves_on() {
         ("icloud", &["me@icloud.com", "abcd-efgh"], ("", "", "me@icloud.com", "abcd-efgh")),
         ("caldav", &["cal.example.org", "me", "pw"], ("", "cal.example.org", "me", "pw")),
         ("ics", &["https://x.org/a.ics", "Fixtures"], ("Fixtures", "https://x.org/a.ics", "", "")),
-        ("homeassistant", &["http://ha.local:8123", "tok"], ("", "http://ha.local:8123", "", "tok")),
+        (
+            "homeassistant",
+            &["http://ha.local:8123", "tok"],
+            ("", "http://ha.local:8123", "", "tok"),
+        ),
     ];
     for (kind, typed, want) in cases {
         let (r, sent) = accounts_rig(kind);
@@ -97,10 +107,25 @@ fn pictures_of_the_accounts_screens() {
     b.set_page(9);
     b.set_acc_online(true);
     b.set_acc_ms_ready(true);
-    b.set_acc_rows(Rc::new(slint::VecModel::from(vec![
-        AccountRow { id: 1, title: "me@gmail.com".into(), subtitle: "Google · 3 calendars".into(), kind: "google".into(), error: false },
-        AccountRow { id: 2, title: "Home".into(), subtitle: "Home Assistant".into(), kind: "homeassistant".into(), error: false },
-    ])).into());
+    b.set_acc_rows(
+        Rc::new(slint::VecModel::from(vec![
+            AccountRow {
+                id: 1,
+                title: "me@gmail.com".into(),
+                subtitle: "Google · 3 calendars".into(),
+                kind: "google".into(),
+                error: false,
+            },
+            AccountRow {
+                id: 2,
+                title: "Home".into(),
+                subtitle: "Home Assistant".into(),
+                kind: "homeassistant".into(),
+                error: false,
+            },
+        ]))
+        .into(),
+    );
     r.png(&format!("{d}/accounts-list.png"));
     b.set_acc_view("add".into());
     r.png(&format!("{d}/accounts-add.png"));
@@ -148,10 +173,21 @@ fn fake_tiles() -> slint::ModelRc<MapTile> {
     let mut px = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(256, 256);
     for (i, p) in px.make_mut_slice().iter_mut().enumerate() {
         let edge = i % 256 == 0 || i / 256 == 0;
-        *p = if edge { slint::Rgb8Pixel::new(180, 180, 180) } else { slint::Rgb8Pixel::new(236, 232, 224) };
+        *p = if edge {
+            slint::Rgb8Pixel::new(180, 180, 180)
+        } else {
+            slint::Rgb8Pixel::new(236, 232, 224)
+        };
     }
     let img = slint::Image::from_rgb8(px);
-    let tiles: Vec<MapTile> = (0..16).map(|i| MapTile { img: img.clone(), x: (i % 4) as f32 * 256.0, y: (i / 4) as f32 * 256.0 - 60.0, size: 256.0 }).collect();
+    let tiles: Vec<MapTile> = (0..16)
+        .map(|i| MapTile {
+            img: img.clone(),
+            x: (i % 4) as f32 * 256.0,
+            y: (i / 4) as f32 * 256.0 - 60.0,
+            size: 256.0,
+        })
+        .collect();
     Rc::new(slint::VecModel::from(tiles)).into()
 }
 
@@ -178,19 +214,38 @@ fn location_map_drags_without_scrolling_the_page() {
     // drag up and left across the map
     let at = |x: f32, y: f32| slint::LogicalPosition::new(x, y);
     r.win.dispatch_event(WindowEvent::PointerMoved { position: at(700.0, 560.0) });
-    r.win.dispatch_event(WindowEvent::PointerPressed { position: at(700.0, 560.0), button: PointerEventButton::Left });
+    r.win.dispatch_event(WindowEvent::PointerPressed {
+        position: at(700.0, 560.0),
+        button: PointerEventButton::Left,
+    });
     for i in 1..=10 {
-        r.win.dispatch_event(WindowEvent::PointerMoved { position: at(700.0 - i as f32 * 10.0, 560.0 - i as f32 * 10.0) });
+        r.win.dispatch_event(WindowEvent::PointerMoved {
+            position: at(700.0 - i as f32 * 10.0, 560.0 - i as f32 * 10.0),
+        });
         r.wait(16);
     }
-    r.win.dispatch_event(WindowEvent::PointerReleased { position: at(600.0, 460.0), button: PointerEventButton::Left });
+    r.win.dispatch_event(WindowEvent::PointerReleased {
+        position: at(600.0, 460.0),
+        button: PointerEventButton::Left,
+    });
     r.settle();
     assert_eq!(moved.get(), (-100.0, -100.0), "the whole drag moves the map: {:?}", moved.get());
     if let Some(d) = shots() {
-        b.set_loc_results(Rc::new(slint::VecModel::from(vec![
-            PlaceRow { name: "Frankfurt am Main, Hessen, Deutschland".into(), lat: 50.11, lon: 8.68 },
-            PlaceRow { name: "Frankfurt (Oder), Brandenburg, Deutschland".into(), lat: 52.34, lon: 14.55 },
-        ])).into());
+        b.set_loc_results(
+            Rc::new(slint::VecModel::from(vec![
+                PlaceRow {
+                    name: "Frankfurt am Main, Hessen, Deutschland".into(),
+                    lat: 50.11,
+                    lon: 8.68,
+                },
+                PlaceRow {
+                    name: "Frankfurt (Oder), Brandenburg, Deutschland".into(),
+                    lat: 52.34,
+                    lon: 14.55,
+                },
+            ]))
+            .into(),
+        );
         r.png(&format!("{d}/location-results.png"));
         r.ui.global::<Theme>().set_text_scale(1.4);
         r.png(&format!("{d}/location-results-large.png"));

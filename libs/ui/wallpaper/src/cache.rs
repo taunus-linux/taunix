@@ -31,9 +31,13 @@ pub fn read_png(path: &Path) -> std::io::Result<Image> {
             buf.truncate(w * h * 3);
             buf
         }
-        png::ColorType::Rgba => buf.chunks_exact(4).take(w * h).flat_map(|p| [p[0], p[1], p[2]]).collect(),
+        png::ColorType::Rgba => {
+            buf.chunks_exact(4).take(w * h).flat_map(|p| [p[0], p[1], p[2]]).collect()
+        }
         png::ColorType::Grayscale => buf.iter().take(w * h).flat_map(|v| [*v, *v, *v]).collect(),
-        png::ColorType::GrayscaleAlpha => buf.chunks_exact(2).take(w * h).flat_map(|p| [p[0], p[0], p[0]]).collect(),
+        png::ColorType::GrayscaleAlpha => {
+            buf.chunks_exact(2).take(w * h).flat_map(|p| [p[0], p[0], p[0]]).collect()
+        }
         png::ColorType::Indexed => return Err(std::io::Error::other("indexed PNG not expanded")),
     };
     Ok(Image { w, h, rgb })
@@ -74,7 +78,10 @@ fn hued(hue: f32) -> Palette {
 /// The image of `seed` (see `source`) and its palette.
 fn make(seed: u64, w: usize, h: usize) -> (Image, Palette) {
     if seed & PICTURE != 0 {
-        match picture_of(seed).ok_or_else(|| std::io::Error::other("picture is gone")).and_then(|p| load_picture(&p, w, h)) {
+        match picture_of(seed)
+            .ok_or_else(|| std::io::Error::other("picture is gone"))
+            .and_then(|p| load_picture(&p, w, h))
+        {
             Ok(img) => {
                 let p = hued(dominant_hue(&img));
                 return (img, p);
@@ -94,10 +101,9 @@ fn make(seed: u64, w: usize, h: usize) -> (Image, Palette) {
 /// The palette of a cached wallpaper of `seed` (any size) in `dir`.
 fn cached_palette(dir: &Path, seed: u64) -> Option<Palette> {
     let prefix = format!("{seed}-");
-    let meta = std::fs::read_dir(dir)
-        .ok()?
-        .flatten()
-        .find(|e| e.file_name().to_str().is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".json")))?;
+    let meta = std::fs::read_dir(dir).ok()?.flatten().find(|e| {
+        e.file_name().to_str().is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".json"))
+    })?;
     let v: serde_json::Value = serde_json::from_slice(&std::fs::read(meta.path()).ok()?).ok()?;
     Some(hued(v["hue"].as_f64()? as f32))
 }
@@ -119,7 +125,11 @@ struct Files {
 impl Files {
     fn of(dir: &Path, seed: u64, w: usize, h: usize) -> Files {
         let stem = format!("{seed}-{w}x{h}");
-        Files { sharp: dir.join(format!("{stem}.png")), blur: dir.join(format!("{stem}-blur.png")), meta: dir.join(format!("{stem}.json")) }
+        Files {
+            sharp: dir.join(format!("{stem}.png")),
+            blur: dir.join(format!("{stem}-blur.png")),
+            meta: dir.join(format!("{stem}.json")),
+        }
     }
 
     fn exist(&self) -> bool {
@@ -133,11 +143,21 @@ impl Files {
         }
         let (a, b) = rayon::join(|| write_png(img, &self.sharp), || write_png(blur, &self.blur));
         a.and(b)?;
-        taunus_core::paths::write_atomic(&self.meta, palette_json(p, &scheme(p)).to_string().as_bytes(), None)
+        taunus_core::paths::write_atomic(
+            &self.meta,
+            palette_json(p, &scheme(p)).to_string().as_bytes(),
+            None,
+        )
     }
 
     fn wallpaper(&self, seed: u64, palette: Palette) -> Wallpaper {
-        Wallpaper { seed, sharp: self.sharp.clone(), blur: self.blur.clone(), scheme: scheme(&palette), palette }
+        Wallpaper {
+            seed,
+            sharp: self.sharp.clone(),
+            blur: self.blur.clone(),
+            scheme: scheme(&palette),
+            palette,
+        }
     }
 }
 
@@ -191,7 +211,13 @@ pub fn images(seed: u64, w: usize, h: usize) -> std::io::Result<(Wallpaper, Imag
 pub fn rendered(seed: u64) -> bool {
     let prefix = format!("{seed}-");
     std::fs::read_dir(cache_dir())
-        .map(|rd| rd.flatten().any(|e| e.file_name().to_str().is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".json"))))
+        .map(|rd| {
+            rd.flatten().any(|e| {
+                e.file_name()
+                    .to_str()
+                    .is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".json"))
+            })
+        })
         .unwrap_or(false)
 }
 

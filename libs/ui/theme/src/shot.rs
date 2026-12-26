@@ -15,7 +15,9 @@ pub struct Shot {
 struct Platform(Rc<MinimalSoftwareWindow>);
 
 impl slint::platform::Platform for Platform {
-    fn create_window_adapter(&self) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
+    fn create_window_adapter(
+        &self,
+    ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
         Ok(self.0.clone())
     }
 }
@@ -23,7 +25,9 @@ impl slint::platform::Platform for Platform {
 /// `<file>` or `<file>:<w>x<h>` (default 1280x800).
 fn parse(v: &str) -> (PathBuf, (u32, u32)) {
     if let Some((f, s)) = v.rsplit_once(':') {
-        if let Some((w, h)) = s.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))) {
+        if let Some((w, h)) =
+            s.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))
+        {
             return (f.into(), (w, h));
         }
     }
@@ -53,7 +57,8 @@ impl Shot {
         });
         let rgb: Vec<u8> = buf.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
         let img = taunus_wallpaper::Image { w: w as usize, h: h as usize, rgb };
-        taunus_wallpaper::write_png(&img, &self.file).map_err(|e| format!("{}: {e}", self.file.display()))
+        taunus_wallpaper::write_png(&img, &self.file)
+            .map_err(|e| format!("{}: {e}", self.file.display()))
     }
 }
 

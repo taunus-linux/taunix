@@ -53,7 +53,13 @@ impl Map {
         let shared = Rc::new_cyclic(|weak: &Weak<Shared>| {
             let weak = weak.clone();
             Shared {
-                view: RefCell::new(View { cx: world_x(10.0, z), cy: world_y(50.0, z), zoom: z, w: 0.0, h: 0.0 }),
+                view: RefCell::new(View {
+                    cx: world_x(10.0, z),
+                    cy: world_y(50.0, z),
+                    zoom: z,
+                    w: 0.0,
+                    h: 0.0,
+                }),
                 tiles: tiles::Tiles::new(move || {
                     if let Some(s) = weak.upgrade() {
                         Map(s).changed();
@@ -117,7 +123,10 @@ impl Map {
         let wanted = mercator::visible(v.cx, v.cy, v.zoom, v.w as f64, v.h as f64);
         let t = &self.0.tiles;
         t.keep(v.zoom, &wanted);
-        wanted.into_iter().filter_map(|w| t.get(w.key).map(|img| Placed { img, x: w.x as f32, y: w.y as f32 })).collect()
+        wanted
+            .into_iter()
+            .filter_map(|w| t.get(w.key).map(|img| Placed { img, x: w.x as f32, y: w.y as f32 }))
+            .collect()
     }
 
     /// Tiles are being fetched.

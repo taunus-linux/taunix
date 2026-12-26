@@ -28,35 +28,23 @@ fn five() -> u64 {
 pub enum Poll {
     Pending,
     SlowDown,
-    Done {
-        access: String,
-        refresh: String,
-        expires_ms: i64,
-    },
+    Done { access: String, refresh: String, expires_ms: i64 },
     Failed(String),
 }
 
 fn form(ag: &ureq::Agent, url: &str, f: &[(&str, &str)]) -> Result<Value, String> {
-    let mut r = ag
-        .post(url)
-        .send_form(f.iter().copied())
-        .map_err(|e| crate::net_text(&e))?;
-    r.body_mut()
-        .read_json::<Value>()
-        .map_err(|e| crate::net_text(&e))
+    let mut r = ag.post(url).send_form(f.iter().copied()).map_err(|e| crate::net_text(&e))?;
+    r.body_mut().read_json::<Value>().map_err(|e| crate::net_text(&e))
 }
 
 pub fn device_start(ag: &ureq::Agent, client_id: &str) -> Result<DeviceCode, String> {
     if client_id.is_empty() {
         return Err(
-            "Microsoft sign-in needs an app ID (microsoft_client_id in accounts.json).".into(),
+            "Microsoft sign-in needs an app ID (microsoft_client_id in accounts.json).".into()
         );
     }
-    let v = form(
-        ag,
-        &format!("{LOGIN}/devicecode"),
-        &[("client_id", client_id), ("scope", SCOPES)],
-    )?;
+    let v =
+        form(ag, &format!("{LOGIN}/devicecode"), &[("client_id", client_id), ("scope", SCOPES)])?;
     if let Some(e) = v.get("error_description").and_then(|e| e.as_str()) {
         return Err(e.lines().next().unwrap_or(e).to_string());
     }
@@ -121,11 +109,7 @@ pub fn access(ag: &ureq::Agent, a: &mut Account, client_id: &str) -> Result<Stri
         ],
     )?;
     match tokens(&v) {
-        Poll::Done {
-            access,
-            refresh,
-            expires_ms,
-        } => {
+        Poll::Done { access, refresh, expires_ms } => {
             a.secret = access;
             if !refresh.is_empty() {
                 a.refresh = refresh;
@@ -148,20 +132,12 @@ fn get(ag: &ureq::Agent, token: &str, url: &str) -> Result<Value, String> {
     if !r.status().is_success() {
         return Err(crate::status_text(r.status().as_u16()));
     }
-    r.body_mut()
-        .with_config()
-        .limit(32 << 20)
-        .read_json::<Value>()
-        .map_err(|e| crate::net_text(&e))
+    r.body_mut().with_config().limit(32 << 20).read_json::<Value>().map_err(|e| crate::net_text(&e))
 }
 
 /// The signed-in user's address, for the account name.
 pub fn me(ag: &ureq::Agent, token: &str) -> Result<String, String> {
-    let v = get(
-        ag,
-        token,
-        &format!("{GRAPH}/me?$select=mail,userPrincipalName,displayName"),
-    )?;
+    let v = get(ag, token, &format!("{GRAPH}/me?$select=mail,userPrincipalName,displayName"))?;
     Ok(v["mail"]
         .as_str()
         .or(v["userPrincipalName"].as_str())
@@ -212,11 +188,7 @@ pub fn sync(
     to: i64,
 ) -> Result<crate::Fetched, String> {
     let token = access(ag, a, client_id)?;
-    let v = get(
-        ag,
-        &token,
-        &format!("{GRAPH}/me/calendars?$select=id,name,color,hexColor"),
-    )?;
+    let v = get(ag, &token, &format!("{GRAPH}/me/calendars?$select=id,name,color,hexColor"))?;
     let cals = v["value"]
         .as_array()
         .map(|l| {
@@ -265,11 +237,7 @@ pub fn sync(
                 out.push(Event {
                     cal: c.id.clone(),
                     uid: e["id"].as_str().unwrap_or("").into(),
-                    title: e["subject"]
-                        .as_str()
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or("Busy")
-                        .into(),
+                    title: e["subject"].as_str().filter(|s| !s.is_empty()).unwrap_or("Busy").into(),
                     location: e["location"]["displayName"].as_str().unwrap_or("").into(),
                     start_ms: s,
                     end_ms: en,
@@ -293,17 +261,10 @@ mod tests {
             tokens(&serde_json::json!({"error":"authorization_pending"})),
             Poll::Pending
         ));
-        assert!(matches!(
-            tokens(&serde_json::json!({"error":"expired_token"})),
-            Poll::Failed(_)
-        ));
+        assert!(matches!(tokens(&serde_json::json!({"error":"expired_token"})), Poll::Failed(_)));
         match tokens(&serde_json::json!({"access_token":"a","refresh_token":"r","expires_in":3600}))
         {
-            Poll::Done {
-                access,
-                refresh,
-                expires_ms,
-            } => {
+            Poll::Done { access, refresh, expires_ms } => {
                 assert_eq!((access.as_str(), refresh.as_str()), ("a", "r"));
                 assert!(expires_ms > now_ms());
             }

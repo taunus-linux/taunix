@@ -14,7 +14,11 @@ mod ffi {
         pub fn vosk_recognizer_new(model: *mut c_void, rate: c_float) -> *mut c_void;
         pub fn vosk_recognizer_free(rec: *mut c_void);
         pub fn vosk_recognizer_set_words(rec: *mut c_void, words: c_int);
-        pub fn vosk_recognizer_accept_waveform_s(rec: *mut c_void, data: *const c_short, len: c_int) -> c_int;
+        pub fn vosk_recognizer_accept_waveform_s(
+            rec: *mut c_void,
+            data: *const c_short,
+            len: c_int,
+        ) -> c_int;
         pub fn vosk_recognizer_final_result(rec: *mut c_void) -> *const c_char;
     }
 }
@@ -30,7 +34,8 @@ unsafe impl Send for Stt {}
 impl Stt {
     #[cfg(stt)]
     pub fn load(model: &Path) -> Result<Stt, String> {
-        let p = std::ffi::CString::new(model.as_os_str().as_encoded_bytes()).map_err(|e| e.to_string())?;
+        let p = std::ffi::CString::new(model.as_os_str().as_encoded_bytes())
+            .map_err(|e| e.to_string())?;
         let m = unsafe {
             ffi::vosk_set_log_level(-1);
             ffi::vosk_model_new(p.as_ptr())
@@ -45,7 +50,6 @@ impl Stt {
     pub fn load(_model: &Path) -> Result<Stt, String> {
         Err("built without speech recognition".into())
     }
-
 }
 
 /// What one language's model heard.
@@ -84,14 +88,19 @@ impl Rec {
     pub fn feed(&mut self, _pcm: &[i16]) {
         #[cfg(stt)]
         for chunk in _pcm.chunks(8000) {
-            unsafe { ffi::vosk_recognizer_accept_waveform_s(self.rec, chunk.as_ptr(), chunk.len() as i32) };
+            unsafe {
+                ffi::vosk_recognizer_accept_waveform_s(self.rec, chunk.as_ptr(), chunk.len() as i32)
+            };
         }
     }
 
     pub fn finish(self) -> Heard {
         #[cfg(stt)]
         {
-            let json = unsafe { std::ffi::CStr::from_ptr(ffi::vosk_recognizer_final_result(self.rec)) }.to_string_lossy().into_owned();
+            let json =
+                unsafe { std::ffi::CStr::from_ptr(ffi::vosk_recognizer_final_result(self.rec)) }
+                    .to_string_lossy()
+                    .into_owned();
             heard(&json)
         }
         #[cfg(not(stt))]
@@ -132,7 +141,8 @@ pub fn heard(json: &str) -> Heard {
     }
     if words.is_empty() {
         // no word list: the text alone
-        words = v["text"].as_str().unwrap_or("").split_whitespace().filter(|w| *w != "[unk]").collect();
+        words =
+            v["text"].as_str().unwrap_or("").split_whitespace().filter(|w| *w != "[unk]").collect();
     }
     let t = words.join(" ");
     let mut c = t.chars();
@@ -146,7 +156,9 @@ mod tests {
 
     #[test]
     fn words_and_score() {
-        let h = heard(r#"{"result":[{"conf":1.0,"end":1.0,"start":0.5,"word":"what"},{"conf":0.5,"end":2.0,"start":1.0,"word":"time"},{"conf":0.2,"end":2.5,"start":2.0,"word":"[unk]"}],"text":"what time [unk]"}"#);
+        let h = heard(
+            r#"{"result":[{"conf":1.0,"end":1.0,"start":0.5,"word":"what"},{"conf":0.5,"end":2.0,"start":1.0,"word":"time"},{"conf":0.2,"end":2.5,"start":2.0,"word":"[unk]"}],"text":"what time [unk]"}"#,
+        );
         assert_eq!(h.text, "What time");
         assert!((h.score - 1.0).abs() < 1e-6);
         let h = heard(r#"{"text" : ""}"#);

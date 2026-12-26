@@ -21,8 +21,11 @@ fn deliver(w: &slint::Window) -> Option<bool> {
         cur = tree::parent(&c);
         chain.push(c);
     }
-    let accepted = chain.iter().rev().any(|i| i.borrow().as_ref().capture_key_event(&ev, &adapter, i) == KeyEventResult::EventAccepted)
-        || chain.iter().any(|i| i.borrow().as_ref().key_event(&ev, &adapter, i) == KeyEventResult::EventAccepted);
+    let accepted = chain.iter().rev().any(|i| {
+        i.borrow().as_ref().capture_key_event(&ev, &adapter, i) == KeyEventResult::EventAccepted
+    }) || chain
+        .iter()
+        .any(|i| i.borrow().as_ref().key_event(&ev, &adapter, i) == KeyEventResult::EventAccepted);
     inner.ensure_tree_instantiated();
     Some(accepted)
 }

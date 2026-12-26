@@ -55,7 +55,8 @@ const WAKE_URL: &str = "https://github.com/dscripka/openWakeWord/releases/downlo
 pub fn install(from: &Path, to: &Path, mode: u32) -> Result<bool> {
     let fail = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
     let new = std::fs::read(from).map_err(|e| fail(from, e))?;
-    let same = std::fs::symlink_metadata(to).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o7777 == mode)
+    let same = std::fs::symlink_metadata(to)
+        .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o7777 == mode)
         && std::fs::read(to).is_ok_and(|old| old == new);
     if same {
         return Ok(false);
@@ -63,7 +64,8 @@ pub fn install(from: &Path, to: &Path, mode: u32) -> Result<bool> {
     if let Some(d) = to.parent() {
         std::fs::create_dir_all(d).map_err(|e| fail(d, e))?;
     }
-    let tmp = to.with_file_name(format!(".{}.new", to.file_name().unwrap_or_default().to_string_lossy()));
+    let tmp =
+        to.with_file_name(format!(".{}.new", to.file_name().unwrap_or_default().to_string_lossy()));
     let _ = std::fs::remove_file(&tmp);
     std::fs::write(&tmp, new)
         .and_then(|_| std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(mode)))
@@ -105,7 +107,13 @@ pub fn tdt(c: &Config) -> Result<()> {
     run::run(&mut cargo())?;
     let features: &[&str] = if c.debug { &["--features", "debug-build"] } else { &[] };
     // the root's .cargo/config.toml (dynamic linking) applies here too: tdtd is static, no flags
-    run::run(cargo().env("RUSTFLAGS", "").arg("--no-default-features").args(features).args(["--target", TARGET, "--bin", "tdtd"]))?;
+    run::run(
+        cargo()
+            .env("RUSTFLAGS", "")
+            .arg("--no-default-features")
+            .args(features)
+            .args(["--target", TARGET, "--bin", "tdtd"]),
+    )?;
     if install(&target.join(TARGET).join("release/tdtd"), &c.stage("usr/local/bin/tdtd"), 0o755)? {
         eprintln!("  new: tdtd");
     }
@@ -119,7 +127,10 @@ pub fn tdt(c: &Config) -> Result<()> {
 /// `profile`: the cargo profile, "release" for images, "sync" for the live device.
 pub fn ui(c: &Config, profile: &str) -> Result<()> {
     sysroot(c)?;
-    say(&format!("ui (shell, apps, daemons, system services, device aarch64 musl, {} build)", c.build_type()));
+    say(&format!(
+        "ui (shell, apps, daemons, system services, device aarch64 musl, {} build)",
+        c.build_type()
+    ));
     let dir = &c.root;
     let mut crates: Vec<&str> = PROGRAMS.iter().map(|p| p.0).collect();
     crates.dedup();
@@ -160,8 +171,16 @@ pub fn ui(c: &Config, profile: &str) -> Result<()> {
         let data = dir.join(source).join("data");
         let files = [
             (built.join(program), c.stage(&format!("usr/local/bin/{program}")), 0o755),
-            (data.join(format!("{program}.desktop")), c.stage(&format!("usr/local/share/applications/{program}.desktop")), 0o644),
-            (data.join(format!("{program}.svg")), c.stage(&format!("usr/share/icons/hicolor/scalable/apps/{program}.svg")), 0o644),
+            (
+                data.join(format!("{program}.desktop")),
+                c.stage(&format!("usr/local/share/applications/{program}.desktop")),
+                0o644,
+            ),
+            (
+                data.join(format!("{program}.svg")),
+                c.stage(&format!("usr/share/icons/hicolor/scalable/apps/{program}.svg")),
+                0o644,
+            ),
         ];
         for (from, to, mode) in files {
             if !c.debug {
@@ -198,10 +217,18 @@ fn flash_program(c: &Config, profile: &str) -> Result<bool> {
         "-C target-feature=+crt-static -C link-arg=--target=aarch64-alpine-linux-musl -C link-arg=--sysroot={} -C link-arg=-fuse-ld=lld",
         sysroot.display()
     );
-    run::run(run::cargo(&c.root)
-        .env("CARGO_TARGET_DIR", &target)
-        .env("RUSTFLAGS", flags)
-        .args(["build", "--profile", profile, &run::jobs(), "-p", "taunus-system", "--bin", "taunus-flash", "--target", TARGET]))?;
+    run::run(run::cargo(&c.root).env("CARGO_TARGET_DIR", &target).env("RUSTFLAGS", flags).args([
+        "build",
+        "--profile",
+        profile,
+        &run::jobs(),
+        "-p",
+        "taunus-system",
+        "--bin",
+        "taunus-flash",
+        "--target",
+        TARGET,
+    ]))?;
     let f = target.join(TARGET).join(profile).join("taunus-flash");
     if !is_static(&f)? {
         return Err("taunus-flash is not static".into());
@@ -210,7 +237,8 @@ fn flash_program(c: &Config, profile: &str) -> Result<bool> {
 }
 
 pub fn is_static(program: &Path) -> Result<bool> {
-    Ok(!run::output(Command::new("readelf").arg("-l").arg(program))?.contains("Requesting program interpreter"))
+    Ok(!run::output(Command::new("readelf").arg("-l").arg(program))?
+        .contains("Requesting program interpreter"))
 }
 
 /// openWakeWord v0.5.1 release; the pretrained models are CC BY-NC-SA 4.0
@@ -223,7 +251,9 @@ fn wake_models(c: &Config) -> Result<()> {
             continue;
         }
         let part = dir.join(format!(".{f}.part"));
-        run::run(Command::new("curl").args(["-sfL", "-o"]).arg(&part).arg(format!("{WAKE_URL}/{f}")))?;
+        run::run(
+            Command::new("curl").args(["-sfL", "-o"]).arg(&part).arg(format!("{WAKE_URL}/{f}")),
+        )?;
         std::fs::rename(&part, &to).map_err(|e| format!("{}: {e}", to.display()))?;
     }
     Ok(())

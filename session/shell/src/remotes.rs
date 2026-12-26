@@ -15,7 +15,14 @@ pub fn start() {
         loop {
             let want = !taunus_core::hw::remote_or_keyboard_present();
             if on != Some(want) {
-                eprintln!("taunus-shell: {}", if want { "no remote: pairing one held in pairing mode" } else { "remote connected" });
+                eprintln!(
+                    "taunus-shell: {}",
+                    if want {
+                        "no remote: pairing one held in pairing mode"
+                    } else {
+                        "remote connected"
+                    }
+                );
                 net.bt_auto_input(want);
                 on = Some(want);
             }

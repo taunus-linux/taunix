@@ -62,30 +62,49 @@ pub fn create_windows(boot: Option<BootWindow>) -> Wins {
     let stage = make(layer_spec(LayerKind::Top, all, "taunus-stage"), StageWindow::new);
     let kbd = make(layer_spec(LayerKind::Top, all, "taunus-keyboard"), KeyboardWindow::new);
     let pill = make(
-        LayerSpec { size: PILL_ZONE, exclusive: 0, ..layer_spec(LayerKind::Overlay, Anchor::BOTTOM, "taunus-pill") },
+        LayerSpec {
+            size: PILL_ZONE,
+            exclusive: 0,
+            ..layer_spec(LayerKind::Overlay, Anchor::BOTTOM, "taunus-pill")
+        },
         PillWindow::new,
     );
     let hud = make(
-        LayerSpec { size: (0, 300), ..layer_spec(LayerKind::Overlay, Anchor::TOP | Anchor::LEFT | Anchor::RIGHT, "taunus-hud") },
+        LayerSpec {
+            size: (0, 300),
+            ..layer_spec(
+                LayerKind::Overlay,
+                Anchor::TOP | Anchor::LEFT | Anchor::RIGHT,
+                "taunus-hud",
+            )
+        },
         HudWindow::new,
     );
     let dialog = make(layer_spec(LayerKind::Overlay, all, "taunus-dialog"), DialogWindow::new);
     // keyboard: exclusive only while locked (labwc gives an unmapped exclusive surface the focus too)
     let lock = make(layer_spec(LayerKind::Overlay, all, "taunus-lock"), LockWindow::new);
     lock.set_debug_build(taunus_core::DEBUG_BUILD);
-    let blackout = make(layer_spec(LayerKind::Overlay, all, "taunus-blackout"), BlackoutWindow::new);
+    let blackout =
+        make(layer_spec(LayerKind::Overlay, all, "taunus-blackout"), BlackoutWindow::new);
     let auth = make(layer_spec(LayerKind::Overlay, all, "taunus-auth"), AuthWindow::new);
     let code = make(
-        LayerSpec { size: (460, 640), ..layer_spec(LayerKind::Overlay, Anchor::empty(), "taunus-code") },
+        LayerSpec {
+            size: (460, 640),
+            ..layer_spec(LayerKind::Overlay, Anchor::empty(), "taunus-code")
+        },
         CodeWindow::new,
     );
     let aod = make(layer_spec(LayerKind::Overlay, all, "taunus-aod"), AodWindow::new);
     let launch = make(layer_spec(LayerKind::Top, all, "taunus-launch"), LaunchWindow::new);
-    let catcher = make(layer_spec(LayerKind::Overlay, all, "taunus-privacy-dismiss"), CatcherWindow::new);
+    let catcher =
+        make(layer_spec(LayerKind::Overlay, all, "taunus-privacy-dismiss"), CatcherWindow::new);
     let ring = make(layer_spec(LayerKind::Overlay, all, "taunus-ring"), RingWindow::new);
     let sync = make(layer_spec(LayerKind::Overlay, all, "taunus-sync"), SyncWindow::new);
     let keys = make(
-        LayerSpec { size: (1, 1), ..layer_spec(LayerKind::Top, Anchor::TOP | Anchor::LEFT, "taunus-keys") },
+        LayerSpec {
+            size: (1, 1),
+            ..layer_spec(LayerKind::Top, Anchor::TOP | Anchor::LEFT, "taunus-keys")
+        },
         KeysWindow::new,
     );
     let privacy = make(
@@ -118,26 +137,88 @@ pub fn create_windows(boot: Option<BootWindow>) -> Wins {
         boot::on_top(b);
         taunus_devtools::register("boot", b);
     }
-    Wins { home, stage, kbd, pill, hud, dialog, lock, blackout, launch, aod, auth, code, catcher, privacy, ring, sync, sync_timer: Default::default(), keys, boot }
+    Wins {
+        home,
+        stage,
+        kbd,
+        pill,
+        hud,
+        dialog,
+        lock,
+        blackout,
+        launch,
+        aod,
+        auth,
+        code,
+        catcher,
+        privacy,
+        ring,
+        sync,
+        sync_timer: Default::default(),
+        keys,
+        boot,
+    }
 }
 
 /// Colours, wallpaper and text size go into every window (Slint globals are per window).
 macro_rules! each_theme {
     ($w:expr, |$t:ident| $body:expr) => {{
         let w = &$w;
-        { let $t = w.home.global::<Theme>(); $body; }
-        { let $t = w.stage.global::<Theme>(); $body; }
-        { let $t = w.kbd.global::<Theme>(); $body; }
-        { let $t = w.pill.global::<Theme>(); $body; }
-        { let $t = w.hud.global::<Theme>(); $body; }
-        { let $t = w.dialog.global::<Theme>(); $body; }
-        { let $t = w.lock.global::<Theme>(); $body; }
-        { let $t = w.privacy.global::<Theme>(); $body; }
-        { let $t = w.ring.global::<Theme>(); $body; }
-        { let $t = w.aod.global::<Theme>(); $body; }
-        { let $t = w.launch.global::<Theme>(); $body; }
-        { let $t = w.auth.global::<Theme>(); $body; }
-        { let $t = w.code.global::<Theme>(); $body; }
-        { let $t = w.sync.global::<Theme>(); $body; }
+        {
+            let $t = w.home.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.stage.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.kbd.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.pill.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.hud.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.dialog.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.lock.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.privacy.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.ring.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.aod.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.launch.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.auth.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.code.global::<Theme>();
+            $body;
+        }
+        {
+            let $t = w.sync.global::<Theme>();
+            $body;
+        }
     }};
 }

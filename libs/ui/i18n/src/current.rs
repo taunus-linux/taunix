@@ -11,7 +11,9 @@ static CACHE: Mutex<Option<(Instant, String)>> = Mutex::new(None);
 
 fn settings_file() -> PathBuf {
     let config = std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()).map(PathBuf::from);
-    let config = config.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| "/tmp".into())).join(".config"));
+    let config = config.unwrap_or_else(|| {
+        PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| "/tmp".into())).join(".config")
+    });
     config.join("taunus/settings.json")
 }
 

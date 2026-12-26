@@ -76,7 +76,10 @@ pub fn connect(ui: &SettingsWindow) {
     let weak = ui.as_weak();
     b.on_preview_text_step(move |step| {
         if let Some(ui) = weak.upgrade() {
-            taunus_theme::apply_text_scale!(ui.global::<Theme>(), taunus_core::settings::TEXT_STEPS[step as usize].1);
+            taunus_theme::apply_text_scale!(
+                ui.global::<Theme>(),
+                taunus_core::settings::TEXT_STEPS[step as usize].1
+            );
         }
     });
     b.on_set_text_step(move |step| {
@@ -140,5 +143,4 @@ pub fn connect(ui: &SettingsWindow) {
             send("screenoff");
         })
     });
-
 }

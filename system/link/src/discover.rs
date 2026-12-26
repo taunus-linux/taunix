@@ -46,13 +46,20 @@ impl Advertisement {
 
 /// The adapters that are powered and can advertise.
 fn adapters(conn: &Connection) -> zbus::Result<Vec<OwnedObjectPath>> {
-    let om = zbus::blocking::fdo::ObjectManagerProxy::builder(conn).destination("org.bluez")?.path("/")?.build()?;
+    let om = zbus::blocking::fdo::ObjectManagerProxy::builder(conn)
+        .destination("org.bluez")?
+        .path("/")?
+        .build()?;
     Ok(om
         .get_managed_objects()?
         .into_iter()
         .filter(|(_, ifs)| ifs.contains_key("org.bluez.LEAdvertisingManager1"))
         .filter(|(_, ifs)| {
-            ifs.iter().any(|(i, p)| i.as_str() == "org.bluez.Adapter1" && p.get("Powered").is_some_and(|v: &OwnedValue| matches!(&**v, Value::Bool(true))))
+            ifs.iter().any(|(i, p)| {
+                i.as_str() == "org.bluez.Adapter1"
+                    && p.get("Powered")
+                        .is_some_and(|v: &OwnedValue| matches!(&**v, Value::Bool(true)))
+            })
         })
         .map(|(path, _)| path)
         .collect())
@@ -74,7 +81,9 @@ pub fn advertise(name: String, psm: u16) -> Guard {
     let (tx, stop) = mpsc::channel();
     std::thread::spawn(move || loop {
         let run = || -> zbus::Result<()> {
-            let conn = zbus::blocking::connection::Builder::system()?.serve_at(ADVERT_PATH, Advertisement { name: name.clone(), psm })?.build()?;
+            let conn = zbus::blocking::connection::Builder::system()?
+                .serve_at(ADVERT_PATH, Advertisement { name: name.clone(), psm })?
+                .build()?;
             let mut on: Vec<OwnedObjectPath> = Vec::new();
             loop {
                 let now = adapters(&conn)?;
@@ -84,7 +93,10 @@ pub fn advertise(name: String, psm: u16) -> Guard {
                     if !on.contains(&a) {
                         match advertising(&conn, &a, "RegisterAdvertisement") {
                             Ok(()) => {
-                                eprintln!("taunus-linkd: advertising on {} (PSM {psm})", a.as_str());
+                                eprintln!(
+                                    "taunus-linkd: advertising on {} (PSM {psm})",
+                                    a.as_str()
+                                );
                                 on.push(a);
                             }
                             Err(e) => eprintln!("taunus-linkd: advertising: {e}"),
@@ -112,7 +124,10 @@ pub fn advertise(name: String, psm: u16) -> Guard {
 
 fn publish_once(conn: &Connection, name: &str) -> zbus::Result<()> {
     let server = "org.freedesktop.Avahi.Server";
-    let group: OwnedObjectPath = conn.call_method(Some("org.freedesktop.Avahi"), "/", Some(server), "EntryGroupNew", &())?.body().deserialize()?;
+    let group: OwnedObjectPath = conn
+        .call_method(Some("org.freedesktop.Avahi"), "/", Some(server), "EntryGroupNew", &())?
+        .body()
+        .deserialize()?;
     let iface = "org.freedesktop.Avahi.EntryGroup";
     let txt: Vec<Vec<u8>> = vec![format!("v={VERSION}").into_bytes()];
     conn.call_method(
@@ -137,7 +152,9 @@ pub fn publish(name: String) -> Guard {
                     Some((c, _)) => c.clone(),
                     None => Connection::system()?,
                 };
-                let owner = zbus::blocking::fdo::DBusProxy::new(&conn)?.get_name_owner("org.freedesktop.Avahi".try_into()?)?.to_string();
+                let owner = zbus::blocking::fdo::DBusProxy::new(&conn)?
+                    .get_name_owner("org.freedesktop.Avahi".try_into()?)?
+                    .to_string();
                 if published.as_ref().is_none_or(|p| p.1 != owner) {
                     publish_once(&conn, &name)?;
                     published = Some((conn, owner));

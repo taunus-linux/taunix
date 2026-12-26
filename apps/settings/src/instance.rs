@@ -7,7 +7,22 @@ use std::os::unix::net::{UnixListener, UnixStream};
 
 use taunus_core::settings_ipc::socket;
 
-const PAGES: [&str; 14] = ["wifi", "bt", "display", "sound", "keyboard", "security", "power", "about", "developer", "accounts", "casting", "location", "assistant", "phones"];
+const PAGES: [&str; 14] = [
+    "wifi",
+    "bt",
+    "display",
+    "sound",
+    "keyboard",
+    "security",
+    "power",
+    "about",
+    "developer",
+    "accounts",
+    "casting",
+    "location",
+    "assistant",
+    "phones",
+];
 
 /// Pages by the names the shell and the command line use.
 pub fn page_number(name: &str) -> Option<i32> {
@@ -47,12 +62,15 @@ pub fn claim(page: &str) -> Claim {
                 if (&conn).take(64).read_to_string(&mut text).is_err() {
                     continue;
                 }
-                if let Some(v) = text.strip_prefix("@volume ").and_then(|v| v.trim().parse::<f32>().ok()) {
+                if let Some(v) =
+                    text.strip_prefix("@volume ").and_then(|v| v.trim().parse::<f32>().ok())
+                {
                     let (rtx, rrx) = std::sync::mpsc::channel();
                     if tx.send(Msg::Volume(v, rtx)).is_err() {
                         break;
                     }
-                    let shown = rrx.recv_timeout(std::time::Duration::from_millis(250)).unwrap_or(false);
+                    let shown =
+                        rrx.recv_timeout(std::time::Duration::from_millis(250)).unwrap_or(false);
                     let _ = conn.write_all(if shown { b"1" } else { b"0" });
                 } else if tx.send(Msg::Page(text)).is_err() {
                     break;

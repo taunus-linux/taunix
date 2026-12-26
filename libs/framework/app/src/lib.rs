@@ -128,25 +128,35 @@ macro_rules! main {
 
             // the wallpaper's colours: computed off the UI thread, applied when ready (a shot keeps the defaults)
             let size = ui.window().size();
-            let size = if size.width > 0 && size.height > 0 { (size.width as usize, size.height as usize) } else { (1280, 800) };
+            let size = if size.width > 0 && size.height > 0 {
+                (size.width as usize, size.height as usize)
+            } else {
+                (1280, 800)
+            };
             let weak = ui.as_weak();
             if !shot.active() {
                 ::std::thread::spawn(move || {
                     if let Ok(look) = $crate::__theme::Look::current(size) {
-                        let _ = weak.upgrade_in_event_loop(move |ui| $crate::__theme::apply!(ui.global::<Theme>(), &look));
+                        let _ = weak.upgrade_in_event_loop(move |ui| {
+                            $crate::__theme::apply!(ui.global::<Theme>(), &look)
+                        });
                     }
                 });
             }
 
             let cx = $crate::Context::new(env!("TAUNUS_APP_ID"));
-            let app = ::std::rc::Rc::new(::std::cell::RefCell::new(<$app as $crate::App>::create(&ui, &cx)));
+            let app = ::std::rc::Rc::new(::std::cell::RefCell::new(<$app as $crate::App>::create(
+                &ui, &cx,
+            )));
             if $crate::__core::lifecycle::restoring() {
                 if let Some(v) = $crate::__core::lifecycle::load_state(cx.app_id) {
                     $crate::App::restore_state(&mut *app.borrow_mut(), &ui, v);
                 }
             }
             let (weak, kept) = (ui.as_weak(), app.clone());
-            $crate::state::__keep(cx.app_id, move || weak.upgrade().and_then(|ui| $crate::App::save_state(&*kept.borrow(), &ui)));
+            $crate::state::__keep(cx.app_id, move || {
+                weak.upgrade().and_then(|ui| $crate::App::save_state(&*kept.borrow(), &ui))
+            });
 
             if shot.active() {
                 ui.show()?;

@@ -9,7 +9,15 @@ pub const PROGRAM: &str = "spotifyd";
 pub fn command(name: &str, cache: &Path) -> Command {
     let mut c = Command::new(PROGRAM);
     c.args(["--no-daemon", "--config-path", "/dev/null"])
-        .args(["--backend", "pulseaudio", "--device-type", "speaker", "--bitrate", "320", "--no-audio-cache=true"])
+        .args([
+            "--backend",
+            "pulseaudio",
+            "--device-type",
+            "speaker",
+            "--bitrate",
+            "320",
+            "--no-audio-cache=true",
+        ])
         .args(["--device-name", name])
         .arg("--cache-path")
         .arg(cache);

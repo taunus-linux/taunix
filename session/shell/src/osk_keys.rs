@@ -71,7 +71,10 @@ impl Shell {
         if n.focus.is_none() {
             let (x, y, w, h) = self.target_rect();
             let keys = self.layout((x, y, w, h));
-            let main: Vec<R> = keys.iter().map(|(_, id, rc)| if id.0 { R::new(0.0, 0.0, 0.0, 0.0) } else { r(*rc) }).collect();
+            let main: Vec<R> = keys
+                .iter()
+                .map(|(_, id, rc)| if id.0 { R::new(0.0, 0.0, 0.0, 0.0) } else { r(*rc) })
+                .collect();
             let mid = R::new(x + w * 0.35, y + h * 0.4, 1.0, 1.0);
             self.kbd.nav.focus = pick::nearest(mid, &main).map(|i| keys[i].1);
         }
@@ -110,8 +113,8 @@ impl Shell {
             (GrabKey::Move(d), true) => {
                 self.osk_move(d);
                 slint::Timer::single_shot(KEY_REPEAT.0, move || {
-                with(|sh| sh.osk_repeat(gen, Some(d)));
-            });
+                    with(|sh| sh.osk_repeat(gen, Some(d)));
+                });
             }
             (GrabKey::Ok, true) => self.osk_ok_down(gen),
             (GrabKey::Ok, false) => self.osk_ok_up(),
@@ -151,8 +154,8 @@ impl Shell {
         }
         self.kbd_render();
         slint::Timer::single_shot(KEY_REPEAT.1, move || {
-                with(|sh| sh.osk_repeat(gen, d));
-            });
+            with(|sh| sh.osk_repeat(gen, d));
+        });
     }
 
     fn osk_move(&mut self, d: Dir) {
@@ -178,7 +181,10 @@ impl Shell {
 
     fn focused_key(&self) -> Option<(kbd::Key, KeyId)> {
         let f = self.kbd.nav.focus?;
-        self.layout(self.target_rect()).into_iter().find(|(_, id, _)| *id == f).map(|(k, id, _)| (k, id))
+        self.layout(self.target_rect())
+            .into_iter()
+            .find(|(_, id, _)| *id == f)
+            .map(|(k, id, _)| (k, id))
     }
 
     fn osk_ok_down(&mut self, gen: u64) {
@@ -235,7 +241,11 @@ impl Shell {
         if id != down {
             return;
         }
-        let rect = self.layout(self.target_rect()).into_iter().find(|(_, i, _)| *i == id).map(|(_, _, rc)| rc);
+        let rect = self
+            .layout(self.target_rect())
+            .into_iter()
+            .find(|(_, i, _)| *i == id)
+            .map(|(_, _, rc)| rc);
         self.press(key, None, 0);
         // a layer switch: stay on the key nearest where the focus was
         let keys = self.layout(self.target_rect());

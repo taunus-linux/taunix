@@ -23,7 +23,10 @@ fn samples() -> Vec<f32> {
 
 /// 16 bit mono WAV.
 pub fn wav(samples: &[f32]) -> Vec<u8> {
-    let pcm: Vec<u8> = samples.iter().flat_map(|v| ((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()).collect();
+    let pcm: Vec<u8> = samples
+        .iter()
+        .flat_map(|v| ((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes())
+        .collect();
     let n = pcm.len() as u32;
     let mut w = Vec::with_capacity(44 + pcm.len());
     w.extend_from_slice(b"RIFF");

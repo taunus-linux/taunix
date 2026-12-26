@@ -7,7 +7,7 @@ use wayland_protocols_wlr::output_management::v1::client::{
     zwlr_output_configuration_v1::{self as conf, ZwlrOutputConfigurationV1 as Conf},
     zwlr_output_head_v1::{self as head, ZwlrOutputHeadV1 as Head},
     zwlr_output_manager_v1::{self as manager, ZwlrOutputManagerV1 as Manager},
-    zwlr_output_mode_v1::{ZwlrOutputModeV1 as Mode},
+    zwlr_output_mode_v1::ZwlrOutputModeV1 as Mode,
 };
 
 struct HeadInfo {
@@ -94,7 +94,14 @@ fn run(output: &str, want: Transform) -> Result<(), String> {
 }
 
 impl Dispatch<wl_registry::WlRegistry, ()> for St {
-    fn event(st: &mut Self, r: &wl_registry::WlRegistry, e: wl_registry::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
+    fn event(
+        st: &mut Self,
+        r: &wl_registry::WlRegistry,
+        e: wl_registry::Event,
+        _: &(),
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+    ) {
         if let wl_registry::Event::Global { name, interface, version } = e {
             if interface == Manager::interface().name {
                 st.manager = Some(r.bind(name, version.min(4), qh, ()));
@@ -104,9 +111,21 @@ impl Dispatch<wl_registry::WlRegistry, ()> for St {
 }
 
 impl Dispatch<Manager, ()> for St {
-    fn event(st: &mut Self, _: &Manager, e: manager::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+    fn event(
+        st: &mut Self,
+        _: &Manager,
+        e: manager::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
         match e {
-            manager::Event::Head { head } => st.heads.push(HeadInfo { head, name: String::new(), enabled: false, transform: None }),
+            manager::Event::Head { head } => st.heads.push(HeadInfo {
+                head,
+                name: String::new(),
+                enabled: false,
+                transform: None,
+            }),
             manager::Event::Done { serial } => st.serial = Some(serial),
             _ => {}
         }
@@ -116,7 +135,14 @@ impl Dispatch<Manager, ()> for St {
 }
 
 impl Dispatch<Head, ()> for St {
-    fn event(st: &mut Self, h: &Head, e: head::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+    fn event(
+        st: &mut Self,
+        h: &Head,
+        e: head::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
         let Some(i) = st.heads.iter_mut().find(|x| x.head == *h) else { return };
         match e {
             head::Event::Name { name } => i.name = name,
@@ -131,11 +157,26 @@ impl Dispatch<Head, ()> for St {
 }
 
 impl Dispatch<Mode, ()> for St {
-    fn event(_: &mut Self, _: &Mode, _: wayland_protocols_wlr::output_management::v1::client::zwlr_output_mode_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    fn event(
+        _: &mut Self,
+        _: &Mode,
+        _: wayland_protocols_wlr::output_management::v1::client::zwlr_output_mode_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
 }
 
 impl Dispatch<Conf, ()> for St {
-    fn event(st: &mut Self, _: &Conf, e: conf::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+    fn event(
+        st: &mut Self,
+        _: &Conf,
+        e: conf::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
         st.result = match e {
             conf::Event::Succeeded => Some(true),
             conf::Event::Failed | conf::Event::Cancelled => Some(false),
@@ -145,5 +186,13 @@ impl Dispatch<Conf, ()> for St {
 }
 
 impl Dispatch<ConfHead, ()> for St {
-    fn event(_: &mut Self, _: &ConfHead, _: wayland_protocols_wlr::output_management::v1::client::zwlr_output_configuration_head_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    fn event(
+        _: &mut Self,
+        _: &ConfHead,
+        _: wayland_protocols_wlr::output_management::v1::client::zwlr_output_configuration_head_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
 }

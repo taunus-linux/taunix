@@ -7,7 +7,9 @@ pub fn setup(dir: &str) -> Result<(), Box<dyn std::error::Error>> {
     use std::rc::Rc;
     struct P(Rc<MinimalSoftwareWindow>);
     impl slint::platform::Platform for P {
-        fn create_window_adapter(&self) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
+        fn create_window_adapter(
+            &self,
+        ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
             Ok(self.0.clone())
         }
     }
@@ -42,7 +44,10 @@ pub fn setup(dir: &str) -> Result<(), Box<dyn std::error::Error>> {
         let rgb: Vec<u8> = buf.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
         let _ = ui;
         std::fs::create_dir_all(dir)?;
-        taunus_wallpaper::write_png(&taunus_wallpaper::Image { w: w as usize, h: h as usize, rgb }, &std::path::Path::new(dir).join(format!("{name}.png")))?;
+        taunus_wallpaper::write_png(
+            &taunus_wallpaper::Image { w: w as usize, h: h as usize, rgb },
+            &std::path::Path::new(dir).join(format!("{name}.png")),
+        )?;
         Ok(())
     };
     snap("1-welcome", &ui)?;
@@ -51,11 +56,50 @@ pub fn setup(dir: &str) -> Result<(), Box<dyn std::error::Error>> {
     b.set_setup_a11y(false);
     b.set_setup_pos(0);
     b.set_setup_page(0);
-    b.set_wifi_rows(std::rc::Rc::new(slint::VecModel::from(vec![
-        NetRow { id: "a".into(), title: "Home".into(), subtitle: "Secured".into(), level: 3, secured: true, kind: "".into(), paired: false, connected: false, busy: false, expanded: false, error: false },
-        NetRow { id: "b".into(), title: "Neighbour".into(), subtitle: "Wrong password".into(), level: 2, secured: true, kind: "".into(), paired: false, connected: false, busy: false, expanded: true, error: true },
-        NetRow { id: "c".into(), title: "Cafe".into(), subtitle: "Open".into(), level: 1, secured: false, kind: "".into(), paired: false, connected: false, busy: false, expanded: false, error: false },
-    ])).into());
+    b.set_wifi_rows(
+        std::rc::Rc::new(slint::VecModel::from(vec![
+            NetRow {
+                id: "a".into(),
+                title: "Home".into(),
+                subtitle: "Secured".into(),
+                level: 3,
+                secured: true,
+                kind: "".into(),
+                paired: false,
+                connected: false,
+                busy: false,
+                expanded: false,
+                error: false,
+            },
+            NetRow {
+                id: "b".into(),
+                title: "Neighbour".into(),
+                subtitle: "Wrong password".into(),
+                level: 2,
+                secured: true,
+                kind: "".into(),
+                paired: false,
+                connected: false,
+                busy: false,
+                expanded: true,
+                error: true,
+            },
+            NetRow {
+                id: "c".into(),
+                title: "Cafe".into(),
+                subtitle: "Open".into(),
+                level: 1,
+                secured: false,
+                kind: "".into(),
+                paired: false,
+                connected: false,
+                busy: false,
+                expanded: false,
+                error: false,
+            },
+        ]))
+        .into(),
+    );
     snap("2-wifi", &ui)?;
     b.set_ask_password("Home".into());
     snap("2b-wifi-password", &ui)?;

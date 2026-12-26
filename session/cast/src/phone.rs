@@ -105,18 +105,31 @@ pub fn codec(id: i64, config: &[u8]) -> String {
 /// The phone playing here, if one is connected: the first transport from a phone (sorted by path), its device
 /// and that device's player (one that plays first).
 pub fn find(o: &Objects) -> Option<Phone> {
-    let mut transports: Vec<_> = o.iter().filter_map(|(p, ifs)| Some((p, ifs.get(TRANSPORT)?))).filter(|(_, t)| s(t, "UUID") == A2DP_SINK).collect();
+    let mut transports: Vec<_> = o
+        .iter()
+        .filter_map(|(p, ifs)| Some((p, ifs.get(TRANSPORT)?)))
+        .filter(|(_, t)| s(t, "UUID") == A2DP_SINK)
+        .collect();
     transports.sort_by(|a, b| a.0.cmp(b.0));
     let (path, t) = transports.into_iter().next()?;
     let dev_path = s(t, "Device");
     let dev = o.get(dev_path).and_then(|ifs| ifs.get(DEVICE));
-    let device = dev.map(|d| if s(d, "Alias").is_empty() { s(d, "Name") } else { s(d, "Alias") }).unwrap_or("").to_string();
+    let device = dev
+        .map(|d| if s(d, "Alias").is_empty() { s(d, "Name") } else { s(d, "Alias") })
+        .unwrap_or("")
+        .to_string();
     let config = match t.get("Configuration") {
         Some(Val::Bytes(b)) => b.as_slice(),
         _ => &[],
     };
-    let mut players: Vec<_> = o.iter().filter_map(|(p, ifs)| Some((p, ifs.get(PLAYER)?))).filter(|(_, pl)| s(pl, "Device") == dev_path).collect();
-    players.sort_by(|a, b| (s(b.1, "Status") == "playing").cmp(&(s(a.1, "Status") == "playing")).then(a.0.cmp(b.0)));
+    let mut players: Vec<_> = o
+        .iter()
+        .filter_map(|(p, ifs)| Some((p, ifs.get(PLAYER)?)))
+        .filter(|(_, pl)| s(pl, "Device") == dev_path)
+        .collect();
+    players.sort_by(|a, b| {
+        (s(b.1, "Status") == "playing").cmp(&(s(a.1, "Status") == "playing")).then(a.0.cmp(b.0))
+    });
     let mut phone = Phone {
         transport: path.clone(),
         volume: i(t, "Volume").map(|v| v.clamp(0, 127) as u16),
@@ -164,20 +177,49 @@ mod tests {
     fn objects(player: bool) -> Objects {
         let dev = "/org/bluez/hci0/dev_AA";
         let mut o = Objects::new();
-        o.entry(dev.into()).or_default().insert(DEVICE.into(), props(&[("Alias", st("Ada's phone")), ("Address", st("AA:BB:CC:DD:EE:FF")), ("Connected", Val::Bool(true))]));
+        o.entry(dev.into()).or_default().insert(
+            DEVICE.into(),
+            props(&[
+                ("Alias", st("Ada's phone")),
+                ("Address", st("AA:BB:CC:DD:EE:FF")),
+                ("Connected", Val::Bool(true)),
+            ]),
+        );
         o.entry(format!("{dev}/sep1/fd0")).or_default().insert(
             TRANSPORT.into(),
-            props(&[("UUID", st(A2DP_SINK)), ("Device", st(dev)), ("State", st("active")), ("Volume", Val::Int(64)), ("Codec", Val::Int(2))]),
+            props(&[
+                ("UUID", st(A2DP_SINK)),
+                ("Device", st(dev)),
+                ("State", st("active")),
+                ("Volume", Val::Int(64)),
+                ("Codec", Val::Int(2)),
+            ]),
         );
         // headphones (the device sends): not a phone
-        o.entry("/org/bluez/hci0/dev_BB/sep1/fd1".into())
-            .or_default()
-            .insert(TRANSPORT.into(), props(&[("UUID", st("0000110a-0000-1000-8000-00805f9b34fb")), ("Device", st("/org/bluez/hci0/dev_BB"))]));
+        o.entry("/org/bluez/hci0/dev_BB/sep1/fd1".into()).or_default().insert(
+            TRANSPORT.into(),
+            props(&[
+                ("UUID", st("0000110a-0000-1000-8000-00805f9b34fb")),
+                ("Device", st("/org/bluez/hci0/dev_BB")),
+            ]),
+        );
         if player {
-            let track = props(&[("Title", st("Song")), ("Artist", st("Band")), ("Album", st("Record")), ("Duration", Val::Int(200_000)), ("ImgHandle", st("1000001"))]);
+            let track = props(&[
+                ("Title", st("Song")),
+                ("Artist", st("Band")),
+                ("Album", st("Record")),
+                ("Duration", Val::Int(200_000)),
+                ("ImgHandle", st("1000001")),
+            ]);
             o.entry(format!("{dev}/avrcp/player0")).or_default().insert(
                 PLAYER.into(),
-                props(&[("Device", st(dev)), ("Status", st("paused")), ("Position", Val::Int(42_000)), ("ObexPort", Val::Int(0x1021)), ("Track", Val::Dict(track))]),
+                props(&[
+                    ("Device", st(dev)),
+                    ("Status", st("paused")),
+                    ("Position", Val::Int(42_000)),
+                    ("ObexPort", Val::Int(0x1021)),
+                    ("Track", Val::Dict(track)),
+                ]),
             );
         }
         o
@@ -187,11 +229,17 @@ mod tests {
     fn a_phone_with_its_player() {
         let p = find(&objects(true)).unwrap();
         assert_eq!(p.device, "Ada's phone");
-        assert_eq!((p.title.as_str(), p.artist.as_str(), p.album.as_str()), ("Song", "Band", "Record"));
+        assert_eq!(
+            (p.title.as_str(), p.artist.as_str(), p.album.as_str()),
+            ("Song", "Band", "Record")
+        );
         assert_eq!((p.duration_ms, p.position_ms), (200_000, 42_000));
         assert_eq!(p.status, "paused", "the player's status wins over the stream's");
         assert_eq!((p.volume, p.codec.as_str()), (Some(64), "AAC"));
-        assert_eq!((p.address.as_str(), p.obex_port, p.img_handle.as_str()), ("AA:BB:CC:DD:EE:FF", Some(0x1021), "1000001"));
+        assert_eq!(
+            (p.address.as_str(), p.obex_port, p.img_handle.as_str()),
+            ("AA:BB:CC:DD:EE:FF", Some(0x1021), "1000001")
+        );
         assert!(p.player.unwrap().ends_with("player0"));
     }
 

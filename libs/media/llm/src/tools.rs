@@ -29,7 +29,11 @@ pub fn system(base: &str, tools: &[Value]) -> String {
     if tools.is_empty() {
         base.to_string()
     } else {
-        format!("{base} Use a tool when it can answer. {} {}", taunus_skills_api::honest::ACT_FIRST, client::RESULTS_ARE_DATA)
+        format!(
+            "{base} Use a tool when it can answer. {} {}",
+            taunus_skills_api::honest::ACT_FIRST,
+            client::RESULTS_ARE_DATA
+        )
     }
 }
 
@@ -121,13 +125,18 @@ pub(crate) fn run(
             } else if !client::is_skill_tool(&c.name) {
                 Err(format!("there is no tool {}", c.name))
             } else {
-                match serde_json::from_str::<Value>(if c.arguments.trim().is_empty() { "{}" } else { &c.arguments }) {
+                match serde_json::from_str::<Value>(if c.arguments.trim().is_empty() {
+                    "{}"
+                } else {
+                    &c.arguments
+                }) {
                     Ok(input) => {
                         on_tool(&c.name, &input, None);
                         let r = client::call(&c.name, &input);
                         acted |= r.is_ok() && !honest::only_reads(&c.name);
                         // errors as the model sees them: "error: …"
-                        let shown = r.as_ref().map_or_else(|e| format!("error: {e}"), |t| t.clone());
+                        let shown =
+                            r.as_ref().map_or_else(|e| format!("error: {e}"), |t| t.clone());
                         on_tool(&c.name, &input, Some(&shown));
                         r
                     }
@@ -151,12 +160,29 @@ mod tests {
     fn calls_from_a_stream() {
         // pieces as llama-server streams them
         let mut calls = Vec::new();
-        assemble(&mut calls, &[json!({"index": 0, "id": "a1", "type": "function", "function": {"name": "weather__forecast", "arguments": ""}})]);
+        assemble(
+            &mut calls,
+            &[
+                json!({"index": 0, "id": "a1", "type": "function", "function": {"name": "weather__forecast", "arguments": ""}}),
+            ],
+        );
         assemble(&mut calls, &[json!({"index": 0, "function": {"arguments": "{\"place\":"}})]);
         assemble(&mut calls, &[json!({"index": 0, "function": {"arguments": "\"Berlin\"}"}})]);
-        assemble(&mut calls, &[json!({"index": 1, "id": "a2", "function": {"name": "weather__forecast", "arguments": "{}"}})]);
+        assemble(
+            &mut calls,
+            &[
+                json!({"index": 1, "id": "a2", "function": {"name": "weather__forecast", "arguments": "{}"}}),
+            ],
+        );
         assert_eq!(calls.len(), 2);
-        assert_eq!(calls[0], Call { id: "a1".into(), name: "weather__forecast".into(), arguments: "{\"place\":\"Berlin\"}".into() });
+        assert_eq!(
+            calls[0],
+            Call {
+                id: "a1".into(),
+                name: "weather__forecast".into(),
+                arguments: "{\"place\":\"Berlin\"}".into()
+            }
+        );
         assert_eq!(calls[1].id, "a2");
     }
 

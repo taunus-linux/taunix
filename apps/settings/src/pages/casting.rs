@@ -15,7 +15,9 @@ pub fn refresh(ui: &SettingsWindow) {
 pub fn connect(ui: &SettingsWindow) {
     let b = ui.global::<Backend>();
     b.set_cast_airplay_available(Path::new("/usr/bin/shairport-sync").exists());
-    b.set_cast_spotify_available(taunus_core::DEBUG_BUILD && Path::new("/usr/bin/spotifyd").exists());
+    b.set_cast_spotify_available(
+        taunus_core::DEBUG_BUILD && Path::new("/usr/bin/spotifyd").exists(),
+    );
     refresh(ui);
     b.on_set_cast(|key, on| {
         let key = key.to_string();

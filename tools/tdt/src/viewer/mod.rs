@@ -18,7 +18,10 @@ use winit::event_loop::EventLoop;
 pub fn run(stream: TcpStream, layout: Option<&str>) -> Result<(), String> {
     let tx = crate::control::client::Sender::new(stream.try_clone().map_err(|e| e.to_string())?);
     let (l, v) = crate::control::layout::host_layout(layout);
-    tx.start().and_then(|_| tx.send(&Command::Layout(l, v))).and_then(|_| tx.send(&Command::Frame)).map_err(|e| e.to_string())?;
+    tx.start()
+        .and_then(|_| tx.send(&Command::Layout(l, v)))
+        .and_then(|_| tx.send(&Command::Frame))
+        .map_err(|e| e.to_string())?;
 
     let el = EventLoop::<link::Event>::with_user_event().build().map_err(|e| e.to_string())?;
     let proxy = el.create_proxy();

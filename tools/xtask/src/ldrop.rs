@@ -21,7 +21,9 @@ fn checkout(c: &Config) -> Result<()> {
         return run::run(&mut git(&["submodule", "update", "--init", "--"]));
     }
     // a source archive without git has nothing to compare with
-    if c.root.join(".git").exists() && run::output(&mut git(&["submodule", "status", "--"]))?.starts_with('+') {
+    if c.root.join(".git").exists()
+        && run::output(&mut git(&["submodule", "status", "--"]))?.starts_with('+')
+    {
         say(&format!("note: {DIR} is not at the pinned commit (git submodule update {DIR})"));
     }
     Ok(())
@@ -31,7 +33,10 @@ fn checkout(c: &Config) -> Result<()> {
 pub fn build(c: &Config) -> Result<Vec<&'static str>> {
     checkout(c)?;
     if !run::found("protoc") {
-        return Err("protoc is missing (package protobuf or protobuf-compiler): third_party/ldrop needs it".into());
+        return Err(
+            "protoc is missing (package protobuf or protobuf-compiler): third_party/ldrop needs it"
+                .into(),
+        );
     }
     say("Quick Share (third_party/ldrop)");
     let target = c.base.join("cargo-target/ldrop");
@@ -40,11 +45,26 @@ pub fn build(c: &Config) -> Result<Vec<&'static str>> {
         .env("CARGO_TARGET_DIR", &target)
         .env("CARGO_PROFILE_RELEASE_LTO", "thin")
         .env("CARGO_PROFILE_RELEASE_STRIP", "true")
-        .args(["build", "--release", "--locked", &run::jobs(), "--target", TARGET, "-p", "ldropd", "-p", "ldrop-cli"]);
+        .args([
+            "build",
+            "--release",
+            "--locked",
+            &run::jobs(),
+            "--target",
+            TARGET,
+            "-p",
+            "ldropd",
+            "-p",
+            "ldrop-cli",
+        ]);
     run::run(&mut cargo)?;
     let mut new = Vec::new();
     for p in PROGRAMS {
-        if install(&target.join(TARGET).join("release").join(p), &c.stage(&format!("usr/local/bin/{p}")), 0o755)? {
+        if install(
+            &target.join(TARGET).join("release").join(p),
+            &c.stage(&format!("usr/local/bin/{p}")),
+            0o755,
+        )? {
             new.push(p);
         }
     }

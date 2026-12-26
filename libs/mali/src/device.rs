@@ -74,7 +74,8 @@ impl Device {
         #[cfg(not(target_env = "musl"))]
         let req = req as libc::c_ulong;
         // SAFETY: each ioctl's arg struct is repr(C) with the kernel's layout.
-        let r = unsafe { libc::ioctl(self.fd.as_raw_fd(), req, arg as *mut T as *mut libc::c_void) };
+        let r =
+            unsafe { libc::ioctl(self.fd.as_raw_fd(), req, arg as *mut T as *mut libc::c_void) };
         if r < 0 {
             Err(io::Error::last_os_error())
         } else {
@@ -92,7 +93,11 @@ impl Device {
     /// Kernel driver version string, e.g. "K:r38p1(GPL)".
     pub fn ddk_version(&self) -> io::Result<String> {
         let mut buf = [0u8; 128];
-        let mut args = k::GetDdkVersion { version_buffer: buf.as_mut_ptr() as u64, size: buf.len() as u32, padding: 0 };
+        let mut args = k::GetDdkVersion {
+            version_buffer: buf.as_mut_ptr() as u64,
+            size: buf.len() as u32,
+            padding: 0,
+        };
         let n = self.ioctl_in(k::GET_DDK_VERSION, &mut args)?.min(buf.len() as i32) as usize;
         Ok(String::from_utf8_lossy(&buf[..n]).trim_end_matches('\0').to_string())
     }

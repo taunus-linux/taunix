@@ -42,7 +42,10 @@ fn text(e: &KeyEvent, shift: bool) -> slint::SharedString {
     k.into()
 }
 
-fn logical(w: &slint::Window, p: slint::winit_030::winit::dpi::PhysicalPosition<f64>) -> slint::LogicalPosition {
+fn logical(
+    w: &slint::Window,
+    p: slint::winit_030::winit::dpi::PhysicalPosition<f64>,
+) -> slint::LogicalPosition {
     let p = p.to_logical::<f32>(w.scale_factor() as f64);
     slint::LogicalPosition::new(p.x, p.y)
 }
@@ -53,7 +56,9 @@ pub fn install(w: &slint::Window) {
     w.on_winit_window_event(move |w, ev| {
         match ev {
             W::Touch(t) if t.phase == TouchPhase::Started => pointer(w, logical(w, t.location)),
-            W::Touch(t) if matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled) => release(w),
+            W::Touch(t) if matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled) => {
+                release(w)
+            }
             W::CursorMoved { position, .. } => cursor = logical(w, *position),
             W::MouseInput { state: ElementState::Pressed, .. } => pointer(w, cursor),
             W::MouseInput { state: ElementState::Released, .. } => release(w),

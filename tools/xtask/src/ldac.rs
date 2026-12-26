@@ -66,32 +66,56 @@ pub fn build(c: &Config) -> Result<bool> {
     let recipe = format!("{PIPEWIRE} {LDACDEC} 1");
     if std::fs::read_to_string(&stamp).ok().as_deref() != Some(recipe.as_str()) {
         say(&format!("LDAC decoder plugin (PipeWire {PIPEWIRE}, libldacdec {})", &LDACDEC[..7]));
-        std::fs::create_dir_all(out.join("bluez5")).map_err(|e| format!("{}: {e}", out.display()))?;
+        std::fs::create_dir_all(out.join("bluez5"))
+            .map_err(|e| format!("{}: {e}", out.display()))?;
         let _ = std::fs::remove_file(&stamp);
         // the decoder: self-contained, double precision
         let mut x = cc(c);
         x.args(["-DDOUBLE64", &format!("-Wl,-soname,{DECODER}"), "-o"]).arg(out.join(DECODER));
-        for f in ["libldacdec.c", "bit_allocation.c", "huffCodes.c", "bit_reader.c", "utility.c", "imdct.c", "spectrum.c"] {
+        for f in [
+            "libldacdec.c",
+            "bit_allocation.c",
+            "huffCodes.c",
+            "bit_reader.c",
+            "utility.c",
+            "imdct.c",
+            "spectrum.c",
+        ] {
             x.arg(dec.join(f));
         }
         run::run(x.arg("-lm"))?;
         // PipeWire's plugin as meson builds it, with ENABLE_LDAC_DEC; it finds the decoder one directory up
         let bluez = pw.join("spa/plugins/bluez5");
         let sysroot = c.base.join("sysroot-aarch64");
-        run::run(cc(c)
-            .args(["-D_GNU_SOURCE", "-fvisibility=hidden", "-DCODEC_PLUGIN", "-DENABLE_LDAC_ABR", "-DENABLE_LDAC_DEC"])
-            .arg("-I")
-            .arg(pw.join("spa/include"))
-            .arg("-I")
-            .arg(&bluez)
-            .arg("-I")
-            .arg(sysroot.join("usr/include/ldac"))
-            .arg(bluez.join("a2dp-codec-ldac.c"))
-            .arg(bluez.join("media-codecs.c"))
-            .arg("-L")
-            .arg(&out)
-            .args([&format!("-l:{DECODER}"), "-lldacBT_enc", "-lldacBT_abr", "-Wl,-rpath,$ORIGIN/..", "-Wl,--no-undefined", "-o"])
-            .arg(out.join(PLUGIN)))?;
+        run::run(
+            cc(c)
+                .args([
+                    "-D_GNU_SOURCE",
+                    "-fvisibility=hidden",
+                    "-DCODEC_PLUGIN",
+                    "-DENABLE_LDAC_ABR",
+                    "-DENABLE_LDAC_DEC",
+                ])
+                .arg("-I")
+                .arg(pw.join("spa/include"))
+                .arg("-I")
+                .arg(&bluez)
+                .arg("-I")
+                .arg(sysroot.join("usr/include/ldac"))
+                .arg(bluez.join("a2dp-codec-ldac.c"))
+                .arg(bluez.join("media-codecs.c"))
+                .arg("-L")
+                .arg(&out)
+                .args([
+                    &format!("-l:{DECODER}"),
+                    "-lldacBT_enc",
+                    "-lldacBT_abr",
+                    "-Wl,-rpath,$ORIGIN/..",
+                    "-Wl,--no-undefined",
+                    "-o",
+                ])
+                .arg(out.join(PLUGIN)),
+        )?;
         std::fs::write(&stamp, &recipe).map_err(|e| format!("{}: {e}", stamp.display()))?;
     }
     let a = install(&out.join(DECODER), &c.stage(&format!("{DIR}/{DECODER}")), 0o755)?;
@@ -114,7 +138,10 @@ pub fn check(installed: &str) -> Option<String> {
 mod tests {
     #[test]
     fn pipewire_version() {
-        let db = format!("P:pipewire\nV:1.0-r0\n\nP:pipewire-spa-bluez\nA:aarch64\nV:{}-r4\n", super::PIPEWIRE);
+        let db = format!(
+            "P:pipewire\nV:1.0-r0\n\nP:pipewire-spa-bluez\nA:aarch64\nV:{}-r4\n",
+            super::PIPEWIRE
+        );
         assert_eq!(super::check(&db), None);
         assert!(super::check("P:pipewire-spa-bluez\nV:1.7.0-r0\n").unwrap().contains("1.7.0"));
         assert!(super::check("P:pipewire\nV:1.6.8-r4\n").is_some());

@@ -46,7 +46,8 @@ struct Metadata {
 
 impl Manifest {
     pub fn read(cargo_toml: &Path) -> Result<Manifest, String> {
-        let text = std::fs::read_to_string(cargo_toml).map_err(|e| format!("{}: {e}", cargo_toml.display()))?;
+        let text = std::fs::read_to_string(cargo_toml)
+            .map_err(|e| format!("{}: {e}", cargo_toml.display()))?;
         Self::parse(&text).map_err(|e| format!("{}: {e}", cargo_toml.display()))
     }
 
@@ -64,9 +65,15 @@ impl Manifest {
     fn check(&self) -> Result<(), String> {
         let parts: Vec<&str> = self.app_id.split('.').collect();
         let ok = parts.len() >= 3
-            && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'));
+            && parts.iter().all(|p| {
+                !p.is_empty()
+                    && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+            });
         if !ok {
-            return Err(format!("app-id \"{}\": use reverse DNS with at least three parts, like com.example.Hello", self.app_id));
+            return Err(format!(
+                "app-id \"{}\": use reverse DNS with at least three parts, like com.example.Hello",
+                self.app_id
+            ));
         }
         Ok(())
     }
@@ -76,12 +83,16 @@ impl Manifest {
 mod tests {
     use super::*;
 
-    const OK: &str = "[package]\nname = \"hello\"\n[package.metadata.taunus]\napp-id = \"com.example.Hello\"\n";
+    const OK: &str =
+        "[package]\nname = \"hello\"\n[package.metadata.taunus]\napp-id = \"com.example.Hello\"\n";
 
     #[test]
     fn reads_the_defaults() {
         let m = Manifest::parse(OK).unwrap();
-        assert_eq!((m.app_id.as_str(), m.ui.as_str(), m.api_level), ("com.example.Hello", "ui/app.slint", 1));
+        assert_eq!(
+            (m.app_id.as_str(), m.ui.as_str(), m.api_level),
+            ("com.example.Hello", "ui/app.slint", 1)
+        );
     }
 
     #[test]

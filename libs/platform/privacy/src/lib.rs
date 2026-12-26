@@ -12,11 +12,15 @@ pub const PROC: &str = "/proc";
 pub const GPSD_PORT: u16 = 2947;
 
 fn first_line(p: &Path) -> String {
-    std::fs::read_to_string(p).ok().and_then(|s| s.lines().next().map(|l| l.trim().to_string())).unwrap_or_default()
+    std::fs::read_to_string(p)
+        .ok()
+        .and_then(|s| s.lines().next().map(|l| l.trim().to_string()))
+        .unwrap_or_default()
 }
 
 fn entries(p: &Path) -> Vec<std::path::PathBuf> {
-    let mut v: Vec<_> = std::fs::read_dir(p).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+    let mut v: Vec<_> =
+        std::fs::read_dir(p).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
     v.sort();
     v
 }
@@ -34,7 +38,10 @@ fn not_camera(name: &str) -> bool {
 /// A capture stream is open on any sound card (status is "closed" otherwise).
 pub fn mic_active(asound: &Path) -> bool {
     for card in entries(asound).iter().filter(|p| name_starts(p, "card")) {
-        for pcm in entries(card).iter().filter(|p| name_starts(p, "pcm") && p.to_string_lossy().ends_with('c')) {
+        for pcm in entries(card)
+            .iter()
+            .filter(|p| name_starts(p, "pcm") && p.to_string_lossy().ends_with('c'))
+        {
             for sub in entries(pcm).iter().filter(|p| name_starts(p, "sub")) {
                 let s = first_line(&sub.join("status"));
                 if !s.is_empty() && s != "closed" {
@@ -78,7 +85,8 @@ fn sec_pid(v: &serde_json::Value) -> Option<u32> {
 /// The process runs one of the [`PASSIVE_LISTENERS`] or was started by one (taunus-voice records through pw-record).
 pub fn is_passive_listener(proc: &Path, pid: u32) -> bool {
     let runs = |pid: u32| {
-        std::fs::read_link(proc.join(pid.to_string()).join("exe")).is_ok_and(|e| PASSIVE_LISTENERS.iter().any(|l| e == Path::new(l)))
+        std::fs::read_link(proc.join(pid.to_string()).join("exe"))
+            .is_ok_and(|e| PASSIVE_LISTENERS.iter().any(|l| e == Path::new(l)))
     };
     runs(pid) || parent(proc, pid).is_some_and(runs)
 }
@@ -97,7 +105,10 @@ pub fn mic_in_use(asound: &Path) -> bool {
         return false;
     }
     match std::process::Command::new("pw-dump").stderr(std::process::Stdio::null()).output() {
-        Ok(o) if o.status.success() => pw_capture_in_use(&o.stdout, |pid| is_passive_listener(Path::new(PROC), pid)).unwrap_or(true),
+        Ok(o) if o.status.success() => {
+            pw_capture_in_use(&o.stdout, |pid| is_passive_listener(Path::new(PROC), pid))
+                .unwrap_or(true)
+        }
         _ => true, // no PipeWire: whoever opened the card records
     }
 }
@@ -128,7 +139,9 @@ pub fn open_by_other(nodes: &HashSet<String>, proc: &Path, own: u32) -> bool {
     }
     let Ok(rd) = std::fs::read_dir(proc) else { return false };
     for e in rd.flatten() {
-        let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<u32>().ok()) else { continue };
+        let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<u32>().ok()) else {
+            continue;
+        };
         if pid == own {
             continue;
         }
@@ -152,10 +165,12 @@ pub fn camera_active(sys: &Path, proc: &Path, own: u32, drivers: &[String]) -> b
 pub fn gpsd_client(proc: &Path) -> bool {
     let want = format!(":{GPSD_PORT:04X}");
     ["tcp", "tcp6"].iter().any(|n| {
-        std::fs::read_to_string(proc.join("net").join(n)).unwrap_or_default().lines().skip(1).any(|l| {
-            let f: Vec<_> = l.split_whitespace().collect();
-            f.len() > 3 && f[2].ends_with(&want) && f[3] == "01"
-        })
+        std::fs::read_to_string(proc.join("net").join(n)).unwrap_or_default().lines().skip(1).any(
+            |l| {
+                let f: Vec<_> = l.split_whitespace().collect();
+                f.len() > 3 && f[2].ends_with(&want) && f[3] == "01"
+            },
+        )
     })
 }
 
@@ -178,7 +193,12 @@ impl GeoClue {
             if !dbus.name_has_owner(Self::NAME.try_into()?)? {
                 return Ok(false);
             }
-            let p = zbus::blocking::Proxy::new(bus, Self::NAME, "/org/freedesktop/GeoClue2/Manager", "org.freedesktop.GeoClue2.Manager")?;
+            let p = zbus::blocking::Proxy::new(
+                bus,
+                Self::NAME,
+                "/org/freedesktop/GeoClue2/Manager",
+                "org.freedesktop.GeoClue2.Manager",
+            )?;
             p.get_property::<bool>("InUse").map_err(Into::into)
         })();
         r.unwrap_or_else(|_| {
@@ -206,7 +226,9 @@ pub struct Sensors {
 impl Sensors {
     pub fn read(&mut self) -> State {
         let (sys, proc) = (Path::new(SYS), Path::new(PROC));
-        let drivers = self.drivers.get_or_insert_with(|| taunus_device::get().map(|p| p.camera.sensor_drivers.clone()).unwrap_or_default());
+        let drivers = self.drivers.get_or_insert_with(|| {
+            taunus_device::get().map(|p| p.camera.sensor_drivers.clone()).unwrap_or_default()
+        });
         State {
             mic: mic_in_use(Path::new(ASOUND)),
             camera: camera_active(sys, proc, std::process::id(), drivers),
@@ -240,19 +262,33 @@ mod tests {
     fn pipewire_streams() {
         // client 30 is pid 7 (the voice daemon), client 31 pid 8 (anything else)
         let dump = |name: &str, client: u32, state: &str| {
-            format!(r#"[{{"id":30,"type":"PipeWire:Interface:Client","info":{{"props":{{"pipewire.sec.pid":7,"application.name":"taunus-voice"}}}}}},
+            format!(
+                r#"[{{"id":30,"type":"PipeWire:Interface:Client","info":{{"props":{{"pipewire.sec.pid":7,"application.name":"taunus-voice"}}}}}},
                 {{"id":31,"type":"PipeWire:Interface:Client","info":{{"props":{{"pipewire.sec.pid":"8"}}}}}},
                 {{"type":"PipeWire:Interface:Node","info":{{"state":"{state}","props":{{"media.class":"Stream/Input/Audio","node.name":"{name}","client.id":{client}}}}}}},
-                {{"type":"PipeWire:Interface:Node","info":{{"state":"running","props":{{"media.class":"Audio/Source","node.name":"alsa_input.platform-sound.HiFi__Mic__source"}}}}}}]"#)
+                {{"type":"PipeWire:Interface:Node","info":{{"state":"running","props":{{"media.class":"Audio/Source","node.name":"alsa_input.platform-sound.HiFi__Mic__source"}}}}}}]"#
+            )
         };
         let voice = |pid: u32| pid == 7;
-        assert_eq!(pw_capture_in_use(dump("taunus-voice", 30, "running").as_bytes(), voice), Some(false));
+        assert_eq!(
+            pw_capture_in_use(dump("taunus-voice", 30, "running").as_bytes(), voice),
+            Some(false)
+        );
         // another program naming its stream like the voice daemon's
-        assert_eq!(pw_capture_in_use(dump("taunus-voice", 31, "running").as_bytes(), voice), Some(true));
+        assert_eq!(
+            pw_capture_in_use(dump("taunus-voice", 31, "running").as_bytes(), voice),
+            Some(true)
+        );
         assert_eq!(pw_capture_in_use(dump("Firefox", 31, "running").as_bytes(), voice), Some(true));
-        assert_eq!(pw_capture_in_use(dump("Firefox", 31, "suspended").as_bytes(), voice), Some(false));
+        assert_eq!(
+            pw_capture_in_use(dump("Firefox", 31, "suspended").as_bytes(), voice),
+            Some(false)
+        );
         // no client to tell: in use
-        assert_eq!(pw_capture_in_use(dump("taunus-voice", 99, "running").as_bytes(), voice), Some(true));
+        assert_eq!(
+            pw_capture_in_use(dump("taunus-voice", 99, "running").as_bytes(), voice),
+            Some(true)
+        );
         assert_eq!(pw_capture_in_use(b"garbage", voice), None);
     }
 
@@ -271,7 +307,11 @@ mod tests {
         proc_(9, "/usr/bin/pw-cat", 10);
         proc_(10, "/usr/bin/sh", 1);
         assert!(is_passive_listener(p, 7) && is_passive_listener(p, 8));
-        assert!(!is_passive_listener(p, 9) && !is_passive_listener(p, 10) && !is_passive_listener(p, 11));
+        assert!(
+            !is_passive_listener(p, 9)
+                && !is_passive_listener(p, 10)
+                && !is_passive_listener(p, 11)
+        );
     }
 
     #[test]
@@ -303,7 +343,8 @@ mod tests {
         let s = d.path().join("sys");
         std::fs::create_dir_all(s.join("bus/i2c/drivers/ov13855")).unwrap();
         std::fs::create_dir_all(s.join("bus/i2c/devices/2-0036")).unwrap();
-        symlink(s.join("bus/i2c/drivers/ov13855"), s.join("bus/i2c/devices/2-0036/driver")).unwrap();
+        symlink(s.join("bus/i2c/drivers/ov13855"), s.join("bus/i2c/devices/2-0036/driver"))
+            .unwrap();
         write(&s.join("bus/i2c/devices/2-0036/power/runtime_status"), "suspended\n");
         let drivers = ["ov13855".to_string()];
         assert!(!sensor_powered(&s, &drivers));

@@ -28,12 +28,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.get(1).map(String::as_str) == Some("--shot-setup") {
         return shot::setup(args.get(2).map(String::as_str).unwrap_or("/tmp/setup-shots"));
     }
-    let as_setup = args[0].rsplit('/').next() == Some("taunus-setup") || args.iter().any(|a| a == "--setup");
+    let as_setup =
+        args[0].rsplit('/').next() == Some("taunus-setup") || args.iter().any(|a| a == "--setup");
     // non-dumpable: other programs cannot read this process's memory or trace it. The auth service takes passcode
     // changes only from a Settings that is (see taunus-authd)
     unsafe { libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) };
     eprintln!("taunus-settings: {} build", taunus_core::build_type());
-    if as_setup { run_setup(&args) } else { run_settings(args.get(1).map(String::as_str).unwrap_or("")) }
+    if as_setup {
+        run_setup(&args)
+    } else {
+        run_settings(args.get(1).map(String::as_str).unwrap_or(""))
+    }
 }
 
 thread_local! {
@@ -50,7 +55,11 @@ fn run_settings(page: &str) -> Result<(), Box<dyn std::error::Error>> {
     // ended in the background by the shell: back on the page it was on
     let saved = taunus_core::lifecycle::load_state("settings");
     let restored = saved.as_ref().and_then(|v| v["page"].as_str()).unwrap_or("").to_string();
-    let page = if page.is_empty() && taunus_core::lifecycle::restoring() { restored.as_str() } else { page };
+    let page = if page.is_empty() && taunus_core::lifecycle::restoring() {
+        restored.as_str()
+    } else {
+        page
+    };
     let ui = SettingsWindow::new()?;
     taunus_theme::follow_language();
     // needs the platform context, which the first window creates; must come before the window is shown
@@ -71,7 +80,10 @@ fn run_settings(page: &str) -> Result<(), Box<dyn std::error::Error>> {
         if let Some(ui) = weak.upgrade() {
             let name = instance::page_name(ui.global::<Backend>().get_page());
             if name != last.take() {
-                let _ = taunus_core::lifecycle::save_state("settings", &serde_json::json!({ "page": name }));
+                let _ = taunus_core::lifecycle::save_state(
+                    "settings",
+                    &serde_json::json!({ "page": name }),
+                );
             }
             last.set(name.to_string());
         }

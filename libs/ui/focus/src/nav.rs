@@ -1,9 +1,9 @@
 //! Moving focus: spatial steps, default focus and restore, Tab order, panes, scrolling.
 use crate::pick::{self, Rect};
+use crate::scroll::{flickable_of, scroll, scroll_from};
 use crate::tree::{self, Scan};
 use crate::{state, Dir};
 use i_slint_core::item_tree::ItemRc;
-use crate::scroll::{flickable_of, scroll, scroll_from};
 use i_slint_core::items::{FocusReason, ScrollBehavior};
 use i_slint_core::window::WindowInner;
 
@@ -31,7 +31,8 @@ pub fn observe(w: &slint::Window, scan: Option<&Scan>) {
 
 /// Give `item` the focus and scroll it into view.
 pub fn focus(w: &slint::Window, item: &ItemRc, instant: bool) {
-    let reason = if tree::text_input(item) { FocusReason::Programmatic } else { FocusReason::TabNavigation };
+    let reason =
+        if tree::text_input(item) { FocusReason::Programmatic } else { FocusReason::TabNavigation };
     let old = focused(w);
     WindowInner::from_pub(w).set_focus_item(item, true, reason);
     state::with(w, |s| {
@@ -62,7 +63,11 @@ fn valid(w: &slint::Window, scan: &Scan, scope: &[usize]) -> bool {
 
 /// The default stop of the scope: a `focus-default` (itself, or its first stop), a selected stop, the first stop.
 fn default_of(scan: &Scan, scope: &[usize], within: Option<&ItemRc>) -> Option<usize> {
-    let scope: Vec<usize> = scope.iter().copied().filter(|&i| within.is_none_or(|a| tree::within(&scan.stops[i].item, a))).collect();
+    let scope: Vec<usize> = scope
+        .iter()
+        .copied()
+        .filter(|&i| within.is_none_or(|a| tree::within(&scan.stops[i].item, a)))
+        .collect();
     for d in &scan.defaults {
         if let Some(&i) = scope.iter().find(|&&i| tree::within(&scan.stops[i].item, d)) {
             return Some(i);
@@ -73,13 +78,19 @@ fn default_of(scan: &Scan, scope: &[usize], within: Option<&ItemRc>) -> Option<u
 
 /// Where focus lands on coming into group `g`: its selected stop, the one used last, its default.
 fn entry(w: &slint::Window, scan: &Scan, scope: &[usize], g: &ItemRc) -> Option<usize> {
-    let inside: Vec<usize> = scope.iter().copied().filter(|&i| tree::within(&scan.stops[i].item, g)).collect();
+    let inside: Vec<usize> =
+        scope.iter().copied().filter(|&i| tree::within(&scan.stops[i].item, g)).collect();
     let history = state::with(w, |s| s.history.clone()).unwrap_or_default();
     inside
         .iter()
         .copied()
         .find(|&i| tree::selected(&scan.stops[i].item))
-        .or_else(|| history.iter().filter_map(|h| h.upgrade()).find_map(|h| scan.stop_of(&h).filter(|i| inside.contains(i))))
+        .or_else(|| {
+            history
+                .iter()
+                .filter_map(|h| h.upgrade())
+                .find_map(|h| scan.stop_of(&h).filter(|i| inside.contains(i)))
+        })
         .or_else(|| default_of(scan, &inside, None))
 }
 
@@ -100,7 +111,10 @@ pub fn settle(w: &slint::Window) {
     }
     let f = focused(w);
     // a container took the focus (a page that opened): its first stop, once it is reachable
-    if let Some(f) = f.as_ref().filter(|f| trap.as_ref().is_none_or(|t| tree::within(f, t)) && tree::reachable(w, f)) {
+    if let Some(f) = f
+        .as_ref()
+        .filter(|f| trap.as_ref().is_none_or(|t| tree::within(f, t)) && tree::reachable(w, f))
+    {
         if scan.stop_of(f).is_none() {
             if let Some(i) = default_of(&scan, &scope, Some(f)) {
                 focus(w, &scan.stops[i].item.clone(), false);
@@ -111,7 +125,9 @@ pub fn settle(w: &slint::Window) {
     if scope.is_empty() {
         return;
     }
-    let (destroyed, last_rect, history) = state::with(w, |s| (s.last.upgrade().is_none(), s.last_rect, s.history.clone())).unwrap_or_default();
+    let (destroyed, last_rect, history) =
+        state::with(w, |s| (s.last.upgrade().is_none(), s.last_rect, s.history.clone()))
+            .unwrap_or_default();
     // the focused row went away (a list changed): its neighbour
     if destroyed && !trap_changed {
         if let Some(r) = last_rect {
@@ -179,7 +195,8 @@ pub fn tab(w: &slint::Window, back: bool) {
     if scope.is_empty() {
         return;
     }
-    let pos = focused(w).and_then(|f| scan.stop_of(&f)).and_then(|i| scope.iter().position(|&s| s == i));
+    let pos =
+        focused(w).and_then(|f| scan.stop_of(&f)).and_then(|i| scope.iter().position(|&s| s == i));
     let n = scope.len();
     let next = match (pos, back) {
         (Some(p), false) => (p + 1) % n,
@@ -201,7 +218,9 @@ pub fn page(w: &slint::Window, up: bool) {
     let scope = scan.scope();
     let first = scope.iter().copied().find(|&i| {
         let r = scan.stops[i].rect;
-        tree::within(&scan.stops[i].item, &fl) && r.y >= view.y - 0.5 && r.y + r.h <= view.y + view.h + 0.5
+        tree::within(&scan.stops[i].item, &fl)
+            && r.y >= view.y - 0.5
+            && r.y + r.h <= view.y + view.h + 0.5
     });
     if let Some(i) = first {
         focus(w, &scan.stops[i].item.clone(), true);
@@ -224,7 +243,8 @@ pub fn leave_pane(w: &slint::Window) -> bool {
     let Some(pane) = pane else { return false };
     let scan = Scan::of(w);
     let scope = scan.scope();
-    let outside: Vec<usize> = scope.iter().copied().filter(|&i| !tree::within(&scan.stops[i].item, &pane)).collect();
+    let outside: Vec<usize> =
+        scope.iter().copied().filter(|&i| !tree::within(&scan.stops[i].item, &pane)).collect();
     if outside.is_empty() {
         return false;
     }
@@ -233,7 +253,12 @@ pub fn leave_pane(w: &slint::Window) -> bool {
         .iter()
         .copied()
         .find(|&i| tree::selected(&scan.stops[i].item))
-        .or_else(|| history.iter().filter_map(|h| h.upgrade()).find_map(|h| scan.stop_of(&h).filter(|i| outside.contains(i))))
+        .or_else(|| {
+            history
+                .iter()
+                .filter_map(|h| h.upgrade())
+                .find_map(|h| scan.stop_of(&h).filter(|i| outside.contains(i)))
+        })
         .or_else(|| {
             let rects: Vec<Rect> = outside.iter().map(|&i| scan.stops[i].rect).collect();
             pick::nearest(tree::rect(&f), &rects).map(|j| outside[j])

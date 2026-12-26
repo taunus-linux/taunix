@@ -77,7 +77,9 @@ impl Shell {
 
     /// The answer to "Pair NAME?".
     pub fn pair_answered(&mut self, conn: u64, name: String, nonce: String, yes: bool) {
-        let fail = |sh: &mut Shell, why: &str| sh.companion.send(ToLink::PairFailed { conn, reason: why.into() });
+        let fail = |sh: &mut Shell, why: &str| {
+            sh.companion.send(ToLink::PairFailed { conn, reason: why.into() })
+        };
         if !yes {
             fail(self, "declined");
         } else if !self.pc.none() {

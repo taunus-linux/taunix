@@ -46,17 +46,23 @@ fn main() {
             None
         }
     };
-    let launch = Arc::new(Launch { exe: std::env::current_exe().expect("own path"), sdk: SDK.into() });
+    let launch =
+        Arc::new(Launch { exe: std::env::current_exe().expect("own path"), sdk: SDK.into() });
     let state: Shared = Arc::default();
     {
         let state = state.clone();
         std::thread::spawn(move || {
             let mut refused = Vec::new();
             loop {
-                let skills = key.map(|k| registry::scan(&registry::roots(), &k, &mut refused)).unwrap_or_default();
+                let skills = key
+                    .map(|k| registry::scan(&registry::roots(), &k, &mut refused))
+                    .unwrap_or_default();
                 let mut st = state.lock().unwrap();
                 if st.skills != skills {
-                    eprintln!("taunus-skillsd: skills: {}", skills.iter().map(|s| s.id.as_str()).collect::<Vec<_>>().join(", "));
+                    eprintln!(
+                        "taunus-skillsd: skills: {}",
+                        skills.iter().map(|s| s.id.as_str()).collect::<Vec<_>>().join(", ")
+                    );
                     st.running.clear();
                     st.skills = skills;
                 }
@@ -110,7 +116,8 @@ fn call(state: &Shared, launch: &Launch, name: &str, input: &Value) -> Result<St
     }
     let (skill, tool, slot) = {
         let mut st = state.lock().unwrap();
-        let (skill, tool) = registry::find(&st.skills, name).ok_or_else(|| format!("no such tool: {name}"))?;
+        let (skill, tool) =
+            registry::find(&st.skills, name).ok_or_else(|| format!("no such tool: {name}"))?;
         let (skill, tool) = (skill.clone(), tool.to_string());
         let slot = st.running.entry(skill.id.clone()).or_default().clone();
         (skill, tool, slot)

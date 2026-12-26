@@ -172,7 +172,16 @@ fn text(p: *const c_char) -> String {
 
 fn connect(obj: P, signal: &str, f: GCallback) {
     let s = CString::new(signal).unwrap();
-    unsafe { (api().g_signal_connect_data)(obj, s.as_ptr(), f, std::ptr::null_mut(), std::ptr::null_mut(), 0) };
+    unsafe {
+        (api().g_signal_connect_data)(
+            obj,
+            s.as_ptr(),
+            f,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            0,
+        )
+    };
 }
 
 unsafe extern "C" fn on_uri(_: P, _: P, _: P) {
@@ -185,7 +194,9 @@ unsafe extern "C" fn on_title(_: P, _: P, _: P) {
 }
 
 unsafe extern "C" fn on_progress(_: P, _: P, _: P) {
-    emit(serde_json::json!({ "progress": (api().webkit_web_view_get_estimated_load_progress)(view()) }));
+    emit(
+        serde_json::json!({ "progress": (api().webkit_web_view_get_estimated_load_progress)(view()) }),
+    );
 }
 
 unsafe extern "C" fn on_loading(_: P, _: P, _: P) {
@@ -199,7 +210,11 @@ unsafe extern "C" fn on_load_changed(_: P, _: c_int, _: P) {
 
 fn history() {
     let a = api();
-    unsafe { emit(serde_json::json!({ "history": [(a.webkit_web_view_can_go_back)(view()) != 0, (a.webkit_web_view_can_go_forward)(view()) != 0] })) };
+    unsafe {
+        emit(
+            serde_json::json!({ "history": [(a.webkit_web_view_can_go_back)(view()) != 0, (a.webkit_web_view_can_go_forward)(view()) != 0] }),
+        )
+    };
 }
 
 /// target=_blank and window.open: one page at a time, so the link opens here, if it is a web page (a page must not
@@ -231,7 +246,13 @@ struct GError {
     message: *const c_char,
 }
 
-unsafe extern "C" fn on_load_failed(_: P, _: c_int, uri: *const c_char, err: *const GError, _: P) -> c_int {
+unsafe extern "C" fn on_load_failed(
+    _: P,
+    _: c_int,
+    uri: *const c_char,
+    err: *const GError,
+    _: P,
+) -> c_int {
     let msg = if err.is_null() { String::new() } else { text((*err).message) };
     emit(serde_json::json!({ "error": msg, "failing": text(uri) }));
     0 // WebKit shows its own error page
@@ -292,7 +313,9 @@ fn harden() {
     // start over with a clean environment (the dynamic loader has already read the old one)
     use std::os::unix::process::CommandExt;
     let mut c = std::process::Command::new("/proc/self/exe");
-    c.args(std::env::args_os().skip(1)).env_clear().envs(std::env::vars_os().filter(|(k, _)| engine_env::keep(k)));
+    c.args(std::env::args_os().skip(1))
+        .env_clear()
+        .envs(std::env::vars_os().filter(|(k, _)| engine_env::keep(k)));
     if let Some(a0) = std::env::args_os().next() {
         c.arg0(a0);
     }
@@ -393,7 +416,9 @@ mod jar {
     fn dir() -> PathBuf {
         std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".local/share")))
+            .or_else(|| {
+                std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".local/share"))
+            })
             .unwrap_or_else(|| "/tmp".into())
             .join("taunus-browser")
     }
@@ -406,7 +431,9 @@ mod jar {
             return None;
         }
         let mut k = [0u8; 32];
-        if let Some(fd) = std::env::var("TAUNUS_WEBVIEW_KEY_FD").ok().and_then(|f| f.parse::<i32>().ok()) {
+        if let Some(fd) =
+            std::env::var("TAUNUS_WEBVIEW_KEY_FD").ok().and_then(|f| f.parse::<i32>().ok())
+        {
             use std::os::fd::FromRawFd;
             let mut f = unsafe { std::fs::File::from_raw_fd(fd) };
             return f.read_exact(&mut k).ok().map(|_| k);
@@ -440,7 +467,8 @@ mod jar {
         let mut n = [0u8; NONCE_LEN];
         ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut n).expect("random");
         let mut buf = plain.to_vec();
-        key.seal_in_place_append_tag(Nonce::assume_unique_for_key(n), Aad::from(MAGIC), &mut buf).expect("seal");
+        key.seal_in_place_append_tag(Nonce::assume_unique_for_key(n), Aad::from(MAGIC), &mut buf)
+            .expect("seal");
         [MAGIC.as_slice(), &n, &buf].concat()
     }
 
@@ -450,7 +478,8 @@ mod jar {
         }
         let n: [u8; NONCE_LEN] = data[4..4 + NONCE_LEN].try_into().ok()?;
         let mut buf = data[4 + NONCE_LEN..].to_vec();
-        let plain = key.open_in_place(Nonce::assume_unique_for_key(n), Aad::from(MAGIC), &mut buf).ok()?;
+        let plain =
+            key.open_in_place(Nonce::assume_unique_for_key(n), Aad::from(MAGIC), &mut buf).ok()?;
         Some(plain.to_vec())
     }
 
@@ -473,7 +502,10 @@ mod jar {
             serde_json::from_slice::<Vec<serde_json::Value>>(&plain?).ok()
         });
         let a = api();
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
         PENDING.store(1, Ordering::SeqCst);
         for c in saved.unwrap_or_default() {
             let s = |k: &str| CString::new(c[k].as_str().unwrap_or("")).unwrap_or_default();
@@ -481,7 +513,13 @@ mod jar {
             if exp.is_some_and(|e| e <= now) {
                 continue;
             }
-            let ck = (a.soup_cookie_new)(s("n").as_ptr(), s("v").as_ptr(), s("d").as_ptr(), s("p").as_ptr(), -1);
+            let ck = (a.soup_cookie_new)(
+                s("n").as_ptr(),
+                s("v").as_ptr(),
+                s("d").as_ptr(),
+                s("p").as_ptr(),
+                -1,
+            );
             if ck.is_null() {
                 continue;
             }
@@ -494,7 +532,13 @@ mod jar {
             (a.soup_cookie_set_http_only)(ck, c["h"].as_bool().unwrap_or(false) as c_int);
             (a.soup_cookie_set_same_site_policy)(ck, c["ss"].as_i64().unwrap_or(0) as c_int);
             PENDING.fetch_add(1, Ordering::SeqCst);
-            (a.webkit_cookie_manager_add_cookie)(cm, ck, std::ptr::null_mut(), added as GCallback, std::ptr::null_mut());
+            (a.webkit_cookie_manager_add_cookie)(
+                cm,
+                ck,
+                std::ptr::null_mut(),
+                added as GCallback,
+                std::ptr::null_mut(),
+            );
             (a.soup_cookie_free)(ck);
         }
         done_one();
@@ -535,7 +579,12 @@ mod jar {
             return;
         }
         let cm = *CM.get().unwrap() as P;
-        (api().webkit_cookie_manager_get_all_cookies)(cm, std::ptr::null_mut(), got_all as GCallback, std::ptr::null_mut());
+        (api().webkit_cookie_manager_get_all_cookies)(
+            cm,
+            std::ptr::null_mut(),
+            got_all as GCallback,
+            std::ptr::null_mut(),
+        );
     }
 
     pub unsafe extern "C" fn save_and_exit(_: P) -> c_int {
@@ -546,7 +595,8 @@ mod jar {
 
     unsafe extern "C" fn got_all(cm: P, res: P, _: P) {
         let a = api();
-        let list = (a.webkit_cookie_manager_get_all_cookies_finish)(cm, res, std::ptr::null_mut()) as *mut GList;
+        let list = (a.webkit_cookie_manager_get_all_cookies_finish)(cm, res, std::ptr::null_mut())
+            as *mut GList;
         let mut out = Vec::new();
         let mut l = list;
         while !l.is_null() {
@@ -572,8 +622,13 @@ mod jar {
             let plain = serde_json::to_vec(&out).unwrap_or_default();
             let d = dir();
             let _ = std::fs::create_dir_all(&d);
-            let _ = std::fs::set_permissions(&d, std::os::unix::fs::PermissionsExt::from_mode(0o700));
-            if let Err(e) = taunus_core::paths::write_atomic(&d.join("cookies.enc"), &seal(k, &plain), Some(0o600)) {
+            let _ =
+                std::fs::set_permissions(&d, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+            if let Err(e) = taunus_core::paths::write_atomic(
+                &d.join("cookies.enc"),
+                &seal(k, &plain),
+                Some(0o600),
+            ) {
                 eprintln!("taunus-webview: saving the logins: {e}");
             }
         }
@@ -588,7 +643,8 @@ mod jar {
 
         #[test]
         fn sealed_opens_only_with_its_key() {
-            let k = |b: u8| LessSafeKey::new(UnboundKey::new(&CHACHA20_POLY1305, &[b; 32]).unwrap());
+            let k =
+                |b: u8| LessSafeKey::new(UnboundKey::new(&CHACHA20_POLY1305, &[b; 32]).unwrap());
             let s = seal(&k(1), b"sid=secret");
             assert!(!s.windows(6).any(|w| w == b"secret"));
             assert_eq!(unseal(&k(1), &s).unwrap(), b"sid=secret");

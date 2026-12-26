@@ -38,7 +38,16 @@ pub struct App {
 
 impl App {
     pub fn new(tx: Sender) -> App {
-        App { tx, ui: None, image: None, cursor: (0.0, 0.0), keys: BTreeSet::new(), buttons: BTreeSet::new(), frames: 0, since: Instant::now() }
+        App {
+            tx,
+            ui: None,
+            image: None,
+            cursor: (0.0, 0.0),
+            keys: BTreeSet::new(),
+            buttons: BTreeSet::new(),
+            frames: 0,
+            since: Instant::now(),
+        }
     }
 
     fn send(&self, c: Command) {
@@ -49,7 +58,8 @@ impl App {
     fn over_image(&self, x: f64, y: f64) -> Option<(f64, f64)> {
         let (img, ui) = (self.image.as_ref()?, self.ui.as_ref()?);
         let size = ui.window.inner_size();
-        canvas::fit(size.width as f64, size.height as f64, img.width as f64, img.height as f64).to_fraction(x, y)
+        canvas::fit(size.width as f64, size.height as f64, img.width as f64, img.height as f64)
+            .to_fraction(x, y)
     }
 
     /// Lift everything the device still thinks is held (focus left the window).
@@ -67,7 +77,8 @@ impl App {
         let secs = self.since.elapsed().as_secs_f64();
         if secs >= 1.0 {
             if let Some(ui) = &self.ui {
-                ui.window.set_title(&format!("Taunus remote - {:.1} fps", self.frames as f64 / secs));
+                ui.window
+                    .set_title(&format!("Taunus remote - {:.1} fps", self.frames as f64 / secs));
             }
             (self.frames, self.since) = (0, Instant::now());
         }
@@ -76,7 +87,9 @@ impl App {
     fn redraw(&mut self) {
         let (Some(ui), Some(img)) = (self.ui.as_mut(), self.image.as_ref()) else { return };
         let size = ui.window.inner_size();
-        let (Some(w), Some(h)) = (NonZeroU32::new(size.width), NonZeroU32::new(size.height)) else { return };
+        let (Some(w), Some(h)) = (NonZeroU32::new(size.width), NonZeroU32::new(size.height)) else {
+            return;
+        };
         if ui.surface.resize(w, h).is_err() {
             return;
         }
@@ -92,10 +105,13 @@ impl ApplicationHandler<Event> for App {
         if self.ui.is_some() {
             return;
         }
-        let attrs = Window::default_attributes().with_title("Taunus remote").with_inner_size(LogicalSize::new(1280.0, 800.0));
+        let attrs = Window::default_attributes()
+            .with_title("Taunus remote")
+            .with_inner_size(LogicalSize::new(1280.0, 800.0));
         let Ok(window) = el.create_window(attrs) else { return el.exit() };
         let window = Rc::new(window);
-        let surface = softbuffer::Context::new(window.clone()).and_then(|c| softbuffer::Surface::new(&c, window.clone()));
+        let surface = softbuffer::Context::new(window.clone())
+            .and_then(|c| softbuffer::Surface::new(&c, window.clone()));
         match surface {
             Ok(surface) => self.ui = Some(Surface { window, surface }),
             Err(e) => {
@@ -155,7 +171,9 @@ impl ApplicationHandler<Event> for App {
                 // winit: positive y = scroll up; the device counts down as positive
                 let (h, v) = match delta {
                     MouseScrollDelta::LineDelta(x, y) => (x as f64, y as f64),
-                    MouseScrollDelta::PixelDelta(p) => (p.x / PIXELS_PER_STEP, p.y / PIXELS_PER_STEP),
+                    MouseScrollDelta::PixelDelta(p) => {
+                        (p.x / PIXELS_PER_STEP, p.y / PIXELS_PER_STEP)
+                    }
                 };
                 self.send(Command::Axis(-v, -h));
             }

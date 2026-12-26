@@ -37,7 +37,11 @@ fn render_apps(ui: &SettingsWindow) {
     let on = Settings::load().app_lock();
     let rows: Vec<LockApp> = APP_LOCK_APPS
         .iter()
-        .map(|(id, name)| LockApp { id: (*id).into(), name: app_name(name).into(), on: on.iter().any(|o| o == id) })
+        .map(|(id, name)| LockApp {
+            id: (*id).into(),
+            name: app_name(name).into(),
+            on: on.iter().any(|o| o == id),
+        })
         .collect();
     ui.global::<Backend>().set_lock_apps(std::rc::Rc::new(slint::VecModel::from(rows)).into());
 }

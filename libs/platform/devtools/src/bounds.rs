@@ -30,7 +30,9 @@ pub fn attach(window: &slint::Window, source: Source) {
             return;
         }
         let GraphicsAPI::NativeOpenGL { get_proc_address } = api else { return };
-        let gl = gl.get_or_insert_with(|| unsafe { glow::Context::from_loader_function_cstr(|s| get_proc_address(s)) });
+        let gl = gl.get_or_insert_with(|| unsafe {
+            glow::Context::from_loader_function_cstr(|s| get_proc_address(s))
+        });
         if let Some((rects, size, scale)) = source() {
             unsafe { draw(gl, &rects, size, scale) };
         }
@@ -71,7 +73,9 @@ unsafe fn draw(gl: &glow::Context, rects: &[Bounds], size: (u32, u32), scale: f3
         fill(x + w - line, y, line, hh, c);
         let k = (CORNER * line).min(w / 2).min(hh / 2);
         let t = 2 * line;
-        for (cx, cy, dx, dy) in [(x, y, 1, 1), (x + w, y, -1, 1), (x, y + hh, 1, -1), (x + w, y + hh, -1, -1)] {
+        for (cx, cy, dx, dy) in
+            [(x, y, 1, 1), (x + w, y, -1, 1), (x, y + hh, 1, -1), (x + w, y + hh, -1, -1)]
+        {
             let hx = if dx > 0 { cx } else { cx - k };
             let vy = if dy > 0 { cy } else { cy - k };
             fill(hx, if dy > 0 { cy } else { cy - t }, k, t, MAGENTA);

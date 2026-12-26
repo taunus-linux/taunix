@@ -28,7 +28,13 @@ pub fn reboot_to(reason: &str) -> ! {
     let c = std::ffi::CString::new(reason).unwrap_or_default();
     unsafe {
         libc::sync();
-        libc::syscall(libc::SYS_reboot, 0xfee1dead_u32 as libc::c_long, 0x28121969_u32 as libc::c_long, 0xa1b2c3d4_u32 as libc::c_long, c.as_ptr());
+        libc::syscall(
+            libc::SYS_reboot,
+            0xfee1dead_u32 as libc::c_long,
+            0x28121969_u32 as libc::c_long,
+            0xa1b2c3d4_u32 as libc::c_long,
+            c.as_ptr(),
+        );
     }
     eprintln!("reboot {reason}: {}", std::io::Error::last_os_error());
     std::process::exit(1)

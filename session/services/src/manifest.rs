@@ -31,8 +31,10 @@ fn mtime(p: &Path) -> Option<SystemTime> {
 impl Manifest {
     pub fn read(dir: &Path) -> Result<Manifest, String> {
         let file = dir.join("service.json");
-        let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let v: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+        let text =
+            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let v: Value =
+            serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))?;
         let id = v["id"].as_str().ok_or("no \"id\"")?.to_string();
         if !valid_id(&id) {
             return Err(format!("\"{id}\" is not an id like com.example.Name"));
@@ -49,7 +51,9 @@ impl Manifest {
         if exec.first().is_none_or(|p| p.is_empty()) {
             return Err("\"exec\" names no program".into());
         }
-        let restart = v.get("restart").map_or(Ok(true), |r| r.as_bool().ok_or("\"restart\" is true or false"))?;
+        let restart = v
+            .get("restart")
+            .map_or(Ok(true), |r| r.as_bool().ok_or("\"restart\" is true or false"))?;
         let mut m = Manifest { id, dir: dir.to_path_buf(), exec, restart, stamp: vec![] };
         m.stamp = vec![mtime(&file), mtime(&m.program())];
         Ok(m)
@@ -71,7 +75,8 @@ pub fn scan(roots: &[PathBuf]) -> BTreeMap<String, Manifest> {
     let mut all = BTreeMap::new();
     for root in roots {
         let Ok(rd) = std::fs::read_dir(root) else { continue };
-        let mut dirs: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.join("service.json").is_file()).collect();
+        let mut dirs: Vec<PathBuf> =
+            rd.flatten().map(|e| e.path()).filter(|p| p.join("service.json").is_file()).collect();
         dirs.sort();
         for d in dirs {
             match Manifest::read(&d) {
@@ -103,7 +108,11 @@ mod tests {
         let m = Manifest::read(&d).unwrap();
         assert!(m.restart);
         assert_eq!(m.program(), d.join("./a"));
-        let d = put(t.path(), "com.example.R", r#"{"id":"com.example.R","exec":["ruby","s.rb"],"restart":false}"#);
+        let d = put(
+            t.path(),
+            "com.example.R",
+            r#"{"id":"com.example.R","exec":["ruby","s.rb"],"restart":false}"#,
+        );
         let m = Manifest::read(&d).unwrap();
         assert!(!m.restart);
         assert_eq!(m.program(), PathBuf::from("ruby"));

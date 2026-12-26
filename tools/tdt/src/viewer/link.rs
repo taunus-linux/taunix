@@ -20,7 +20,11 @@ pub fn decode(jpeg: &[u8]) -> Result<Image, String> {
     if rgb.len() < width * height * 3 {
         return Err("bad frame: short".into());
     }
-    let pixels = rgb.chunks_exact(3).take(width * height).map(|p| (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32).collect();
+    let pixels = rgb
+        .chunks_exact(3)
+        .take(width * height)
+        .map(|p| (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32)
+        .collect();
     Ok(Image { width, height, pixels })
 }
 
@@ -38,7 +42,9 @@ pub fn receive(mut stream: TcpStream, tx: &Sender, deliver: impl Fn(Event)) {
                 Err(e) => return deliver(Event::Closed(e)),
             },
             Ok((Kind::Err, msg)) => eprint!("tdt: device: {}", String::from_utf8_lossy(&msg)),
-            Ok((Kind::Exit, _)) => return deliver(Event::Closed("device ended the session".into())),
+            Ok((Kind::Exit, _)) => {
+                return deliver(Event::Closed("device ended the session".into()))
+            }
             Ok(_) => {}
             Err(_) => return deliver(Event::Closed("connection lost".into())),
         }

@@ -6,16 +6,23 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 use taunus_companion_proto::api::{
-    AccountId, AccountModel, Accounts, CalendarSwitch, Language, LoginRequest, NewAccount, Speech, UseLanguage,
+    AccountId, AccountModel, Accounts, CalendarSwitch, Language, LoginRequest, NewAccount, Speech,
+    UseLanguage,
 };
 use taunus_companion_proto::Error;
 
 const RID: u64 = 7;
 
 /// Send `request` (if any) and read lines until `pick` takes one.
-fn talk<T>(socket: &str, request: Option<Value>, wait: Duration, pick: impl Fn(Value) -> Option<T>) -> Result<T, Error> {
+fn talk<T>(
+    socket: &str,
+    request: Option<Value>,
+    wait: Duration,
+    pick: impl Fn(Value) -> Option<T>,
+) -> Result<T, Error> {
     let down = || Error::failed(format!("{socket} is not running"));
-    let mut s = UnixStream::connect(taunus_core::paths::runtime_dir().join(socket)).map_err(|_| down())?;
+    let mut s =
+        UnixStream::connect(taunus_core::paths::runtime_dir().join(socket)).map_err(|_| down())?;
     s.set_read_timeout(Some(wait)).map_err(|_| down())?;
     if let Some(r) = request {
         writeln!(s, "{r}").map_err(|_| down())?;
@@ -31,7 +38,8 @@ fn talk<T>(socket: &str, request: Option<Value>, wait: Duration, pick: impl Fn(V
 
 /// A request that has no answer.
 fn tell(socket: &str, request: Value) -> Result<Value, Error> {
-    let mut s = UnixStream::connect(taunus_core::paths::runtime_dir().join(socket)).map_err(|_| Error::failed(format!("{socket} is not running")))?;
+    let mut s = UnixStream::connect(taunus_core::paths::runtime_dir().join(socket))
+        .map_err(|_| Error::failed(format!("{socket} is not running")))?;
     writeln!(s, "{request}").map_err(|e| Error::failed(e.to_string()))?;
     Ok(json!({}))
 }
@@ -47,13 +55,17 @@ pub fn accounts() -> Result<Accounts, Error> {
 }
 
 pub fn speech() -> Result<Speech, Error> {
-    talk(VOICE, Some(json!({"speech": "list"})), Duration::from_secs(5), |v| serde_json::from_value(v.get("speech")?.clone()).ok())
+    talk(VOICE, Some(json!({"speech": "list"})), Duration::from_secs(5), |v| {
+        serde_json::from_value(v.get("speech")?.clone()).ok()
+    })
 }
 
 /// Checked with the server before it is saved, which takes a while.
 fn add(a: NewAccount) -> Result<Value, Error> {
     let request = json!({"rid": RID, "add": a});
-    let answer = talk(ACCOUNTS, Some(request), Duration::from_secs(60), |v| (v["reply"] == RID).then_some(v))?;
+    let answer = talk(ACCOUNTS, Some(request), Duration::from_secs(60), |v| {
+        (v["reply"] == RID).then_some(v)
+    })?;
     match answer["added"].as_u64() {
         Some(id) => ok(AccountId { id }),
         None => Err(Error::failed(answer["error"].as_str().unwrap_or("could not add the account"))),

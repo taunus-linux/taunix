@@ -66,7 +66,11 @@ impl ToDevice {
             let name = m.get("name").and_then(Value::as_str).unwrap_or("").to_string();
             return Ok(ToDevice::Hello { version, name });
         }
-        let method = m.get("m").and_then(Value::as_str).ok_or_else(|| Error::invalid("no method"))?.to_string();
+        let method = m
+            .get("m")
+            .and_then(Value::as_str)
+            .ok_or_else(|| Error::invalid("no method"))?
+            .to_string();
         let id = match m.get("id") {
             None | Some(Value::Null) => None,
             Some(_) => Some(number(&m, "id").ok_or_else(|| Error::invalid("bad id"))?),
@@ -78,7 +82,9 @@ impl ToDevice {
     pub fn to_line(&self) -> String {
         line(match self {
             ToDevice::Hello { version, name } => json!({"hello": version, "name": name}),
-            ToDevice::Request { id: Some(id), method, params } => json!({"id": id, "m": method, "p": params}),
+            ToDevice::Request { id: Some(id), method, params } => {
+                json!({"id": id, "m": method, "p": params})
+            }
             ToDevice::Request { id: None, method, params } => json!({"m": method, "p": params}),
         })
     }
@@ -88,14 +94,17 @@ impl ToPhone {
     pub fn parse(text: &str) -> Result<ToPhone, Error> {
         let mut m = object(text)?;
         let err = |m: &mut Map<String, Value>| {
-            m.remove("err").map(|e| serde_json::from_value::<Error>(e).unwrap_or_else(|_| Error::failed("bad error")))
+            m.remove("err").map(|e| {
+                serde_json::from_value::<Error>(e).unwrap_or_else(|_| Error::failed("bad error"))
+            })
         };
         if m.contains_key("hello") {
             let version = number(&m, "hello").ok_or_else(|| Error::invalid("bad hello"))?;
             if let Some(error) = err(&mut m) {
                 return Ok(ToPhone::Rejected { version, error });
             }
-            let role = m.remove("role").and_then(|r| serde_json::from_value(r).ok()).unwrap_or(Role::None);
+            let role =
+                m.remove("role").and_then(|r| serde_json::from_value(r).ok()).unwrap_or(Role::None);
             let device = m
                 .remove("device")
                 .and_then(|d| serde_json::from_value(d).ok())
@@ -116,7 +125,9 @@ impl ToPhone {
     /// With the ending `\n`.
     pub fn to_line(&self) -> String {
         line(match self {
-            ToPhone::Welcome { version, role, device } => json!({"hello": version, "role": role, "device": device}),
+            ToPhone::Welcome { version, role, device } => {
+                json!({"hello": version, "role": role, "device": device})
+            }
             ToPhone::Rejected { version, error } => json!({"hello": version, "err": error}),
             ToPhone::Reply { id, result: Ok(v) } => json!({"id": id, "ok": v}),
             ToPhone::Reply { id, result: Err(e) } => json!({"id": id, "err": e}),
@@ -125,7 +136,10 @@ impl ToPhone {
     }
 
     pub fn event(name: &str, params: impl Serialize) -> ToPhone {
-        ToPhone::Event { name: name.into(), params: serde_json::to_value(params).unwrap_or_default() }
+        ToPhone::Event {
+            name: name.into(),
+            params: serde_json::to_value(params).unwrap_or_default(),
+        }
     }
 }
 
@@ -142,7 +156,11 @@ mod tests {
     /// Every example line of docs/COMPANION.md 1.8 reads and writes back as it is.
     #[test]
     fn the_examples_of_the_spec() {
-        for l in [r#"{"hello":1,"name":"Pixel 8"}"#, r#"{"id":7,"m":"settings.set","p":{"name":"volume","value":54}}"#, r#"{"m":"remote.pointer","p":{"dx":3,"dy":-1}}"#] {
+        for l in [
+            r#"{"hello":1,"name":"Pixel 8"}"#,
+            r#"{"id":7,"m":"settings.set","p":{"name":"volume","value":54}}"#,
+            r#"{"m":"remote.pointer","p":{"dx":3,"dy":-1}}"#,
+        ] {
             same(&ToDevice::parse(l).unwrap().to_line(), l);
         }
         for l in [
@@ -164,7 +182,10 @@ mod tests {
         assert!(ToDevice::parse(r#"{"id":-1,"m":"status"}"#).is_err());
         // no params and unknown fields are fine
         let r = ToDevice::parse(r#"{"id":1,"m":"status","new":true}"#).unwrap();
-        assert_eq!(r, ToDevice::Request { id: Some(1), method: "status".into(), params: json!({}) });
+        assert_eq!(
+            r,
+            ToDevice::Request { id: Some(1), method: "status".into(), params: json!({}) }
+        );
         // an error code from a newer device
         let r = ToPhone::parse(r#"{"id":1,"err":{"code":"melted"}}"#).unwrap();
         assert!(matches!(r, ToPhone::Reply { result: Err(Error { code: Code::Failed, .. }), .. }));

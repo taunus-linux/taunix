@@ -23,13 +23,32 @@ pub const KEY_DOWN: u32 = 108;
 
 /// Long-press alternatives (lower case; upper-cased while shifted).
 pub const ALTERNATES: &[(char, &str)] = &[
-    ('a', "äá"), ('e', "éë"), ('i', "íï"), ('o', "öóø"), ('u', "üú"), ('s', "ß"), ('c', "©"), ('n', "ñ"), ('z', "æ"),
-    ('4', "£"), ('5', "€"),
+    ('a', "äá"),
+    ('e', "éë"),
+    ('i', "íï"),
+    ('o', "öóø"),
+    ('u', "üú"),
+    ('s', "ß"),
+    ('c', "©"),
+    ('n', "ñ"),
+    ('z', "æ"),
+    ('4', "£"),
+    ('5', "€"),
 ];
 
 /// A shifted number key types its symbol.
-pub const SHIFT_DIGITS: &[(char, char)] =
-    &[('1', '!'), ('2', '@'), ('3', '#'), ('4', '$'), ('5', '%'), ('6', '^'), ('7', '&'), ('8', '*'), ('9', '('), ('0', ')')];
+pub const SHIFT_DIGITS: &[(char, char)] = &[
+    ('1', '!'),
+    ('2', '@'),
+    ('3', '#'),
+    ('4', '$'),
+    ('5', '%'),
+    ('6', '^'),
+    ('7', '&'),
+    ('8', '*'),
+    ('9', '('),
+    ('0', ')'),
+];
 
 pub fn alternates(c: char) -> &'static str {
     ALTERNATES.iter().find(|(b, _)| *b == c).map_or("", |(_, a)| a)
@@ -66,17 +85,57 @@ fn table() -> &'static HashMap<char, (u32, u32)> {
         m.insert(' ', (KEY_SPACE, 0));
         // AltGr level of us(altgr-intl): character -> base key
         for (c, base) in [
-            ('ä', 'q'), ('å', 'w'), ('é', 'e'), ('ë', 'r'), ('þ', 't'), ('ü', 'y'), ('ú', 'u'), ('í', 'i'), ('ó', 'o'),
-            ('ö', 'p'), ('á', 'a'), ('ß', 's'), ('ð', 'd'), ('ï', 'j'), ('œ', 'k'), ('ø', 'l'), ('æ', 'z'), ('©', 'c'),
-            ('®', 'v'), ('µ', 'm'), ('ñ', 'n'), ('€', '5'), ('£', '4'), ('¿', '/'), ('¶', ';'),
+            ('ä', 'q'),
+            ('å', 'w'),
+            ('é', 'e'),
+            ('ë', 'r'),
+            ('þ', 't'),
+            ('ü', 'y'),
+            ('ú', 'u'),
+            ('í', 'i'),
+            ('ó', 'o'),
+            ('ö', 'p'),
+            ('á', 'a'),
+            ('ß', 's'),
+            ('ð', 'd'),
+            ('ï', 'j'),
+            ('œ', 'k'),
+            ('ø', 'l'),
+            ('æ', 'z'),
+            ('©', 'c'),
+            ('®', 'v'),
+            ('µ', 'm'),
+            ('ñ', 'n'),
+            ('€', '5'),
+            ('£', '4'),
+            ('¿', '/'),
+            ('¶', ';'),
         ] {
             let code = m[&base].0;
             m.insert(c, (code, ALTGR));
         }
         for (c, base) in [
-            ('Ä', 'q'), ('Å', 'w'), ('É', 'e'), ('Ë', 'r'), ('Þ', 't'), ('Ü', 'y'), ('Ú', 'u'), ('Í', 'i'), ('Ó', 'o'),
-            ('Ö', 'p'), ('Á', 'a'), ('Ð', 'd'), ('Ï', 'j'), ('Œ', 'k'), ('Ø', 'l'), ('Æ', 'z'), ('Ñ', 'n'), ('¢', 'c'),
-            ('¡', '1'), ('§', 's'), ('°', ';'),
+            ('Ä', 'q'),
+            ('Å', 'w'),
+            ('É', 'e'),
+            ('Ë', 'r'),
+            ('Þ', 't'),
+            ('Ü', 'y'),
+            ('Ú', 'u'),
+            ('Í', 'i'),
+            ('Ó', 'o'),
+            ('Ö', 'p'),
+            ('Á', 'a'),
+            ('Ð', 'd'),
+            ('Ï', 'j'),
+            ('Œ', 'k'),
+            ('Ø', 'l'),
+            ('Æ', 'z'),
+            ('Ñ', 'n'),
+            ('¢', 'c'),
+            ('¡', '1'),
+            ('§', 's'),
+            ('°', ';'),
         ] {
             let code = m[&base].0;
             m.insert(c, (code, ALTGR | SHIFT));
@@ -134,18 +193,57 @@ pub struct Layer {
     pub rows: [Row; 4],
 }
 
-const BOTTOM_ABC: &[Key] = &[k(Kind::Mode, "sym", "?123", 1.5), c(","), k(Kind::Space, " ", "", 5.0), c("."), k(Kind::Enter, "", "↵", 1.5)];
-const BOTTOM_SYM: &[Key] = &[k(Kind::Mode, "abc", "ABC", 1.5), c(","), k(Kind::Space, " ", "", 5.0), c("."), k(Kind::Enter, "", "↵", 1.5)];
+const BOTTOM_ABC: &[Key] = &[
+    k(Kind::Mode, "sym", "?123", 1.5),
+    c(","),
+    k(Kind::Space, " ", "", 5.0),
+    c("."),
+    k(Kind::Enter, "", "↵", 1.5),
+];
+const BOTTOM_SYM: &[Key] = &[
+    k(Kind::Mode, "abc", "ABC", 1.5),
+    c(","),
+    k(Kind::Space, " ", "", 5.0),
+    c("."),
+    k(Kind::Enter, "", "↵", 1.5),
+];
 
 pub const LAYERS: [Layer; 3] = [
     Layer {
         name: "abc",
         rows: [
-            Row { indent: 0.0, keys: &[c("q"), c("w"), c("e"), c("r"), c("t"), c("y"), c("u"), c("i"), c("o"), c("p")] },
-            Row { indent: 0.5, keys: &[c("a"), c("s"), c("d"), c("f"), c("g"), c("h"), c("j"), c("k"), c("l")] },
             Row {
                 indent: 0.0,
-                keys: &[k(Kind::Shift, "", "⇧", 1.5), c("z"), c("x"), c("c"), c("v"), c("b"), c("n"), c("m"), k(Kind::Back, "", "⌫", 1.5)],
+                keys: &[
+                    c("q"),
+                    c("w"),
+                    c("e"),
+                    c("r"),
+                    c("t"),
+                    c("y"),
+                    c("u"),
+                    c("i"),
+                    c("o"),
+                    c("p"),
+                ],
+            },
+            Row {
+                indent: 0.5,
+                keys: &[c("a"), c("s"), c("d"), c("f"), c("g"), c("h"), c("j"), c("k"), c("l")],
+            },
+            Row {
+                indent: 0.0,
+                keys: &[
+                    k(Kind::Shift, "", "⇧", 1.5),
+                    c("z"),
+                    c("x"),
+                    c("c"),
+                    c("v"),
+                    c("b"),
+                    c("n"),
+                    c("m"),
+                    k(Kind::Back, "", "⌫", 1.5),
+                ],
             },
             Row { indent: 0.0, keys: BOTTOM_ABC },
         ],
@@ -153,11 +251,38 @@ pub const LAYERS: [Layer; 3] = [
     Layer {
         name: "sym",
         rows: [
-            Row { indent: 0.0, keys: &[c("1"), c("2"), c("3"), c("4"), c("5"), c("6"), c("7"), c("8"), c("9"), c("0")] },
-            Row { indent: 0.5, keys: &[c("@"), c("#"), c("$"), c("%"), c("&"), c("-"), c("+"), c("("), c(")")] },
             Row {
                 indent: 0.0,
-                keys: &[k(Kind::Mode, "sym2", "=\\<", 1.5), c("*"), c("\""), c("'"), c(":"), c(";"), c("!"), c("?"), k(Kind::Back, "", "⌫", 1.5)],
+                keys: &[
+                    c("1"),
+                    c("2"),
+                    c("3"),
+                    c("4"),
+                    c("5"),
+                    c("6"),
+                    c("7"),
+                    c("8"),
+                    c("9"),
+                    c("0"),
+                ],
+            },
+            Row {
+                indent: 0.5,
+                keys: &[c("@"), c("#"), c("$"), c("%"), c("&"), c("-"), c("+"), c("("), c(")")],
+            },
+            Row {
+                indent: 0.0,
+                keys: &[
+                    k(Kind::Mode, "sym2", "=\\<", 1.5),
+                    c("*"),
+                    c("\""),
+                    c("'"),
+                    c(":"),
+                    c(";"),
+                    c("!"),
+                    c("?"),
+                    k(Kind::Back, "", "⌫", 1.5),
+                ],
             },
             Row { indent: 0.0, keys: BOTTOM_SYM },
         ],
@@ -165,11 +290,38 @@ pub const LAYERS: [Layer; 3] = [
     Layer {
         name: "sym2",
         rows: [
-            Row { indent: 0.0, keys: &[c("["), c("]"), c("{"), c("}"), c("<"), c(">"), c("^"), c("~"), c("`"), c("\\")] },
-            Row { indent: 0.5, keys: &[c("€"), c("£"), c("|"), c("="), c("_"), c("/"), c("%"), c("."), c(",")] },
             Row {
                 indent: 0.0,
-                keys: &[k(Kind::Mode, "sym", "?123", 1.5), c("©"), c("®"), c("°"), c("¿"), c("¡"), c("§"), c("¶"), k(Kind::Back, "", "⌫", 1.5)],
+                keys: &[
+                    c("["),
+                    c("]"),
+                    c("{"),
+                    c("}"),
+                    c("<"),
+                    c(">"),
+                    c("^"),
+                    c("~"),
+                    c("`"),
+                    c("\\"),
+                ],
+            },
+            Row {
+                indent: 0.5,
+                keys: &[c("€"), c("£"), c("|"), c("="), c("_"), c("/"), c("%"), c("."), c(",")],
+            },
+            Row {
+                indent: 0.0,
+                keys: &[
+                    k(Kind::Mode, "sym", "?123", 1.5),
+                    c("©"),
+                    c("®"),
+                    c("°"),
+                    c("¿"),
+                    c("¡"),
+                    c("§"),
+                    c("¶"),
+                    k(Kind::Back, "", "⌫", 1.5),
+                ],
             },
             Row { indent: 0.0, keys: BOTTOM_SYM },
         ],
@@ -196,7 +348,9 @@ mod tests {
         let mut v = Vec::new();
         for l in &LAYERS {
             for r in &l.rows {
-                v.extend(r.keys.iter().filter(|k| k.kind == Kind::Char).flat_map(|k| k.value.chars()));
+                v.extend(
+                    r.keys.iter().filter(|k| k.kind == Kind::Char).flat_map(|k| k.value.chars()),
+                );
             }
         }
         for r in NUMPAD {
@@ -223,7 +377,10 @@ mod tests {
         assert_eq!(keys_for('q'), Some((16, 0)));
         assert_eq!(keys_for('Q'), Some((16, SHIFT)));
         assert_eq!((keys_for('a'), keys_for('m')), (Some((30, 0)), Some((50, 0))));
-        assert_eq!((keys_for('1'), keys_for('0'), keys_for('-')), (Some((2, 0)), Some((11, 0)), Some((12, 0))));
+        assert_eq!(
+            (keys_for('1'), keys_for('0'), keys_for('-')),
+            (Some((2, 0)), Some((11, 0)), Some((12, 0)))
+        );
         assert_eq!((keys_for('@'), keys_for('?')), (Some((3, SHIFT)), Some((53, SHIFT))));
         assert_eq!((keys_for(' '), keys_for('`')), (Some((57, 0)), Some((41, 0))));
         assert_eq!((keys_for('ä'), keys_for('Ä')), (Some((16, ALTGR)), Some((16, ALTGR | SHIFT))));

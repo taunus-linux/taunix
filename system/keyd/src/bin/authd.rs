@@ -99,7 +99,9 @@ fn main() {
         Some("request") => {
             let purpose = a.get(1).map(String::as_str).unwrap_or("");
             let nonce = attest::new_nonce();
-            match attest::request(purpose, &nonce).and_then(|t| attest::verify(&t, purpose, &nonce).map(|_| t)) {
+            match attest::request(purpose, &nonce)
+                .and_then(|t| attest::verify(&t, purpose, &nonce).map(|_| t))
+            {
                 Ok(t) => println!("{t}"),
                 Err(e) => fail(&e),
             }
@@ -169,7 +171,12 @@ fn signing_key(dir: &Path) -> std::io::Result<SigningKey> {
     let tmp = dir.join(".seed.tmp");
     {
         use std::os::unix::fs::OpenOptionsExt;
-        let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp)?;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&tmp)?;
         f.write_all(&seed)?;
         f.sync_all()?;
     }
@@ -195,7 +202,11 @@ fn root_service(act: &Act) -> bool {
             return true;
         }
     };
-    match std::process::Command::new("/sbin/rc-service").args(["tdtd-root", verb]).stdin(std::process::Stdio::null()).status() {
+    match std::process::Command::new("/sbin/rc-service")
+        .args(["tdtd-root", verb])
+        .stdin(std::process::Stdio::null())
+        .status()
+    {
         Ok(s) if s.success() => true,
         Ok(s) => {
             eprintln!("taunus-authd: tdtd-root {verb}: {s}");
@@ -211,7 +222,10 @@ fn root_service(act: &Act) -> bool {
 /// Wait up to `ms` for a connection or a line from the window (so a running out rooted debugging is noticed
 /// without either): (connection, window).
 fn readable(l: &UnixListener, window: Option<&Window>, ms: i32) -> (bool, bool) {
-    let mut p = [libc::pollfd { fd: l.as_raw_fd(), events: libc::POLLIN, revents: 0 }, libc::pollfd { fd: window.map_or(-1, Window::fd), events: libc::POLLIN, revents: 0 }];
+    let mut p = [
+        libc::pollfd { fd: l.as_raw_fd(), events: libc::POLLIN, revents: 0 },
+        libc::pollfd { fd: window.map_or(-1, Window::fd), events: libc::POLLIN, revents: 0 },
+    ];
     unsafe { libc::poll(p.as_mut_ptr(), 2, ms) };
     (p[0].revents & libc::POLLIN != 0, p[1].revents != 0)
 }
@@ -236,7 +250,8 @@ fn close_window(c: &Conf, win: &mut Option<Window>) {
     if let Some(w) = win.take() {
         if w.close() == Closed::Changed {
             // the shell forgets what it knew of the passcode, and tells a phone that asked
-            let _ = UnixStream::connect(&c.shell_socket).and_then(|mut s| s.write_all(b"passcode-changed"));
+            let _ = UnixStream::connect(&c.shell_socket)
+                .and_then(|mut s| s.write_all(b"passcode-changed"));
         }
     }
 }
@@ -252,7 +267,9 @@ fn open_window(c: &Conf, g: &Guard, win: &mut Option<Window>, kind: &str) -> Str
     let profile = taunus_device::get().ok();
     let touch = profile.and_then(|p| p.touch.as_ref()).map(|t| t.name.as_str());
     // taunus-hwd keeps these
-    let hwd: Vec<&str> = profile.map(|p| p.keys.device.iter().chain(p.keys.ignore.iter()).map(String::as_str).collect()).unwrap_or_default();
+    let hwd: Vec<&str> = profile
+        .map(|p| p.keys.device.iter().chain(p.keys.ignore.iter()).map(String::as_str).collect())
+        .unwrap_or_default();
     match Window::open(&c.window, kind, touch, &hwd) {
         Ok(w) => {
             eprintln!("taunus-authd: passcode window open ({kind})");
@@ -319,7 +336,9 @@ fn serve(c: &Conf) -> std::io::Result<()> {
                 close_window(c, &mut win);
                 "ok".into()
             }
-            Act::Key(k) => if win.as_mut().is_some_and(|w| w.key(k)) { "ok" } else { "closed" }.into(),
+            Act::Key(k) => {
+                if win.as_mut().is_some_and(|w| w.key(k)) { "ok" } else { "closed" }.into()
+            }
             _ => reply,
         };
         let _ = writeln!(s, "{reply}");
@@ -354,13 +373,25 @@ fn code_arg(v: &str) -> Option<&str> {
     (v != "-").then_some(v)
 }
 
-fn handle(c: &Conf, g: &Guard, key: &SigningKey, who: Peer, uid: u32, line: &str, now: u64) -> Result<(String, Act), Refusal> {
+fn handle(
+    c: &Conf,
+    g: &Guard,
+    key: &SigningKey,
+    who: Peer,
+    uid: u32,
+    line: &str,
+    now: u64,
+) -> Result<(String, Act), Refusal> {
     let f: Vec<&str> = line.split(' ').collect();
     match (who, &f[..]) {
         (_, ["status"]) => {
             let st = match passcode::length_in(&g.dir) {
-                Some(length) if g.has_passcode() => taunus_core::authd::Status::Set { length, wait: g.wait(now) },
-                _ if g.has_passcode() => taunus_core::authd::Status::Set { length: 0, wait: g.wait(now) },
+                Some(length) if g.has_passcode() => {
+                    taunus_core::authd::Status::Set { length, wait: g.wait(now) }
+                }
+                _ if g.has_passcode() => {
+                    taunus_core::authd::Status::Set { length: 0, wait: g.wait(now) }
+                }
                 _ => taunus_core::authd::Status::None,
             };
             Ok((st.render(), Act::None))
@@ -377,9 +408,13 @@ fn handle(c: &Conf, g: &Guard, key: &SigningKey, who: Peer, uid: u32, line: &str
             Some(k) => Ok(("ok".into(), Act::Key(k))),
             None => Err(Refusal::Other(format!("no such key: {k}"))),
         },
-        (Peer::Shell | Peer::Settings | Peer::Link, ["passcode", "state"]) => Ok(("idle".into(), Act::State)),
+        (Peer::Shell | Peer::Settings | Peer::Link, ["passcode", "state"]) => {
+            Ok(("idle".into(), Act::State))
+        }
         // closing can set nothing: a program that moves on (Setup, the phone) may do it
-        (Peer::Shell | Peer::Settings | Peer::Link, ["passcode", "close"]) => Ok(("ok".into(), Act::Close)),
+        (Peer::Shell | Peer::Settings | Peer::Link, ["passcode", "close"]) => {
+            Ok(("ok".into(), Act::Close))
+        }
         (Peer::Window, ["passcode", old, new]) => {
             g.set_passcode(code_arg(old), code_arg(new), now)?;
             eprintln!("taunus-authd: passcode {}", if *new == "-" { "removed" } else { "set" });
@@ -390,7 +425,11 @@ fn handle(c: &Conf, g: &Guard, key: &SigningKey, who: Peer, uid: u32, line: &str
         (Peer::Shell, ["rootdebug", "on", code, keys @ ..]) => {
             let keys: Vec<String> = keys.iter().map(|k| k.to_string()).collect();
             let a = g.on(code_arg(code), &keys, now, rootdebug::boot_now())?;
-            eprintln!("taunus-authd: rooted debugging on for {} computer(s){}", a.keys.len(), if a.expires > 0 { format!(", until {}", a.expires) } else { String::new() });
+            eprintln!(
+                "taunus-authd: rooted debugging on for {} computer(s){}",
+                a.keys.len(),
+                if a.expires > 0 { format!(", until {}", a.expires) } else { String::new() }
+            );
             Ok(("ok".into(), Act::Start))
         }
         (Peer::Shell, ["rootdebug", "off"]) => {
@@ -403,7 +442,9 @@ fn handle(c: &Conf, g: &Guard, key: &SigningKey, who: Peer, uid: u32, line: &str
             eprintln!("taunus-authd: rooted debugging kept after the restart");
             Ok(("ok".into(), Act::Start))
         }
-        (Peer::Shell, ["rootdebug", "status"]) => Ok((g.status(rootdebug::boot_now()).into(), Act::None)),
+        (Peer::Shell, ["rootdebug", "status"]) => {
+            Ok((g.status(rootdebug::boot_now()).into(), Act::None))
+        }
         (Peer::Shell, ["factory-reset", code]) => {
             match (g.has_passcode(), code_arg(code)) {
                 (true, Some(code)) => g.check(code, now)?,
@@ -420,7 +461,13 @@ fn handle(c: &Conf, g: &Guard, key: &SigningKey, who: Peer, uid: u32, line: &str
 }
 
 /// `attest PURPOSE NONCE CODE` from user `uid`.
-fn sign_for(g: &Guard, key: &SigningKey, uid: u32, line: &str, now: u64) -> Result<String, Refusal> {
+fn sign_for(
+    g: &Guard,
+    key: &SigningKey,
+    uid: u32,
+    line: &str,
+    now: u64,
+) -> Result<String, Refusal> {
     let f: Vec<&str> = line.split(' ').collect();
     let ["attest", purpose, nonce, code] = f[..] else { return Err(other("bad request")) };
     if !attest::purpose_ok(purpose) || !attest::nonce_ok(nonce) {

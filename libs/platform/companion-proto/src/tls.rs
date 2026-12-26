@@ -38,7 +38,10 @@ impl Identity {
     }
 
     fn chain(&self) -> (Vec<CertificateDer<'static>>, PrivateKeyDer<'static>) {
-        (vec![CertificateDer::from(self.cert.clone())], PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(self.key.clone())))
+        (
+            vec![CertificateDer::from(self.cert.clone())],
+            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(self.key.clone())),
+        )
     }
 }
 
@@ -52,22 +55,46 @@ fn provider() -> Arc<CryptoProvider> {
 struct Pin(Option<Fingerprint>, Arc<CryptoProvider>);
 
 impl Pin {
-    fn check(&self, cert: &CertificateDer, message: &[u8], dss: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
+    fn check(
+        &self,
+        cert: &CertificateDer,
+        message: &[u8],
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
         verify_tls13_signature(message, cert, dss, &self.1.signature_verification_algorithms)
     }
 }
 
 impl ServerCertVerifier for Pin {
-    fn verify_server_cert(&self, cert: &CertificateDer, _: &[CertificateDer], _: &ServerName, _: &[u8], _: UnixTime) -> Result<ServerCertVerified, rustls::Error> {
+    fn verify_server_cert(
+        &self,
+        cert: &CertificateDer,
+        _: &[CertificateDer],
+        _: &ServerName,
+        _: &[u8],
+        _: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
         match self.0 {
-            Some(pin) if Fingerprint::of(cert) != pin => Err(rustls::Error::InvalidCertificate(CertificateError::ApplicationVerificationFailure)),
+            Some(pin) if Fingerprint::of(cert) != pin => Err(rustls::Error::InvalidCertificate(
+                CertificateError::ApplicationVerificationFailure,
+            )),
             _ => Ok(ServerCertVerified::assertion()),
         }
     }
-    fn verify_tls12_signature(&self, _: &[u8], _: &CertificateDer, _: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
+    fn verify_tls12_signature(
+        &self,
+        _: &[u8],
+        _: &CertificateDer,
+        _: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
         Err(rustls::Error::General("TLS 1.3 only".into()))
     }
-    fn verify_tls13_signature(&self, m: &[u8], c: &CertificateDer, d: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
+    fn verify_tls13_signature(
+        &self,
+        m: &[u8],
+        c: &CertificateDer,
+        d: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
         self.check(c, m, d)
     }
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
@@ -80,13 +107,28 @@ impl ClientCertVerifier for Pin {
         &[]
     }
     // any key may connect; what it may do is decided by its fingerprint
-    fn verify_client_cert(&self, _: &CertificateDer, _: &[CertificateDer], _: UnixTime) -> Result<ClientCertVerified, rustls::Error> {
+    fn verify_client_cert(
+        &self,
+        _: &CertificateDer,
+        _: &[CertificateDer],
+        _: UnixTime,
+    ) -> Result<ClientCertVerified, rustls::Error> {
         Ok(ClientCertVerified::assertion())
     }
-    fn verify_tls12_signature(&self, _: &[u8], _: &CertificateDer, _: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
+    fn verify_tls12_signature(
+        &self,
+        _: &[u8],
+        _: &CertificateDer,
+        _: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
         Err(rustls::Error::General("TLS 1.3 only".into()))
     }
-    fn verify_tls13_signature(&self, m: &[u8], c: &CertificateDer, d: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
+    fn verify_tls13_signature(
+        &self,
+        m: &[u8],
+        c: &CertificateDer,
+        d: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
         self.check(c, m, d)
     }
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
@@ -109,7 +151,10 @@ pub fn server_config(me: &Identity) -> Result<Arc<rustls::ServerConfig>, rustls:
 
 /// The phone's side. `device`: the pinned certificate; None only for a device not yet known (take
 /// [`peer`] after the handshake, and check it against the QR code if one was scanned).
-pub fn client_config(me: &Identity, device: Option<Fingerprint>) -> Result<Arc<rustls::ClientConfig>, rustls::Error> {
+pub fn client_config(
+    me: &Identity,
+    device: Option<Fingerprint>,
+) -> Result<Arc<rustls::ClientConfig>, rustls::Error> {
     let (chain, key) = me.chain();
     let mut c = rustls::ClientConfig::builder_with_provider(provider())
         .with_protocol_versions(&[&rustls::version::TLS13])?

@@ -36,13 +36,17 @@ fn main() {
     let p = taunus_system::profile(TAG);
     let s = &p.storage;
     let firstboot = Path::new("/etc/.firstboot").exists();
-    let dev = taunus_system::block::partition(s, &s.userdata).unwrap_or_else(|| fail(&format!("no {} partition on {}", s.userdata, s.disk)));
+    let dev = taunus_system::block::partition(s, &s.userdata)
+        .unwrap_or_else(|| fail(&format!("no {} partition on {}", s.userdata, s.disk)));
     let dev_s = dev.to_string_lossy().into_owned();
     let has_fs = taunus_system::block::ext4_label(&dev).as_deref() == Some(s.data_label.as_str());
     match datamount::before_mount(has_fs, firstboot) {
         Before::Mount => {}
         Before::Format => format(&dev_s, &s.data_label),
-        Before::Refuse => fail(&format!("{dev_s} has no {} filesystem, not formatting outside first boot", s.data_label)),
+        Before::Refuse => fail(&format!(
+            "{dev_s} has no {} filesystem, not formatting outside first boot",
+            s.data_label
+        )),
     }
 
     let _ = std::fs::create_dir_all("/data");
@@ -68,23 +72,42 @@ fn main() {
         if !data.is_dir() {
             let _ = std::fs::create_dir_all(&data);
             if sys.is_dir() {
-                run(&["cp", "-a", &format!("{}/.", sys.display()), &format!("{}/", data.display())]);
+                run(&[
+                    "cp",
+                    "-a",
+                    &format!("{}/.", sys.display()),
+                    &format!("{}/", data.display()),
+                ]);
             }
         }
         let _ = std::fs::create_dir_all(&sys);
         if !mountpoint(&sys) {
-            if let Err(e) = mount(Some(&data.to_string_lossy()), &sys.to_string_lossy(), None, libc::MS_BIND, None) {
+            if let Err(e) = mount(
+                Some(&data.to_string_lossy()),
+                &sys.to_string_lossy(),
+                None,
+                libc::MS_BIND,
+                None,
+            ) {
                 log(TAG, &format!("bind {}: {e}", sys.display()));
             }
         }
     }
     use std::os::unix::fs::PermissionsExt;
     for d in PRIVATE {
-        let _ = std::fs::set_permissions(Path::new("/data").join(d), std::fs::Permissions::from_mode(0o700));
+        let _ = std::fs::set_permissions(
+            Path::new("/data").join(d),
+            std::fs::Permissions::from_mode(0o700),
+        );
     }
 
     // user data under the project's old name (taunix)
-    let homes = std::fs::read_dir("/home").into_iter().flatten().flatten().map(|e| e.path()).chain([Path::new("/root").to_path_buf()]);
+    let homes = std::fs::read_dir("/home")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .chain([Path::new("/root").to_path_buf()]);
     for home in homes {
         for line in taunus_system::rename::migrate_home(&home) {
             log(TAG, &line);
@@ -97,7 +120,17 @@ fn main() {
         if !Path::new(&home).is_dir() {
             log(TAG, &format!("creating {home}"));
             run(&["install", "-d", "-o", user, "-g", user, &home, &format!("{home}/.config")]);
-            run(&["install", "-m", "644", "-o", user, "-g", user, "/usr/local/share/taunus/profile", &format!("{home}/.profile")]);
+            run(&[
+                "install",
+                "-m",
+                "644",
+                "-o",
+                user,
+                "-g",
+                user,
+                "/usr/local/share/taunus/profile",
+                &format!("{home}/.profile"),
+            ]);
         }
     }
 

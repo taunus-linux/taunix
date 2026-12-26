@@ -56,7 +56,12 @@ impl Tiles {
     pub fn new(on_change: impl Fn() + 'static) -> Tiles {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let inner = Rc::new(RefCell::new(Inner { mem: HashMap::new(), pending: HashSet::new(), error: String::new(), on_change: Rc::new(on_change) }));
+        let inner = Rc::new(RefCell::new(Inner {
+            mem: HashMap::new(),
+            pending: HashSet::new(),
+            error: String::new(),
+            on_change: Rc::new(on_change),
+        }));
         LIVE.with(|l| l.borrow_mut().insert(id, Rc::downgrade(&inner)));
         Tiles { id, inner }
     }
@@ -145,13 +150,21 @@ fn arrived(owner: u64, key: Key, r: Result<SharedPixelBuffer<Rgba8Pixel>, String
 }
 
 fn path(z: u8, x: u32, y: u32) -> PathBuf {
-    taunus_core::paths::cache_dir().join("tiles").join(z.to_string()).join(x.to_string()).join(format!("{y}.png"))
+    taunus_core::paths::cache_dir()
+        .join("tiles")
+        .join(z.to_string())
+        .join(x.to_string())
+        .join(format!("{y}.png"))
 }
 
 fn load(k: Key) -> Result<SharedPixelBuffer<Rgba8Pixel>, String> {
     let p = path(k.z, k.x, k.y);
     let cached = std::fs::read(&p).ok();
-    let fresh = std::fs::metadata(&p).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age < FRESH);
+    let fresh = std::fs::metadata(&p)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age < FRESH);
     let bytes = match cached {
         Some(b) if fresh => b,
         // stale: try again, else the old one
@@ -165,8 +178,15 @@ fn load(k: Key) -> Result<SharedPixelBuffer<Rgba8Pixel>, String> {
 
 /// One tile from the server (also written to the cache).
 pub fn fetch(z: u8, x: u32, y: u32, timeout: Duration) -> Result<Vec<u8>, String> {
-    let ag: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(timeout)).user_agent(crate::USER_AGENT).build().into();
-    let mut r = ag.get(format!("https://tile.openstreetmap.org/{z}/{x}/{y}.png")).call().map_err(|e| net_text(&e))?;
+    let ag: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(timeout))
+        .user_agent(crate::USER_AGENT)
+        .build()
+        .into();
+    let mut r = ag
+        .get(format!("https://tile.openstreetmap.org/{z}/{x}/{y}.png"))
+        .call()
+        .map_err(|e| net_text(&e))?;
     let b = r.body_mut().with_config().limit(1 << 20).read_to_vec().map_err(|e| net_text(&e))?;
     let p = path(z, x, y);
     if let Some(d) = p.parent() {
@@ -221,7 +241,13 @@ fn trim_disk() {
             let p = e.path();
             if p.is_dir() {
                 walk(&p);
-            } else if e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|a| a > FRESH * 3) {
+            } else if e
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|a| a > FRESH * 3)
+            {
                 let _ = std::fs::remove_file(p);
             }
         }

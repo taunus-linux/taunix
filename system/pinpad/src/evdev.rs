@@ -57,9 +57,13 @@ pub enum Input {
 /// The value range of an absolute axis (EVIOCGABS).
 pub fn abs_range(fd: RawFd, axis: u16) -> Option<Axis> {
     let mut info = [0i32; 6]; // value, minimum, maximum, fuzz, flat, resolution
-    // _IOR('E', 0x40 + axis, struct input_absinfo)
-    let req = (2u64 << 30) | ((std::mem::size_of_val(&info) as u64) << 16) | (0x45 << 8) | (0x40 + axis as u64);
-    (unsafe { libc::ioctl(fd, req as _, info.as_mut_ptr()) } == 0).then_some(Axis { min: info[1], max: info[2] })
+                              // _IOR('E', 0x40 + axis, struct input_absinfo)
+    let req = (2u64 << 30)
+        | ((std::mem::size_of_val(&info) as u64) << 16)
+        | (0x45 << 8)
+        | (0x40 + axis as u64);
+    (unsafe { libc::ioctl(fd, req as _, info.as_mut_ptr()) } == 0)
+        .then_some(Axis { min: info[1], max: info[2] })
 }
 
 pub fn touch_axes(fd: RawFd) -> Option<(Axis, Axis)> {
@@ -106,16 +110,25 @@ impl Touch {
 /// Read `fds` until one fails (the program is going away). `touch` is the touchscreen, the others give keys.
 pub fn run(touch: Option<(RawFd, Touch)>, keys: Vec<RawFd>, send: impl Fn(Input)) {
     let mut touch = touch;
-    let mut fds: Vec<libc::pollfd> = touch.iter().map(|(fd, _)| *fd).chain(keys.iter().copied()).map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 }).collect();
+    let mut fds: Vec<libc::pollfd> = touch
+        .iter()
+        .map(|(fd, _)| *fd)
+        .chain(keys.iter().copied())
+        .map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 })
+        .collect();
     let mut buf = [unsafe { std::mem::zeroed::<libc::input_event>() }; 32];
     loop {
-        if unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as _, -1) } < 0 && std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
+        if unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as _, -1) } < 0
+            && std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted
+        {
             return;
         }
         for p in fds.iter().filter(|p| p.revents != 0) {
-            let n = unsafe { libc::read(p.fd, buf.as_mut_ptr().cast(), std::mem::size_of_val(&buf)) };
+            let n =
+                unsafe { libc::read(p.fd, buf.as_mut_ptr().cast(), std::mem::size_of_val(&buf)) };
             if n <= 0 {
-                if n < 0 && std::io::Error::last_os_error().kind() == std::io::ErrorKind::WouldBlock {
+                if n < 0 && std::io::Error::last_os_error().kind() == std::io::ErrorKind::WouldBlock
+                {
                     continue;
                 }
                 return;
@@ -160,15 +173,25 @@ mod tests {
         assert_eq!(key_of(10), Some(Key::Digit(9)));
         assert_eq!(key_of(11), Some(Key::Digit(0)));
         // keypad 7 8 9 4 5 6 1 2 3 0
-        let pad: Vec<_> = [71, 72, 73, 75, 76, 77, 79, 80, 81, 82].iter().map(|c| key_of(*c)).collect();
-        let want: Vec<_> = [7, 8, 9, 4, 5, 6, 1, 2, 3, 0].iter().map(|d| Some(Key::Digit(*d))).collect();
+        let pad: Vec<_> =
+            [71, 72, 73, 75, 76, 77, 79, 80, 81, 82].iter().map(|c| key_of(*c)).collect();
+        let want: Vec<_> =
+            [7, 8, 9, 4, 5, 6, 1, 2, 3, 0].iter().map(|d| Some(Key::Digit(*d))).collect();
         assert_eq!(pad, want);
-        assert_eq!((key_of(28), key_of(14), key_of(1), key_of(30)), (Some(Key::Enter), Some(Key::Back), Some(Key::Cancel), None));
+        assert_eq!(
+            (key_of(28), key_of(14), key_of(1), key_of(30)),
+            (Some(Key::Enter), Some(Key::Back), Some(Key::Cancel), None)
+        );
     }
 
     #[test]
     fn a_touch_is_down_moves_and_up() {
-        let map = TouchMap { x: Axis { min: 0, max: 100 }, y: Axis { min: 0, max: 100 }, calibration: None, rotation: 0 };
+        let map = TouchMap {
+            x: Axis { min: 0, max: 100 },
+            y: Axis { min: 0, max: 100 },
+            calibration: None,
+            rotation: 0,
+        };
         let mut t = Touch::new(map);
         assert_eq!(t.event(EV_ABS, ABS_X, 50), None);
         assert_eq!(t.event(EV_ABS, ABS_Y, 25), None);

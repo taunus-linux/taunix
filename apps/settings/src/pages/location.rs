@@ -49,7 +49,14 @@ pub fn connect(ui: &SettingsWindow) -> Map {
                         b.set_loc_error(t!("location.not-found").into());
                         Vec::new()
                     }
-                    Ok(p) => p.into_iter().map(|p| PlaceRow { name: p.name.into(), lat: p.lat as f32, lon: p.lon as f32 }).collect(),
+                    Ok(p) => p
+                        .into_iter()
+                        .map(|p| PlaceRow {
+                            name: p.name.into(),
+                            lat: p.lat as f32,
+                            lon: p.lon as f32,
+                        })
+                        .collect(),
                     Err(e) => {
                         b.set_loc_error(e.into());
                         Vec::new()
@@ -82,7 +89,10 @@ pub fn connect(ui: &SettingsWindow) -> Map {
         let weak = weak.clone();
         worker::spawn(move || {
             // the name of the town there; without one the coordinates stand for it
-            let name = taunus_map::geo::reverse(lat, lon).ok().filter(|n| !n.is_empty()).unwrap_or_else(|| format!("{lat:.4}, {lon:.4}"));
+            let name = taunus_map::geo::reverse(lat, lon)
+                .ok()
+                .filter(|n| !n.is_empty())
+                .unwrap_or_else(|| format!("{lat:.4}, {lon:.4}"));
             let here = Location { lat: round(lat), lon: round(lon), name };
             let saved = Settings::save([("location".into(), here.to_json())]);
             let _ = weak.upgrade_in_event_loop(move |ui| {

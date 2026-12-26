@@ -227,7 +227,9 @@ impl Combo {
 /// From `amixer sget`'s output: every channel's percentage.
 pub fn amixer_percents(out: &str) -> Vec<u8> {
     out.lines()
-        .filter(|l| l.trim_start().starts_with(|c: char| c.is_ascii_alphabetic()) && l.contains(':'))
+        .filter(|l| {
+            l.trim_start().starts_with(|c: char| c.is_ascii_alphabetic()) && l.contains(':')
+        })
         .filter_map(|l| {
             let a = l.find('[')?;
             l[a + 1..].split(']').next()?.strip_suffix('%')?.parse().ok()
@@ -246,7 +248,15 @@ mod tests {
 
     #[test]
     fn lines_round_trip() {
-        for e in [Event::Mute(true), Event::Mute(false), Event::Cover(true), Event::Volume(true), Event::Volume(false), Event::Screenshot, Event::Power] {
+        for e in [
+            Event::Mute(true),
+            Event::Mute(false),
+            Event::Cover(true),
+            Event::Volume(true),
+            Event::Volume(false),
+            Event::Screenshot,
+            Event::Power,
+        ] {
             assert_eq!(Event::parse(&e.line()), Some(e));
         }
         assert_eq!(Event::parse("volume sideways"), None);

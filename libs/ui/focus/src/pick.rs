@@ -154,7 +154,8 @@ pub fn pick_wrap(from: Rect, d: Dir, cands: &[Rect]) -> Option<usize> {
         if !matches!(d, Dir::Left | Dir::Right) {
             return None;
         }
-        let row = cands.iter().enumerate().filter(|(_, c)| **c != from && beams_overlap(d, &from, c));
+        let row =
+            cands.iter().enumerate().filter(|(_, c)| **c != from && beams_overlap(d, &from, c));
         match d {
             Dir::Right => row.min_by(|a, b| a.1.x.total_cmp(&b.1.x)).map(|(i, _)| i),
             _ => row.max_by(|a, b| a.1.r().total_cmp(&b.1.r())).map(|(i, _)| i),
@@ -175,7 +176,9 @@ mod tests {
 
     /// 3×3 grid of 100×100 cells, 20 apart, reading order
     fn grid() -> Vec<Rect> {
-        (0..9).map(|i| Rect::new((i % 3) as f32 * 120.0, (i / 3) as f32 * 120.0, 100.0, 100.0)).collect()
+        (0..9)
+            .map(|i| Rect::new((i % 3) as f32 * 120.0, (i / 3) as f32 * 120.0, 100.0, 100.0))
+            .collect()
     }
 
     #[test]
@@ -211,7 +214,8 @@ mod tests {
     fn two_panes_sidebar_to_content() {
         // sidebar rows on the left, content rows on the right; from the third sidebar row, Right goes to the
         // content row level with it
-        let mut r: Vec<Rect> = (0..5).map(|i| Rect::new(0.0, i as f32 * 60.0, 300.0, 56.0)).collect();
+        let mut r: Vec<Rect> =
+            (0..5).map(|i| Rect::new(0.0, i as f32 * 60.0, 300.0, 56.0)).collect();
         r.extend((0..5).map(|i| Rect::new(340.0, i as f32 * 60.0 + 10.0, 800.0, 56.0)));
         assert_eq!(pick(r[2], Right, &r), Some(7));
         assert_eq!(pick(r[7], Left, &r), Some(2));

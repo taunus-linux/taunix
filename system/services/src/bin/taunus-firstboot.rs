@@ -24,9 +24,10 @@ fn scripts_of(dir: &Path, pkg: &str, phase: &str) -> Vec<PathBuf> {
                 .map(|e| e.path())
                 .filter(|p| {
                     let n = p.file_name().unwrap_or_default().to_string_lossy();
-                    n.strip_prefix(pkg)
-                        .and_then(|r| r.strip_prefix('-'))
-                        .is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()) && r.ends_with(&format!(".{phase}")))
+                    n.strip_prefix(pkg).and_then(|r| r.strip_prefix('-')).is_some_and(|r| {
+                        r.starts_with(|c: char| c.is_ascii_digit())
+                            && r.ends_with(&format!(".{phase}"))
+                    })
                 })
                 .collect()
         })
@@ -65,7 +66,8 @@ fn apk_step(line: &str) -> Option<(u32, u32)> {
 
 /// Setuid/setgid files of packages that nothing here needs: every D-Bus system activation file runs /bin/false,
 /// no account has a password to check, nobody uses wall. The image check (xtask check.rs, SETUID) has the same list.
-const NO_SETUID: [&str; 3] = ["/usr/libexec/dbus-daemon-launch-helper", "/usr/sbin/unix_chkpwd", "/usr/bin/wall"];
+const NO_SETUID: [&str; 3] =
+    ["/usr/libexec/dbus-daemon-launch-helper", "/usr/sbin/unix_chkpwd", "/usr/bin/wall"];
 
 fn install(mode: &str, user: &str, src: &str, dst: &str) {
     run(&["install", "-m", mode, "-o", user, "-g", user, src, dst]);
@@ -81,7 +83,8 @@ fn main() {
     let _ = std::fs::remove_dir_all(tmp);
     let _ = std::fs::create_dir_all(tmp);
     run(&["tar", "-xzf", "/lib/apk/db/scripts.tar.gz", "-C", &tmp.to_string_lossy()]);
-    let order = install_order(&std::fs::read_to_string("/lib/apk/db/installed").unwrap_or_default());
+    let order =
+        install_order(&std::fs::read_to_string("/lib/apk/db/installed").unwrap_or_default());
     run_phase(tmp, &order, "pre-install", 2, 12);
 
     // The build installed files before the pre-install scripts had created their system users/groups
@@ -90,7 +93,12 @@ fn main() {
     // package cache to get owners right. Modified /etc files are kept (.apk-new).
     // (the slow part: the bar follows apk's "(n/total)" lines)
     println!("+ apk fix --no-network --no-scripts -r ...");
-    let apk = Command::new("apk").args(["fix", "--no-network", "--no-scripts", "-r"]).args(&order).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn();
+    let apk = Command::new("apk")
+        .args(["fix", "--no-network", "--no-scripts", "-r"])
+        .args(&order)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn();
     match apk {
         Ok(mut c) => {
             if let Some(out) = c.stdout.take() {
@@ -123,7 +131,13 @@ fn main() {
     // /etc/os-release (a symlink into /usr/lib), /etc/issue and /etc/motd.
     let _ = std::fs::remove_file("/etc/os-release");
     for f in ["os-release", "issue", "motd"] {
-        run(&["install", "-m", "644", &format!("/usr/local/share/taunus/{f}"), &format!("/etc/{f}")]);
+        run(&[
+            "install",
+            "-m",
+            "644",
+            &format!("/usr/local/share/taunus/{f}"),
+            &format!("/etc/{f}"),
+        ]);
     }
     run_phase(tmp, &order, "post-install", 70, 85);
 
@@ -136,8 +150,14 @@ fn main() {
         .collect();
     dirs.sort();
     dirs.dedup();
-    let mut triggers: Vec<PathBuf> =
-        std::fs::read_dir(tmp).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "trigger")).collect()).unwrap_or_default();
+    let mut triggers: Vec<PathBuf> = std::fs::read_dir(tmp)
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "trigger"))
+                .collect()
+        })
+        .unwrap_or_default();
     triggers.sort();
     for s in triggers {
         println!("+ {} {}", s.display(), dirs.join(" "));
@@ -157,10 +177,19 @@ fn main() {
 
     // 2. grow the root filesystem to fill the system partition
     match taunus_system::block::partition(&p.storage, &p.storage.system) {
-        Some(root) if taunus_system::block::ext4_label(&root).as_deref() == Some(p.storage.root_label.as_str()) => {
+        Some(root)
+            if taunus_system::block::ext4_label(&root).as_deref()
+                == Some(p.storage.root_label.as_str()) =>
+        {
             run(&["resize2fs", &root.to_string_lossy()]);
         }
-        _ => log(TAG, &format!("no {} filesystem on the {} partition, not resizing", p.storage.root_label, p.storage.system)),
+        _ => log(
+            TAG,
+            &format!(
+                "no {} filesystem on the {} partition, not resizing",
+                p.storage.root_label, p.storage.system
+            ),
+        ),
     }
 
     prog(95);
@@ -184,10 +213,34 @@ fn main() {
     }
     // taunus-pinpad (the passcode window, started by taunus-authd) runs as its own user
     run(&["addgroup", "-S", "taunus-pin"]);
-    run(&["adduser", "-S", "-D", "-H", "-h", "/var/empty", "-s", "/sbin/nologin", "-G", "taunus-pin", "taunus-pin"]);
+    run(&[
+        "adduser",
+        "-S",
+        "-D",
+        "-H",
+        "-h",
+        "/var/empty",
+        "-s",
+        "/sbin/nologin",
+        "-G",
+        "taunus-pin",
+        "taunus-pin",
+    ]);
     // taunus-linkd (the companion app's link) runs as its own user
     run(&["addgroup", "-S", "taunus-link"]);
-    run(&["adduser", "-S", "-D", "-H", "-h", "/var/empty", "-s", "/sbin/nologin", "-G", "taunus-link", "taunus-link"]);
+    run(&[
+        "adduser",
+        "-S",
+        "-D",
+        "-H",
+        "-h",
+        "/var/empty",
+        "-s",
+        "/sbin/nologin",
+        "-G",
+        "taunus-link",
+        "taunus-link",
+    ]);
     run(&["install", "-d", "-o", user, "-g", user, &format!("{home}/.config")]);
     install("644", user, "/usr/local/share/taunus/profile", &format!("{home}/.profile"));
 
@@ -195,9 +248,37 @@ fn main() {
     // 4. services
     let levels: [(&str, &[&str]); 4] = [
         ("sysinit", &["devfs", "dmesg", "udev", "udev-trigger", "udev-settle", "taunus-splash"]),
-        ("boot", &["loopback", "localmount", "hwclock", "modules", "sysctl", "hostname", "bootmisc", "syslog", "seedrng"]),
+        (
+            "boot",
+            &[
+                "loopback",
+                "localmount",
+                "hwclock",
+                "modules",
+                "sysctl",
+                "hostname",
+                "bootmisc",
+                "syslog",
+                "seedrng",
+            ],
+        ),
         ("shutdown", &["mount-ro", "killprocs"]),
-        ("default", &["dbus", "iwd", "bluetooth", "avahi-daemon", "chronyd", "seatd", "taunus-hwd", "taunus-keyd", "taunus-authd", "taunus-updated", "taunus-linkd"]),
+        (
+            "default",
+            &[
+                "dbus",
+                "iwd",
+                "bluetooth",
+                "avahi-daemon",
+                "chronyd",
+                "seatd",
+                "taunus-hwd",
+                "taunus-keyd",
+                "taunus-authd",
+                "taunus-updated",
+                "taunus-linkd",
+            ],
+        ),
     ];
     for (level, services) in levels {
         for s in services {
@@ -205,7 +286,9 @@ fn main() {
         }
     }
     // a device with a wired network port (its overlay's /etc/network/interfaces says so): bring it up
-    if std::fs::read_to_string("/etc/network/interfaces").is_ok_and(|t| t.lines().any(|l| l.trim() == "auto eth0")) {
+    if std::fs::read_to_string("/etc/network/interfaces")
+        .is_ok_and(|t| t.lines().any(|l| l.trim() == "auto eth0"))
+    {
         run(&["rc-update", "add", "networking", "boot"]);
     }
     // debug builds only (release images have no openssh or tdtd service)
@@ -262,13 +345,32 @@ mod tests {
     fn order_and_scripts() {
         assert_eq!(install_order("C:Q1\nP:musl\nV:1\n\nP:busybox\nV:2\n"), ["musl", "busybox"]);
         let d = tempfile::tempdir().unwrap();
-        for f in ["dbus-1.16.2-r1.pre-install", "dbus-1.16.2-r1.post-install", "dbus-libs-1.16.2-r1.pre-install", "dbus-x.pre-install", "udev-1.trigger"] {
+        for f in [
+            "dbus-1.16.2-r1.pre-install",
+            "dbus-1.16.2-r1.post-install",
+            "dbus-libs-1.16.2-r1.pre-install",
+            "dbus-x.pre-install",
+            "udev-1.trigger",
+        ] {
             std::fs::write(d.path().join(f), "").unwrap();
         }
-        let names = |v: Vec<PathBuf>| v.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect::<Vec<_>>();
-        assert_eq!(names(scripts_of(d.path(), "dbus", "pre-install")), ["dbus-1.16.2-r1.pre-install"]);
-        assert_eq!(names(scripts_of(d.path(), "dbus-libs", "pre-install")), ["dbus-libs-1.16.2-r1.pre-install"]);
-        assert_eq!(names(scripts_of(d.path(), "dbus", "post-install")), ["dbus-1.16.2-r1.post-install"]);
+        let names = |v: Vec<PathBuf>| {
+            v.iter()
+                .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            names(scripts_of(d.path(), "dbus", "pre-install")),
+            ["dbus-1.16.2-r1.pre-install"]
+        );
+        assert_eq!(
+            names(scripts_of(d.path(), "dbus-libs", "pre-install")),
+            ["dbus-libs-1.16.2-r1.pre-install"]
+        );
+        assert_eq!(
+            names(scripts_of(d.path(), "dbus", "post-install")),
+            ["dbus-1.16.2-r1.post-install"]
+        );
     }
 
     #[test]

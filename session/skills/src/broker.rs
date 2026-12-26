@@ -22,7 +22,10 @@ pub fn handle(skill: &Skill, method: &str, p: &Value) -> Result<Value, String> {
             Ok(json!({"events": v["events"]}))
         }
         "taunus/timer.start" if p_.timer => {
-            let ms = p["ms"].as_i64().filter(|ms| (1000..=DAY_MS).contains(ms)).ok_or("\"ms\" must be 1 s to 24 h")?;
+            let ms = p["ms"]
+                .as_i64()
+                .filter(|ms| (1000..=DAY_MS).contains(ms))
+                .ok_or("\"ms\" must be 1 s to 24 h")?;
             ask("taunus-clockd.sock", json!({"timer": "start", "ms": ms}))?;
             Ok(json!({"started": true}))
         }
@@ -41,14 +44,18 @@ pub fn handle(skill: &Skill, method: &str, p: &Value) -> Result<Value, String> {
         }
         "taunus/settings.get" if p_.settings => Ok(crate::settings::get()),
         "taunus/settings.set" if p_.settings => crate::settings::set(p),
-        m if m.starts_with("taunus/") => Err(format!("{m}: not permitted for this skill (or unknown)")),
+        m if m.starts_with("taunus/") => {
+            Err(format!("{m}: not permitted for this skill (or unknown)"))
+        }
         m => Err(format!("{m}: unknown")),
     }
 }
 
 /// {lat, lon, name}, or an error the skill passes on (the model tells the user where to set it).
 fn location(s: &taunus_core::settings::Settings) -> Result<Value, String> {
-    s.location().map(|l| l.to_json()).ok_or_else(|| "No location is set. Choose one in Settings › Location.".into())
+    s.location()
+        .map(|l| l.to_json())
+        .ok_or_else(|| "No location is set. Choose one in Settings › Location.".into())
 }
 
 /// One request to a session daemon's socket. With `rid`, its reply; daemons that only take a command answer nothing,
@@ -82,7 +89,12 @@ mod tests {
             version: "1".into(),
             dir: "/nowhere".into(),
             entry: "main.rb".into(),
-            tools: vec![Tool { name: "x".into(), description: "x".into(), input_schema: json!({"type": "object"}), effect: "read".into() }],
+            tools: vec![Tool {
+                name: "x".into(),
+                description: "x".into(),
+                input_schema: json!({"type": "object"}),
+                effect: "read".into(),
+            }],
             perms,
         }
     }
@@ -90,24 +102,63 @@ mod tests {
     #[test]
     fn only_declared_permissions() {
         let none = skill(Perms::default());
-        for m in ["taunus/fetch", "taunus/calendar.events", "taunus/timer.start", "taunus/location.get", "taunus/settings.get", "taunus/settings.set", "taunus/power.ask", "taunus/anything", "other"] {
-            assert!(handle(&none, m, &json!({"url": "https://a.b/", "from_ms": 0, "to_ms": 1, "ms": 5000})).is_err(), "{m}");
+        for m in [
+            "taunus/fetch",
+            "taunus/calendar.events",
+            "taunus/timer.start",
+            "taunus/location.get",
+            "taunus/settings.get",
+            "taunus/settings.set",
+            "taunus/power.ask",
+            "taunus/anything",
+            "other",
+        ] {
+            assert!(
+                handle(
+                    &none,
+                    m,
+                    &json!({"url": "https://a.b/", "from_ms": 0, "to_ms": 1, "ms": 5000})
+                )
+                .is_err(),
+                "{m}"
+            );
         }
         let cal = skill(Perms { calendar: true, ..Default::default() });
-        assert!(handle(&cal, "taunus/calendar.events", &json!({"from_ms": 0, "to_ms": 100 * DAY_MS})).unwrap_err().contains("62 days"));
-        assert!(handle(&cal, "taunus/timer.start", &json!({"ms": 5000})).unwrap_err().contains("not permitted"));
+        assert!(handle(
+            &cal,
+            "taunus/calendar.events",
+            &json!({"from_ms": 0, "to_ms": 100 * DAY_MS})
+        )
+        .unwrap_err()
+        .contains("62 days"));
+        assert!(handle(&cal, "taunus/timer.start", &json!({"ms": 5000}))
+            .unwrap_err()
+            .contains("not permitted"));
         let net = skill(Perms { net: vec!["a.example".into()], ..Default::default() });
-        assert!(handle(&net, "taunus/fetch", &json!({"url": "https://b.example/"})).unwrap_err().contains("not one of"));
+        assert!(handle(&net, "taunus/fetch", &json!({"url": "https://b.example/"}))
+            .unwrap_err()
+            .contains("not one of"));
     }
 
     #[test]
     fn location_from_the_settings() {
         use taunus_core::settings::Settings;
         let d = tempfile::tempdir().unwrap();
-        assert!(location(&Settings::load_from(d.path())).unwrap_err().contains("Settings › Location"));
-        Settings::save_in(d.path(), [("location".into(), json!({"lat": 50.11, "lon": 8.68, "name": "Frankfurt"}))]).unwrap();
-        assert_eq!(location(&Settings::load_from(d.path())).unwrap(), json!({"lat": 50.11, "lon": 8.68, "name": "Frankfurt"}));
+        assert!(location(&Settings::load_from(d.path()))
+            .unwrap_err()
+            .contains("Settings › Location"));
+        Settings::save_in(
+            d.path(),
+            [("location".into(), json!({"lat": 50.11, "lon": 8.68, "name": "Frankfurt"}))],
+        )
+        .unwrap();
+        assert_eq!(
+            location(&Settings::load_from(d.path())).unwrap(),
+            json!({"lat": 50.11, "lon": 8.68, "name": "Frankfurt"})
+        );
         let loc = skill(Perms { location: true, ..Default::default() });
-        assert!(handle(&loc, "taunus/fetch", &json!({"url": "https://a.b/"})).unwrap_err().contains("not permitted"));
+        assert!(handle(&loc, "taunus/fetch", &json!({"url": "https://a.b/"}))
+            .unwrap_err()
+            .contains("not permitted"));
     }
 }

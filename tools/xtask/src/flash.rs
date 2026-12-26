@@ -25,7 +25,9 @@ fn need_twrp() -> Result<()> {
     if String::from_utf8_lossy(&state.stdout).trim() != "recovery" {
         return Err("device not in TWRP (adb get-state != recovery)".into());
     }
-    (shell("getprop ro.product.device")?.trim() == "athena").then_some(()).ok_or_else(|| "not an athena".into())
+    (shell("getprop ro.product.device")?.trim() == "athena")
+        .then_some(())
+        .ok_or_else(|| "not an athena".into())
 }
 
 fn compress(image: &Path, offset: u64, to: &Path) -> Result<()> {
@@ -34,7 +36,12 @@ fn compress(image: &Path, offset: u64, to: &Path) -> Result<()> {
     from.seek(SeekFrom::Start(offset)).map_err(fail)?;
     let out = File::create(to).map_err(|e| format!("{}: {e}", to.display()))?;
     let gzip = if run::found("pigz") { "pigz" } else { "gzip" };
-    let mut z = Command::new(gzip).args(["-1", "-c"]).stdin(Stdio::piped()).stdout(out).spawn().map_err(|e| format!("{gzip}: {e}"))?;
+    let mut z = Command::new(gzip)
+        .args(["-1", "-c"])
+        .stdin(Stdio::piped())
+        .stdout(out)
+        .spawn()
+        .map_err(|e| format!("{gzip}: {e}"))?;
     let mut pipe = z.stdin.take().ok_or("no pipe")?;
     std::io::copy(&mut from.take(CHUNK_MIB << 20), &mut pipe).map_err(fail)?;
     drop(pipe);
@@ -45,7 +52,10 @@ fn compress(image: &Path, offset: u64, to: &Path) -> Result<()> {
 fn write_part(image: &Path, part: &str, tmp: &Path) -> Result<()> {
     let dev = format!("/dev/block/by-name/{part}");
     let size = std::fs::metadata(image).map_err(|e| format!("{}: {e}", image.display()))?.len();
-    let room: u64 = shell(&format!("blockdev --getsize64 {dev}"))?.trim().parse().map_err(|_| format!("size of {part} unknown"))?;
+    let room: u64 = shell(&format!("blockdev --getsize64 {dev}"))?
+        .trim()
+        .parse()
+        .map_err(|_| format!("size of {part} unknown"))?;
     if size > room {
         return Err(format!("{} ({size}) larger than {part} ({room})", image.display()));
     }
@@ -73,7 +83,11 @@ fn write_part(image: &Path, part: &str, tmp: &Path) -> Result<()> {
     eprintln!();
     // dd in whole blocks: TWRP's `head -c` fails beyond 2 GiB
     let bs = [1u64 << 20, 4096, 512, 1].into_iter().find(|b| size % b == 0).unwrap_or(1);
-    if first_word(&shell(&format!("dd if={dev} bs={bs} count={} 2>/dev/null | sha256sum", size / bs))?) != want {
+    if first_word(&shell(&format!(
+        "dd if={dev} bs={bs} count={} 2>/dev/null | sha256sum",
+        size / bs
+    ))?) != want
+    {
         return Err(format!("verify failed after writing {part}"));
     }
     eprintln!("   ok, verified");
@@ -91,7 +105,11 @@ fn write(parts: &[(&Path, &str)], tmp: &Path) -> Result<()> {
 
 pub fn images(c: &Config) -> Result<()> {
     if c.device != "athena" {
-        return Err(format!("{}: DEVICE={}, but flash installs athena images (TAUNUS_BUILD_CONF?)", c.conf_file.display(), c.device));
+        return Err(format!(
+            "{}: DEVICE={}, but flash installs athena images (TAUNUS_BUILD_CONF?)",
+            c.conf_file.display(),
+            c.device
+        ));
     }
     let (boot, root) = (c.out.join("boot.img"), c.rootfs("img"));
     if !boot.is_file() || !root.is_file() {

@@ -90,9 +90,20 @@ impl Event {
 
     pub fn cname(self) -> &'static CStr {
         [
-            c"app_gone", c"app_shown", c"cleared", c"close", c"drag_start", c"go_home", c"hold",
-            c"quick_switch", c"release_cancel", c"release_home", c"screen_off", c"screen_on",
-            c"select", c"show_recents",
+            c"app_gone",
+            c"app_shown",
+            c"cleared",
+            c"close",
+            c"drag_start",
+            c"go_home",
+            c"hold",
+            c"quick_switch",
+            c"release_cancel",
+            c"release_home",
+            c"screen_off",
+            c"screen_on",
+            c"select",
+            c"show_recents",
         ][self as usize]
     }
     pub fn name(self) -> &'static str {

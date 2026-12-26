@@ -21,13 +21,25 @@ impl Look {
     pub fn for_seed(seed: u64, size: (usize, usize)) -> std::io::Result<Look> {
         let (w, sharp, blur) = wp::images(seed, size.0, size.1)?;
         let s = Settings::load();
-        Ok(Look { scheme: w.scheme, text_scale: s.text_scale(), animations: s.animations(), font: s.font(), wallpaper: Some((sharp, blur)) })
+        Ok(Look {
+            scheme: w.scheme,
+            text_scale: s.text_scale(),
+            animations: s.animations(),
+            font: s.font(),
+            wallpaper: Some((sharp, blur)),
+        })
     }
 
     /// Only the colours of `seed` (no rendering, instant), text size from settings.json.
     pub fn colours(seed: u64) -> Look {
         let s = Settings::load();
-        Look { scheme: wp::scheme_of(seed), text_scale: s.text_scale(), animations: s.animations(), font: s.font(), wallpaper: None }
+        Look {
+            scheme: wp::scheme_of(seed),
+            text_scale: s.text_scale(),
+            animations: s.animations(),
+            font: s.font(),
+            wallpaper: None,
+        }
     }
 
     /// The wallpaper in use now (`wp::current_seed()`).
@@ -41,7 +53,11 @@ impl Look {
 
     /// Wallpaper as Slint images (UI thread).
     pub fn images(&self) -> Option<(slint::Image, slint::Image)> {
-        let image = |i: &wp::Image| slint::Image::from_rgb8(slint::SharedPixelBuffer::clone_from_slice(&i.rgb, i.w as u32, i.h as u32));
+        let image = |i: &wp::Image| {
+            slint::Image::from_rgb8(slint::SharedPixelBuffer::clone_from_slice(
+                &i.rgb, i.w as u32, i.h as u32,
+            ))
+        };
         self.wallpaper.as_ref().map(|(a, b)| (image(a), image(b)))
     }
 }

@@ -113,10 +113,18 @@ pub fn transfer(
                 OnClash::Skip => continue,
                 OnClash::KeepBoth => target = free_name(&dest, source)?,
                 OnClash::Replace if !is_dir(source) && !is_dir(&target) => replace = true,
-                OnClash::Replace | OnClash::Fail => return Err(Error::Exists(name.to_string_lossy().into_owned())),
+                OnClash::Replace | OnClash::Fail => {
+                    return Err(Error::Exists(name.to_string_lossy().into_owned()))
+                }
             }
         }
-        let publish = |from: &Path| if replace { std::fs::rename(from, &target) } else { rename_new(from, &target) };
+        let publish = |from: &Path| {
+            if replace {
+                std::fs::rename(from, &target)
+            } else {
+                rename_new(from, &target)
+            }
+        };
         if mv {
             match publish(source) {
                 Ok(()) => continue,
@@ -126,7 +134,9 @@ pub fn transfer(
             }
         }
         let part = part_name(&dest);
-        let copied = job.copy(source, &part).and_then(|()| publish(&part).map_err(|e| Error::io(&target, e)));
+        let copied = job
+            .copy(source, &part)
+            .and_then(|()| publish(&part).map_err(|e| Error::io(&target, e)));
         if let Err(e) = copied {
             let _ = remove(&part);
             return Err(e);

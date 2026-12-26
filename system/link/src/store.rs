@@ -49,7 +49,9 @@ fn identity(dir: &Path) -> Result<Identity, String> {
         (Ok(cert), Ok(key)) if !cert.is_empty() && !key.is_empty() => Ok(Identity { cert, key }),
         _ => {
             let id = Identity::generate().map_err(|e| format!("making the device key: {e}"))?;
-            write(&key, &id.key).and_then(|()| write(&cert, &id.cert)).map_err(|e| format!("{}: {e}", dir.display()))?;
+            write(&key, &id.key)
+                .and_then(|()| write(&cert, &id.cert))
+                .map_err(|e| format!("{}: {e}", dir.display()))?;
             Ok(id)
         }
     }
@@ -97,7 +99,12 @@ impl Store {
         if self.companions.len() >= MAX_COMPANIONS {
             return false;
         }
-        self.companions.push(Companion { id: id.into(), name: name.into(), added: now, last_seen: now });
+        self.companions.push(Companion {
+            id: id.into(),
+            name: name.into(),
+            added: now,
+            last_seen: now,
+        });
         self.save();
         true
     }
@@ -129,7 +136,12 @@ impl Store {
         if now < SANE_CLOCK {
             return Vec::new();
         }
-        let old: Vec<String> = self.companions.iter().filter(|c| now.saturating_sub(c.last_seen) > EXPIRY).map(|c| c.id.clone()).collect();
+        let old: Vec<String> = self
+            .companions
+            .iter()
+            .filter(|c| now.saturating_sub(c.last_seen) > EXPIRY)
+            .map(|c| c.id.clone())
+            .collect();
         for id in &old {
             self.remove(id);
         }
@@ -146,7 +158,12 @@ impl Store {
     pub fn set_access(&mut self, on: bool) {
         self.access = on;
         let off = self.dir.join("off");
-        let r = if on { std::fs::remove_file(&off).or_else(|e| (e.kind() == std::io::ErrorKind::NotFound).then_some(()).ok_or(e)) } else { write(&off, b"") };
+        let r = if on {
+            std::fs::remove_file(&off)
+                .or_else(|e| (e.kind() == std::io::ErrorKind::NotFound).then_some(()).ok_or(e))
+        } else {
+            write(&off, b"")
+        };
         if let Err(e) = r {
             eprintln!("taunus-linkd: phone access: {e}");
         }
@@ -171,7 +188,11 @@ mod tests {
         assert!(!s.access() && s.claimed() && s.is_companion("aa"));
         assert_eq!(s.identity.fingerprint(), fp);
         for f in ["key.der", "phones.json"] {
-            assert_eq!(std::fs::metadata(d.path().join(f)).unwrap().permissions().mode() & 0o777, 0o600, "{f}");
+            assert_eq!(
+                std::fs::metadata(d.path().join(f)).unwrap().permissions().mode() & 0o777,
+                0o600,
+                "{f}"
+            );
         }
     }
 

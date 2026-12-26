@@ -37,7 +37,8 @@ impl Shell {
         if phase == Phase::Asking || share.phase == phase {
             return;
         }
-        let progress = matches!((&share.phase, &phase), (Phase::Receiving { .. }, Phase::Receiving { .. }));
+        let progress =
+            matches!((&share.phase, &phase), (Phase::Receiving { .. }, Phase::Receiving { .. }));
         let ended = matches!(phase, Phase::Saved | Phase::Failed(_));
         share.phase = phase;
         if self.dialog_shows(|a| matches!(a, Ask::Share(t) if t == transfer)) {
@@ -99,7 +100,8 @@ impl Shell {
             return;
         }
         let sandbox = self.proto.as_ref().and_then(|p| p.sandbox.clone());
-        let env: Vec<(&str, &str)> = sandbox.iter().map(|s| ("WAYLAND_DISPLAY", s.as_str())).collect();
+        let env: Vec<(&str, &str)> =
+            sandbox.iter().map(|s| ("WAYLAND_DISPLAY", s.as_str())).collect();
         let argv = ["/usr/local/bin/taunus-files", &folder.to_string_lossy()];
         if let Err(e) = crate::spawn_env(&argv, &env) {
             eprintln!("taunus-shell: files: {e}");
@@ -112,7 +114,8 @@ impl Shell {
         let sandbox = self.proto.as_ref().and_then(|p| p.sandbox.clone());
         std::thread::spawn(move || {
             let request = Request { mode: Mode::Folder, start: Some(start), ..Default::default() };
-            let env: Vec<(&str, &str)> = sandbox.iter().map(|s| ("WAYLAND_DISPLAY", s.as_str())).collect();
+            let env: Vec<(&str, &str)> =
+                sandbox.iter().map(|s| ("WAYLAND_DISPLAY", s.as_str())).collect();
             let chosen = taunus_fs::chooser::choose_with(&request, &env).unwrap_or_else(|e| {
                 eprintln!("taunus-shell: quick share folder: {e}");
                 None
@@ -120,7 +123,10 @@ impl Shell {
             let _ = slint::invoke_from_event_loop(move || {
                 with(|sh| {
                     // the phone may have given up meanwhile: then its card is up already
-                    let Some(share) = sh.share_mut(&transfer).filter(|s| s.phase == Phase::Asking) else { return };
+                    let Some(share) = sh.share_mut(&transfer).filter(|s| s.phase == Phase::Asking)
+                    else {
+                        return;
+                    };
                     if let Some(folder) = chosen.and_then(|paths| paths.into_iter().next()) {
                         share.folder = folder;
                     }

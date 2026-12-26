@@ -56,19 +56,27 @@ pub struct Dev {
 
 /// Does the key bitmap have key `code`?
 pub fn has_key(caps: &str, code: u16) -> bool {
-    let words: Vec<u64> = caps.split_whitespace().filter_map(|w| u64::from_str_radix(w, 16).ok()).collect();
+    let words: Vec<u64> =
+        caps.split_whitespace().filter_map(|w| u64::from_str_radix(w, 16).ok()).collect();
     let (word, bit) = (code as usize / 64, code as usize % 64);
     words.len().checked_sub(word + 1).is_some_and(|i| words[i] >> bit & 1 == 1)
 }
 
 /// The touchscreen (by the profile's name) and the keyboards and remotes (digits and a way to confirm), without
 /// the devices taunus-hwd keeps for itself.
-pub fn pick<'a>(devs: &'a [Dev], touch: Option<&str>, hwd: &[&str]) -> (Option<&'a Dev>, Vec<&'a Dev>) {
+pub fn pick<'a>(
+    devs: &'a [Dev],
+    touch: Option<&str>,
+    hwd: &[&str],
+) -> (Option<&'a Dev>, Vec<&'a Dev>) {
     let screen = touch.and_then(|n| devs.iter().find(|d| d.name == n));
     let keys = devs
         .iter()
         .filter(|d| Some(*d) != screen && !hwd.contains(&d.name.as_str()))
-        .filter(|d| has_key(&d.keys, KEY_1) && [KEY_ENTER, KEY_KPENTER, KEY_OK].iter().any(|k| has_key(&d.keys, *k)))
+        .filter(|d| {
+            has_key(&d.keys, KEY_1)
+                && [KEY_ENTER, KEY_KPENTER, KEY_OK].iter().any(|k| has_key(&d.keys, *k))
+        })
         .collect();
     (screen, keys)
 }
@@ -80,8 +88,17 @@ fn devices() -> Vec<Dev> {
         if !n.starts_with("event") {
             continue;
         }
-        let read = |f: &str| std::fs::read_to_string(e.path().join("device").join(f)).unwrap_or_default().trim().to_string();
-        out.push(Dev { path: format!("/dev/input/{n}").into(), name: read("name"), keys: read("capabilities/key") });
+        let read = |f: &str| {
+            std::fs::read_to_string(e.path().join("device").join(f))
+                .unwrap_or_default()
+                .trim()
+                .to_string()
+        };
+        out.push(Dev {
+            path: format!("/dev/input/{n}").into(),
+            name: read("name"),
+            keys: read("capabilities/key"),
+        });
     }
     out.sort_by(|a, b| a.path.cmp(&b.path));
     out
@@ -106,7 +123,11 @@ fn grab(f: &File) -> bool {
 /// Open and grab a device. A touchscreen is only taken while no finger is on it (the compositor would keep the
 /// touch it saw going down).
 fn take(d: &Dev, screen: bool) -> Result<File, String> {
-    let f = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(&d.path).map_err(|e| format!("{}: {e}", d.path.display()))?;
+    let f = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(&d.path)
+        .map_err(|e| format!("{}: {e}", d.path.display()))?;
     if screen {
         let start = Instant::now();
         while touching(&f) {
@@ -116,7 +137,9 @@ fn take(d: &Dev, screen: bool) -> Result<File, String> {
             std::thread::sleep(Duration::from_millis(50));
         }
     }
-    grab(&f).then_some(f).ok_or_else(|| format!("{}: cannot grab: {}", d.path.display(), std::io::Error::last_os_error()))
+    grab(&f).then_some(f).ok_or_else(|| {
+        format!("{}: cannot grab: {}", d.path.display(), std::io::Error::last_os_error())
+    })
 }
 
 pub struct Window {
@@ -148,7 +171,12 @@ fn keep(fd: RawFd) {
 
 impl Window {
     /// Start the window for `kind` ("on", "change" or "off").
-    pub fn open(c: &Conf, kind: &str, touch_name: Option<&str>, hwd: &[&str]) -> Result<Window, String> {
+    pub fn open(
+        c: &Conf,
+        kind: &str,
+        touch_name: Option<&str>,
+        hwd: &[&str],
+    ) -> Result<Window, String> {
         let (uid, gid) = ids(&c.user).ok_or_else(|| format!("no user {}", c.user))?;
         let devs = devices();
         let (screen, keys) = pick(&devs, touch_name, hwd);
@@ -158,17 +186,34 @@ impl Window {
             (_, Some(d)) => Some(take(d, true)?),
             _ => None,
         };
-        let keys: Vec<File> = keys.into_iter().filter_map(|d| take(d, false).map_err(|e| eprintln!("taunus-authd: pinpad: {e}")).ok()).collect();
+        let keys: Vec<File> = keys
+            .into_iter()
+            .filter_map(|d| take(d, false).map_err(|e| eprintln!("taunus-authd: pinpad: {e}")).ok())
+            .collect();
         let _ = std::fs::create_dir_all(&c.runtime);
-        let _ = std::fs::set_permissions(&c.runtime, std::os::unix::fs::PermissionsExt::from_mode(0o700));
-        unsafe { libc::chown(std::ffi::CString::new(c.runtime.to_string_lossy().as_bytes()).unwrap().as_ptr(), uid, gid) };
-        let wayland = UnixStream::connect(&c.wayland).map_err(|e| format!("{}: {e}", c.wayland.display()))?;
+        let _ = std::fs::set_permissions(
+            &c.runtime,
+            std::os::unix::fs::PermissionsExt::from_mode(0o700),
+        );
+        unsafe {
+            libc::chown(
+                std::ffi::CString::new(c.runtime.to_string_lossy().as_bytes()).unwrap().as_ptr(),
+                uid,
+                gid,
+            )
+        };
+        let wayland =
+            UnixStream::connect(&c.wayland).map_err(|e| format!("{}: {e}", c.wayland.display()))?;
         let (mine, theirs) = UnixStream::pair().map_err(|e| e.to_string())?;
         let (feed, feed_in) = UnixStream::pair().map_err(|e| e.to_string())?;
         // handed over as they are: numbers the window is told
-        let handed: Vec<RawFd> = [theirs.as_raw_fd(), feed_in.as_raw_fd()].into_iter().chain(screen.iter().chain(keys.iter()).map(AsRawFd::as_raw_fd)).collect();
+        let handed: Vec<RawFd> = [theirs.as_raw_fd(), feed_in.as_raw_fd()]
+            .into_iter()
+            .chain(screen.iter().chain(keys.iter()).map(AsRawFd::as_raw_fd))
+            .collect();
         let (link, feed_fd, touch_fd) = (handed[0], handed[1], screen.as_ref().map(|_| handed[2]));
-        let key_fds: Vec<String> = handed[2 + screen.iter().count()..].iter().map(|f| f.to_string()).collect();
+        let key_fds: Vec<String> =
+            handed[2 + screen.iter().count()..].iter().map(|f| f.to_string()).collect();
         let mut cmd = Command::new(&c.program);
         cmd.args(["--kind", kind, "--link", &link.to_string(), "--feed", &feed_fd.to_string()]);
         if let Some(t) = touch_fd {
@@ -188,7 +233,10 @@ impl Window {
             cmd.pre_exec(move || {
                 all.iter().for_each(|f| keep(*f));
                 // no group of root's stays, and the user's own are none
-                if libc::setgroups(0, std::ptr::null()) != 0 || libc::setgid(gid) != 0 || libc::setuid(uid) != 0 {
+                if libc::setgroups(0, std::ptr::null()) != 0
+                    || libc::setgid(gid) != 0
+                    || libc::setuid(uid) != 0
+                {
                     return Err(std::io::Error::last_os_error());
                 }
                 Ok(())
@@ -254,7 +302,9 @@ mod tests {
     #[test]
     fn key_bitmaps() {
         // the words come highest first: the last one has keys 0 to 63
-        assert!(has_key("10000004", KEY_1) && has_key("10000004", KEY_ENTER) && !has_key("10000004", 3));
+        assert!(
+            has_key("10000004", KEY_1) && has_key("10000004", KEY_ENTER) && !has_key("10000004", 3)
+        );
         // KEY_OK (352) is bit 32 of word 5
         assert!(has_key("100000000 0 0 0 0 0", KEY_OK));
         assert!(!has_key("", KEY_1));
@@ -270,7 +320,8 @@ mod tests {
             dev("buttons", "4"),
             dev("mtk-pmic-keys", "10000004"),
         ];
-        let (screen, keys) = pick(&devs, Some("generic ft5x06 (3e)"), &["gpio-keys", "mtk-pmic-keys"]);
+        let (screen, keys) =
+            pick(&devs, Some("generic ft5x06 (3e)"), &["gpio-keys", "mtk-pmic-keys"]);
         assert_eq!(screen.map(|d| d.name.as_str()), Some("generic ft5x06 (3e)"));
         // "buttons" has no way to confirm, the others are taunus-hwd's
         assert_eq!(keys.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["remote"]);

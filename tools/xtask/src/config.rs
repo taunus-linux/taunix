@@ -37,7 +37,9 @@ pub fn packages(text: &str, build_type: &str) -> Vec<String> {
         if words.iter().any(|w| matches!(*w, "@debug" | "@release") && &w[1..] != build_type) {
             continue;
         }
-        all.extend(words.iter().filter(|w| !matches!(**w, "@debug" | "@release")).map(|w| w.to_string()));
+        all.extend(
+            words.iter().filter(|w| !matches!(**w, "@debug" | "@release")).map(|w| w.to_string()),
+        );
     }
     all
 }
@@ -48,12 +50,18 @@ fn env_path(name: &str) -> Option<PathBuf> {
 
 impl Config {
     pub fn load() -> Result<Config> {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).ok_or("no repository root")?.to_path_buf();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .ok_or("no repository root")?
+            .to_path_buf();
         let work = root.join("work");
-        let base = std::fs::canonicalize(&work).map_err(|e| format!("{} (link to the build directory): {e}", work.display()))?;
+        let base = std::fs::canonicalize(&work)
+            .map_err(|e| format!("{} (link to the build directory): {e}", work.display()))?;
         let conf_file = env_path("TAUNUS_BUILD_CONF").unwrap_or_else(|| root.join("build.conf"));
         let text = if conf_file.is_file() {
-            std::fs::read_to_string(&conf_file).map_err(|e| format!("{}: {e}", conf_file.display()))?
+            std::fs::read_to_string(&conf_file)
+                .map_err(|e| format!("{}: {e}", conf_file.display()))?
         } else {
             String::new()
         };
@@ -61,27 +69,43 @@ impl Config {
         let debug = match value(&text, "BUILD_TYPE").as_str() {
             "" | "release" => false,
             "debug" => true,
-            other => return Err(format!("{conf}: BUILD_TYPE must be release or debug, not '{other}'")),
+            other => {
+                return Err(format!("{conf}: BUILD_TYPE must be release or debug, not '{other}'"))
+            }
         };
-        let device = Some(value(&text, "DEVICE")).filter(|d| !d.is_empty()).unwrap_or_else(|| "athena".into());
+        let device = Some(value(&text, "DEVICE"))
+            .filter(|d| !d.is_empty())
+            .unwrap_or_else(|| "athena".into());
         let devdir = root.join("devices").join(&device);
         if !devdir.join("device.toml").is_file() {
-            return Err(format!("{conf}: DEVICE={device}, but there is no {}/device.toml", devdir.display()));
+            return Err(format!(
+                "{conf}: DEVICE={device}, but there is no {}/device.toml",
+                devdir.display()
+            ));
         }
         let parent = match std::fs::read_to_string(devdir.join("extends")) {
             Ok(id) => {
                 let dir = root.join("devices").join(id.trim());
                 if !dir.join("device.toml").is_file() {
-                    return Err(format!("{}/extends: there is no device {}", devdir.display(), id.trim()));
+                    return Err(format!(
+                        "{}/extends: there is no device {}",
+                        devdir.display(),
+                        id.trim()
+                    ));
                 }
                 Some(dir)
             }
             Err(_) => None,
         };
-        let google = match (value(&text, "GOOGLE_CLIENT_ID"), value(&text, "GOOGLE_CLIENT_SECRET")) {
+        let google = match (value(&text, "GOOGLE_CLIENT_ID"), value(&text, "GOOGLE_CLIENT_SECRET"))
+        {
             (id, secret) if !id.is_empty() && !secret.is_empty() => Some((id, secret)),
             (id, secret) if id.is_empty() && secret.is_empty() => None,
-            _ => return Err(format!("{conf}: set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither")),
+            _ => {
+                return Err(format!(
+                    "{conf}: set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither"
+                ))
+            }
         };
         let out = base.join("out");
         std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
@@ -99,7 +123,8 @@ impl Config {
     /// out/rootfs[-<device>][-debug].<ext>: athena (the first device) keeps the plain name, any other device has its own
     /// files, so building for one never replaces the image of another
     pub fn rootfs(&self, ext: &str) -> PathBuf {
-        let device = if self.device == "athena" { String::new() } else { format!("-{}", self.device) };
+        let device =
+            if self.device == "athena" { String::new() } else { format!("-{}", self.device) };
         self.out.join(format!("rootfs{device}{}.{ext}", if self.debug { "-debug" } else { "" }))
     }
 
@@ -111,7 +136,8 @@ impl Config {
     /// image/packages.txt and the packages.txt of the device folders.
     pub fn packages(&self) -> Result<Vec<String>> {
         let mut all = Vec::new();
-        let files = std::iter::once(self.root.join("image/packages.txt")).chain(self.device_dirs().into_iter().map(|d| d.join("packages.txt")));
+        let files = std::iter::once(self.root.join("image/packages.txt"))
+            .chain(self.device_dirs().into_iter().map(|d| d.join("packages.txt")));
         for p in files {
             match std::fs::read_to_string(&p) {
                 Ok(text) => all.extend(packages(&text, self.build_type())),

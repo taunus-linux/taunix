@@ -23,7 +23,9 @@ pub enum Command {
 }
 
 fn num(s: Option<&str>) -> Result<f64, String> {
-    s.and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()).ok_or_else(|| "number expected".to_string())
+    s.and_then(|v| v.parse::<f64>().ok())
+        .filter(|v| v.is_finite())
+        .ok_or_else(|| "number expected".to_string())
 }
 
 fn code(s: Option<&str>) -> Result<u32, String> {
@@ -40,7 +42,9 @@ fn down(s: Option<&str>) -> Result<bool, String> {
 
 /// Layout and variant end up inside an xkb include string: letters, digits, `_`, `-` only.
 fn xkb_name(s: &str) -> Result<String, String> {
-    if s.len() <= 32 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == ',') {
+    if s.len() <= 32
+        && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == ',')
+    {
         Ok(s.to_string())
     } else {
         Err(format!("bad layout name `{s}`"))
@@ -55,9 +59,10 @@ pub fn parse(line: &str) -> Result<Command, String> {
         Some("b") => Command::Button(code(w.next())?, down(w.next())?),
         Some("a") => Command::Axis(num(w.next())?, num(w.next())?),
         Some("k") => Command::Key(code(w.next())?, down(w.next())?),
-        Some("layout") => {
-            Command::Layout(xkb_name(w.next().ok_or("layout expected")?)?, xkb_name(w.next().unwrap_or(""))?)
-        }
+        Some("layout") => Command::Layout(
+            xkb_name(w.next().ok_or("layout expected")?)?,
+            xkb_name(w.next().unwrap_or(""))?,
+        ),
         Some("frame") => Command::Frame,
         Some(other) => return Err(format!("unknown command `{other}`")),
         None => return Err("empty line".into()),

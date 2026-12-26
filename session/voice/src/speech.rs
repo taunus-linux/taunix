@@ -34,7 +34,9 @@ impl Models {
     /// Nothing on the device yet: the device language's model comes (else English), as whisper's did before.
     pub fn start(&mut self, tx: &Sender<Ev>) {
         // whisper's model is not used any more
-        let _ = std::fs::remove_file(taunus_core::paths::data_dir().join("models/ggml-base.en-q5_1.bin"));
+        let _ = std::fs::remove_file(
+            taunus_core::paths::data_dir().join("models/ggml-base.en-q5_1.bin"),
+        );
         if sp::installed(&sp::dir()).is_empty() {
             let lang = taunus_i18n::current();
             let code = sp::find(&lang).map_or("en", |m| m.code);
@@ -127,7 +129,8 @@ impl Models {
             if let (Ok(()), Some(v)) = (&r, voice) {
                 eprintln!("taunus-voice: downloading the voice {}", v.path);
                 // no voice is no reason to fail the language: it is only not read out
-                if let Err(e) = sp::download_voice(&sp::voice_dir(), v, &mut |g, t| bar(a, b, g, t)) {
+                if let Err(e) = sp::download_voice(&sp::voice_dir(), v, &mut |g, t| bar(a, b, g, t))
+                {
                     eprintln!("taunus-voice: voice {code}: {e}");
                 }
             }
@@ -145,7 +148,8 @@ impl Models {
                 false
             }
             Dl::Done(c, r) => {
-                let stopped = self.running.remove(c).is_some_and(|(_, s)| s.load(Ordering::Relaxed));
+                let stopped =
+                    self.running.remove(c).is_some_and(|(_, s)| s.load(Ordering::Relaxed));
                 match r {
                     Ok(()) => {
                         let _ = sp::set_active(c, true);

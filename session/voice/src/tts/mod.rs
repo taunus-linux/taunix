@@ -46,14 +46,19 @@ pub fn spawn(tx: Sender<Ev>) -> Sender<Say> {
                     if voice.as_ref().is_none_or(|(c, _)| *c != lang) {
                         // the old one goes first (memory)
                         drop(voice.take());
-                        voice = load(lang).map(|v| (lang, v)).map_err(|e| eprintln!("taunus-voice: speech output: {e}")).ok();
+                        voice = load(lang)
+                            .map(|v| (lang, v))
+                            .map_err(|e| eprintln!("taunus-voice: speech output: {e}"))
+                            .ok();
                     }
                     let Some((_, v)) = voice.as_mut() else {
                         let _ = tx.send(Ev::Spoken(n));
                         continue;
                     };
                     let done = tx.clone();
-                    let player = play::start(v.cfg.rate, stop.clone(), move || drop(done.send(Ev::Spoken(n))));
+                    let player = play::start(v.cfg.rate, stop.clone(), move || {
+                        drop(done.send(Ev::Spoken(n)))
+                    });
                     for s in sentences(&text) {
                         // a newer Speak or a Stop waiting: this answer is over
                         if stop.load(Ordering::Relaxed) {
@@ -85,7 +90,8 @@ pub fn can_speak(lang: &str) -> bool {
 }
 
 fn load(lang: &str) -> Result<piper::Voice, String> {
-    let (m, c) = sp::voice_files(&sp::voice_dir(), lang).ok_or_else(|| format!("no voice for {lang}"))?;
+    let (m, c) =
+        sp::voice_files(&sp::voice_dir(), lang).ok_or_else(|| format!("no voice for {lang}"))?;
     let t = std::time::Instant::now();
     let v = piper::Voice::load(&m, &c)?;
     eprintln!("taunus-voice: voice {lang} loaded in {} ms", t.elapsed().as_millis());
@@ -114,7 +120,8 @@ fn sentences(text: &str) -> Vec<String> {
             if !matches!(c, '`' | '*' | '_' | '#') {
                 cur.push(c);
             }
-            let end = matches!(c, '.' | '!' | '?' | '。' | '！' | '？') && chars.peek().is_none_or(|n| n.is_whitespace());
+            let end = matches!(c, '.' | '!' | '?' | '。' | '！' | '？')
+                && chars.peek().is_none_or(|n| n.is_whitespace());
             if end && cur.trim().chars().count() > 1 {
                 out.push(cur.trim().to_string());
                 cur.clear();
@@ -131,8 +138,13 @@ fn sentences(text: &str) -> Vec<String> {
 mod tests {
     #[test]
     fn sentences() {
-        let s = super::sentences("It is **sunny** today. About 21 °C!\n\n- Wind: 3.5 km/h\n- Rain: none\n`code`");
-        assert_eq!(s, ["It is sunny today.", "About 21 °C!", "Wind: 3.5 km/h", "Rain: none", "code"]);
+        let s = super::sentences(
+            "It is **sunny** today. About 21 °C!\n\n- Wind: 3.5 km/h\n- Rain: none\n`code`",
+        );
+        assert_eq!(
+            s,
+            ["It is sunny today.", "About 21 °C!", "Wind: 3.5 km/h", "Rain: none", "code"]
+        );
         assert!(super::sentences("  \n---\n").is_empty());
     }
 }

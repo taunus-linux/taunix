@@ -9,7 +9,8 @@ impl Shell {
         match cmd {
             "ping" => return "pong".into(),
             "state" => {
-                let mut out = format!("state {} under {}\n", self.nav.state.name(), self.nav.under.name());
+                let mut out =
+                    format!("state {} under {}\n", self.nav.state.name(), self.nav.under.name());
                 // tdtd (release builds) refuses commands while the device is locked
                 out += &format!("lock {}\n", if self.lock.locked { "locked" } else { "unlocked" });
                 for h in self.ordered() {
@@ -35,7 +36,9 @@ impl Shell {
             "hud" => {
                 let ic = self.w.hud.global::<Icon>();
                 match arg {
-                    "volume" => self.hud_show(ic.get_volume_up(), &t!("overlays.volume"), "54%", Some(0.54)),
+                    "volume" => {
+                        self.hud_show(ic.get_volume_up(), &t!("overlays.volume"), "54%", Some(0.54))
+                    }
                     "long" => self.hud_show(
                         ic.get_visibility_off(),
                         &t!("shell.mic-camera-off"),
@@ -105,7 +108,9 @@ impl Shell {
             "ktouch" => {
                 let a: Vec<&str> = arg.split_whitespace().collect();
                 if let [kind, id, x, y] = a[..] {
-                    let id: i32 = id.parse().unwrap_or_else(|_| id.bytes().map(|b| b as i32).sum::<i32>() + 1000);
+                    let id: i32 = id
+                        .parse()
+                        .unwrap_or_else(|_| id.bytes().map(|b| b as i32).sum::<i32>() + 1000);
                     let (x, y) = (x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0));
                     let t = match kind {
                         "down" => Some(taunus_wl::Touch::Down { id, x, y }),
@@ -220,17 +225,27 @@ pub fn listen_auth() {
                     };
                     // companion.*: only the shell's own pairing card asks for those (no app may raise that prompt)
                     let own = purpose.starts_with("companion.");
-                    if own || !taunus_core::attest::purpose_ok(purpose) || !taunus_core::attest::nonce_ok(nonce) {
+                    if own
+                        || !taunus_core::attest::purpose_ok(purpose)
+                        || !taunus_core::attest::nonce_ok(nonce)
+                    {
                         let _ = writeln!(conn, "bad purpose or nonce");
                         return;
                     }
                     let who = peer_name(&conn);
                     let (tx, rx) = std::sync::mpsc::channel();
-                    let req = applock::Attest { purpose: purpose.into(), nonce: nonce.into(), who, reply: tx };
+                    let req = applock::Attest {
+                        purpose: purpose.into(),
+                        nonce: nonce.into(),
+                        who,
+                        reply: tx,
+                    };
                     let _ = slint::invoke_from_event_loop(move || {
                         with(|sh| sh.attest_begin(req));
                     });
-                    let answer = rx.recv_timeout(Duration::from_secs(120)).unwrap_or_else(|_| "timeout".into());
+                    let answer = rx
+                        .recv_timeout(Duration::from_secs(120))
+                        .unwrap_or_else(|_| "timeout".into());
                     let _ = writeln!(conn, "{answer}");
                 });
             }
@@ -243,11 +258,23 @@ fn peer_name(s: &std::os::unix::net::UnixStream) -> String {
     use std::os::fd::AsRawFd;
     let mut cr = libc::ucred { pid: 0, uid: 0, gid: 0 };
     let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
-    let r = unsafe { libc::getsockopt(s.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, &mut cr as *mut _ as *mut _, &mut len) };
+    let r = unsafe {
+        libc::getsockopt(
+            s.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            &mut cr as *mut _ as *mut _,
+            &mut len,
+        )
+    };
     if r != 0 {
         return t!("shell.an-app");
     }
-    std::fs::read_to_string(format!("/proc/{}/comm", cr.pid)).map(|s| s.trim().to_string()).ok().filter(|s| !s.is_empty()).unwrap_or_else(|| t!("shell.an-app"))
+    std::fs::read_to_string(format!("/proc/{}/comm", cr.pid))
+        .map(|s| s.trim().to_string())
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| t!("shell.an-app"))
 }
 
 /// CLI: send one command to the running shell and print the answer.
@@ -272,6 +299,31 @@ pub fn client(cmd: &str) -> ! {
 }
 
 pub const CLI: &[&str] = &[
-    "--ring", "--ring-end", "--home", "--recents", "--settings", "--textsize", "--hud", "--media", "--privacy", "--bar", "--screenoff", "--lock", "--developer",
-    "--kbd", "--ktouch", "--kstate", "--open", "--sim", "--state", "--fps", "--wallpaper", "--update", "--ping", "--key", "--back", "--vkey", "--sync",
+    "--ring",
+    "--ring-end",
+    "--home",
+    "--recents",
+    "--settings",
+    "--textsize",
+    "--hud",
+    "--media",
+    "--privacy",
+    "--bar",
+    "--screenoff",
+    "--lock",
+    "--developer",
+    "--kbd",
+    "--ktouch",
+    "--kstate",
+    "--open",
+    "--sim",
+    "--state",
+    "--fps",
+    "--wallpaper",
+    "--update",
+    "--ping",
+    "--key",
+    "--back",
+    "--vkey",
+    "--sync",
 ];

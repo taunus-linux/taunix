@@ -18,7 +18,9 @@ use std::time::Instant;
 use taunus_companion_ipc::{FromLink, Info, Peer};
 use taunus_companion_proto::api::Phone;
 use taunus_companion_proto::pake::Keys;
-use taunus_companion_proto::{discovery, DeviceInfo, Error, Fingerprint, Link, Role, ToPhone, MAX_LINE};
+use taunus_companion_proto::{
+    discovery, DeviceInfo, Error, Fingerprint, Link, Role, ToPhone, MAX_LINE,
+};
 use tokio::sync::{mpsc, watch};
 
 /// To a phone's connection.
@@ -146,7 +148,11 @@ impl Hub {
     }
 
     pub fn device_info(&self) -> DeviceInfo {
-        DeviceInfo { name: self.info.name.clone(), form: self.info.form.clone(), claimed: !self.setup_possible_ever() }
+        DeviceInfo {
+            name: self.info.name.clone(),
+            form: self.info.form.clone(),
+            claimed: !self.setup_possible_ever(),
+        }
     }
 
     /// Never claimed and Setup not finished: a code makes the setup phone.
@@ -173,11 +179,22 @@ impl Hub {
     }
 
     /// A phone finished TLS and said hello. None: no room (or access is off).
-    pub fn connect(&mut self, fp: Fingerprint, name: &str, link: Link, exporter: [u8; 32], tx: mpsc::Sender<Out>, transfer: bool) -> Option<u64> {
+    pub fn connect(
+        &mut self,
+        fp: Fingerprint,
+        name: &str,
+        link: Link,
+        exporter: [u8; 32],
+        tx: mpsc::Sender<Out>,
+        transfer: bool,
+    ) -> Option<u64> {
         let (id, name) = (fp.hex(), clean_name(name));
         let role = self.role_of(&id, link);
         let unproven = self.conns.values().filter(|c| c.role == Role::None).count();
-        if !self.store.access() || self.conns.len() >= MAX_CONNS || (role == Role::None && unproven >= MAX_UNPROVEN) {
+        if !self.store.access()
+            || self.conns.len() >= MAX_CONNS
+            || (role == Role::None && unproven >= MAX_UNPROVEN)
+        {
             return None;
         }
         self.next += 1;
@@ -185,9 +202,29 @@ impl Hub {
         if role == Role::Companion {
             self.store.seen(&id, if transfer { "" } else { &name }, store::now());
         }
-        self.conns.insert(conn, Conn { id, name, role, link, tx, exporter, pake: None, transfer, bucket: Default::default() });
+        self.conns.insert(
+            conn,
+            Conn {
+                id,
+                name,
+                role,
+                link,
+                tx,
+                exporter,
+                pake: None,
+                transfer,
+                bucket: Default::default(),
+            },
+        );
         if !transfer {
-            self.send(conn, &ToPhone::Welcome { version: taunus_companion_proto::VERSION, role, device: self.device_info() });
+            self.send(
+                conn,
+                &ToPhone::Welcome {
+                    version: taunus_companion_proto::VERSION,
+                    role,
+                    device: self.device_info(),
+                },
+            );
             if role != Role::None {
                 self.announce_role(conn);
                 self.peers_changed();
@@ -216,7 +253,10 @@ impl Hub {
         let mut line = m.to_line();
         if line.len() > MAX_LINE {
             line = match m {
-                ToPhone::Reply { id, .. } => ToPhone::Reply { id: *id, result: Err(Error::failed("the answer is too long")) }.to_line(),
+                ToPhone::Reply { id, .. } => {
+                    ToPhone::Reply { id: *id, result: Err(Error::failed("the answer is too long")) }
+                        .to_line()
+                }
                 _ => return,
             };
         }
@@ -241,7 +281,8 @@ impl Hub {
 
     /// Every connection of a phone.
     fn close_phone(&mut self, id: &str) {
-        let all: Vec<u64> = self.conns.iter().filter(|(_, c)| c.id == id).map(|(n, _)| *n).collect();
+        let all: Vec<u64> =
+            self.conns.iter().filter(|(_, c)| c.id == id).map(|(n, _)| *n).collect();
         for conn in all {
             self.close(conn);
         }
@@ -249,7 +290,8 @@ impl Hub {
 
     fn announce_role(&mut self, conn: u64) {
         let Some(role) = self.conns.get(&conn).map(|c| c.role) else { return };
-        let mut info = self.info.role_info(role, self.fingerprint().hex(), self.settings.build.clone());
+        let mut info =
+            self.info.role_info(role, self.fingerprint().hex(), self.settings.build.clone());
         if role == Role::Companion {
             info.addresses = taunus_companion_ipc::addresses();
             info.port = Some(discovery::TCP_PORT);
@@ -279,7 +321,13 @@ impl Hub {
             .conns
             .iter()
             .filter(|(_, c)| c.role != Role::None && !c.transfer)
-            .map(|(n, c)| Peer { conn: *n, id: c.id.clone(), name: c.name.clone(), role: c.role, bluetooth: c.link == Link::Bluetooth })
+            .map(|(n, c)| Peer {
+                conn: *n,
+                id: c.id.clone(),
+                name: c.name.clone(),
+                role: c.role,
+                bluetooth: c.link == Link::Bluetooth,
+            })
             .collect();
         v.sort_by_key(|p| p.conn);
         v
@@ -302,5 +350,4 @@ impl Hub {
         self.to_shell(m.clone());
         self.to_companion(m);
     }
-
 }

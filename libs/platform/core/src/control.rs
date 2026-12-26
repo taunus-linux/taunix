@@ -5,5 +5,7 @@ use std::os::unix::net::UnixStream;
 
 /// Send a command to the running shell. False if it is not running.
 pub fn send(cmd: &str) -> bool {
-    UnixStream::connect(crate::paths::control_socket()).and_then(|mut s| s.write_all(cmd.as_bytes())).is_ok()
+    UnixStream::connect(crate::paths::control_socket())
+        .and_then(|mut s| s.write_all(cmd.as_bytes()))
+        .is_ok()
 }

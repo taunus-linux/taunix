@@ -1,7 +1,7 @@
 //! Where the window is, what is selected and what waits to be pasted. No UI here.
+use crate::media::{self, List, Media};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use crate::media::{self, List, Media};
 use taunus_fs::chooser::{Mode, Request};
 use taunus_fs::{Entry, Result, Root};
 
@@ -42,8 +42,21 @@ pub enum Tap {
 impl Browser {
     pub fn new(root: Root, request: Option<Request>) -> Browser {
         let home = root.path().to_path_buf();
-        let start = request.as_ref().and_then(|r| r.start.clone()).and_then(|s| root.dir(&s).ok()).unwrap_or_else(|| home.clone());
-        let mut b = Browser { root, dir: home, entries: Vec::new(), shown: PAGE, selecting: false, selected: BTreeSet::new(), clipboard: None, request };
+        let start = request
+            .as_ref()
+            .and_then(|r| r.start.clone())
+            .and_then(|s| root.dir(&s).ok())
+            .unwrap_or_else(|| home.clone());
+        let mut b = Browser {
+            root,
+            dir: home,
+            entries: Vec::new(),
+            shown: PAGE,
+            selecting: false,
+            selected: BTreeSet::new(),
+            clipboard: None,
+            request,
+        };
         if b.go(&start).is_err() {
             b.refresh();
         }
@@ -170,7 +183,8 @@ impl Browser {
     /// Copy or move the selection: it waits until the destination is open.
     pub fn take(&mut self, moves: bool) {
         if !self.selected.is_empty() {
-            self.clipboard = Some(Clipboard { paths: self.selected.iter().cloned().collect(), moves });
+            self.clipboard =
+                Some(Clipboard { paths: self.selected.iter().cloned().collect(), moves });
             self.selecting = false;
             self.selected.clear();
         }
@@ -205,7 +219,9 @@ mod tests {
         assert!(b.selecting && b.selected.len() == 1);
         b.tap(1).unwrap();
         b.take(true);
-        assert!(!b.selecting && b.clipboard.as_ref().is_some_and(|c| c.moves && c.paths.len() == 2));
+        assert!(
+            !b.selecting && b.clipboard.as_ref().is_some_and(|c| c.moves && c.paths.len() == 2)
+        );
         // a vanished folder
         b.go(&r.path().join("docs")).unwrap();
         std::fs::remove_dir(&b.dir).unwrap();
@@ -228,7 +244,14 @@ mod tests {
     #[test]
     fn chooser() {
         let (_d, r) = home();
-        let ask = |mode| Some(Request { mode, extensions: vec!["png".into()], start: Some("/".into()), ..Default::default() });
+        let ask = |mode| {
+            Some(Request {
+                mode,
+                extensions: vec!["png".into()],
+                start: Some("/".into()),
+                ..Default::default()
+            })
+        };
         let mut b = Browser::new(r.clone(), ask(Mode::Open));
         // a start outside the home is ignored; other kinds of file are not offered
         assert_eq!(b.dir, r.path());
@@ -238,7 +261,10 @@ mod tests {
         b.tap(1).unwrap();
         b.tap(0).unwrap();
         assert_eq!(b.selected.len(), 1);
-        assert_eq!(Browser::new(r.clone(), ask(Mode::Save)).tap(1).unwrap(), Tap::Name("a.png".into()));
+        assert_eq!(
+            Browser::new(r.clone(), ask(Mode::Save)).tap(1).unwrap(),
+            Tap::Name("a.png".into())
+        );
         assert_eq!(Browser::new(r, ask(Mode::Folder)).tap(1).unwrap(), Tap::Nothing);
     }
 }

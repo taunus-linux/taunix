@@ -31,7 +31,11 @@ fn parse(b: &[u8]) -> Option<Record> {
     if hash.len() != 32 || !(1..=MAX_ROUNDS as u64).contains(&rounds) {
         return None;
     }
-    let length = v.get("length").and_then(Value::as_u64).map(|n| n as usize).filter(|n| (MIN..=MAX).contains(n));
+    let length = v
+        .get("length")
+        .and_then(Value::as_u64)
+        .map(|n| n as usize)
+        .filter(|n| (MIN..=MAX).contains(n));
     Some(Record { salt, hash, rounds: rounds as u32, length })
 }
 
@@ -77,7 +81,10 @@ pub fn set_in(dir: &Path, code: Option<&str>) -> std::io::Result<()> {
         };
     };
     if !(MIN..=MAX).contains(&code.len()) || !code.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "passcode must be 4-32 digits"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "passcode must be 4-32 digits",
+        ));
     }
     let mut salt = [0u8; 16];
     getrandom::getrandom(&mut salt).map_err(|e| std::io::Error::other(e.to_string()))?;
@@ -110,7 +117,14 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let salt: Vec<u8> = (0u8..16).collect();
         let hash = "c2fe56262bc4a409510de1d72c2e4c7a9abc5afbf3007a961fe8e5c87b4e02db"; // python3: hashlib.pbkdf2_hmac('sha256', b'2580', bytes(range(16)), 120000).hex()
-        std::fs::write(file(d.path()), format!(r#"{{"salt": "{}", "rounds": 120000, "length": 4, "hash": "{hash}"}}"#, hex::encode(&salt))).unwrap();
+        std::fs::write(
+            file(d.path()),
+            format!(
+                r#"{{"salt": "{}", "rounds": 120000, "length": 4, "hash": "{hash}"}}"#,
+                hex::encode(&salt)
+            ),
+        )
+        .unwrap();
         assert!(enabled_in(d.path()));
         assert_eq!(length_in(d.path()), Some(4));
         assert!(check_in(d.path(), "2580"));
@@ -134,7 +148,12 @@ mod tests {
 
     #[test]
     fn absurd_rounds_are_refused() {
-        let rec = |r: u64| format!(r#"{{"salt": "00", "rounds": {r}, "length": 4, "hash": "{}"}}"#, "ab".repeat(32));
+        let rec = |r: u64| {
+            format!(
+                r#"{{"salt": "00", "rounds": {r}, "length": 4, "hash": "{}"}}"#,
+                "ab".repeat(32)
+            )
+        };
         assert!(valid(rec(120_000).as_bytes()));
         assert!(!valid(rec(4_294_967_295).as_bytes()) && !valid(rec(0).as_bytes()));
         assert!(!valid(br#"{"salt": "00", "hash": "ab"}"#));

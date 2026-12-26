@@ -27,7 +27,11 @@ pub fn root_output(line: &str) -> Result<String> {
 
 /// A whole script on standard input (`tdt shell` takes only one line as a command).
 pub fn root_script(script: &str) -> Result<()> {
-    let mut child = root().args(["shell", "sh"]).stdin(Stdio::piped()).spawn().map_err(|e| format!("tdt: {e}"))?;
+    let mut child = root()
+        .args(["shell", "sh"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("tdt: {e}"))?;
     let sent = child.stdin.take().map(|mut i| i.write_all(script.as_bytes()));
     let st = child.wait().map_err(|e| format!("tdt: {e}"))?;
     if let Some(Err(e)) = sent {
@@ -53,7 +57,10 @@ pub fn need_root() -> Result<()> {
     if !devices.status.success() {
         // what tdt says is the reason (not plugged in, computer not allowed, changed device key, ...)
         let why = [devices.stdout, devices.stderr].concat();
-        return Err(format!("Device not reachable through tdt:\n{}", String::from_utf8_lossy(&why).trim()));
+        return Err(format!(
+            "Device not reachable through tdt:\n{}",
+            String::from_utf8_lossy(&why).trim()
+        ));
     }
     if !run::quiet(root().args(["shell", "true"])) {
         return Err("rooted debugging is off: turn on Settings > Developer > Rooted debugging on the device (release builds: choose this computer, its key is `tdt key`, and enter the passcode; debug builds: press Keep after a restart)".into());
@@ -63,14 +70,19 @@ pub fn need_root() -> Result<()> {
 
 /// The `id` line of a device profile.
 fn profile_id(toml: &str) -> Option<String> {
-    let v = toml.lines().find_map(|l| l.trim_start().strip_prefix("id")?.trim_start().strip_prefix('='))?.trim();
+    let v = toml
+        .lines()
+        .find_map(|l| l.trim_start().strip_prefix("id")?.trim_start().strip_prefix('='))?
+        .trim();
     Some(v.trim_matches('"').to_string()).filter(|v| !v.is_empty())
 }
 
 /// The connected device is the one this build is for: another device's image and profile find the wrong partitions.
 pub fn same_device(c: &Config) -> Result<()> {
-    let running = run::output(tdt().args(["shell", "cat /usr/share/taunus/device.toml 2>/dev/null; true"]))?;
-    let want = std::fs::read_to_string(c.devdir.join("device.toml")).ok().and_then(|t| profile_id(&t));
+    let running =
+        run::output(tdt().args(["shell", "cat /usr/share/taunus/device.toml 2>/dev/null; true"]))?;
+    let want =
+        std::fs::read_to_string(c.devdir.join("device.toml")).ok().and_then(|t| profile_id(&t));
     match (profile_id(&running), want) {
         (Some(r), Some(w)) if r != w => Err(format!(
             "the device is '{r}', this build is for '{w}' (DEVICE in {}): set DEVICE={r} there (or point TAUNUS_BUILD_CONF at \
@@ -83,7 +95,8 @@ pub fn same_device(c: &Config) -> Result<()> {
 }
 
 fn last_build(c: &Config) -> String {
-    std::fs::read_to_string(c.rootfs("build")).map_or_else(|_| "none".into(), |s| s.trim().to_string())
+    std::fs::read_to_string(c.rootfs("build"))
+        .map_or_else(|_| "none".into(), |s| s.trim().to_string())
 }
 
 pub fn status(c: &Config) -> Result<()> {
@@ -103,7 +116,10 @@ fn unlocked(line: &str, told: &mut bool) -> bool {
     if run::quiet(tdt().args(["shell", line])) {
         return true;
     }
-    let locked = tdt().arg("devices").output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("locked: unlock"));
+    let locked = tdt()
+        .arg("devices")
+        .output()
+        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("locked: unlock"));
     if !*told && locked {
         eprintln!("\nunlock the device to continue");
         *told = true;
@@ -119,15 +135,23 @@ pub fn deploy(c: &Config, boot: bool, wipe: bool) -> Result<()> {
     if boot && !c.out.join("boot.img").is_file() {
         return Err("no out/boot.img (run cargo xtask kernel)".into());
     }
-    let sum = std::fs::read_to_string(&sum).map_err(|e| format!("{}: {e}", sum.display()))?.trim().to_string();
+    let sum = std::fs::read_to_string(&sum)
+        .map_err(|e| format!("{}: {e}", sum.display()))?
+        .trim()
+        .to_string();
     need_root()?;
     same_device(c)?;
-    say(&format!("deploy build {} to the device{}", last_build(c), if boot { " (+ boot image)" } else { "" }));
+    say(&format!(
+        "deploy build {} to the device{}",
+        last_build(c),
+        if boot { " (+ boot image)" } else { "" }
+    ));
     root_shell("mountpoint -q /data").map_err(|_| "/data not mounted on the device")?;
     root_shell("mkdir -p /data/update && rm -f /data/update/*")?;
     push(&[&gz], "/data/update/system.img.gz")?;
     // the installer comes with the update (static), with the boot screen and the device profile it shows progress with
-    let (flash, splash) = (c.stage("usr/local/sbin/taunus-flash"), c.stage("usr/local/sbin/taunus-splash"));
+    let (flash, splash) =
+        (c.stage("usr/local/sbin/taunus-flash"), c.stage("usr/local/sbin/taunus-splash"));
     push(&[&flash, &splash, &c.devdir.join("device.toml")], "/data/update/")?;
     root_shell("chmod 755 /data/update/taunus-flash /data/update/taunus-splash")?;
     root_shell(&format!("echo {sum} > /data/update/system.sha256"))?;
@@ -139,7 +163,13 @@ pub fn deploy(c: &Config, boot: bool, wipe: bool) -> Result<()> {
         push(&[&c.out.join("boot.img"), &c.out.join("boot.sha256")], "/data/update/")?;
     }
     // the device says what is going on (a popup until the restart); older shells do not know the command
-    run::quiet(tdt().args(["shell", &format!("w={}; taunus-shell --update $w || taunix-shell --update $w", if wipe { "wipe" } else { "" })]));
+    run::quiet(tdt().args([
+        "shell",
+        &format!(
+            "w={}; taunus-shell --update $w || taunix-shell --update $w",
+            if wipe { "wipe" } else { "" }
+        ),
+    ]));
     say("installing on the device (it verifies, writes, reboots; log: /var/log/taunus-flash.log)");
     root_shell("setsid /data/update/taunus-flash /data/update </dev/null >/dev/null 2>&1 &")?;
     eprint!("waiting for reboot");
@@ -179,15 +209,28 @@ pub fn deploy(c: &Config, boot: bool, wipe: bool) -> Result<()> {
         dots();
     }
     eprintln!();
-    run::run(tdt().args(["shell", "tail -5 /var/log/taunus-flash.log; grep -E \"failed\" /var/log/firstboot.log | head; true"]))?;
+    run::run(tdt().args([
+        "shell",
+        "tail -5 /var/log/taunus-flash.log; grep -E \"failed\" /var/log/firstboot.log | head; true",
+    ]))?;
     status(c)?;
-    let verdict = run::output(tdt().args(["shell", "awk '/^=== /{v=\"\"} /phase2: done/{v=$0} END{print v}' /var/log/taunus-flash.log"]))?;
+    let verdict = run::output(tdt().args([
+        "shell",
+        "awk '/^=== /{v=\"\"} /phase2: done/{v=$0} END{print v}' /var/log/taunus-flash.log",
+    ]))?;
     if !verdict.contains("ok=1") {
-        return Err(format!("the system partition did not verify (/var/log/taunus-flash.log): {}", verdict.trim()));
+        return Err(format!(
+            "the system partition did not verify (/var/log/taunus-flash.log): {}",
+            verdict.trim()
+        ));
     }
     eprintln!(
         "rooted debugging is off again{}",
-        if c.debug { " until you press Keep on the device" } else { ": turn it on in Settings > Developer (this computer, the passcode)" }
+        if c.debug {
+            " until you press Keep on the device"
+        } else {
+            ": turn it on in Settings > Developer (this computer, the passcode)"
+        }
     );
     Ok(())
 }
@@ -198,7 +241,10 @@ mod tests {
 
     #[test]
     fn profile_ids() {
-        assert_eq!(profile_id("# x\nid = \"athena\"\nname = \"Echo\"\n").as_deref(), Some("athena"));
+        assert_eq!(
+            profile_id("# x\nid = \"athena\"\nname = \"Echo\"\n").as_deref(),
+            Some("athena")
+        );
         assert_eq!(profile_id("name = \"x\"\n[usb]\nidle = 1\n"), None);
         assert_eq!(profile_id(""), None);
     }

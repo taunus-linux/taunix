@@ -44,7 +44,11 @@ impl State {
     }
 
     /// Open a question about `dev`: only while visible or for the picked one, one at a time.
-    fn question(&mut self, dev: &str, code: Option<u32>) -> Option<(PairRequest, async_channel::Receiver<bool>)> {
+    fn question(
+        &mut self,
+        dev: &str,
+        code: Option<u32>,
+    ) -> Option<(PairRequest, async_channel::Receiver<bool>)> {
         if !(self.visible || self.picked(dev)) || self.waiting.is_some() {
             return None;
         }
@@ -82,7 +86,13 @@ fn set(conn: &Connection, path: &str, iface: &str, name: &str, v: Value<'_>) {
 }
 
 /// Let others find this device (as `name`) and ask to pair, or stop that.
-pub(crate) fn set_visible(conn: &Connection, shared: &Shared, objects: &Objects, on: bool, name: &str) {
+pub(crate) fn set_visible(
+    conn: &Connection,
+    shared: &Shared,
+    objects: &Objects,
+    on: bool,
+    name: &str,
+) {
     let Some((path, _)) = of(objects, ADAPTER).into_iter().next() else { return };
     {
         let mut s = shared.lock().unwrap();
@@ -177,7 +187,11 @@ impl Agent {
         self.only_picked(&dev, "passkey request").map(|()| 0)
     }
     fn display_passkey(&self, _dev: OwnedObjectPath, _passkey: u32, _entered: u16) {}
-    async fn request_confirmation(&self, dev: OwnedObjectPath, passkey: u32) -> Result<(), AgentError> {
+    async fn request_confirmation(
+        &self,
+        dev: OwnedObjectPath,
+        passkey: u32,
+    ) -> Result<(), AgentError> {
         self.confirm(&dev, Some(passkey)).await
     }
     async fn request_authorization(&self, dev: OwnedObjectPath) -> Result<(), AgentError> {
@@ -230,7 +244,10 @@ mod tests {
         let mut s = State { outgoing: Some(DEV.into()), ..State::default() };
         assert!(s.agreed(DEV, None));
         assert!(!s.agreed(DEV, Some(42)));
-        assert!(s.question("/org/bluez/hci0/dev_CC", Some(42)).is_none(), "not visible, not picked");
+        assert!(
+            s.question("/org/bluez/hci0/dev_CC", Some(42)).is_none(),
+            "not visible, not picked"
+        );
         let (request, _answer) = s.question(DEV, Some(42)).unwrap();
         assert_eq!(request.code.as_deref(), Some("000042"));
     }
@@ -239,7 +256,10 @@ mod tests {
     fn trusted_only_once_paired() {
         let mut s = State { accepted: vec![DEV.into()], ..State::default() };
         assert!(s.newly_paired().is_empty());
-        s.objects.entry(DEV.into()).or_default().insert("org.bluez.Device1".into(), [("Paired".to_string(), Prop::Bool(true))].into());
+        s.objects
+            .entry(DEV.into())
+            .or_default()
+            .insert("org.bluez.Device1".into(), [("Paired".to_string(), Prop::Bool(true))].into());
         assert_eq!(s.newly_paired(), [DEV]);
         assert!(s.newly_paired().is_empty());
     }

@@ -19,12 +19,23 @@ fn pick<T: Copy>(question: &str, choices: Vec<Choice<T>>, help: &str) -> Result<
     Ok(Select::new(question, choices).with_help_message(help).prompt()?.0)
 }
 
-fn text(question: &str, default: &str, check: impl Fn(&str) -> Result<(), String> + Clone + 'static) -> Result<String, InquireError> {
-    let validate = move |s: &str| Ok(match check(s.trim()) {
-        Ok(()) => Validation::Valid,
-        Err(e) => Validation::Invalid(e.into()),
-    });
-    Ok(Text::new(question).with_default(default).with_validator(validate).prompt()?.trim().to_string())
+fn text(
+    question: &str,
+    default: &str,
+    check: impl Fn(&str) -> Result<(), String> + Clone + 'static,
+) -> Result<String, InquireError> {
+    let validate = move |s: &str| {
+        Ok(match check(s.trim()) {
+            Ok(()) => Validation::Valid,
+            Err(e) => Validation::Invalid(e.into()),
+        })
+    };
+    Ok(Text::new(question)
+        .with_default(default)
+        .with_validator(validate)
+        .prompt()?
+        .trim()
+        .to_string())
 }
 
 /// The plan, or None when the user stopped (Esc, Ctrl-C, or no at the end).
@@ -46,7 +57,10 @@ fn questions() -> Result<Option<Plan>, InquireError> {
         "What do you want to make?",
         vec![
             Choice(Kind::App, "GUI app — a window on the home screen"),
-            Choice(Kind::Service, "Service — runs in the background, other programs talk to it over a socket"),
+            Choice(
+                Kind::Service,
+                "Service — runs in the background, other programs talk to it over a socket",
+            ),
             Choice(Kind::Skill, "Skill — Ruby the assistant can call to answer a question"),
         ],
         "↑↓ to move, Enter to choose, Esc to stop",
@@ -66,7 +80,11 @@ fn questions() -> Result<Option<Plan>, InquireError> {
     plan.app_id = text("App ID (the D-Bus-style name):", &plan.app_id, names::check_app_id)?;
     if kind == Kind::App {
         plan.title = text("Display name (launcher and window title):", &plan.title, |s| {
-            if s.is_empty() { Err("it needs a name".into()) } else { Ok(()) }
+            if s.is_empty() {
+                Err("it needs a name".into())
+            } else {
+                Ok(())
+            }
         })?;
     }
 
@@ -80,7 +98,11 @@ fn questions() -> Result<Option<Plan>, InquireError> {
     match kind {
         Kind::Service => {
             plan.socket = text("Socket (in $XDG_RUNTIME_DIR):", &plan.socket, |s| {
-                if s.is_empty() || s.contains('/') { Err("a file name, without /".into()) } else { Ok(()) }
+                if s.is_empty() || s.contains('/') {
+                    Err("a file name, without /".into())
+                } else {
+                    Ok(())
+                }
             })?;
         }
         Kind::Skill => {
@@ -123,12 +145,19 @@ fn sdk(lang: Lang) -> Result<Sdk, InquireError> {
         // the Ruby SDK and libtaunus_ui are files in a checkout
         return ask_path(|s| {
             let p = PathBuf::from(shellexpand(s));
-            if p.join("sdk/ruby/lib/taunus/ui.rb").is_file() { Ok(()) } else { Err(format!("{} is not a checkout of taunix", p.display())) }
+            if p.join("sdk/ruby/lib/taunus/ui.rb").is_file() {
+                Ok(())
+            } else {
+                Err(format!("{} is not a checkout of taunix", p.display()))
+            }
         });
     }
     let from_git = pick(
         "Taunus framework from:",
-        vec![Choice(true, "git (github.com/taunus-linux/taunix)"), Choice(false, "a checkout on this computer")],
+        vec![
+            Choice(true, "git (github.com/taunus-linux/taunix)"),
+            Choice(false, "a checkout on this computer"),
+        ],
         "a checkout builds offline and follows your changes",
     )?;
     if from_git {
@@ -136,7 +165,11 @@ fn sdk(lang: Lang) -> Result<Sdk, InquireError> {
     } else {
         ask_path(|s| {
             let p = PathBuf::from(shellexpand(s));
-            if p.join("libs/framework/app").is_dir() { Ok(()) } else { Err(format!("{} is not a checkout of taunix", p.display())) }
+            if p.join("libs/framework/app").is_dir() {
+                Ok(())
+            } else {
+                Err(format!("{} is not a checkout of taunix", p.display()))
+            }
         })
     }
 }

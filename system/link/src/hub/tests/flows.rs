@@ -27,7 +27,9 @@ fn a_new_device_gives_the_setup_phone_companion_when_setup_ends() {
     e.type_code(&mut p, None).unwrap();
     assert_eq!(e.hub.peers()[0].role, Role::Setup);
     assert!(e.call(&mut p, "remote.key", json!({"key": "ok", "action": "down"})).is_ok());
-    assert!(e.call(&mut p, "settings.get", json!({})).is_err_and(|x| x.code == taunus_companion_proto::Code::Forbidden));
+    assert!(e
+        .call(&mut p, "settings.get", json!({}))
+        .is_err_and(|x| x.code == taunus_companion_proto::Code::Forbidden));
     // the passcode step does not end the setup role
     e.state(true, false);
     assert_eq!(e.hub.peers()[0].role, Role::Setup);
@@ -61,9 +63,20 @@ fn pairing_needs_the_proof_of_the_passcode() {
     let card = pair_card(&mut e);
     assert_eq!(card.name, "Pixel 8");
     // a proof for something else, for another request, a forged one: all refused
-    for token in [e.token("factory-reset", &card.nonce), e.token("companion.pair", &"ab".repeat(32)), "taunus-auth-v1.x".to_string()] {
-        e.hub.local(ClientKind::Shell, ToLink::PairToken { conn: card.conn, token }, Instant::now());
-        assert!(p.drain().iter().any(|m| matches!(m, ToPhone::Event { name, .. } if name == "pair.failed")));
+    for token in [
+        e.token("factory-reset", &card.nonce),
+        e.token("companion.pair", &"ab".repeat(32)),
+        "taunus-auth-v1.x".to_string(),
+    ] {
+        e.hub.local(
+            ClientKind::Shell,
+            ToLink::PairToken { conn: card.conn, token },
+            Instant::now(),
+        );
+        assert!(p
+            .drain()
+            .iter()
+            .any(|m| matches!(m, ToPhone::Event { name, .. } if name == "pair.failed")));
         assert!(e.hub.store.companions().is_empty());
         e.call(&mut p, "pair.request", json!({"name": "Pixel 8"})).unwrap();
         pair_card(&mut e);
@@ -71,13 +84,21 @@ fn pairing_needs_the_proof_of_the_passcode() {
     // a tap is not enough with a passcode set
     e.hub.local(ClientKind::Shell, ToLink::PairTap { conn: card.conn }, Instant::now());
     assert!(e.hub.store.companions().is_empty());
-    e.hub.local(ClientKind::Shell, ToLink::PairFailed { conn: card.conn, reason: "declined".into() }, Instant::now());
+    e.hub.local(
+        ClientKind::Shell,
+        ToLink::PairFailed { conn: card.conn, reason: "declined".into() },
+        Instant::now(),
+    );
     p.drain();
     e.call(&mut p, "pair.request", json!({"name": "Pixel 8"})).unwrap();
     let card = pair_card(&mut e);
     // only the shell may answer
     let token = e.token("companion.pair", &card.nonce);
-    e.hub.local(ClientKind::Companion, ToLink::PairToken { conn: card.conn, token: token.clone() }, Instant::now());
+    e.hub.local(
+        ClientKind::Companion,
+        ToLink::PairToken { conn: card.conn, token: token.clone() },
+        Instant::now(),
+    );
     assert!(e.hub.store.companions().is_empty());
     e.hub.local(ClientKind::Shell, ToLink::PairToken { conn: card.conn, token }, Instant::now());
     assert_eq!(e.hub.store.companions()[0].name, "Pixel 8");
@@ -127,7 +148,8 @@ fn one_shell_and_events_by_role() {
     let mut g = guest(&mut e);
     let mut c = e.companion(7, Link::Wifi);
     g.drain();
-    let event = |name: &str| ToLink::Event { name: name.into(), p: json!({"active": true}), conn: None };
+    let event =
+        |name: &str| ToLink::Event { name: name.into(), p: json!({"active": true}), conn: None };
     e.hub.local(ClientKind::Companion, event("settings.changed"), Instant::now());
     e.hub.local(ClientKind::Shell, event("input.pointer"), Instant::now());
     assert_eq!(g.drain().len(), 1);
@@ -136,6 +158,9 @@ fn one_shell_and_events_by_role() {
     let mut late = e.companion(8, Link::Wifi);
     e.hub.disconnect(late.conn);
     let mut again = e.connect(8, Link::Wifi);
-    assert!(again.drain().iter().any(|m| matches!(m, ToPhone::Event { name, .. } if name == "input.pointer")));
+    assert!(again
+        .drain()
+        .iter()
+        .any(|m| matches!(m, ToPhone::Event { name, .. } if name == "input.pointer")));
     late.drain();
 }

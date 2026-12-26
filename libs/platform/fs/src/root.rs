@@ -32,7 +32,10 @@ pub(crate) fn hidden(name: &OsStr) -> bool {
 
 /// May a new or renamed item be called this?
 pub(crate) fn valid_name(name: &str) -> bool {
-    !name.trim().is_empty() && !name.starts_with('.') && !name.contains(['/', '\0']) && name.len() <= 255
+    !name.trim().is_empty()
+        && !name.starts_with('.')
+        && !name.contains(['/', '\0'])
+        && name.len() <= 255
 }
 
 impl Root {
@@ -52,7 +55,9 @@ impl Root {
 
     /// Canonical and below the root without anything hidden on the way?
     fn inside(&self, canonical: &Path) -> bool {
-        canonical.strip_prefix(&self.path).is_ok_and(|rest| rest.components().all(|c| matches!(c, Component::Normal(n) if !hidden(n))))
+        canonical.strip_prefix(&self.path).is_ok_and(|rest| {
+            rest.components().all(|c| matches!(c, Component::Normal(n) if !hidden(n)))
+        })
     }
 
     /// An existing folder that may be browsed and written to, as its real path.
@@ -70,7 +75,9 @@ impl Root {
     /// An existing item that may be changed: its real folder and its own name (a link stays a link). The root
     /// itself is not one.
     pub fn item(&self, path: &Path) -> Result<PathBuf> {
-        let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else { return Err(Error::Outside) };
+        let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+            return Err(Error::Outside);
+        };
         if hidden(name) {
             return Err(Error::Outside);
         }
@@ -94,8 +101,10 @@ impl Root {
             // gone again meanwhile: not listed
             let Ok(meta) = e.path().symlink_metadata() else { continue };
             let link = meta.file_type().is_symlink();
-            let target = if link { e.path().canonicalize().ok().filter(|t| self.inside(t)) } else { None };
-            let seen = target.as_ref().and_then(|t| t.metadata().ok()).unwrap_or_else(|| meta.clone());
+            let target =
+                if link { e.path().canonicalize().ok().filter(|t| self.inside(t)) } else { None };
+            let seen =
+                target.as_ref().and_then(|t| t.metadata().ok()).unwrap_or_else(|| meta.clone());
             all.push(Entry {
                 path: e.path(),
                 name: e.file_name().to_string_lossy().into_owned(),
@@ -103,7 +112,11 @@ impl Root {
                 link,
                 closed: link && target.is_none(),
                 size: seen.len(),
-                modified: seen.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64),
+                modified: seen
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_secs() as i64),
             });
         }
         all.sort_by_cached_key(|e| (!e.dir, e.name.to_lowercase(), e.name.clone()));
@@ -128,9 +141,18 @@ mod tests {
         symlink(home.join(".config"), home.join("keys")).unwrap();
         symlink(home.join("b"), home.join("in")).unwrap();
         let r = Root::new(&home).unwrap();
-        let names: Vec<_> = r.list(&home).unwrap().into_iter().map(|e| (e.name, e.dir, e.closed)).collect();
-        assert_eq!(names, [("b".into(), true, false), ("in".into(), true, false), ("A.txt".into(), false, false),
-            ("keys".into(), false, true), ("out".into(), false, true)]);
+        let names: Vec<_> =
+            r.list(&home).unwrap().into_iter().map(|e| (e.name, e.dir, e.closed)).collect();
+        assert_eq!(
+            names,
+            [
+                ("b".into(), true, false),
+                ("in".into(), true, false),
+                ("A.txt".into(), false, false),
+                ("keys".into(), false, true),
+                ("out".into(), false, true)
+            ]
+        );
         for bad in ["..", ".config", "out", "keys", "b/../.."] {
             assert_eq!(r.list(&home.join(bad)).unwrap_err(), Error::Outside, "{bad}");
         }

@@ -10,9 +10,20 @@ fn open(r: &Rig) -> Rc<RefCell<Vec<i32>>> {
     b.on_toggle_picture(move |i| p.borrow_mut().push(i));
     let tile = |i: usize, c: [u8; 3]| {
         let pixels = slint::SharedPixelBuffer::clone_from_slice(&c.repeat(240 * 150), 240, 150);
-        PictureTile { name: format!("{i}.jpg").into(), thumb: slint::Image::from_rgb8(pixels), marked: i == 1 }
+        PictureTile {
+            name: format!("{i}.jpg").into(),
+            thumb: slint::Image::from_rgb8(pixels),
+            marked: i == 1,
+        }
     };
-    let colours = [[150, 60, 50], [40, 110, 90], [60, 70, 150], [150, 120, 40], [90, 50, 120], [30, 100, 140]];
+    let colours = [
+        [150, 60, 50],
+        [40, 110, 90],
+        [60, 70, 150],
+        [150, 120, 40],
+        [90, 50, 120],
+        [30, 100, 140],
+    ];
     let tiles: Vec<_> = colours.iter().enumerate().map(|(i, c)| tile(i, *c)).collect();
     b.set_pictures(slint::ModelRc::new(slint::VecModel::from(tiles)));
     b.set_every_hours(1);

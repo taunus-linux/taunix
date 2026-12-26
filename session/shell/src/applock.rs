@@ -222,7 +222,10 @@ impl Shell {
             return;
         }
         let front = self.front();
-        let front_key = front.as_ref().and_then(|id| self.tops.get(id)).and_then(|t| self.locked_key(&t.app_id));
+        let front_key = front
+            .as_ref()
+            .and_then(|id| self.tops.get(id))
+            .and_then(|t| self.locked_key(&t.app_id));
         if let Some(p) = &mut self.applock.pass {
             if front_key.as_deref() == Some(p.key.as_str()) {
                 p.seen = true;
@@ -256,13 +259,17 @@ impl Shell {
     }
 
     fn auth_show(&mut self, key: String, then: Pending) {
-        let name = APP_LOCK_APPS.iter().find(|(k, _)| *k == key).map(|(_, n)| match *n { "Browser" => t!("applock.browser"), n => n.to_string() });
+        let name = APP_LOCK_APPS.iter().find(|(k, _)| *k == key).map(|(_, n)| match *n {
+            "Browser" => t!("applock.browser"),
+            n => n.to_string(),
+        });
         let name = name.unwrap_or_else(|| self.app_look(&key).1);
         let pair = if let Pending::Pair(_, _, n) = &then { Some(n.clone()) } else { None };
         let flow = matches!(then, Pending::Flow(_));
         let reset = matches!(then, Pending::Reset);
         let attest = if let Pending::Attest(a) = &then { Some(a.clone()) } else { None };
-        let root = if let Pending::Root(k, n) = &then { Some((k.clone(), n.clone())) } else { None };
+        let root =
+            if let Pending::Root(k, n) = &then { Some((k.clone(), n.clone())) } else { None };
         let icon = if reset {
             self.w.stage.global::<crate::Icon>().get_restart_alt()
         } else if root.is_some() {
@@ -273,7 +280,10 @@ impl Shell {
             self.app_look(&key).0
         };
         let name = attest.as_ref().map(|a| a.who.clone()).unwrap_or(name);
-        let name = root.as_ref().map(|(_, n)| if n.is_empty() { t!("applock.computer") } else { n.clone() }).unwrap_or(name);
+        let name = root
+            .as_ref()
+            .map(|(_, n)| if n.is_empty() { t!("applock.computer") } else { n.clone() })
+            .unwrap_or(name);
         let name = pair.clone().unwrap_or(name);
         // a phone's held keys do not reach a rooted-debugging question
         if root.is_some() {
@@ -298,7 +308,9 @@ impl Shell {
         ui.set_heading(heading.into());
         let hint = match &root {
             Some((k, _)) => t!("applock.root-hint", taunus_core::rootdebug::fingerprint(k)),
-            None if reset || attest.is_some() || pair.is_some() || flow => t!("applock.enter-continue"),
+            None if reset || attest.is_some() || pair.is_some() || flow => {
+                t!("applock.enter-continue")
+            }
             None => String::new(),
         };
         ui.set_hint(hint.into());
@@ -356,7 +368,11 @@ impl Shell {
 
     fn auth_tick(&mut self) {
         let ui = &self.w.auth;
-        let wait = self.lock.until.map(|u| u.saturating_duration_since(Instant::now())).unwrap_or_default();
+        let wait = self
+            .lock
+            .until
+            .map(|u| u.saturating_duration_since(Instant::now()))
+            .unwrap_or_default();
         if !wait.is_zero() {
             ui.set_blocked(true);
             ui.set_message(t!("applock.too-many", wait.as_secs() + 1).into());
@@ -369,7 +385,8 @@ impl Shell {
     fn auth_digit(&mut self, d: &str) {
         let len = self.pc.length();
         let a = &mut self.applock;
-        if a.pending.is_none() || a.checking || self.lock.until.is_some_and(|u| Instant::now() < u) {
+        if a.pending.is_none() || a.checking || self.lock.until.is_some_and(|u| Instant::now() < u)
+        {
             return;
         }
         if a.code.len() >= len {
@@ -390,7 +407,9 @@ impl Shell {
                 Some((_, Pending::Attest(r))) => format!("attest {} {} {code}", r.purpose, r.nonce),
                 Some((_, Pending::Root(key, _))) => format!("rootdebug on {code} {key}"),
                 Some((_, Pending::Reset)) => format!("factory-reset {code}"),
-                Some((_, Pending::Pair(_, nonce, _))) => format!("attest {PAIR_PURPOSE} {nonce} {code}"),
+                Some((_, Pending::Pair(_, nonce, _))) => {
+                    format!("attest {PAIR_PURPOSE} {nonce} {code}")
+                }
                 _ => format!("check {code}"),
             };
             std::thread::spawn(move || {
@@ -426,7 +445,9 @@ impl Shell {
                     Pending::Attest(a) => {
                         let _ = a.reply.send("refused".into());
                     }
-                    Pending::Pair(conn, ..) => self.companion.send(ToLink::PairFailed { conn, reason: "failed".into() }),
+                    Pending::Pair(conn, ..) => {
+                        self.companion.send(ToLink::PairFailed { conn, reason: "failed".into() })
+                    }
                     Pending::Root(..) => {
                         let info = match why.as_str() {
                             "short" => crate::overlays::RootInfo::Passcode,
@@ -451,7 +472,9 @@ impl Shell {
             self.auth_hide();
             match token {
                 Some(token) => self.companion.send(ToLink::PairToken { conn: *conn, token }),
-                None => self.companion.send(ToLink::PairFailed { conn: *conn, reason: "failed".into() }),
+                None => {
+                    self.companion.send(ToLink::PairFailed { conn: *conn, reason: "failed".into() })
+                }
             }
             return;
         }
@@ -467,7 +490,14 @@ impl Shell {
             return;
         }
         let front = matches!(then, Pending::Front(_));
-        if !matches!(then, Pending::Reset | Pending::Attest(_) | Pending::Root(..) | Pending::Pair(..) | Pending::Flow(_)) {
+        if !matches!(
+            then,
+            Pending::Reset
+                | Pending::Attest(_)
+                | Pending::Root(..)
+                | Pending::Pair(..)
+                | Pending::Flow(_)
+        ) {
             self.applock.pass = Some(Pass { key: key.clone(), seen: front, at: Instant::now() });
         }
         self.auth_hide();

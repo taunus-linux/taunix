@@ -71,7 +71,10 @@ mod tests {
     fn wire() {
         let p: PasscodeParams = serde_json::from_str(r#"{"do":"key","key":"7"}"#).unwrap();
         assert_eq!((p.action, p.key.as_deref()), (Do::Key, Some("7")));
-        assert_eq!(serde_json::to_string(&LeadParams { lead: Some(Lead::Phone) }).unwrap(), r#"{"lead":"phone"}"#);
+        assert_eq!(
+            serde_json::to_string(&LeadParams { lead: Some(Lead::Phone) }).unwrap(),
+            r#"{"lead":"phone"}"#
+        );
         assert_eq!(serde_json::from_str::<LeadParams>("{}").unwrap().lead, None);
         assert!(["0", "9", "back", "ok"].iter().all(|k| is_pad_key(k)));
         assert!(!["10", "", "x", "OK", "-1"].iter().any(|k| is_pad_key(k)));

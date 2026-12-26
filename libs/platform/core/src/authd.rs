@@ -24,7 +24,9 @@ impl Status {
         let w: Vec<&str> = s.split_whitespace().collect();
         match w[..] {
             ["none"] => Some(Status::None),
-            ["set", n, wait] => Some(Status::Set { length: n.parse().ok()?, wait: wait.parse().ok()? }),
+            ["set", n, wait] => {
+                Some(Status::Set { length: n.parse().ok()?, wait: wait.parse().ok()? })
+            }
             _ => None,
         }
     }
@@ -52,7 +54,8 @@ fn line(r: &mut BufReader<UnixStream>) -> Result<String, String> {
 
 /// Connect, wait for `ready`, send `req`; the reader for the answers.
 fn open(req: &str, reply_timeout: Duration) -> Result<BufReader<UnixStream>, String> {
-    let s = UnixStream::connect(SOCKET).map_err(|e| format!("the auth service is not running: {e}"))?;
+    let s =
+        UnixStream::connect(SOCKET).map_err(|e| format!("the auth service is not running: {e}"))?;
     s.set_read_timeout(Some(Duration::from_secs(5))).ok();
     s.set_write_timeout(Some(Duration::from_secs(5))).ok();
     let mut r = BufReader::new(s);

@@ -58,7 +58,13 @@ pub fn key_ok(k: &str) -> bool {
 
 /// What `tdt key` prints on the computer: the first 8 bytes in groups of 2.
 pub fn fingerprint(key: &str) -> String {
-    key.get(..16).unwrap_or(key).as_bytes().chunks(4).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join(":")
+    key.get(..16)
+        .unwrap_or(key)
+        .as_bytes()
+        .chunks(4)
+        .map(|c| String::from_utf8_lossy(c).into_owned())
+        .collect::<Vec<_>>()
+        .join(":")
 }
 
 pub fn read_in(path: &Path) -> Option<Auth> {
@@ -103,6 +109,11 @@ mod tests {
     fn fingerprint_matches_tdt() {
         // tdt::keys::fingerprint: the first 8 bytes, 2 per group
         assert_eq!(fingerprint(&"0123456789abcdef".repeat(4)), "0123:4567:89ab:cdef");
-        assert!(key_ok(&"0a".repeat(32)) && !key_ok("0a") && !key_ok(&"0A".repeat(32)) && !key_ok(&"zz".repeat(32)));
+        assert!(
+            key_ok(&"0a".repeat(32))
+                && !key_ok("0a")
+                && !key_ok(&"0A".repeat(32))
+                && !key_ok(&"zz".repeat(32))
+        );
     }
 }

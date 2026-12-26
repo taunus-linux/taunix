@@ -18,7 +18,9 @@ pub fn display(md: &str) -> String {
         let indent = &line[..line.len() - t.len()];
         let body = if let Some(h) = t.strip_prefix('#') {
             h.trim_start_matches('#').trim_start().to_string()
-        } else if let Some(b) = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")).or_else(|| t.strip_prefix("+ ")) {
+        } else if let Some(b) =
+            t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")).or_else(|| t.strip_prefix("+ "))
+        {
             format!("{indent}• {b}")
         } else if t == "---" || t == "***" {
             continue;

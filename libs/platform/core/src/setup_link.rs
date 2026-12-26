@@ -17,7 +17,8 @@ pub fn path() -> PathBuf {
 }
 
 pub fn read_in(path: &Path) -> Remote {
-    let v: serde_json::Value = std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let v: serde_json::Value =
+        std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     Remote { phone_leads: v["lead"] == "phone", finish: v["finish"] == true }
 }
 

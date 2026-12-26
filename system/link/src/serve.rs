@@ -79,7 +79,9 @@ pub async fn run(shared: Shared, name: String) {
     loop {
         let w: Wanted = *wanted.borrow_and_update();
         match (w.bluetooth, &ble) {
-            (true, None) => ble = Some(spawn_local(bluetooth(shared.clone(), open.clone(), name.clone()))),
+            (true, None) => {
+                ble = Some(spawn_local(bluetooth(shared.clone(), open.clone(), name.clone())))
+            }
             (false, Some(t)) => {
                 t.abort();
                 ble = None;
@@ -87,7 +89,12 @@ pub async fn run(shared: Shared, name: String) {
             _ => {}
         }
         match (w.wifi, &wifi) {
-            (true, None) => wifi = Some((spawn_local(tcp(shared.clone(), open.clone())), discover::publish(name.clone()))),
+            (true, None) => {
+                wifi = Some((
+                    spawn_local(tcp(shared.clone(), open.clone())),
+                    discover::publish(name.clone()),
+                ))
+            }
             (false, Some((t, _))) => {
                 t.abort();
                 wifi = None;

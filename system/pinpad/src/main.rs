@@ -96,9 +96,17 @@ impl App {
         match out {
             Outcome::Next => self.render(),
             Outcome::Finished(new, msg) => {
-                let reply = self.link.borrow_mut().set(self.flow.borrow().current(), new.as_deref());
+                let reply =
+                    self.link.borrow_mut().set(self.flow.borrow().current(), new.as_deref());
                 let (text, status) = match reply.as_str() {
-                    "ok" => (if msg == "Passcode removed" { t!("passcode.removed") } else { t!("passcode.set") }, 0),
+                    "ok" => (
+                        if msg == "Passcode removed" {
+                            t!("passcode.removed")
+                        } else {
+                            t!("passcode.set")
+                        },
+                        0,
+                    ),
                     "wrong" => (t!("security.not-saved"), 1),
                     w if w.starts_with("wait ") => (wait_message(w), 1),
                     _ => (t!("security.could-not-save"), 1),
@@ -115,7 +123,11 @@ impl App {
         self.ui.set_done(true);
         self.ui.set_message(text.into());
         self.ui.set_filled(0);
-        self.timer.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(1800), move || std::process::exit(status));
+        self.timer.start(
+            slint::TimerMode::SingleShot,
+            std::time::Duration::from_millis(1800),
+            move || std::process::exit(status),
+        );
     }
 
     fn key(&self, k: Key) {
@@ -144,7 +156,10 @@ impl App {
             }
             Input::Up => {
                 let position = self.last.take().unwrap_or_default();
-                w.dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
+                w.dispatch_event(WindowEvent::PointerReleased {
+                    position,
+                    button: PointerEventButton::Left,
+                });
                 w.dispatch_event(WindowEvent::PointerExited);
             }
             Input::Key(_) => {}
@@ -175,13 +190,23 @@ fn args() -> Option<Args> {
         "change" => Kind::Change,
         _ => return None,
     };
-    let fds = |v: Option<&String>| -> Vec<RawFd> { v.map(|s| s.split(',').filter_map(|f| f.parse().ok()).collect()).unwrap_or_default() };
-    Some(Args { kind, link: get("--link")?.parse().ok()?, touch: fds(get("--touch")).first().copied(), keys: fds(get("--keys")), feed: get("--feed").and_then(|f| f.parse().ok()) })
+    let fds = |v: Option<&String>| -> Vec<RawFd> {
+        v.map(|s| s.split(',').filter_map(|f| f.parse().ok()).collect()).unwrap_or_default()
+    };
+    Some(Args {
+        kind,
+        link: get("--link")?.parse().ok()?,
+        touch: fds(get("--touch")).first().copied(),
+        keys: fds(get("--keys")),
+        feed: get("--feed").and_then(|f| f.parse().ok()),
+    })
 }
 
 fn main() {
     let Some(args) = args() else {
-        eprintln!("usage: taunus-pinpad --kind on|change|off --link FD [--touch FD] [--keys FD,FD]");
+        eprintln!(
+            "usage: taunus-pinpad --kind on|change|off --link FD [--touch FD] [--keys FD,FD]"
+        );
         std::process::exit(2);
     };
     // nobody reads this program's memory
@@ -236,7 +261,12 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     let touch = args.touch.and_then(|fd| {
         let profile = taunus_device::get().ok()?;
         let (x, y) = evdev::touch_axes(fd)?;
-        let map = touch::TouchMap { x, y, calibration: profile.touch.as_ref().and_then(|t| t.calibration), rotation: profile.display.rotation };
+        let map = touch::TouchMap {
+            x,
+            y,
+            calibration: profile.touch.as_ref().and_then(|t| t.calibration),
+            rotation: profile.display.rotation,
+        };
         Some((fd, evdev::Touch::new(map)))
     });
     if let Some(fd) = args.feed {
@@ -245,7 +275,11 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
             let feed = unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd) };
             for word in std::io::BufReader::new(feed).lines().map_while(Result::ok) {
                 if let Some(k) = evdev::key_of_word(&word) {
-                    let _ = slint::invoke_from_event_loop(move || APP.with(|s| s.borrow().as_ref().map(|app| app.key(k))).map(|_| ()).unwrap_or(()));
+                    let _ = slint::invoke_from_event_loop(move || {
+                        APP.with(|s| s.borrow().as_ref().map(|app| app.key(k)))
+                            .map(|_| ())
+                            .unwrap_or(())
+                    });
                 }
             }
         });

@@ -23,9 +23,10 @@ pub fn restoring() -> bool {
 
 /// ~/.local/state/taunus/<app>.json
 pub fn state_file(app: &str) -> PathBuf {
-    let base = std::env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| "/tmp".into())).join(".local/state"));
+    let base = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from).unwrap_or_else(|| {
+        PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| "/tmp".into()))
+            .join(".local/state")
+    });
     base.join("taunus").join(format!("{app}.json"))
 }
 

@@ -20,7 +20,12 @@ fn expand(args: &[String]) -> Result<Vec<String>, String> {
         match a.strip_prefix('@') {
             Some(list) => {
                 let text = std::fs::read_to_string(list).map_err(|e| format!("{list}: {e}"))?;
-                out.extend(text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from));
+                out.extend(
+                    text.lines()
+                        .map(str::trim)
+                        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                        .map(String::from),
+                );
             }
             None => out.push(a.clone()),
         }
@@ -56,13 +61,23 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         Some("ruby") if args.len() >= 3 => {
             let out = Path::new(&args[1]);
-            std::fs::create_dir_all(out.join("taunus")).map_err(|e| format!("{}: {e}", out.display()))?;
+            std::fs::create_dir_all(out.join("taunus"))
+                .map_err(|e| format!("{}: {e}", out.display()))?;
             write(out.join("taunus/runtime.rb"), ruby::RUNTIME)?;
-            let apis: Vec<(String, Api)> = args[2..].iter().map(|p| load(p).map(|a| (p.clone(), a))).collect::<Result<_, _>>()?;
+            let apis: Vec<(String, Api)> = args[2..]
+                .iter()
+                .map(|p| load(p).map(|a| (p.clone(), a)))
+                .collect::<Result<_, _>>()?;
             for (path, api) in &apis {
-                write(out.join(format!("taunus/{}.rb", api.service.to_ascii_lowercase())), &ruby::generate(api, path)?)?;
+                write(
+                    out.join(format!("taunus/{}.rb", api.service.to_ascii_lowercase())),
+                    &ruby::generate(api, path)?,
+                )?;
             }
-            write(out.join("taunus.rb"), &ruby::index(&apis.iter().map(|(_, a)| a).collect::<Vec<_>>()))
+            write(
+                out.join("taunus.rb"),
+                &ruby::index(&apis.iter().map(|(_, a)| a).collect::<Vec<_>>()),
+            )
         }
         Some("check") if args.len() >= 2 => args[1..].iter().try_for_each(|p| load(p).map(|_| ())),
         _ => Err("usage: apigen csharp|ruby OUT_DIR API.toml... | apigen check API.toml...".into()),

@@ -61,7 +61,15 @@ impl Shell {
     }
 
     /// The same from a tile of any size (`tile`) with the icon `icon` px big on it.
-    pub fn launch_begin_sized(&mut self, app: &App, x: f32, y: f32, has_icon: bool, tile: f32, icon_px: f32) {
+    pub fn launch_begin_sized(
+        &mut self,
+        app: &App,
+        x: f32,
+        y: f32,
+        has_icon: bool,
+        tile: f32,
+        icon_px: f32,
+    ) {
         let (icon, _) = self.app_look(&app.id);
         // its last picture: from the running window, else from Recents
         let key = self
@@ -69,9 +77,13 @@ impl Shell {
             .into_iter()
             .find(|h| app.matches(&self.tops[h].app_id))
             .map(Key::Win)
-            .or_else(|| self.ghosts.iter().find(|g| app.matches(&g.app_id)).map(|g| Key::Ghost(g.key)));
+            .or_else(|| {
+                self.ghosts.iter().find(|g| app.matches(&g.app_id)).map(|g| Key::Ghost(g.key))
+            });
         // a picture from the other orientation (the screen turned since) would be cropped and stretched
-        let thumb = key.and_then(|k| self.key_thumb(&k)).filter(|t| same_shape((t.size().width, t.size().height), self.size));
+        let thumb = key
+            .and_then(|k| self.key_thumb(&k))
+            .filter(|t| same_shape((t.size().width, t.size().height), self.size));
         let ui = &self.w.launch;
         ui.set_from_x(x);
         ui.set_from_y(y);
@@ -125,7 +137,9 @@ impl Shell {
                     l.seen = None;
                 }
                 // grown, and on screen for a moment (its first picture is drawn by then)
-                if l.p.value > 0.9 && l.seen.is_some_and(|t| t.elapsed() > Duration::from_millis(120)) {
+                if l.p.value > 0.9
+                    && l.seen.is_some_and(|t| t.elapsed() > Duration::from_millis(120))
+                {
                     l.phase = Phase::Reveal;
                     l.fade.to(1.0, None, None);
                 } else if l.since.elapsed() > Duration::from_secs(6) && !up {
@@ -154,7 +168,8 @@ impl Shell {
     /// The app being launched is the one in front.
     fn launch_app_up(&self) -> bool {
         let Some(app) = &self.launch.app else { return false };
-        self.nav.state == State::App && self.front().is_some_and(|h| app.matches(&self.tops[&h].app_id))
+        self.nav.state == State::App
+            && self.front().is_some_and(|h| app.matches(&self.tops[&h].app_id))
     }
 }
 

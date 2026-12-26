@@ -99,7 +99,14 @@ fn srgb(v: f32) -> f32 {
 
 impl Isp {
     pub fn new(order: Order, packing: Packing, turn: Turn, black_level_10bit: u16) -> Isp {
-        let mut isp = Isp { order, packing, turn, black: (black_level_10bit / 4).min(250) as u8, gains: [1.6, 1.0, 1.6], lut: [[0; 256]; 3] };
+        let mut isp = Isp {
+            order,
+            packing,
+            turn,
+            black: (black_level_10bit / 4).min(250) as u8,
+            gains: [1.6, 1.0, 1.6],
+            lut: [[0; 256]; 3],
+        };
         isp.make_curves();
         isp
     }
@@ -199,7 +206,12 @@ mod tests {
     use super::*;
 
     /// A packed BGGR frame of w x h whose every cell is (b, g, r) in 8-bit values (10-bit: value * 4 + 1).
-    fn packed(w: usize, h: usize, packing: Packing, f: impl Fn(usize, usize) -> (u8, u8, u8)) -> (Vec<u8>, usize) {
+    fn packed(
+        w: usize,
+        h: usize,
+        packing: Packing,
+        f: impl Fn(usize, usize) -> (u8, u8, u8),
+    ) -> (Vec<u8>, usize) {
         let stride = w * 5 / 4;
         let mut raw = vec![0u8; stride * h];
         for y in 0..h {
@@ -311,6 +323,10 @@ mod tests {
         for _ in 0..60 {
             isp.balance(&s);
         }
-        assert!((isp.gains[0] - 2.0).abs() < 0.01 && (isp.gains[2] - 4.0).abs() < 0.01, "{:?}", isp.gains);
+        assert!(
+            (isp.gains[0] - 2.0).abs() < 0.01 && (isp.gains[2] - 4.0).abs() < 0.01,
+            "{:?}",
+            isp.gains
+        );
     }
 }

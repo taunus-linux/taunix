@@ -65,7 +65,10 @@ fn free_name(dir: &Path, name: &str) -> Result<PathBuf, Error> {
 
 fn sweep(dir: &Path) {
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let old = e.metadata().and_then(|m| m.modified()).is_ok_and(|t| SystemTime::now().duration_since(t).is_ok_and(|a| a > STALE));
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| SystemTime::now().duration_since(t).is_ok_and(|a| a > STALE));
         if old && e.file_name().to_string_lossy().starts_with(PART) {
             let _ = std::fs::remove_file(e.path());
         }
@@ -81,7 +84,11 @@ fn put(root: &Root, s: &mut (impl Read + Write), p: Put) -> Result<(), Error> {
     if sum.len() != 64 || !sum.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(Error::invalid("sha256"));
     }
-    if p.name.trim().is_empty() || p.name.starts_with('.') || p.name.contains(['/', '\0']) || p.name.len() > 255 {
+    if p.name.trim().is_empty()
+        || p.name.starts_with('.')
+        || p.name.contains(['/', '\0'])
+        || p.name.len() > 255
+    {
         return Err(Error::invalid("that name cannot be used"));
     }
     let dir = folder(root, &p.dir)?;
@@ -89,10 +96,16 @@ fn put(root: &Root, s: &mut (impl Read + Write), p: Put) -> Result<(), Error> {
     let mut target = dir.join(&p.name);
     if target.symlink_metadata().is_ok() {
         match p.conflict {
-            Conflict::Ask => return Err(Error::new(Code::Exists, format!("{} is there already", p.name))),
-            Conflict::Skip => return say(s, Reply::Done(Done { path: relative(root, &target), skipped: true })),
+            Conflict::Ask => {
+                return Err(Error::new(Code::Exists, format!("{} is there already", p.name)))
+            }
+            Conflict::Skip => {
+                return say(s, Reply::Done(Done { path: relative(root, &target), skipped: true }))
+            }
             Conflict::KeepBoth => target = free_name(&dir, &p.name)?,
-            Conflict::Replace if target.is_dir() => return Err(Error::new(Code::Exists, "a folder has that name")),
+            Conflict::Replace if target.is_dir() => {
+                return Err(Error::new(Code::Exists, "a folder has that name"))
+            }
             Conflict::Replace => {}
         }
     }
@@ -111,7 +124,9 @@ fn put(root: &Root, s: &mut (impl Read + Write), p: Put) -> Result<(), Error> {
         file.set_len(0).map_err(io)?;
         have = 0;
     }
-    if crate::system::free_space(&dir).is_some_and(|free| free < (p.size - have).saturating_add(SPARE)) {
+    if crate::system::free_space(&dir)
+        .is_some_and(|free| free < (p.size - have).saturating_add(SPARE))
+    {
         return Err(Error::failed("not enough space on the device"));
     }
     say(s, Reply::Ok(Accept::Put { offset: have }))?;
@@ -138,7 +153,10 @@ fn get(root: &Root, s: &mut impl Write, g: Get) -> Result<(), Error> {
     let path = crate::files::readable(root, &g.path)?;
     let mut options = OpenOptions::new();
     options.read(true);
-    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    std::os::unix::fs::OpenOptionsExt::custom_flags(
+        &mut options,
+        libc::O_NOFOLLOW | libc::O_NONBLOCK,
+    );
     let mut file = options.open(&path).map_err(io)?;
     let meta = file.metadata().map_err(io)?;
     if !meta.is_file() || g.offset > meta.len() {

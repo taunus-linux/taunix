@@ -62,7 +62,13 @@ impl Device {
         let (w, h) = self.wl.size;
         match *c {
             Command::Move(x, y) => {
-                self.ptr.motion_absolute(millis(), (x * w as f64) as u32, (y * h as f64) as u32, w, h);
+                self.ptr.motion_absolute(
+                    millis(),
+                    (x * w as f64) as u32,
+                    (y * h as f64) as u32,
+                    w,
+                    h,
+                );
                 self.ptr.frame();
             }
             Command::Rel(dx, dy) => {
@@ -75,7 +81,11 @@ impl Device {
                 } else {
                     self.buttons.remove(&code);
                 }
-                self.ptr.button(millis(), code, if on { ButtonState::Pressed } else { ButtonState::Released });
+                self.ptr.button(
+                    millis(),
+                    code,
+                    if on { ButtonState::Pressed } else { ButtonState::Released },
+                );
                 self.ptr.frame();
             }
             Command::Axis(v, h) => {

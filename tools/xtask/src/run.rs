@@ -47,7 +47,8 @@ pub fn quiet(c: &mut Command) -> bool {
 }
 
 pub fn found(program: &str) -> bool {
-    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(program).is_file()))
+    std::env::var_os("PATH")
+        .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(program).is_file()))
 }
 
 /// cargo in `dir` (its .cargo/config.toml applies), without what our own `cargo run` put in the environment.
@@ -56,7 +57,10 @@ pub fn cargo(dir: &Path) -> Command {
     c.current_dir(dir);
     for (k, _) in std::env::vars_os() {
         let k = k.to_string_lossy();
-        if k.starts_with("CARGO_PKG_") || k.starts_with("CARGO_MANIFEST_") || k.starts_with("TAUNUS_GOOGLE_") {
+        if k.starts_with("CARGO_PKG_")
+            || k.starts_with("CARGO_MANIFEST_")
+            || k.starts_with("TAUNUS_GOOGLE_")
+        {
             c.env_remove(k.as_ref());
         }
     }
@@ -65,7 +69,10 @@ pub fn cargo(dir: &Path) -> Command {
 
 pub fn sha256_file(p: &Path) -> Result<String> {
     let out = output(Command::new("sha256sum").arg(p))?;
-    out.split_whitespace().next().map(String::from).ok_or_else(|| format!("sha256sum {}: no output", p.display()))
+    out.split_whitespace()
+        .next()
+        .map(String::from)
+        .ok_or_else(|| format!("sha256sum {}: no output", p.display()))
 }
 
 /// Held while building; released when the process ends.

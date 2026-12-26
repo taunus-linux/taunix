@@ -34,7 +34,10 @@ pub fn start() {
         .name("phones".into())
         .spawn(move || {
             let t = tx.clone();
-            let mut w = Worker { cover: Some(cover::Cover::start(move || drop(t.send(Ev::Changed)))), ..Default::default() };
+            let mut w = Worker {
+                cover: Some(cover::Cover::start(move || drop(t.send(Ev::Changed)))),
+                ..Default::default()
+            };
             loop {
                 if let Err(e) = w.run(&tx, &rx) {
                     eprintln!("taunus-castd: bluetooth: {e}");
@@ -101,11 +104,22 @@ impl Worker {
         loop {
             // a phone here: look at the speaker's level now and then (the shell tells its own changes); BlueZ's
             // bursts of signals: one read
-            let wait = if pending { Duration::from_millis(40) } else if self.phone.is_some() { Duration::from_secs(1) } else { Duration::from_secs(3600) };
+            let wait = if pending {
+                Duration::from_millis(40)
+            } else if self.phone.is_some() {
+                Duration::from_secs(1)
+            } else {
+                Duration::from_secs(3600)
+            };
             match rx.recv_timeout(wait) {
                 Ok(Ev::Changed) => pending = true,
                 Ok(Ev::Client(mut s)) => {
-                    if s.write_all(line(serde_json::json!({ "phone": self.phone.as_ref().map(Phone::json) })).as_bytes()).is_ok() {
+                    if s.write_all(
+                        line(serde_json::json!({ "phone": self.phone.as_ref().map(Phone::json) }))
+                            .as_bytes(),
+                    )
+                    .is_ok()
+                    {
                         self.clients.push(s);
                     }
                 }
@@ -153,7 +167,11 @@ impl Worker {
         // while the level is being set here, the phone's answers lag behind it: not news
         let busy = self.told.is_some_and(|t| t.elapsed() < Duration::from_millis(1500));
         let phone_volume = p.as_ref().and_then(|p| p.volume).filter(|_| !busy);
-        let act = self.sync.transport(p.as_ref().map(|p| p.transport.as_str()), phone_volume, hw::volume_get);
+        let act = self.sync.transport(
+            p.as_ref().map(|p| p.transport.as_str()),
+            phone_volume,
+            hw::volume_get,
+        );
         self.act(c, &p, act);
         // the stream itself at full: the speaker is the one level (wireplumber may have kept another)
         match &p {
@@ -204,7 +222,11 @@ impl Worker {
             self.act(c, &p, act);
             return;
         }
-        let (Some(what), Some(player)) = (v["control"].as_str(), self.phone.as_ref().and_then(|p| p.player.clone())) else { return };
+        let (Some(what), Some(player)) =
+            (v["control"].as_str(), self.phone.as_ref().and_then(|p| p.player.clone()))
+        else {
+            return;
+        };
         if let Err(e) = bluez::control(c, &player, what) {
             eprintln!("taunus-castd: {what}: {e}");
         }

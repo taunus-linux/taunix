@@ -58,4 +58,3 @@ pub extern "C" fn tui_language() -> *mut c_char {
 pub extern "C" fn tui_is_tv() -> i32 {
     (taunus_core::form::form_factor() == taunus_core::form::FormFactor::Tv) as i32
 }
-

@@ -30,8 +30,14 @@ fn read(path: &Path) -> Option<Value> {
 impl Chats {
     pub fn load(dir: &Path) -> Chats {
         let (saved, current) = match read(&dir.join("chats.json")) {
-            Some(v) => (v["chats"].as_array().map(|a| a.iter().map(history).collect()).unwrap_or_default(), v["current"].as_u64()),
-            None => (read(&dir.join("chat.json")).map(|v| vec![history(&v)]).unwrap_or_default(), Some(0)),
+            Some(v) => (
+                v["chats"].as_array().map(|a| a.iter().map(history).collect()).unwrap_or_default(),
+                v["current"].as_u64(),
+            ),
+            None => (
+                read(&dir.join("chat.json")).map(|v| vec![history(&v)]).unwrap_or_default(),
+                Some(0),
+            ),
         };
         let mut c = Chats { saved, current: current.map(|i| i as usize) };
         c.saved.retain(|h| !h.is_empty());
@@ -41,7 +47,13 @@ impl Chats {
 
     pub fn save(&self, dir: &Path) {
         let v = json!({ "current": self.current, "chats": self.saved });
-        if taunus_core::paths::write_atomic(&dir.join("chats.json"), v.to_string().as_bytes(), Some(0o600)).is_ok() {
+        if taunus_core::paths::write_atomic(
+            &dir.join("chats.json"),
+            v.to_string().as_bytes(),
+            Some(0o600),
+        )
+        .is_ok()
+        {
             let _ = std::fs::remove_file(dir.join("chat.json"));
         }
     }
@@ -104,7 +116,8 @@ impl Chats {
 
 pub fn title(h: &[(String, String)]) -> String {
     let first = h.iter().find(|(r, _)| r == "user").or_else(|| h.first());
-    let line = first.map(|(_, t)| t.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+    let line =
+        first.map(|(_, t)| t.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
     match line.char_indices().nth(TITLE_MAX) {
         Some((end, _)) => format!("{}…", &line[..end]),
         None => line,
@@ -119,7 +132,8 @@ mod tests {
     fn asking_switching_and_deleting() {
         let dir = std::env::temp_dir().join(format!("taunus-chats-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("chat.json"), r#"[["user","old one"],["assistant","yes"]]"#).unwrap();
+        std::fs::write(dir.join("chat.json"), r#"[["user","old one"],["assistant","yes"]]"#)
+            .unwrap();
         let mut c = Chats::load(&dir);
         assert_eq!((c.titles(), c.current), (vec!["old one".to_string()], Some(0)));
         c.start_new();
@@ -129,7 +143,10 @@ mod tests {
         assert_eq!(c.titles(), ["second", "old one"]);
         c.open(1);
         c.ask("more".into());
-        assert_eq!((c.titles(), c.current), (vec!["old one".to_string(), "second".to_string()], Some(0)));
+        assert_eq!(
+            (c.titles(), c.current),
+            (vec!["old one".to_string(), "second".to_string()], Some(0))
+        );
         c.save(&dir);
         assert!(!dir.join("chat.json").exists());
         let mut c = Chats::load(&dir);

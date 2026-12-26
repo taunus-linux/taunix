@@ -10,11 +10,11 @@
 //! mirrored and blurred), or is glass for system apps.
 use crate::{clamp01, with, Mark, Shell};
 use slint::{Color, ComponentHandle, VecModel};
-use taunus_i18n::t;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use taunus_core::motion::Spring;
 use taunus_core::settings::Settings;
+use taunus_i18n::t;
 use taunus_nav::State;
 use taunus_privacy::{Sensors, State as Sense};
 use taunus_wl::{Anchor, Touch};
@@ -163,7 +163,11 @@ impl Privacy {
             return None;
         }
         if self.bar {
-            let x = if self.left { (BAR - 32.0) / 2.0 } else { self.win_w() - BAR + (BAR - 32.0) / 2.0 };
+            let x = if self.left {
+                (BAR - 32.0) / 2.0
+            } else {
+                self.win_w() - BAR + (BAR - 32.0) / 2.0
+            };
             Some((x, TOPM, 32.0, 32.0))
         } else {
             Some((self.win_w() - EDGE - 40.0, TOPM, 40.0, 40.0))
@@ -250,7 +254,9 @@ impl Shell {
                 s.margin = if bar { (0, 0, 0, 0) } else { (safe.0, safe.1, 0, 0) };
                 if bar {
                     s.size = (width, 0);
-                    s.anchor = Anchor::TOP | Anchor::BOTTOM | if left { Anchor::LEFT } else { Anchor::RIGHT };
+                    s.anchor = Anchor::TOP
+                        | Anchor::BOTTOM
+                        | if left { Anchor::LEFT } else { Anchor::RIGHT };
                     s.exclusive = BAR as i32;
                 } else {
                     s.size = (width, corner_height());
@@ -295,7 +301,8 @@ impl Shell {
             }
         }
         let (rx, ry, rw, rh) = self.privacy.rect();
-        if rw < 1.0 || !(rx - 6.0 <= x && x <= rx + rw + 6.0 && ry - 6.0 <= y && y <= ry + rh + 6.0) {
+        if rw < 1.0 || !(rx - 6.0 <= x && x <= rx + rw + 6.0 && ry - 6.0 <= y && y <= ry + rh + 6.0)
+        {
             return;
         }
         let open = !self.privacy.open;
@@ -352,7 +359,11 @@ impl Shell {
     }
 
     pub fn privacy_set_sim(&mut self, spec: &str) {
-        self.privacy.sim = if spec.is_empty() || spec == "off" { None } else { Some(spec.split(',').map(String::from).collect()) };
+        self.privacy.sim = if spec.is_empty() || spec == "off" {
+            None
+        } else {
+            Some(spec.split(',').map(String::from).collect())
+        };
         self.privacy_apply();
     }
 
@@ -394,7 +405,10 @@ impl Shell {
         };
         let dev = Settings::load().developer();
         if now != pr.active || dev != pr.dev {
-            let started = (now.mic && !pr.active.mic) || (now.camera && !pr.active.camera) || (now.location && !pr.active.location) || (dev && !pr.dev);
+            let started = (now.mic && !pr.active.mic)
+                || (now.camera && !pr.active.camera)
+                || (now.location && !pr.active.location)
+                || (dev && !pr.dev);
             pr.active = now;
             pr.dev = dev;
             if started {
@@ -421,10 +435,20 @@ impl Shell {
         let mut rects = Vec::new();
         let (x, y, w, h) = self.privacy.rect();
         if w >= 1.0 && h >= 1.0 {
-            rects.push(((x - s) as i32, (y - s) as i32, (w + 2.0 * s) as i32, (h + 2.0 * s) as i32));
+            rects.push((
+                (x - s) as i32,
+                (y - s) as i32,
+                (w + 2.0 * s) as i32,
+                (h + 2.0 * s) as i32,
+            ));
         }
         if let Some((hx, hy, hw, hh)) = self.privacy.home_rect() {
-            rects.push(((hx - s) as i32, (hy - s) as i32, (hw + 2.0 * s) as i32, (hh + 2.0 * s) as i32));
+            rects.push((
+                (hx - s) as i32,
+                (hy - s) as i32,
+                (hw + 2.0 * s) as i32,
+                (hh + 2.0 * s) as i32,
+            ));
         }
         crate::input(self.w.privacy.window(), Some(&rects));
     }
@@ -518,8 +542,13 @@ impl Shell {
         }
         let mut mode = Backdrop::None;
         if self.privacy.bar && self.nav.state == State::App {
-            let app_id = self.front().and_then(|h| self.tops.get(&h)).map(|t| t.app_id.clone()).unwrap_or_default();
-            mode = if app_id == taunus_core::SETTINGS_APP_ID || app_id == taunus_core::SETUP_APP_ID {
+            let app_id = self
+                .front()
+                .and_then(|h| self.tops.get(&h))
+                .map(|t| t.app_id.clone())
+                .unwrap_or_default();
+            mode = if app_id == taunus_core::SETTINGS_APP_ID || app_id == taunus_core::SETUP_APP_ID
+            {
                 Backdrop::System
             } else {
                 Backdrop::Sampled
@@ -591,7 +620,11 @@ fn blur_strip(w: usize, h: usize, px: &[u8]) -> slint::SharedPixelBuffer<slint::
                 }
             }
             let n = n.max(1);
-            dst[oy * ow + ox] = slint::Rgb8Pixel { r: (acc[0] / n) as u8, g: (acc[1] / n) as u8, b: (acc[2] / n) as u8 };
+            dst[oy * ow + ox] = slint::Rgb8Pixel {
+                r: (acc[0] / n) as u8,
+                g: (acc[1] / n) as u8,
+                b: (acc[2] / n) as u8,
+            };
         }
     }
     out

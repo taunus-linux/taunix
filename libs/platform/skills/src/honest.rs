@@ -2,20 +2,50 @@
 //! check: an answer that claims an action, with no tool having changed anything, is not shown as it is.
 
 /// The rule for the system prompt; with it models call the tool instead of only talking about it.
-pub const ACT_FIRST: &str = "When asked to change or start something, your reply is the tool call itself, not words. \
+pub const ACT_FIRST: &str =
+    "When asked to change or start something, your reply is the tool call itself, not words. \
 Only after the tool's result do you say what happened. Never ask \"are you sure\".";
 
 /// Tools that only look things up: using one does not make a claim true.
 pub fn only_reads(tool: &str) -> bool {
-    matches!(tool, "calendar_events" | "home_devices" | "web_search") || tool.ends_with("__get") || tool.starts_with("weather__")
+    matches!(tool, "calendar_events" | "home_devices" | "web_search")
+        || tool.ends_with("__get")
+        || tool.starts_with("weather__")
 }
 
-const DONE: [&str; 12] = ["turned", "set", "started", "stopped", "cancelled", "canceled", "switched", "changed", "enabled", "disabled", "created", "restarted"];
-const DOING: [&str; 7] = ["turning", "setting", "starting", "stopping", "cancelling", "switching", "restarting"];
-const DONE_DE: [&str; 8] = ["ausgeschaltet", "eingeschaltet", "gestellt", "gesetzt", "deaktiviert", "aktiviert", "gestartet", "abgebrochen"];
+const DONE: [&str; 12] = [
+    "turned",
+    "set",
+    "started",
+    "stopped",
+    "cancelled",
+    "canceled",
+    "switched",
+    "changed",
+    "enabled",
+    "disabled",
+    "created",
+    "restarted",
+];
+const DOING: [&str; 7] =
+    ["turning", "setting", "starting", "stopping", "cancelling", "switching", "restarting"];
+const DONE_DE: [&str; 8] = [
+    "ausgeschaltet",
+    "eingeschaltet",
+    "gestellt",
+    "gesetzt",
+    "deaktiviert",
+    "aktiviert",
+    "gestartet",
+    "abgebrochen",
+];
 
 fn words(sentence: &str) -> Vec<String> {
-    sentence.split(|c: char| !c.is_alphanumeric() && c != '\'').filter(|w| !w.is_empty()).map(str::to_lowercase).collect()
+    sentence
+        .split(|c: char| !c.is_alphanumeric() && c != '\'')
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
 }
 
 fn claims(sentence: &str) -> bool {
@@ -28,20 +58,27 @@ fn claims(sentence: &str) -> bool {
     let is = |i: usize, list: &[&str]| list.contains(&at(i));
     (0..w.len()).any(|i| {
         // "I have turned", "I've set", "has been cancelled", "is now off", "I am turning", "Turning off … now"
-        (at(i) == "i" && at(i + 1) == "have" && (is(i + 2, &DONE) || (at(i + 2) == "now" && is(i + 3, &DONE))))
+        (at(i) == "i"
+            && at(i + 1) == "have"
+            && (is(i + 2, &DONE) || (at(i + 2) == "now" && is(i + 3, &DONE))))
             || (at(i) == "i've" && (is(i + 1, &DONE) || is(i + 2, &DONE)))
             || (at(i) == "has" && at(i + 1) == "been" && is(i + 2, &DONE))
-            || (at(i) == "is" && at(i + 1) == "now" && (is(i + 2, &["on", "off"]) || is(i + 2, &DONE)))
+            || (at(i) == "is"
+                && at(i + 1) == "now"
+                && (is(i + 2, &["on", "off"]) || is(i + 2, &DONE)))
             || (at(i) == "i" && at(i + 1) == "am" && is(i + 2, &DOING))
             || (i == 0 && is(0, &DOING) && w.len() < 10)
-    }) || (w.iter().any(|x| DONE_DE.contains(&x.as_str())) && w.iter().any(|x| matches!(x.as_str(), "habe" | "wurde" | "ist")))
+    }) || (w.iter().any(|x| DONE_DE.contains(&x.as_str()))
+        && w.iter().any(|x| matches!(x.as_str(), "habe" | "wurde" | "ist")))
 }
 
 /// A tool call typed out as text instead of made.
 fn typed_call(answer: &str) -> bool {
     let a = answer.trim_start_matches(['`', ' ', '\n']);
     let name: &str = a.split(['{', '(']).next().unwrap_or("");
-    name.len() < a.len() && name.contains('_') && name.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+    name.len() < a.len()
+        && name.contains('_')
+        && name.chars().all(|c| c.is_ascii_lowercase() || c == '_')
 }
 
 /// Does the answer say something was done?

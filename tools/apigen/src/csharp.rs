@@ -16,9 +16,17 @@ fn pascal(s: &str) -> String {
 fn camel(s: &str) -> String {
     let p = pascal(s);
     let mut c = p.chars();
-    let name = c.next().map(|f| f.to_ascii_lowercase().to_string() + c.as_str()).unwrap_or_default();
+    let name =
+        c.next().map(|f| f.to_ascii_lowercase().to_string() + c.as_str()).unwrap_or_default();
     // a few C# keywords a wire name can be
-    if matches!(name.as_str(), "ref" | "event" | "params" | "string" | "object" | "base" | "in" | "out" | "delete") { format!("@{name}") } else { name }
+    if matches!(
+        name.as_str(),
+        "ref" | "event" | "params" | "string" | "object" | "base" | "in" | "out" | "delete"
+    ) {
+        format!("@{name}")
+    } else {
+        name
+    }
 }
 
 fn xml(s: &str) -> String {
@@ -69,7 +77,13 @@ fn properties(out: &mut String, m: &Message) -> Result<(), String> {
         let ty = Ty::parse(&f.ty)?;
         summary(out, "    ", &f.doc);
         let init = cs_default(&ty).map(|d| format!(" = {d};")).unwrap_or_default();
-        let _ = writeln!(out, "    [JsonPropertyName(\"{}\")] public {} {} {{ get; set; }}{init}", f.name, cs_type(&ty), pascal(&f.name));
+        let _ = writeln!(
+            out,
+            "    [JsonPropertyName(\"{}\")] public {} {} {{ get; set; }}{init}",
+            f.name,
+            cs_type(&ty),
+            pascal(&f.name)
+        );
     }
     Ok(())
 }
@@ -81,17 +95,31 @@ fn write_field(f: &Field, ctx: &str) -> Result<String, String> {
         Ty::Str => format!("w.WriteString(\"{}\", {var});", f.name),
         Ty::U32 | Ty::U64 | Ty::I64 => format!("w.WriteNumber(\"{}\", {var});", f.name),
         Ty::Bool => format!("w.WriteBoolean(\"{}\", {var});", f.name),
-        Ty::Named(n) => format!("w.WritePropertyName(\"{}\"); JsonSerializer.Serialize(w, {var}, {ctx}.Default.{n});", f.name),
-        _ => return Err(format!("request field {}: only numbers, text, booleans and structs can be sent", f.name)),
+        Ty::Named(n) => format!(
+            "w.WritePropertyName(\"{}\"); JsonSerializer.Serialize(w, {var}, {ctx}.Default.{n});",
+            f.name
+        ),
+        _ => {
+            return Err(format!(
+                "request field {}: only numbers, text, booleans and structs can be sent",
+                f.name
+            ))
+        }
     })
 }
 
 /// The C# type of the answer a request waits for.
 fn reply_class(api: &Api, name: &str) -> String {
-    if api.replies.iter().any(|m| m.name == name) { format!("{name}Reply") } else { format!("{name}Event") }
+    if api.replies.iter().any(|m| m.name == name) {
+        format!("{name}Reply")
+    } else {
+        format!("{name}Event")
+    }
 }
 
-fn const_write(constants: &std::collections::BTreeMap<String, toml::Value>) -> Result<String, String> {
+fn const_write(
+    constants: &std::collections::BTreeMap<String, toml::Value>,
+) -> Result<String, String> {
     let mut body = String::new();
     for (k, v) in constants {
         let line = match v {
@@ -110,7 +138,11 @@ fn request(out: &mut String, api: &Api, r: &Message, ctx: &str) -> Result<(), St
     let mut params: Vec<String> = r
         .fields
         .iter()
-        .map(|f| Ty::parse(&f.ty).map(|t| format!("{} {}", cs_type(&t), camel(f.param.as_deref().unwrap_or(&f.name)))))
+        .map(|f| {
+            Ty::parse(&f.ty).map(|t| {
+                format!("{} {}", cs_type(&t), camel(f.param.as_deref().unwrap_or(&f.name)))
+            })
+        })
         .collect::<Result<_, _>>()?;
     let mut body = String::from("w.WriteStartObject(); ");
     if r.reply.is_some() {
@@ -123,12 +155,22 @@ fn request(out: &mut String, api: &Api, r: &Message, ctx: &str) -> Result<(), St
     body.push_str("w.WriteEndObject();");
     match &r.reply {
         None => {
-            let _ = writeln!(out, "    public void {}({}) => Send(w => {{ {body} }});", r.name, params.join(", "));
+            let _ = writeln!(
+                out,
+                "    public void {}({}) => Send(w => {{ {body} }});",
+                r.name,
+                params.join(", ")
+            );
         }
         Some(name) => {
             let class = reply_class(api, name);
             params.push("TimeSpan? timeout = null".into());
-            let _ = writeln!(out, "    public async Task<{class}> {}({})\n    {{", r.name, params.join(", "));
+            let _ = writeln!(
+                out,
+                "    public async Task<{class}> {}({})\n    {{",
+                r.name,
+                params.join(", ")
+            );
             let _ = writeln!(out, "        var line = await Request((w, rid) => {{ {body} }}, timeout).ConfigureAwait(false);");
             let _ = writeln!(out, "        return JsonSerializer.Deserialize(line, {ctx}.Default.{class}) ?? throw new ApiException(\"empty reply\");\n    }}");
         }
@@ -139,12 +181,19 @@ fn request(out: &mut String, api: &Api, r: &Message, ctx: &str) -> Result<(), St
 
 fn command(out: &mut String, socket: &str, c: &Command) {
     summary(out, "    ", &c.doc);
-    let params: Vec<String> = c.fields.iter().map(|a| format!("string {}", camel(&a.name))).collect();
+    let params: Vec<String> =
+        c.fields.iter().map(|a| format!("string {}", camel(&a.name))).collect();
     let mut line = c.line.replace('\\', "\\\\").replace('"', "\\\"");
     for a in &c.fields {
-        line = line.replace(&format!("{{{}}}", a.name), &format!("{{TaunusCommand.Arg({})}}", camel(&a.name)));
+        line = line.replace(
+            &format!("{{{}}}", a.name),
+            &format!("{{TaunusCommand.Arg({})}}", camel(&a.name)),
+        );
     }
-    let call = format!("TaunusCommand.Send(\"{socket}\", $\"{line}\", TimeSpan.FromSeconds({}))", c.timeout_s);
+    let call = format!(
+        "TaunusCommand.Send(\"{socket}\", $\"{line}\", TimeSpan.FromSeconds({}))",
+        c.timeout_s
+    );
     if c.returns {
         let _ = writeln!(out, "    public string {}({}) => {call};\n", c.name, params.join(", "));
     } else {

@@ -58,10 +58,21 @@ pub fn parse(xml: &str) -> Result<Props, String> {
     let doc = roxmltree::Document::parse(xml).map_err(|e| format!("Bad server answer: {e}"))?;
     let mut out = vec![];
     for resp in doc.descendants().filter(|n| n.tag_name().name() == "response") {
-        let href = resp.children().find(|n| n.tag_name().name() == "href").and_then(|n| n.text()).unwrap_or("").trim().to_string();
+        let href = resp
+            .children()
+            .find(|n| n.tag_name().name() == "href")
+            .and_then(|n| n.text())
+            .unwrap_or("")
+            .trim()
+            .to_string();
         let mut props = vec![];
         for ps in resp.children().filter(|n| n.tag_name().name() == "propstat") {
-            let ok = ps.children().find(|n| n.tag_name().name() == "status").and_then(|n| n.text()).map(|s| s.contains(" 200")).unwrap_or(true);
+            let ok = ps
+                .children()
+                .find(|n| n.tag_name().name() == "status")
+                .and_then(|n| n.text())
+                .map(|s| s.contains(" 200"))
+                .unwrap_or(true);
             if !ok {
                 continue;
             }
@@ -73,7 +84,9 @@ pub fn parse(xml: &str) -> Result<Props, String> {
                     for k in p.descendants().skip(1).filter(|n| n.is_element()) {
                         match k.tag_name().name() {
                             "href" => kids.push(k.text().unwrap_or("").trim().to_string()),
-                            "comp" => kids.push(format!("comp:{}", k.attribute("name").unwrap_or(""))),
+                            "comp" => {
+                                kids.push(format!("comp:{}", k.attribute("name").unwrap_or("")))
+                            }
                             n => kids.push(format!("el:{n}")),
                         }
                     }
@@ -86,7 +99,10 @@ pub fn parse(xml: &str) -> Result<Props, String> {
     Ok(out)
 }
 
-fn prop<'a>(p: &'a [(String, String, Vec<String>)], name: &str) -> Option<&'a (String, String, Vec<String>)> {
+fn prop<'a>(
+    p: &'a [(String, String, Vec<String>)],
+    name: &str,
+) -> Option<&'a (String, String, Vec<String>)> {
     p.iter().find(|x| x.0 == name)
 }
 
@@ -116,7 +132,9 @@ fn discover(d: &Dav, start: &str) -> Result<Vec<Cal>, String> {
         r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:current-user-principal/><c:calendar-home-set/></d:prop></d:propfind>"#,
     )?;
     let first = r.first().map(|x| x.1.clone()).unwrap_or_default();
-    let mut home = prop(&first, "calendar-home-set").and_then(|p| p.2.first().cloned()).map(|h| join(start, &h));
+    let mut home = prop(&first, "calendar-home-set")
+        .and_then(|p| p.2.first().cloned())
+        .map(|h| join(start, &h));
     if home.is_none() {
         let principal = prop(&first, "current-user-principal")
             .and_then(|p| p.2.first().cloned())
@@ -128,7 +146,10 @@ fn discover(d: &Dav, start: &str) -> Result<Vec<Cal>, String> {
             "0",
             r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-home-set/></d:prop></d:propfind>"#,
         )?;
-        home = r.first().and_then(|x| prop(&x.1, "calendar-home-set").and_then(|p| p.2.first().cloned())).map(|h| join(&principal, &h));
+        home = r
+            .first()
+            .and_then(|x| prop(&x.1, "calendar-home-set").and_then(|p| p.2.first().cloned()))
+            .map(|h| join(&principal, &h));
     }
     let home = home.ok_or("No calendar home on this server.")?;
     let r = d.props(
@@ -139,14 +160,25 @@ fn discover(d: &Dav, start: &str) -> Result<Vec<Cal>, String> {
     )?;
     let mut cals = vec![];
     for (href, p) in r {
-        let is_cal = prop(&p, "resourcetype").map(|r| r.2.iter().any(|k| k == "el:calendar")).unwrap_or(false);
-        let comps = prop(&p, "supported-calendar-component-set").map(|r| r.2.clone()).unwrap_or_default();
+        let is_cal = prop(&p, "resourcetype")
+            .map(|r| r.2.iter().any(|k| k == "el:calendar"))
+            .unwrap_or(false);
+        let comps =
+            prop(&p, "supported-calendar-component-set").map(|r| r.2.clone()).unwrap_or_default();
         let events = comps.is_empty() || comps.iter().any(|c| c == "comp:VEVENT");
         if !is_cal || !events {
             continue;
         }
-        let name = prop(&p, "displayname").map(|x| x.1.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| "Calendar".into());
-        cals.push(Cal { id: join(&home, &href), name, color: prop(&p, "calendar-color").map(|x| color(&x.1)).unwrap_or_default(), on: true });
+        let name = prop(&p, "displayname")
+            .map(|x| x.1.clone())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "Calendar".into());
+        cals.push(Cal {
+            id: join(&home, &href),
+            name,
+            color: prop(&p, "calendar-color").map(|x| color(&x.1)).unwrap_or_default(),
+            on: true,
+        });
     }
     if cals.is_empty() {
         return Err("No calendars found in this account.".into());
@@ -155,10 +187,18 @@ fn discover(d: &Dav, start: &str) -> Result<Vec<Cal>, String> {
 }
 
 fn stamp(ms: i64) -> String {
-    DateTime::<Utc>::from_timestamp_millis(ms).unwrap_or_default().format("%Y%m%dT%H%M%SZ").to_string()
+    DateTime::<Utc>::from_timestamp_millis(ms)
+        .unwrap_or_default()
+        .format("%Y%m%dT%H%M%SZ")
+        .to_string()
 }
 
-pub fn sync(ag: &ureq::Agent, a: &mut Account, from: i64, to: i64) -> Result<crate::Fetched, String> {
+pub fn sync(
+    ag: &ureq::Agent,
+    a: &mut Account,
+    from: i64,
+    to: i64,
+) -> Result<crate::Fetched, String> {
     let d = Dav { ag, auth: basic(&a.user, &a.secret) };
     let cals = discover(&d, &base(a))?;
     merge_cals(a, cals);
@@ -194,8 +234,14 @@ mod tests {
 
     #[test]
     fn joins() {
-        assert_eq!(join("https://caldav.icloud.com/", "/123/principal/"), "https://caldav.icloud.com/123/principal/");
-        assert_eq!(join("https://a.b/x/", "https://p1.b:443/9/calendars/"), "https://p1.b:443/9/calendars/");
+        assert_eq!(
+            join("https://caldav.icloud.com/", "/123/principal/"),
+            "https://caldav.icloud.com/123/principal/"
+        );
+        assert_eq!(
+            join("https://a.b/x/", "https://p1.b:443/9/calendars/"),
+            "https://p1.b:443/9/calendars/"
+        );
         assert_eq!(origin("https://p1.b:443/9/x"), "https://p1.b:443");
     }
 
@@ -215,6 +261,9 @@ mod tests {
         let home = &r[1].1;
         assert!(prop(home, "resourcetype").unwrap().2.contains(&"el:calendar".to_string()));
         assert_eq!(color(&prop(home, "calendar-color").unwrap().1), "#FF2968");
-        assert_eq!(prop(&r[2].1, "supported-calendar-component-set").unwrap().2, vec!["comp:VTODO"]);
+        assert_eq!(
+            prop(&r[2].1, "supported-calendar-component-set").unwrap().2,
+            vec!["comp:VTODO"]
+        );
     }
 }

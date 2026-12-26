@@ -47,13 +47,22 @@ pub fn files(kind: Kind, lang: Lang) -> Vec<File> {
             ("Program.cs", t!("service/csharp/Program.cs"), false),
             (".gitignore", t!("service/csharp/gitignore"), false),
         ],
-        (Kind::Skill, Lang::Ruby) => &[("main.rb", t!("skill/ruby/main.rb"), false), (".gitignore", t!("skill/ruby/gitignore"), false)],
+        (Kind::Skill, Lang::Ruby) => &[
+            ("main.rb", t!("skill/ruby/main.rb"), false),
+            (".gitignore", t!("skill/ruby/gitignore"), false),
+        ],
         (Kind::Skill, _) => &[],
     };
     let shared: &[File] = match kind {
         Kind::App => APP_UI,
-        Kind::Service => &[("service.json", t!("service/service.json"), false), ("README.md", t!("service/README.md"), false)],
-        Kind::Skill => &[("skill.json", t!("skill/skill.json"), false), ("README.md", t!("skill/README.md"), false)],
+        Kind::Service => &[
+            ("service.json", t!("service/service.json"), false),
+            ("README.md", t!("service/README.md"), false),
+        ],
+        Kind::Skill => &[
+            ("skill.json", t!("skill/skill.json"), false),
+            ("README.md", t!("skill/README.md"), false),
+        ],
     };
     own.iter().chain(shared).copied().collect()
 }
@@ -111,7 +120,11 @@ pub fn fill(p: &Plan, text: &str) -> String {
             format!("{{ path = \"{}\" }}", root.join("libs/framework/app-build").display()),
             root.join("sdk/ruby/lib").display().to_string(),
         ),
-        Some(Sdk::Git(url)) => (format!("{{ git = \"{url}\" }}"), format!("{{ git = \"{url}\" }}"), "TAUNIX/sdk/ruby/lib".into()),
+        Some(Sdk::Git(url)) => (
+            format!("{{ git = \"{url}\" }}"),
+            format!("{{ git = \"{url}\" }}"),
+            "TAUNIX/sdk/ruby/lib".into(),
+        ),
         None => (String::new(), String::new(), "TAUNIX/sdk/ruby/lib".into()),
     };
     let exec = exec(p).iter().map(|s| json_str(s)).collect::<Vec<_>>().join(", ");
@@ -148,8 +161,21 @@ mod tests {
     use super::*;
 
     const PLACEHOLDERS: &[&str] = &[
-        "{name}", "{pascal}", "{key}", "{title}", "{app_id}", "{sdk}", "{sdk_build}", "{sdk_ruby_lib}", "{socket}",
-        "{fn_name}", "{description}", "{description_json}", "{exec_json}", "{device_build}", "{run_pc}",
+        "{name}",
+        "{pascal}",
+        "{key}",
+        "{title}",
+        "{app_id}",
+        "{sdk}",
+        "{sdk_build}",
+        "{sdk_ruby_lib}",
+        "{socket}",
+        "{fn_name}",
+        "{description}",
+        "{description_json}",
+        "{exec_json}",
+        "{device_build}",
+        "{run_pc}",
     ];
 
     #[test]

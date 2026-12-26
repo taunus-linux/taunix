@@ -11,10 +11,10 @@
 //! how colours are derived from the wallpaper is one edit in `taunus-wallpaper`.
 mod attach;
 pub mod fade;
-#[cfg(feature = "shot")]
-pub mod shot;
 mod language;
 mod look;
+#[cfg(feature = "shot")]
+pub mod shot;
 
 #[cfg(feature = "build")]
 pub mod build;
@@ -76,20 +76,24 @@ macro_rules! watch_keyboard {
         let weak = $crate::__slint::ComponentHandle::as_weak(&$ui);
         let last = ::std::cell::Cell::new(None::<Option<$crate::__core::keyboard::Rect>>);
         let timer = $crate::__slint::Timer::default();
-        timer.start($crate::__slint::TimerMode::Repeated, ::std::time::Duration::from_millis(60), move || {
-            let now = $crate::__core::keyboard::current();
-            if last.replace(Some(now)) == Some(now) {
-                return;
-            }
-            if let Some(ui) = weak.upgrade() {
-                let r = now.unwrap_or_default();
-                let t = $crate::__slint::ComponentHandle::global::<Theme>(&ui);
-                t.set_keyboard_x(r.x);
-                t.set_keyboard_y(r.y);
-                t.set_keyboard_w(r.w);
-                t.set_keyboard_h(r.h);
-            }
-        });
+        timer.start(
+            $crate::__slint::TimerMode::Repeated,
+            ::std::time::Duration::from_millis(60),
+            move || {
+                let now = $crate::__core::keyboard::current();
+                if last.replace(Some(now)) == Some(now) {
+                    return;
+                }
+                if let Some(ui) = weak.upgrade() {
+                    let r = now.unwrap_or_default();
+                    let t = $crate::__slint::ComponentHandle::global::<Theme>(&ui);
+                    t.set_keyboard_x(r.x);
+                    t.set_keyboard_y(r.y);
+                    t.set_keyboard_w(r.w);
+                    t.set_keyboard_h(r.h);
+                }
+            },
+        );
         // lives as long as the program
         ::std::boxed::Box::leak(::std::boxed::Box::new(timer));
     }};

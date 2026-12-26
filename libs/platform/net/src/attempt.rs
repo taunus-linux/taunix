@@ -14,7 +14,9 @@ pub enum Status {
 #[derive(Clone, Copy, Debug)]
 enum Attempt {
     /// running; `asked`: iwd asked for the password
-    Running { asked: bool },
+    Running {
+        asked: bool,
+    },
     Failed(Status),
 }
 
@@ -50,7 +52,10 @@ impl Attempts {
                 // iwd has no "wrong password": it is what makes a connect with a typed password fail
                 let asked = matches!(self.0.get(path), Some(Attempt::Running { asked: true }));
                 let wrong = kind == "InvalidFormat" || (kind == "Failed" && asked);
-                self.0.insert(path.into(), Attempt::Failed(if wrong { Status::WrongPassword } else { Status::Failed }));
+                self.0.insert(
+                    path.into(),
+                    Attempt::Failed(if wrong { Status::WrongPassword } else { Status::Failed }),
+                );
             }
         }
     }
@@ -76,7 +81,10 @@ mod tests {
     use crate::Network;
 
     fn status(a: &mut Attempts) -> Option<Status> {
-        let mut w = Wifi { networks: vec![Network { path: "/n".into(), ..Default::default() }], ..Default::default() };
+        let mut w = Wifi {
+            networks: vec![Network { path: "/n".into(), ..Default::default() }],
+            ..Default::default()
+        };
         a.apply(&mut w);
         w.networks[0].status
     }
@@ -113,7 +121,15 @@ mod tests {
         let mut a = Attempts::default();
         a.start("/n");
         a.done("/n", Some("net.connman.iwd.Failed"));
-        let mut w = Wifi { networks: vec![Network { path: "/n".into(), connected: true, status: Some(Status::Connected), ..Default::default() }], ..Default::default() };
+        let mut w = Wifi {
+            networks: vec![Network {
+                path: "/n".into(),
+                connected: true,
+                status: Some(Status::Connected),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
         a.apply(&mut w);
         assert_eq!(w.networks[0].status, Some(Status::Connected));
         assert_eq!(status(&mut a), None);

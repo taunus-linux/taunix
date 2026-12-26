@@ -20,7 +20,18 @@ struct PwPlay {
 
 pub fn pw_play(rate: u32, channels: u16) -> std::io::Result<Box<dyn Sink>> {
     let mut child = Command::new("pw-play")
-        .args(["--rate", &rate.to_string(), "--channels", &channels.to_string(), "--format", "s16", "--media-role", "Music", "--raw", "-"])
+        .args([
+            "--rate",
+            &rate.to_string(),
+            "--channels",
+            &channels.to_string(),
+            "--format",
+            "s16",
+            "--media-role",
+            "Music",
+            "--raw",
+            "-",
+        ])
         .stdin(Stdio::piped())
         .spawn()?;
     let input = child.stdin.take();

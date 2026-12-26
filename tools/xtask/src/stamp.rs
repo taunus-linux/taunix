@@ -25,7 +25,10 @@ impl Hash {
             let to = std::fs::read_link(p).map_err(fail)?;
             self.text("link").text(&to.to_string_lossy());
         } else if m.is_dir() {
-            let mut names: Vec<_> = std::fs::read_dir(p).map_err(fail)?.collect::<std::io::Result<_>>().map_err(fail)?;
+            let mut names: Vec<_> = std::fs::read_dir(p)
+                .map_err(fail)?
+                .collect::<std::io::Result<_>>()
+                .map_err(fail)?;
             names.sort_by_key(|e| e.file_name());
             for e in names {
                 let n = e.file_name().to_string_lossy().into_owned();
@@ -90,7 +93,8 @@ mod tests {
         std::fs::write(d.path().join("a"), "2").unwrap();
         let second = of(d.path());
         assert_ne!(second, first);
-        std::fs::set_permissions(d.path().join("a"), std::fs::Permissions::from_mode(0o711)).unwrap();
+        std::fs::set_permissions(d.path().join("a"), std::fs::Permissions::from_mode(0o711))
+            .unwrap();
         assert_ne!(of(d.path()), second);
         std::fs::rename(d.path().join("a"), d.path().join("b")).unwrap();
         assert_ne!(of(d.path()), second);

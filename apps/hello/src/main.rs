@@ -1,5 +1,5 @@
 //! Hello: the smallest Taunus app. Only `taunus-app` is used.
-use taunus_app::{App, Context, ComponentHandle};
+use taunus_app::{App, ComponentHandle, Context};
 
 taunus_app::main!(HelloApp, HelloWindow);
 

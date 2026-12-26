@@ -8,11 +8,17 @@ const SINK: &str = "@DEFAULT_AUDIO_SINK@";
 /// "Volume: 0.42" or "Volume: 0.42 [MUTED]".
 fn parse(out: &str) -> Option<Audio> {
     let v: f32 = out.split_whitespace().nth(1)?.parse().ok()?;
-    Some(Audio { volume: (v * 100.0).round().clamp(0.0, 100.0) as u8, mute: out.contains("[MUTED]") })
+    Some(Audio {
+        volume: (v * 100.0).round().clamp(0.0, 100.0) as u8,
+        mute: out.contains("[MUTED]"),
+    })
 }
 
 pub fn get() -> Result<Audio, Error> {
-    let out = Command::new("wpctl").args(["get-volume", SINK]).output().map_err(|e| Error::failed(e.to_string()))?;
+    let out = Command::new("wpctl")
+        .args(["get-volume", SINK])
+        .output()
+        .map_err(|e| Error::failed(e.to_string()))?;
     parse(&String::from_utf8_lossy(&out.stdout)).ok_or_else(|| Error::failed("no speaker"))
 }
 
@@ -53,7 +59,10 @@ mod tests {
         assert_eq!(parse(""), None);
         let c = calls(AudioSet { volume: Some(200), mute: None });
         assert_eq!(c, [["set-volume", "1.00"], ["set-mute", "0"]].map(|a| a.map(str::to_string)));
-        assert_eq!(calls(AudioSet { volume: None, mute: Some(true) }), [["set-mute", "1"].map(str::to_string)]);
+        assert_eq!(
+            calls(AudioSet { volume: None, mute: Some(true) }),
+            [["set-mute", "1"].map(str::to_string)]
+        );
         assert!(calls(AudioSet::default()).is_empty());
     }
 }

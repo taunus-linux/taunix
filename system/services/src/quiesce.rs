@@ -9,7 +9,9 @@ pub fn others(proc: &Path, me: u32) -> Vec<u32> {
     dir.flatten()
         .filter_map(|e| e.file_name().to_str()?.parse::<u32>().ok())
         .filter(|&pid| pid != 1 && pid != me)
-        .filter(|pid| std::fs::read(proc.join(pid.to_string()).join("cmdline")).is_ok_and(|c| !c.is_empty()))
+        .filter(|pid| {
+            std::fs::read(proc.join(pid.to_string()).join("cmdline")).is_ok_and(|c| !c.is_empty())
+        })
         .collect()
 }
 
@@ -46,7 +48,9 @@ mod tests {
     #[test]
     fn others_skips_init_self_kernel_threads_and_non_pids() {
         let d = tempfile::tempdir().unwrap();
-        for (name, cmdline) in [("1", "init"), ("7", ""), ("40", "agetty"), ("41", "taunus-flash"), ("self", "x")] {
+        for (name, cmdline) in
+            [("1", "init"), ("7", ""), ("40", "agetty"), ("41", "taunus-flash"), ("self", "x")]
+        {
             std::fs::create_dir(d.path().join(name)).unwrap();
             std::fs::write(d.path().join(name).join("cmdline"), cmdline).unwrap();
         }

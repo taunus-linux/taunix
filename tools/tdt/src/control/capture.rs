@@ -8,9 +8,9 @@ use crate::proto::{read_frame, Kind};
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::Read;
-use std::os::unix::fs::OpenOptionsExt;
 use std::net::TcpStream;
 use std::os::fd::AsRawFd;
+use std::os::unix::fs::OpenOptionsExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
@@ -54,26 +54,32 @@ fn bit(mask: &[u8], n: usize) -> bool {
 fn find_devices() -> Result<Vec<Dev>, String> {
     let mut found = Vec::new();
     let mut denied = false;
-    let mut names: Vec<_> = fs::read_dir("/dev/input").map_err(|e| format!("/dev/input: {e}"))?.flatten().collect();
+    let mut names: Vec<_> =
+        fs::read_dir("/dev/input").map_err(|e| format!("/dev/input: {e}"))?.flatten().collect();
     names.sort_by_key(|e| e.file_name());
     for e in names.into_iter().filter(|e| e.file_name().to_string_lossy().starts_with("event")) {
-        let file = match fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(e.path()) {
-            Ok(f) => f,
-            Err(err) => {
-                denied |= err.kind() == std::io::ErrorKind::PermissionDenied;
-                continue;
-            }
-        };
+        let file =
+            match fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(e.path()) {
+                Ok(f) => f,
+                Err(err) => {
+                    denied |= err.kind() == std::io::ErrorKind::PermissionDenied;
+                    continue;
+                }
+            };
         let types = bits(&file, 0, 4);
         let keys = bits(&file, EV_KEY, 96);
         let rel = bits(&file, EV_REL, 2);
         let keyboard = bit(&types, EV_KEY as usize) && bit(&keys, KEY_A);
-        let mouse = bit(&rel, REL_X as usize) && bit(&rel, REL_Y as usize) && bit(&keys, BTN_LEFT as usize);
+        let mouse =
+            bit(&rel, REL_X as usize) && bit(&rel, REL_Y as usize) && bit(&keys, BTN_LEFT as usize);
         if keyboard || mouse {
-            let name = fs::read_to_string(format!("/sys/class/input/{}/device/name", e.file_name().to_string_lossy()))
-                .unwrap_or_default()
-                .trim()
-                .to_string();
+            let name = fs::read_to_string(format!(
+                "/sys/class/input/{}/device/name",
+                e.file_name().to_string_lossy()
+            ))
+            .unwrap_or_default()
+            .trim()
+            .to_string();
             found.push(Dev { file, name });
         }
     }
@@ -116,15 +122,27 @@ impl Forwarder {
                 } else {
                     self.down.remove(&code);
                 }
-                if on && code == KEY_ESC && self.down.contains(&KEY_LEFTCTRL) && self.down.contains(&KEY_LEFTALT) {
+                if on
+                    && code == KEY_ESC
+                    && self.down.contains(&KEY_LEFTCTRL)
+                    && self.down.contains(&KEY_LEFTALT)
+                {
                     return (out, true);
                 }
                 if self.grabbed {
                     if (BTN_LEFT..=BTN_LAST).contains(&code) {
-                        if on { self.sent_buttons.insert(code) } else { self.sent_buttons.remove(&code) };
+                        if on {
+                            self.sent_buttons.insert(code)
+                        } else {
+                            self.sent_buttons.remove(&code)
+                        };
                         out.push(Command::Button(code as u32, on));
                     } else {
-                        if on { self.sent_keys.insert(code) } else { self.sent_keys.remove(&code) };
+                        if on {
+                            self.sent_keys.insert(code)
+                        } else {
+                            self.sent_keys.remove(&code)
+                        };
                         out.push(Command::Key(code as u32, on));
                     }
                 }
@@ -147,8 +165,11 @@ impl Forwarder {
 
     /// Lift everything the device still thinks is held.
     fn release_all(&mut self) -> Vec<Command> {
-        let keys = std::mem::take(&mut self.sent_keys).into_iter().map(|c| Command::Key(c as u32, false));
-        let buttons = std::mem::take(&mut self.sent_buttons).into_iter().map(|c| Command::Button(c as u32, false));
+        let keys =
+            std::mem::take(&mut self.sent_keys).into_iter().map(|c| Command::Key(c as u32, false));
+        let buttons = std::mem::take(&mut self.sent_buttons)
+            .into_iter()
+            .map(|c| Command::Button(c as u32, false));
         keys.chain(buttons).collect()
     }
 }
@@ -183,7 +204,10 @@ pub fn run(stream: TcpStream, layout: Option<&str>) -> Result<(), String> {
     let mut f = Forwarder { grabbed: true, ..Default::default() };
     set_grab(&devs, true);
 
-    let mut fds: Vec<libc::pollfd> = devs.iter().map(|d| libc::pollfd { fd: d.file.as_raw_fd(), events: libc::POLLIN, revents: 0 }).collect();
+    let mut fds: Vec<libc::pollfd> = devs
+        .iter()
+        .map(|d| libc::pollfd { fd: d.file.as_raw_fd(), events: libc::POLLIN, revents: 0 })
+        .collect();
     let mut buf = [0u8; std::mem::size_of::<libc::input_event>() * 64];
     while !ended.load(Ordering::Relaxed) {
         if unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as _, 200) } <= 0 {
@@ -203,7 +227,8 @@ pub fn run(stream: TcpStream, layout: Option<&str>) -> Result<(), String> {
                 Ok(n) => n,
             };
             for chunk in buf[..n].chunks_exact(std::mem::size_of::<libc::input_event>()) {
-                let ev: libc::input_event = unsafe { std::ptr::read_unaligned(chunk.as_ptr().cast()) };
+                let ev: libc::input_event =
+                    unsafe { std::ptr::read_unaligned(chunk.as_ptr().cast()) };
                 let (cmds, toggle) = f.event(ev.type_, ev.code, ev.value);
                 for c in cmds {
                     if tx.send(&c).is_err() {
@@ -216,7 +241,14 @@ pub fn run(stream: TcpStream, layout: Option<&str>) -> Result<(), String> {
                     for c in f.release_all() {
                         let _ = tx.send(&c);
                     }
-                    eprintln!("tdt: {}", if f.grabbed { "controlling the device" } else { "mouse and keyboard are back on this computer" });
+                    eprintln!(
+                        "tdt: {}",
+                        if f.grabbed {
+                            "controlling the device"
+                        } else {
+                            "mouse and keyboard are back on this computer"
+                        }
+                    );
                 }
             }
         }
@@ -237,14 +269,20 @@ mod tests {
     #[test]
     fn motion_is_batched_per_sync() {
         let mut f = Forwarder { grabbed: true, ..Default::default() };
-        let out = feed(&mut f, &[(EV_REL, REL_X, 3), (EV_REL, REL_Y, -2), (EV_SYN, 0, 0), (EV_SYN, 0, 0)]);
+        let out = feed(
+            &mut f,
+            &[(EV_REL, REL_X, 3), (EV_REL, REL_Y, -2), (EV_SYN, 0, 0), (EV_SYN, 0, 0)],
+        );
         assert_eq!(out, vec!["r 3 -2"]);
     }
 
     #[test]
     fn buttons_keys_and_wheel() {
         let mut f = Forwarder { grabbed: true, ..Default::default() };
-        let out = feed(&mut f, &[(EV_KEY, BTN_LEFT, 1), (EV_KEY, 30, 1), (EV_KEY, 30, 2), (EV_REL, REL_WHEEL, 1)]);
+        let out = feed(
+            &mut f,
+            &[(EV_KEY, BTN_LEFT, 1), (EV_KEY, 30, 1), (EV_KEY, 30, 2), (EV_REL, REL_WHEEL, 1)],
+        );
         assert_eq!(out, vec!["b 272 1", "k 30 1", "a -1 0"]);
         assert_eq!(f.release_all().len(), 2);
     }

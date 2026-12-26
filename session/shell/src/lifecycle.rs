@@ -43,7 +43,12 @@ impl Shell {
     pub fn key_app_id(&self, k: &Key) -> String {
         match k {
             Key::Win(id) => self.tops.get(id).map(|t| t.app_id.clone()).unwrap_or_default(),
-            Key::Ghost(g) => self.ghosts.iter().find(|x| x.key == *g).map(|x| x.app_id.clone()).unwrap_or_default(),
+            Key::Ghost(g) => self
+                .ghosts
+                .iter()
+                .find(|x| x.key == *g)
+                .map(|x| x.app_id.clone())
+                .unwrap_or_default(),
         }
     }
 
@@ -70,7 +75,9 @@ impl Shell {
             Key::Win(id) => self.tops.get(id).map(|t| t.app_id.clone()),
             Key::Ghost(g) => self.ghosts.iter().find(|x| x.key == *g).map(|x| x.app_id.clone()),
         };
-        if !self.applock_allows(&app_id.unwrap_or_default(), crate::applock::Pending::Select(k.clone())) {
+        if !self
+            .applock_allows(&app_id.unwrap_or_default(), crate::applock::Pending::Select(k.clone()))
+        {
             return;
         }
         match k {
@@ -101,7 +108,9 @@ impl Shell {
         let r = if app_id == taunus_core::SETTINGS_APP_ID {
             crate::spawn_env(&["taunus-settings"], &env)
         } else {
-            let Some(app) = self.apps.iter().find(|a| a.id == app_id).or_else(|| self.app_for(app_id)).cloned() else {
+            let Some(app) =
+                self.apps.iter().find(|a| a.id == app_id).or_else(|| self.app_for(app_id)).cloned()
+            else {
                 eprintln!("taunus-shell: start {app_id}: no such app");
                 return;
             };
@@ -112,7 +121,10 @@ impl Shell {
         };
         match r {
             Ok(pid) => {
-                eprintln!("taunus-shell: started {app_id} (pid {pid}{})", if restore { ", restoring" } else { "" });
+                eprintln!(
+                    "taunus-shell: started {app_id} (pid {pid}{})",
+                    if restore { ", restoring" } else { "" }
+                );
                 self.launched.insert(app_id.to_lowercase(), pid);
             }
             Err(e) => eprintln!("taunus-shell: starting {app_id}: {e}"),
@@ -183,7 +195,12 @@ impl Shell {
         self.ending.insert(id.clone());
         self.ghosts.retain(|g| !g.app_id.eq_ignore_ascii_case(&app_id));
         self.ghost_seq += 1;
-        self.ghosts.push(Ghost { key: self.ghost_seq, app_id: app_id.clone(), thumb: self.thumbs.get(id).cloned(), order: t.order });
+        self.ghosts.push(Ghost {
+            key: self.ghost_seq,
+            app_id: app_id.clone(),
+            thumb: self.thumbs.get(id).cloned(),
+            order: t.order,
+        });
         match target {
             Some(t) => {
                 std::thread::spawn(move || terminate(t, grace));
@@ -264,7 +281,9 @@ fn find_processes(names: &[String]) -> Vec<i32> {
     let mut out = Vec::new();
     let Ok(rd) = std::fs::read_dir("/proc") else { return out };
     for e in rd.flatten() {
-        let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<i32>().ok()) else { continue };
+        let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<i32>().ok()) else {
+            continue;
+        };
         if pid == me {
             continue;
         }
@@ -273,8 +292,14 @@ fn find_processes(names: &[String]) -> Vec<i32> {
             continue;
         }
         let cmd = std::fs::read(e.path().join("cmdline")).unwrap_or_default();
-        let argv0 = cmd.split(|&b| b == 0).next().map(|b| String::from_utf8_lossy(b).to_string()).unwrap_or_default();
-        let exe = std::fs::read_link(e.path().join("exe")).map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+        let argv0 = cmd
+            .split(|&b| b == 0)
+            .next()
+            .map(|b| String::from_utf8_lossy(b).to_string())
+            .unwrap_or_default();
+        let exe = std::fs::read_link(e.path().join("exe"))
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_default();
         let hit = |s: &str| !s.is_empty() && names.iter().any(|n| n.eq_ignore_ascii_case(base(s)));
         // the --prefetch run of Chat and similar helpers have arguments of their own; they are
         // children of the session, not of the app, and harmless to end too
@@ -313,7 +338,10 @@ fn playing_pids() -> Vec<i32> {
         .into_iter()
         .flatten()
         .filter(|n| n["type"] == "PipeWire:Interface:Node")
-        .filter(|n| n["info"]["props"]["media.class"] == "Stream/Output/Audio" && n["info"]["state"] == "running")
+        .filter(|n| {
+            n["info"]["props"]["media.class"] == "Stream/Output/Audio"
+                && n["info"]["state"] == "running"
+        })
         .filter_map(|n| {
             let p = &n["info"]["props"]["application.process.id"];
             p.as_i64().or_else(|| p.as_str().and_then(|s| s.parse().ok())).map(|p| p as i32)
@@ -328,7 +356,8 @@ fn terminate(pids: Vec<i32>, grace: Duration) {
     }
     let until = Instant::now() + grace;
     while Instant::now() < until {
-        if pids.iter().all(|p| !std::path::Path::new(&format!("/proc/{p}")).exists() || zombie(*p)) {
+        if pids.iter().all(|p| !std::path::Path::new(&format!("/proc/{p}")).exists() || zombie(*p))
+        {
             return;
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -342,7 +371,8 @@ fn terminate(pids: Vec<i32>, grace: Duration) {
 }
 
 fn zombie(pid: i32) -> bool {
-    std::fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|s| s.rfind(')').and_then(|i| s.get(i + 2..i + 3)) == Some("Z"))
+    std::fs::read_to_string(format!("/proc/{pid}/stat"))
+        .is_ok_and(|s| s.rfind(')').and_then(|i| s.get(i + 2..i + 3)) == Some("Z"))
 }
 
 #[cfg(test)]
@@ -367,12 +397,20 @@ mod tests {
     #[test]
     fn killed_after_the_assistant_grace() {
         // ignores SIGTERM (as an app that does not save and exit)
-        let mut child = std::process::Command::new("sh").args(["-c", "trap '' TERM; while :; do sleep 0.05; done"]).spawn().unwrap();
+        let mut child = std::process::Command::new("sh")
+            .args(["-c", "trap '' TERM; while :; do sleep 0.05; done"])
+            .spawn()
+            .unwrap();
         std::thread::sleep(Duration::from_millis(100));
         let t = Instant::now();
         terminate(vec![child.id() as i32], ASSISTANT_GRACE);
         let st = child.wait().unwrap();
-        assert!(t.elapsed() >= ASSISTANT_GRACE && t.elapsed() < ASSISTANT_GRACE + Duration::from_millis(300), "{:?}", t.elapsed());
+        assert!(
+            t.elapsed() >= ASSISTANT_GRACE
+                && t.elapsed() < ASSISTANT_GRACE + Duration::from_millis(300),
+            "{:?}",
+            t.elapsed()
+        );
         use std::os::unix::process::ExitStatusExt;
         assert_eq!(st.signal(), Some(libc::SIGKILL));
     }

@@ -59,7 +59,8 @@ pub fn state() -> zbus::Result<State> {
 }
 
 pub fn set(choice: Choice) -> Result<(), String> {
-    Settings::save([(ALWAYS.to_string(), (choice == Choice::Always).into())]).map_err(|e| e.to_string())?;
+    Settings::save([(ALWAYS.to_string(), (choice == Choice::Always).into())])
+        .map_err(|e| e.to_string())?;
     match choice {
         Choice::Off => tell("hidden", 0),
         Choice::TenMinutes => tell("everyone", TEN_MINUTES),
@@ -75,7 +76,8 @@ pub fn keep() {
         loop {
             if Settings::load().bool(ALWAYS) {
                 // not running yet or restarting: the next round has it
-                let result = tell("everyone", FOREVER).map_or_else(|e| e.to_string(), |()| "visible".to_string());
+                let result = tell("everyone", FOREVER)
+                    .map_or_else(|e| e.to_string(), |()| "visible".to_string());
                 if result != said {
                     eprintln!("quick share, always: {result}");
                     said = result;

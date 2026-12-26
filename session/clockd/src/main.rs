@@ -29,7 +29,10 @@ fn file() -> std::path::PathBuf {
 }
 
 fn load() -> Clock {
-    let mut c: Clock = std::fs::read(file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let mut c: Clock = std::fs::read(file())
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
     // a ring cut off by a restart is over
     c.ringing = None;
     c
@@ -116,7 +119,8 @@ fn main() {
                     if id.is_none() {
                         clock.snoozed.retain(|s| s.at_ms != *at_ms);
                     }
-                    if let Some(a) = id.and_then(|id| clock.alarms.iter_mut().find(|a| a.id == id)) {
+                    if let Some(a) = id.and_then(|id| clock.alarms.iter_mut().find(|a| a.id == id))
+                    {
                         if !a.repeats() {
                             a.on = false;
                         }
@@ -125,7 +129,12 @@ fn main() {
             }
         }
         if let Some(d) = due.last() {
-            clock.ringing = Some(Ring { kind: d.kind.into(), label: d.label.clone(), ringtone: d.ringtone.clone(), since_ms: now });
+            clock.ringing = Some(Ring {
+                kind: d.kind.into(),
+                label: d.label.clone(),
+                ringtone: d.ringtone.clone(),
+                since_ms: now,
+            });
             // replacing a playing one stops it
             ringer = Some(Player::start(&d.ringtone, "Alarm"));
             told_shell = false;
@@ -223,7 +232,9 @@ fn request(clock: &mut Clock, v: &serde_json::Value, ringer: &mut Option<Player>
     }
     if let Some(t) = v["timer"].as_str() {
         match (t, clock.timer.as_mut()) {
-            ("start", _) if ms > 0 => clock.timer = Some(Timer { total_ms: ms, end_ms: Some(now + ms), left_ms: ms }),
+            ("start", _) if ms > 0 => {
+                clock.timer = Some(Timer { total_ms: ms, end_ms: Some(now + ms), left_ms: ms })
+            }
             ("pause", Some(tm)) if tm.end_ms.is_some() => {
                 tm.left_ms = tm.left(now);
                 tm.end_ms = None;
@@ -262,7 +273,11 @@ fn request(clock: &mut Clock, v: &serde_json::Value, ringer: &mut Option<Player>
     if let Some(r) = v["ring"].as_str() {
         let Some(ring) = clock.ringing.clone() else { return false };
         if r == "snooze" && ring.kind == "alarm" {
-            clock.snoozed.push(Snoozed { label: ring.label, ringtone: ring.ringtone, at_ms: now + SNOOZE_MS });
+            clock.snoozed.push(Snoozed {
+                label: ring.label,
+                ringtone: ring.ringtone,
+                at_ms: now + SNOOZE_MS,
+            });
         }
         end_ring(clock, ringer);
         return true;

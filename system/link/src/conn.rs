@@ -32,7 +32,11 @@ pub struct Shared {
 impl Shared {
     pub fn new(hub: Hub) -> Result<Shared, String> {
         let config = tls::server_config(&hub.store.identity).map_err(|e| format!("TLS: {e}"))?;
-        Ok(Shared { hub: Arc::new(Mutex::new(hub)), transfers: Default::default(), tls: TlsAcceptor::from(config) })
+        Ok(Shared {
+            hub: Arc::new(Mutex::new(hub)),
+            transfers: Default::default(),
+            tls: TlsAcceptor::from(config),
+        })
     }
 
     pub fn hub(&self) -> std::sync::MutexGuard<'_, Hub> {
@@ -97,7 +101,13 @@ pub async fn run<S: AsyncRead + AsyncWrite + Unpin>(shared: Shared, io: S, link:
     let _ = timeout(Duration::from_secs(2), stream.shutdown()).await;
 }
 
-async fn control<S: AsyncRead + AsyncWrite + Unpin>(shared: &Shared, stream: &mut S, conn: u64, mut lines: LineDecoder, mut rx: mpsc::Receiver<Out>) {
+async fn control<S: AsyncRead + AsyncWrite + Unpin>(
+    shared: &Shared,
+    stream: &mut S,
+    conn: u64,
+    mut lines: LineDecoder,
+    mut rx: mpsc::Receiver<Out>,
+) {
     let started = Instant::now();
     let mut heard = tokio::time::Instant::now();
     let mut buf = [0u8; 4096];
@@ -151,7 +161,14 @@ async fn drain<S: AsyncWrite + Unpin>(stream: &mut S, rx: &mut mpsc::Receiver<Ou
 }
 
 /// Hand a transfer to companiond and pass the bytes both ways until it is done or the phone is removed.
-async fn transfer<S: AsyncRead + AsyncWrite + Unpin>(shared: &Shared, mut phone: S, conn: u64, header: Header, early: Vec<u8>, mut rx: mpsc::Receiver<Out>) {
+async fn transfer<S: AsyncRead + AsyncWrite + Unpin>(
+    shared: &Shared,
+    mut phone: S,
+    conn: u64,
+    header: Header,
+    early: Vec<u8>,
+    mut rx: mpsc::Receiver<Out>,
+) {
     let refuse = |e: Error| Reply::Err(e).to_line();
     let (tx, unix) = oneshot::channel();
     shared.transfers.lock().unwrap_or_else(|e| e.into_inner()).insert(conn, tx);

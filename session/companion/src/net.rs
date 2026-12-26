@@ -6,7 +6,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use taunus_companion_ipc::Request;
-use taunus_companion_proto::api::{BtAction, BtAsk, BtDevice, BtState, BtVerb, Join, Network, Switch, WifiState};
+use taunus_companion_proto::api::{
+    BtAction, BtAsk, BtDevice, BtState, BtVerb, Join, Network, Switch, WifiState,
+};
 use taunus_companion_proto::Error;
 use taunus_net as net;
 
@@ -48,7 +50,8 @@ fn event(e: net::Event) {
 fn handle() -> &'static net::Net {
     let n = NET.get_or_init(|| net::start_quiet(event));
     let started = Instant::now();
-    while seen(|s| s.wifi.is_none() || s.bt.is_none()) && started.elapsed() < Duration::from_secs(3) {
+    while seen(|s| s.wifi.is_none() || s.bt.is_none()) && started.elapsed() < Duration::from_secs(3)
+    {
         std::thread::sleep(Duration::from_millis(50));
     }
     n
@@ -91,7 +94,14 @@ fn bt_of(b: &net::Bluetooth, ask: Option<&net::PairRequest>) -> BtState {
         devices: b
             .devices
             .iter()
-            .map(|d| BtDevice { id: d.path.clone(), name: d.name.clone(), paired: d.paired, connected: d.connected, icon: d.icon.clone(), busy: d.busy })
+            .map(|d| BtDevice {
+                id: d.path.clone(),
+                name: d.name.clone(),
+                paired: d.paired,
+                connected: d.connected,
+                icon: d.icon.clone(),
+                busy: d.busy,
+            })
             .collect(),
         ask: ask.map(|a| BtAsk { name: a.name.clone(), code: a.code.clone() }),
     }
@@ -173,7 +183,9 @@ fn scan() -> Result<Value, Error> {
     handle().wifi_scan();
     std::thread::sleep(Duration::from_millis(500));
     let started = Instant::now();
-    while seen(|s| s.wifi.as_ref().is_some_and(|w| w.scanning)) && started.elapsed() < Duration::from_secs(8) {
+    while seen(|s| s.wifi.as_ref().is_some_and(|w| w.scanning))
+        && started.elapsed() < Duration::from_secs(8)
+    {
         std::thread::sleep(Duration::from_millis(200));
     }
     ok(wifi_state())
@@ -248,7 +260,13 @@ mod tests {
 
     #[test]
     fn coming_back() {
-        let peer = |conn, bluetooth| Peer { conn, id: "a".into(), name: String::new(), role: Role::Companion, bluetooth };
+        let peer = |conn, bluetooth| Peer {
+            conn,
+            id: "a".into(),
+            name: String::new(),
+            role: Role::Companion,
+            bluetooth,
+        };
         // the old connection lingering is not coming back
         assert!(!came_back(&[peer(5, false)], "a", 5));
         assert!(came_back(&[peer(7, false)], "a", 5));

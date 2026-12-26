@@ -96,7 +96,12 @@ impl Shell {
     /// A prompt that a guest, or anyone while a guest watches, may not answer is on top.
     fn protected_prompt(&self) -> bool {
         use crate::overlays::Ask;
-        let dialog = self.dialog_shows(|a| matches!(a, Ask::DeveloperRoot | Ask::RootBoot | Ask::RootPick { .. } | Ask::TdtAuth { .. }));
+        let dialog = self.dialog_shows(|a| {
+            matches!(
+                a,
+                Ask::DeveloperRoot | Ask::RootBoot | Ask::RootPick { .. } | Ask::TdtAuth { .. }
+            )
+        });
         // under the lock screen the keys go to the lock
         !self.lock.locked && (dialog || self.applock.asks_root())
     }
@@ -107,7 +112,11 @@ impl Shell {
             Key::Recents if down => {
                 if self.nav.state == State::Off {
                     self.screen_on();
-                } else if !self.lock.locked && !self.in_setup() && !self.w.dialog.window().is_visible() && !self.applock.asking() {
+                } else if !self.lock.locked
+                    && !self.in_setup()
+                    && !self.w.dialog.window().is_visible()
+                    && !self.applock.asking()
+                {
                     self.show_recents();
                 }
             }
@@ -160,7 +169,8 @@ impl Shell {
     }
 
     fn release_where(&mut self, gone: impl Fn(&(u64, u32, Instant)) -> bool) {
-        let codes: Vec<u32> = self.companion.held.0.iter().filter(|h| gone(h)).map(|h| h.1).collect();
+        let codes: Vec<u32> =
+            self.companion.held.0.iter().filter(|h| gone(h)).map(|h| h.1).collect();
         self.companion.held.0.retain(|h| !gone(h));
         for c in codes {
             self.companion_key(c, false);

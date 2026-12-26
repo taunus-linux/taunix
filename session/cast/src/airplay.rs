@@ -19,6 +19,9 @@ mod tests {
     fn named_and_played_into_pipewire() {
         let c = command("Kitchen speaker");
         let args: Vec<_> = c.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
-        assert_eq!(args, ["-c", "/dev/null", "-a", "Kitchen speaker", "-o", "alsa", "--", "-d", "pipewire"]);
+        assert_eq!(
+            args,
+            ["-c", "/dev/null", "-a", "Kitchen speaker", "-o", "alsa", "--", "-d", "pipewire"]
+        );
     }
 }

@@ -1,5 +1,7 @@
 //! Accounts: talks to taunus-accountsd (JSON lines on its socket); the page only shows the
 //! service's state and sends requests. Secrets go straight to the service and are never shown.
+use super::accounts_ollama::{load_models, models_arrived, MODELS_FOR, MODELS_RID};
+use super::accounts_web::{start_web, stop_web};
 use crate::{AccountRow, Backend, CalRow, SettingsWindow};
 use serde_json::{json, Value};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -8,8 +10,6 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 use taunus_i18n::{t, tn};
-use super::accounts_ollama::{load_models, models_arrived, MODELS_FOR, MODELS_RID};
-use super::accounts_web::{start_web, stop_web};
 
 thread_local! {
     static CONN: RefCell<Option<UnixStream>> = const { RefCell::new(None) };
@@ -81,7 +81,10 @@ fn color(s: &str) -> slint::Color {
 fn row(a: &Value) -> AccountRow {
     let kind = a["kind"].as_str().unwrap_or("");
     let status = a["status"].as_str().unwrap_or("");
-    let cals = a["calendars"].as_array().map(|c| c.iter().filter(|c| c["on"] == true).count()).unwrap_or(0);
+    let cals = a["calendars"]
+        .as_array()
+        .map(|c| c.iter().filter(|c| c["on"] == true).count())
+        .unwrap_or(0);
     let sub = if !status.is_empty() {
         status.to_string()
     } else if a["services"].as_array().map(|s| s.iter().any(|x| x == "calendar")).unwrap_or(false) {
@@ -89,11 +92,20 @@ fn row(a: &Value) -> AccountRow {
     } else {
         kind_title(kind)
     };
-    AccountRow { id: a["id"].as_i64().unwrap_or(0) as i32, title: a["name"].as_str().unwrap_or("").into(), subtitle: sub.into(), kind: kind.into(), error: !status.is_empty() }
+    AccountRow {
+        id: a["id"].as_i64().unwrap_or(0) as i32,
+        title: a["name"].as_str().unwrap_or("").into(),
+        subtitle: sub.into(),
+        kind: kind.into(),
+        error: !status.is_empty(),
+    }
 }
 
 fn ago(ms: i64) -> String {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
     let m = (now - ms) / 60_000;
     match m {
         _ if ms <= 0 => t!("accounts.synced-never"),
@@ -106,7 +118,11 @@ fn ago(ms: i64) -> String {
 fn show_detail(ui: &SettingsWindow) {
     let b = ui.global::<Backend>();
     let id = DETAIL.get();
-    let acc = STATE.with(|s| s.borrow()["accounts"].as_array().and_then(|l| l.iter().find(|a| a["id"].as_i64() == Some(id)).cloned()));
+    let acc = STATE.with(|s| {
+        s.borrow()["accounts"]
+            .as_array()
+            .and_then(|l| l.iter().find(|a| a["id"].as_i64() == Some(id)).cloned())
+    });
     let Some(a) = acc else {
         if b.get_acc_view() == "detail" {
             b.set_acc_view("".into());
@@ -126,9 +142,13 @@ fn show_detail(ui: &SettingsWindow) {
     } else {
         match a["kind"].as_str() {
             Some("homeassistant") => t!("accounts.connected-to", a["url"].as_str().unwrap_or("")),
-                        Some("ollama") => {
+            Some("ollama") => {
                 let url = a["url"].as_str().unwrap_or("");
-                let at = if url == "auto" { t!("accounts.ollama-this-computer") } else { url.to_string() };
+                let at = if url == "auto" {
+                    t!("accounts.ollama-this-computer")
+                } else {
+                    url.to_string()
+                };
                 t!("accounts.ollama-info", at, a["model"].as_str().unwrap_or(""))
             }
             _ => String::new(),
@@ -139,7 +159,12 @@ fn show_detail(ui: &SettingsWindow) {
         .as_array()
         .into_iter()
         .flatten()
-        .map(|c| CalRow { id: c["id"].as_str().unwrap_or("").into(), name: c["name"].as_str().unwrap_or("").into(), color: color(c["color"].as_str().unwrap_or("")).into(), on: c["on"] == true })
+        .map(|c| CalRow {
+            id: c["id"].as_str().unwrap_or("").into(),
+            name: c["name"].as_str().unwrap_or("").into(),
+            color: color(c["color"].as_str().unwrap_or("")).into(),
+            on: c["on"] == true,
+        })
         .collect();
     b.set_acc_cals(ModelRc::new(VecModel::from(cals)));
 }
@@ -163,7 +188,12 @@ fn apply_state(ui: &SettingsWindow, st: Value) {
             "browser" if kind == "google" => start_web(ui, login["url"].as_str().unwrap_or("")),
             "error" => {
                 stop_web(ui);
-                b.set_acc_error(login["error"].as_str().map_or_else(|| t!("accounts.sign-in-failed"), str::to_string).into());
+                b.set_acc_error(
+                    login["error"]
+                        .as_str()
+                        .map_or_else(|| t!("accounts.sign-in-failed"), str::to_string)
+                        .into(),
+                );
             }
             "done" => {
                 stop_web(ui);
@@ -312,9 +342,16 @@ pub fn connect(ui: &SettingsWindow) {
     });
     let weak = ui.as_weak();
     b.on_acc_set_assistant(move |kind| {
-        let _ = taunus_core::settings::Settings::save([("assistant_backend".to_string(), json!(kind.as_str()))]);
+        let _ = taunus_core::settings::Settings::save([(
+            "assistant_backend".to_string(),
+            json!(kind.as_str()),
+        )]);
         if let Some(ui) = weak.upgrade() {
-            ui.global::<Backend>().set_acc_assistant(if kind == "local" { "".into() } else { kind });
+            ui.global::<Backend>().set_acc_assistant(if kind == "local" {
+                "".into()
+            } else {
+                kind
+            });
         }
         // the service works out the assistant again
         send(json!({"state": true, "rid": 0}));
@@ -332,6 +369,10 @@ pub fn connect(ui: &SettingsWindow) {
         b.set_acc_busy(false);
         b.set_acc_error("".into());
         b.set_acc_login_stage("".into());
-        b.set_acc_view(if view == "form" || view == "microsoft" || view == "google" { "add".into() } else { "".into() });
+        b.set_acc_view(if view == "form" || view == "microsoft" || view == "google" {
+            "add".into()
+        } else {
+            "".into()
+        });
     });
 }

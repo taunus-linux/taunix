@@ -44,7 +44,8 @@ pub fn ask_new_folder(ui: &FilesWindow, c: &mut Control) {
 
 pub fn ask_rename(ui: &FilesWindow, c: &mut Control) {
     let Some(item) = c.browser.selected.iter().next().cloned() else { return };
-    ui.global::<Files>().set_input(item.file_name().unwrap_or_default().to_string_lossy().into_owned().into());
+    ui.global::<Files>()
+        .set_input(item.file_name().unwrap_or_default().to_string_lossy().into_owned().into());
     c.pending = Pending::Rename(item);
     ask(ui, Ask::Rename, t!("files.rename"), String::new());
 }
@@ -68,7 +69,12 @@ pub fn paste(ui: &FilesWindow, c: &mut Control) {
         Ok(taken) => {
             ui.global::<Files>().set_replaceable(taken.iter().all(|t| t.replaceable));
             c.pending = Pending::Paste;
-            ask(ui, Ask::Clash, t!("files.exists-title"), tn!("files.clash", taken.len(), taken[0].name));
+            ask(
+                ui,
+                Ask::Clash,
+                t!("files.exists-title"),
+                tn!("files.clash", taken.len(), taken[0].name),
+            );
         }
     }
 }
@@ -76,7 +82,12 @@ pub fn paste(ui: &FilesWindow, c: &mut Control) {
 fn start_paste(ui: &FilesWindow, c: &mut Control, on_clash: OnClash) {
     let Some(clip) = c.browser.clipboard.take() else { return };
     let title = if clip.moves { t!("files.moving") } else { t!("files.copying") };
-    let work = Work::Transfer { sources: clip.paths, dest: c.browser.dir.clone(), moves: clip.moves, on_clash };
+    let work = Work::Transfer {
+        sources: clip.paths,
+        dest: c.browser.dir.clone(),
+        moves: clip.moves,
+        on_clash,
+    };
     start(ui, c, title, work);
 }
 

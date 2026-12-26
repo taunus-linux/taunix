@@ -65,7 +65,12 @@ impl Shell {
         }
         if muted {
             let ic = self.w.hud.global::<Icon>();
-            self.hud_show(ic.get_volume_off(), &t!("overlays.volume"), &t!("overlays.speaker-muted"), Some(0.0));
+            self.hud_show(
+                ic.get_volume_off(),
+                &t!("overlays.volume"),
+                &t!("overlays.speaker-muted"),
+                Some(0.0),
+            );
         } else {
             self.volume_hud(v);
         }

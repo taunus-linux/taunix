@@ -24,12 +24,13 @@ pub fn install_hook() {
         return;
     }
     let Ok(prev) = i_slint_core::context::set_window_event_hook(None) else { return };
-    let hook = move |a: &Rc<dyn WindowAdapter>, ev: &WindowEvent, res: WindowEventDispatchResult| {
-        if let Some(p) = &prev {
-            p(a, ev, res.clone());
-        }
-        after(a.window(), ev, res);
-    };
+    let hook =
+        move |a: &Rc<dyn WindowAdapter>, ev: &WindowEvent, res: WindowEventDispatchResult| {
+            if let Some(p) = &prev {
+                p(a, ev, res.clone());
+            }
+            after(a.window(), ev, res);
+        };
     if i_slint_core::context::set_window_event_hook(Some(Box::new(hook))).is_ok() {
         INSTALLED.with(|i| i.set(true));
     }
@@ -37,7 +38,12 @@ pub fn install_hook() {
 
 /// Register a window. `keys_first`: start with focus shown (TV). `on_visible` shows or hides focus in the
 /// window; `back` runs when nothing in the window handled Back.
-pub fn register(w: &slint::Window, keys_first: bool, on_visible: impl Fn(bool) + 'static, back: impl Fn() + 'static) {
+pub fn register(
+    w: &slint::Window,
+    keys_first: bool,
+    on_visible: impl Fn(bool) + 'static,
+    back: impl Fn() + 'static,
+) {
     let key = state::key(w);
     let adapter = Rc::downgrade(&WindowInner::from_pub(w).window_adapter());
     let win = Win {
@@ -91,7 +97,9 @@ fn watchdog(key: usize) {
         return;
     }
     with_window(key, |w| {
-        if WindowInner::from_pub(w).active() && nav::focused(w).is_none_or(|f| !tree::reachable(w, &f)) {
+        if WindowInner::from_pub(w).active()
+            && nav::focused(w).is_none_or(|f| !tree::reachable(w, &f))
+        {
             nav::settle(w);
         }
     });
@@ -101,7 +109,9 @@ fn watchdog(key: usize) {
 pub fn settle_soon(w: &slint::Window) {
     let key = state::key(w);
     state::with(w, |s| {
-        s.soon.start(slint::TimerMode::SingleShot, Duration::ZERO, move || with_window(key, nav::settle));
+        s.soon.start(slint::TimerMode::SingleShot, Duration::ZERO, move || {
+            with_window(key, nav::settle)
+        });
         s.late.start(slint::TimerMode::SingleShot, LATE, move || with_window(key, nav::settle));
     });
 }
@@ -117,9 +127,13 @@ pub fn enter(w: &slint::Window, d: Dir) {
         s.enter.start(slint::TimerMode::SingleShot, Duration::ZERO, move || {
             with_window(key, |w| {
                 if !nav::step(w, d, true) {
-                    state::with(w, |s| s.enter.start(slint::TimerMode::SingleShot, LATE, move || with_window(key, |w| {
-                        nav::step(w, d, false);
-                    })));
+                    state::with(w, |s| {
+                        s.enter.start(slint::TimerMode::SingleShot, LATE, move || {
+                            with_window(key, |w| {
+                                nav::step(w, d, false);
+                            })
+                        })
+                    });
                 }
             })
         })
@@ -185,13 +199,18 @@ pub fn pre_key(w: &slint::Window, text: &str, kind: KeyKind) -> Verdict {
     if !state::keys() {
         state::set_keys(true);
         if matches!(c, Class::Dir(_) | Class::Ok | Class::Tab { .. }) {
-            let anchor = state::with(w, |s| std::mem::take(&mut s.anchor)).and_then(|a| a.upgrade());
+            let anchor =
+                state::with(w, |s| std::mem::take(&mut s.anchor)).and_then(|a| a.upgrade());
             match anchor.filter(|a| tree::reachable(w, a)) {
                 Some(a) if nav::focused(w).as_ref() != Some(&a) => nav::focus(w, &a, true),
                 _ => nav::settle(w),
             }
             let editing = nav::focused(w).is_some_and(|f| tree::text_input(&f));
-            return if editing && matches!(c, Class::Dir(_)) { Verdict::Pass } else { Verdict::Swallow };
+            return if editing && matches!(c, Class::Dir(_)) {
+                Verdict::Pass
+            } else {
+                Verdict::Swallow
+            };
         }
     }
     if !repeat {
@@ -219,9 +238,18 @@ pub fn pre_key(w: &slint::Window, text: &str, kind: KeyKind) -> Verdict {
             // a selected TextField: start editing, the character lands in it
             if let Some(f) = f.filter(|f| !tree::text_input(f)) {
                 if let Some(input) = find_input(&f) {
-                    WindowInner::from_pub(w).set_focus_item(&input, true, i_slint_core::items::FocusReason::Programmatic);
+                    WindowInner::from_pub(w).set_focus_item(
+                        &input,
+                        true,
+                        i_slint_core::items::FocusReason::Programmatic,
+                    );
                     if let Some(t) = input.downcast::<TextInput>() {
-                        t.as_pin_ref().set_selection_offsets(&WindowInner::from_pub(w).window_adapter(), &input, i32::MAX, i32::MAX);
+                        t.as_pin_ref().set_selection_offsets(
+                            &WindowInner::from_pub(w).window_adapter(),
+                            &input,
+                            i32::MAX,
+                            i32::MAX,
+                        );
                     }
                 }
             }
@@ -241,7 +269,13 @@ pub fn pre_key(w: &slint::Window, text: &str, kind: KeyKind) -> Verdict {
 }
 
 fn find_input(i: &i_slint_core::item_tree::ItemRc) -> Option<i_slint_core::item_tree::ItemRc> {
-    tree::children(i).find_map(|c| if tree::text_input(&c) && tree::reachable_cheap(&c) { Some(c) } else { find_input(&c) })
+    tree::children(i).find_map(|c| {
+        if tree::text_input(&c) && tree::reachable_cheap(&c) {
+            Some(c)
+        } else {
+            find_input(&c)
+        }
+    })
 }
 
 /// After Slint dispatched an event.

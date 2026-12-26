@@ -23,19 +23,23 @@ fn literal(s: &str) -> Option<(&str, &str)> {
 
 /// (key, is it used as a plural, call) of every translation in a source file
 fn uses(source: &str, slint: bool) -> Vec<(String, bool, String)> {
-    let code: String = source.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+    let code: String =
+        source.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
     let calls: &[&str] = if slint { &["@tr("] } else { &["t!(", "tn!("] };
     let mut found = Vec::new();
     for call in calls {
         for (at, _) in code.match_indices(call) {
             // `assert!(` ends in `t!(` too
-            if !slint && code[..at].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_') {
+            if !slint
+                && code[..at].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_')
+            {
                 continue;
             }
             let shown = code[at..].lines().next().unwrap_or("").to_string();
             match literal(&code[at + call.len()..]) {
                 Some((key, rest)) => {
-                    let plural = if slint { rest.trim_start().starts_with('|') } else { *call == "tn!(" };
+                    let plural =
+                        if slint { rest.trim_start().starts_with('|') } else { *call == "tn!(" };
                     found.push((key.to_string(), plural, shown));
                 }
                 None => found.push((String::new(), false, shown)),
@@ -55,7 +59,9 @@ fn check(krate: &Path, problems: &mut Vec<String>) {
         .iter()
         .flat_map(|f| {
             let text = std::fs::read_to_string(f).unwrap_or_default();
-            uses(&text, f.extension().is_some_and(|x| x == "slint")).into_iter().map(|(k, p, s)| (f.clone(), k, p, s))
+            uses(&text, f.extension().is_some_and(|x| x == "slint"))
+                .into_iter()
+                .map(|(k, p, s)| (f.clone(), k, p, s))
         })
         .collect();
     let dir = krate.join("lang");
@@ -66,7 +72,11 @@ fn check(krate: &Path, problems: &mut Vec<String>) {
         return;
     }
     let mut languages = BTreeMap::new();
-    for e in std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
+    for e in std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+    {
         match read_file(&e.path()) {
             Ok(m) => {
                 languages.insert(e.path().file_stem().unwrap().to_string_lossy().into_owned(), m);
@@ -81,10 +91,17 @@ fn check(krate: &Path, problems: &mut Vec<String>) {
     for (key, forms) in en {
         match template.get(key) {
             None => problems.push(format!("{name}: {key} is missing in template.json")),
-            Some(t) if t.len() != forms.len() || t.iter().any(|v| v != key) => problems.push(format!("{name}: in template.json the value of {key} must be the key ({} time(s))", forms.len())),
+            Some(t) if t.len() != forms.len() || t.iter().any(|v| v != key) => {
+                problems.push(format!(
+                    "{name}: in template.json the value of {key} must be the key ({} time(s))",
+                    forms.len()
+                ))
+            }
             _ => {}
         }
-        if !key.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || ".-_".contains(c)) || !key.contains('.') {
+        if !key.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || ".-_".contains(c))
+            || !key.contains('.')
+        {
             problems.push(format!("{name}: {key} is not a key (<area>.<name>, lower case)"));
         }
         if !used.iter().any(|(_, k, ..)| k == key) {
@@ -93,7 +110,9 @@ fn check(krate: &Path, problems: &mut Vec<String>) {
     }
     for (code, lang) in &languages {
         if !taunus_i18n::LANGUAGES.iter().any(|(c, _)| c == code) {
-            problems.push(format!("{name}: {code}.json is not in taunus_i18n::LANGUAGES, so it cannot be chosen"));
+            problems.push(format!(
+                "{name}: {code}.json is not in taunus_i18n::LANGUAGES, so it cannot be chosen"
+            ));
         }
         for key in lang.keys().filter(|k| !en.contains_key(*k)) {
             problems.push(format!("{name}: {key} is in {code}.json but not in en.json"));
@@ -102,14 +121,18 @@ fn check(krate: &Path, problems: &mut Vec<String>) {
     // the count of a plural is `{n}`; `{}` is only for further arguments, so alone it would show as it stands
     for (key, forms) in en.iter() {
         if forms.len() == 2 && forms.iter().any(|f| f.contains("{}") && !f.contains("{n}")) {
-            problems.push(format!("{name}/lang/en.json: {key}: a plural's number is {{n}}, not {{}}"));
+            problems
+                .push(format!("{name}/lang/en.json: {key}: a plural's number is {{n}}, not {{}}"));
         }
     }
     for (file, key, plural, shown) in &used {
         let at = file.display();
         match en.get(key) {
-            None => problems.push(format!("{at}: key {key:?} is not in {name}/lang/en.json: {shown}")),
-            Some(forms) if (forms.len() == 2) != *plural => problems.push(format!("{at}: {key}: plural use and [one, other] entry must go together")),
+            None => {
+                problems.push(format!("{at}: key {key:?} is not in {name}/lang/en.json: {shown}"))
+            }
+            Some(forms) if (forms.len() == 2) != *plural => problems
+                .push(format!("{at}: {key}: plural use and [one, other] entry must go together")),
             _ => {}
         }
     }
@@ -135,8 +158,18 @@ fn language_files_match_the_sources() {
 
 #[test]
 fn finds_translations() {
-    let found = uses("Text { text: @tr(\"a.x\"); }\n// @tr(\"a.no\")\nt: @tr(\"a.n\" | \"a.n\" % 2);", true);
-    assert_eq!(found.iter().map(|f| (f.0.as_str(), f.1)).collect::<Vec<_>>(), [("a.x", false), ("a.n", true)]);
-    let found = uses("assert!(x); let a = t!(\n    \"a.x\", 1); taunus_i18n::tn!(\"a.n\", 2);", false);
-    assert_eq!(found.iter().map(|f| (f.0.as_str(), f.1)).collect::<Vec<_>>(), [("a.x", false), ("a.n", true)]);
+    let found = uses(
+        "Text { text: @tr(\"a.x\"); }\n// @tr(\"a.no\")\nt: @tr(\"a.n\" | \"a.n\" % 2);",
+        true,
+    );
+    assert_eq!(
+        found.iter().map(|f| (f.0.as_str(), f.1)).collect::<Vec<_>>(),
+        [("a.x", false), ("a.n", true)]
+    );
+    let found =
+        uses("assert!(x); let a = t!(\n    \"a.x\", 1); taunus_i18n::tn!(\"a.n\", 2);", false);
+    assert_eq!(
+        found.iter().map(|f| (f.0.as_str(), f.1)).collect::<Vec<_>>(),
+        [("a.x", false), ("a.n", true)]
+    );
 }

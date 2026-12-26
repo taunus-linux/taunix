@@ -67,7 +67,9 @@ fn main() {
         die("/data not mounted");
     }
     // the profile of the image being installed, when the update brought it (an older system may have none)
-    let profile_file = [dir.join("device.toml"), PathBuf::from(taunus_device::PATH)].into_iter().find(|p| p.exists());
+    let profile_file = [dir.join("device.toml"), PathBuf::from(taunus_device::PATH)]
+        .into_iter()
+        .find(|p| p.exists());
     let profile = profile_file
         .as_deref()
         .ok_or_else(|| "no device profile".to_string())
@@ -87,7 +89,8 @@ fn main() {
     if f.seek(SeekFrom::End(-4)).and_then(|_| f.read_exact(&mut tail)).is_err() {
         die("system.img.gz is too short");
     }
-    let part_size = taunus_system::block::size(&sys).unwrap_or_else(|e| die(&format!("{}: {e}", sys.display())));
+    let part_size = taunus_system::block::size(&sys)
+        .unwrap_or_else(|e| die(&format!("{}: {e}", sys.display())));
     let size = flash::check_image(&tail, part_size).unwrap_or_else(|e| die(&e));
     let _ = f.seek(SeekFrom::Start(0));
     // one pass unpacks and checksums it (a corrupt file fails here too); the shell's update popup shows the progress
@@ -111,7 +114,9 @@ fn main() {
     if bimg.exists() {
         let bwant = read_sum(&dir.join("boot.sha256"));
         let data = std::fs::read(&bimg).unwrap_or_else(|e| die(&format!("boot.img: {e}")));
-        if flash::sha_prefix(&data[..], data.len() as u64, |_| {}).ok().as_deref() != Some(bwant.as_str()) {
+        if flash::sha_prefix(&data[..], data.len() as u64, |_| {}).ok().as_deref()
+            != Some(bwant.as_str())
+        {
             die("boot.img sha256 mismatch");
         }
         let w = OpenOptions::new().write(true).open(&boot).and_then(|mut b| {
@@ -132,7 +137,8 @@ fn main() {
     let r = Path::new(R);
     let _ = std::fs::remove_dir_all(r);
     std::fs::create_dir_all(r).unwrap_or_else(|e| die(&format!("{R}: {e}")));
-    let me = std::fs::read("/proc/self/exe").unwrap_or_else(|e| die(&format!("/proc/self/exe: {e}")));
+    let me =
+        std::fs::read("/proc/self/exe").unwrap_or_else(|e| die(&format!("/proc/self/exe: {e}")));
     if !flash::is_static_elf(&me) {
         die("taunus-flash is not statically linked: it cannot run while the system is overwritten");
     }
@@ -140,16 +146,22 @@ fn main() {
     write_exec(&me_r, &me);
     // the boot screen shows the progress while the partition is written (it runs from RAM too; the one that came
     // with the update, if any: the installed one may be older)
-    let splash = [dir.join("taunus-splash"), PathBuf::from("/usr/local/sbin/taunus-splash")].into_iter().find(|p| p.exists());
+    let splash = [dir.join("taunus-splash"), PathBuf::from("/usr/local/sbin/taunus-splash")]
+        .into_iter()
+        .find(|p| p.exists());
     let ld = std::fs::read_dir("/lib").ok().and_then(|d| {
-        d.flatten().map(|e| e.path()).find(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("ld-musl-")))
+        d.flatten()
+            .map(|e| e.path())
+            .find(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("ld-musl-")))
     });
     let staged_splash = match (splash, ld) {
         (Some(sp), Some(ld)) if Path::new("/usr/lib/libgcc_s.so.1").exists() => {
             let ok = std::fs::copy(&sp, r.join("taunus-splash")).is_ok()
                 && std::fs::copy(&ld, r.join("ld")).is_ok()
                 && std::fs::copy("/usr/lib/libgcc_s.so.1", r.join("libgcc_s.so.1")).is_ok()
-                && profile_file.as_ref().is_some_and(|p| std::fs::copy(p, r.join("device.toml")).is_ok());
+                && profile_file
+                    .as_ref()
+                    .is_some_and(|p| std::fs::copy(p, r.join("device.toml")).is_ok());
             ok
         }
         _ => false,
@@ -167,7 +179,8 @@ fn main() {
         println!("still running: {left:?}");
     }
     unsafe { libc::sync() };
-    if let Err(e) = taunus_system::mount(None, "/", None, libc::MS_REMOUNT | libc::MS_RDONLY, None) {
+    if let Err(e) = taunus_system::mount(None, "/", None, libc::MS_REMOUNT | libc::MS_RDONLY, None)
+    {
         println!("remount ro failed ({e}), forcing emergency read-only remount of all filesystems");
         if let Ok(log) = std::fs::read(LOG) {
             let _ = std::fs::write("/dev/kmsg", &log[log.len().saturating_sub(4000)..]);
@@ -191,7 +204,13 @@ fn main() {
             .spawn();
     }
     // 3. from RAM only
-    let e = Command::new(&me_r).arg("--phase2").arg(&sys).arg(&gz).arg(size.to_string()).arg(&want).exec();
+    let e = Command::new(&me_r)
+        .arg("--phase2")
+        .arg(&sys)
+        .arg(&gz)
+        .arg(size.to_string())
+        .arg(&want)
+        .exec();
     // nothing written, but nothing is running any more either: start the old system again
     println!("{}: {e}", me_r.display());
     reboot(&format!("{R}/log"))
@@ -199,7 +218,13 @@ fn main() {
 
 fn write_exec(p: &Path, data: &[u8]) {
     use std::os::unix::fs::OpenOptionsExt;
-    let w = OpenOptions::new().write(true).create(true).truncate(true).mode(0o755).open(p).and_then(|mut f| f.write_all(data));
+    let w = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o755)
+        .open(p)
+        .and_then(|mut f| f.write_all(data));
     if let Err(e) = w {
         die(&format!("{}: {e}", p.display()));
     }
@@ -209,7 +234,9 @@ fn write_exec(p: &Path, data: &[u8]) {
 fn phase2(a: &[String]) -> ! {
     let rlog = format!("{R}/log");
     log_to(&rlog);
-    let (Some(sys), Some(gz), Some(size), Some(want)) = (a.first(), a.get(1), a.get(2).and_then(|s| s.parse::<u64>().ok()), a.get(3)) else {
+    let (Some(sys), Some(gz), Some(size), Some(want)) =
+        (a.first(), a.get(1), a.get(2).and_then(|s| s.parse::<u64>().ok()), a.get(3))
+    else {
         // nothing written: start the old system again
         println!("phase2: bad arguments {a:?}");
         reboot(&rlog)
@@ -261,7 +288,8 @@ fn write_image(sys: &str, gz: &str, size: u64) -> std::io::Result<()> {
 
 fn reboot(rlog: &str) -> ! {
     // the phase's log to the one on /data (/var/log is its own mount, still writable)
-    if let (Ok(text), Ok(mut f)) = (std::fs::read(rlog), OpenOptions::new().append(true).open(LOG)) {
+    if let (Ok(text), Ok(mut f)) = (std::fs::read(rlog), OpenOptions::new().append(true).open(LOG))
+    {
         let _ = f.write_all(&text);
     }
     unsafe { libc::sync() };
@@ -273,5 +301,8 @@ fn reboot(rlog: &str) -> ! {
 }
 
 fn now() -> String {
-    Command::new("date").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
+    Command::new("date")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
 }

@@ -43,7 +43,8 @@ pub fn profile(tag: &str) -> &'static taunus_device::Profile {
 pub fn passwd_entry(passwd: &str, user: &str) -> Option<(u32, u32, String)> {
     passwd.lines().find_map(|l| {
         let f: Vec<&str> = l.split(':').collect();
-        (f.len() >= 7 && f[0] == user).then(|| Some((f[2].parse().ok()?, f[3].parse().ok()?, f[5].to_string())))?
+        (f.len() >= 7 && f[0] == user)
+            .then(|| Some((f[2].parse().ok()?, f[3].parse().ok()?, f[5].to_string())))?
     })
 }
 
@@ -66,7 +67,10 @@ fn unescape_mount(s: &str) -> String {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
-        if b[i] == b'\\' && i + 3 < b.len() && b[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c)) {
+        if b[i] == b'\\'
+            && i + 3 < b.len()
+            && b[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c))
+        {
             out.push((b[i + 1] - b'0') * 64 + (b[i + 2] - b'0') * 8 + (b[i + 3] - b'0'));
             i += 4;
         } else {
@@ -78,15 +82,25 @@ fn unescape_mount(s: &str) -> String {
 }
 
 /// mount(2); `fstype` None for bind and remount.
-pub fn mount(src: Option<&str>, target: &str, fstype: Option<&str>, flags: libc::c_ulong, data: Option<&str>) -> std::io::Result<()> {
+pub fn mount(
+    src: Option<&str>,
+    target: &str,
+    fstype: Option<&str>,
+    flags: libc::c_ulong,
+    data: Option<&str>,
+) -> std::io::Result<()> {
     use std::ffi::CString;
-    let c = |s: &str| CString::new(s).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput));
+    let c = |s: &str| {
+        CString::new(s).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))
+    };
     let src = src.map(c).transpose()?;
     let target = c(target)?;
     let fstype = fstype.map(c).transpose()?;
     let data = data.map(c).transpose()?;
     let p = |o: &Option<CString>| o.as_ref().map_or(std::ptr::null(), |s| s.as_ptr());
-    let r = unsafe { libc::mount(p(&src), target.as_ptr(), p(&fstype), flags, p(&data) as *const libc::c_void) };
+    let r = unsafe {
+        libc::mount(p(&src), target.as_ptr(), p(&fstype), flags, p(&data) as *const libc::c_void)
+    };
     if r == 0 {
         Ok(())
     } else {
@@ -95,7 +109,8 @@ pub fn mount(src: Option<&str>, target: &str, fstype: Option<&str>, flags: libc:
 }
 
 pub fn umount(target: &str) -> std::io::Result<()> {
-    let t = std::ffi::CString::new(target).map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+    let t = std::ffi::CString::new(target)
+        .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
     if unsafe { libc::umount(t.as_ptr()) } == 0 {
         Ok(())
     } else {
@@ -119,7 +134,8 @@ pub fn write_atomic(path: &Path, text: &[u8], mode: u32) -> std::io::Result<()> 
         _ => {}
     }
     {
-        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(mode).open(&tmp)?;
+        let mut f =
+            std::fs::OpenOptions::new().write(true).create_new(true).mode(mode).open(&tmp)?;
         f.write_all(text)?;
         f.sync_all()?;
     }

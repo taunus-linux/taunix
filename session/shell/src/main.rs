@@ -28,15 +28,12 @@ taunus_i18n::load!();
 #[macro_use]
 mod windows;
 mod aod;
-mod boot;
 mod applock;
+mod boot;
 mod commands;
 mod companion;
 mod developer;
 mod keys;
-mod syskeys;
-mod syncscreen;
-mod remotes;
 mod launch;
 mod lifecycle;
 mod media;
@@ -47,8 +44,11 @@ mod power;
 mod privacy;
 mod proto;
 mod quickshare;
+mod remotes;
 mod rotate;
 mod stage;
+mod syncscreen;
+mod syskeys;
 mod voice;
 
 use slint::{ComponentHandle, Model, VecModel};
@@ -57,17 +57,17 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use taunus_theme::Look;
 use taunus_core::{apps, control, hw, rootdebug, settings::Settings, tdt};
-use taunus_nav::{Event as Ev, Nav, State};
-use taunus_wallpaper as wp;
 use taunus_i18n::t;
+use taunus_nav::{Event as Ev, Nav, State};
+use taunus_theme::Look;
+use taunus_wallpaper as wp;
 pub use taunus_wl::{Anchor, KeyboardInteractivity, LayerKind, LayerSpec};
 use wayland_client::{backend::ObjectId, Proxy};
 
 slint::include_modules!();
-pub use windows::*;
 use commands::{client, listen, listen_auth, CLI};
+pub use windows::*;
 
 pub const PILL_ZONE: (u32, u32) = (520, 44);
 pub const PILL_HEIGHT: f32 = 28.0;
@@ -190,7 +190,6 @@ pub struct Shell {
     opener: Option<String>,
 }
 
-
 // ------------------------------------------------------------------ clock
 
 pub use taunus_core::time::strftime;
@@ -210,7 +209,8 @@ fn clock_tick() {
         sh.w.lock.set_time(t.into());
         sh.w.lock.set_date(d.into());
     });
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let now =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     let wait = Duration::from_millis(60_000 - (now.as_millis() % 60_000) as u64 + 50);
     slint::Timer::single_shot(wait, clock_tick);
 }
@@ -284,7 +284,13 @@ impl Shell {
         match self.nav.fire(e) {
             Some(f) => {
                 if f.changed {
-                    eprintln!("taunus-shell: {} {} -> {} (under {})", e.name(), f.from.name(), f.to.name(), self.nav.under.name());
+                    eprintln!(
+                        "taunus-shell: {} {} -> {} (under {})",
+                        e.name(),
+                        f.from.name(),
+                        f.to.name(),
+                        self.nav.under.name()
+                    );
                     self.sync_wallpaper();
                     self.keys_update();
                 }
@@ -310,8 +316,11 @@ impl Shell {
     // ---- windows of apps
     /// Open windows, most recently used first (shell surfaces left out).
     pub fn ordered(&self) -> Vec<ObjectId> {
-        let mut v: Vec<&Top> =
-            self.tops.values().filter(|t| !taunus_core::IGNORED_APP_IDS.contains(&t.app_id.as_str())).collect();
+        let mut v: Vec<&Top> = self
+            .tops
+            .values()
+            .filter(|t| !taunus_core::IGNORED_APP_IDS.contains(&t.app_id.as_str()))
+            .collect();
         v.sort_by(|a, b| b.order.cmp(&a.order));
         v.into_iter().map(|t| t.handle.id()).collect()
     }
@@ -455,12 +464,21 @@ impl Shell {
             return (ic.get_tune(), t!("shell.setup"));
         }
         let app = self.app_for(app_id).cloned();
-        let name = app.as_ref().map(|a| a.name.clone()).unwrap_or_else(|| if app_id.is_empty() { t!("shell.app") } else { app_id.into() });
+        let name = app.as_ref().map(|a| a.name.clone()).unwrap_or_else(|| {
+            if app_id.is_empty() {
+                t!("shell.app")
+            } else {
+                app_id.into()
+            }
+        });
         let img = app.and_then(|a| {
             let icon = a.icon.clone()?;
             self.icons
                 .entry(icon.clone())
-                .or_insert_with(|| apps::icon_path(&icon, 128, ICON_THEMES).and_then(|p| slint::Image::load_from_path(&p).ok()))
+                .or_insert_with(|| {
+                    apps::icon_path(&icon, 128, ICON_THEMES)
+                        .and_then(|p| slint::Image::load_from_path(&p).ok())
+                })
                 .clone()
         });
         (img.unwrap_or_else(|| ic.get_apps()), name)
@@ -472,7 +490,9 @@ impl Shell {
 
     /// Open an app; `from` = where its icon is on the home screen (x, y, has an icon of its own): it opens out of it.
     fn open_app_from(&mut self, id: &str, from: Option<(f32, f32, bool)>) {
-        let Some(app) = self.apps.iter().find(|a| a.id == id || a.id == format!("{id}.desktop")).cloned() else {
+        let Some(app) =
+            self.apps.iter().find(|a| a.id == id || a.id == format!("{id}.desktop")).cloned()
+        else {
             eprintln!("taunus-shell: open {id}: no such app");
             return;
         };
@@ -510,7 +530,10 @@ impl Shell {
 
     /// Settings is an app of its own (taunus-settings, no desktop entry): raise it or start it.
     fn open_settings(&mut self, page: &str) {
-        let h = self.ordered().into_iter().find(|h| self.tops[h].app_id == taunus_core::SETTINGS_APP_ID);
+        let h = self
+            .ordered()
+            .into_iter()
+            .find(|h| self.tops[h].app_id == taunus_core::SETTINGS_APP_ID);
         if let Some(h) = &h {
             self.activate(h);
         }
@@ -555,7 +578,8 @@ impl Shell {
         if !self.fire(Ev::QuickSwitch) {
             return;
         }
-        let target = if self.front().is_some() && order.len() > 1 { order.get(1) } else { order.first() };
+        let target =
+            if self.front().is_some() && order.len() > 1 { order.get(1) } else { order.first() };
         if let Some(t) = target.cloned() {
             self.activate(&t);
         }
@@ -602,7 +626,9 @@ impl Shell {
 
     fn capture(&mut self, h: ObjectId) {
         let Some(t) = self.tops.get(&h) else { return };
-        let Some(ident) = self.proto.as_ref().and_then(|p| p.ident_for(&t.app_id, &t.title)) else { return };
+        let Some(ident) = self.proto.as_ref().and_then(|p| p.ident_for(&t.app_id, &t.title)) else {
+            return;
+        };
         if !self.thumb_busy.insert(h.clone()) {
             return;
         }
@@ -610,7 +636,9 @@ impl Shell {
         std::thread::spawn(move || {
             let px = grim(&["-T", &ident, "-t", "ppm", "-"]).and_then(|d| {
                 let (w, hh, px) = parse_ppm(&d)?;
-                Some(slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(px, w as u32, hh as u32))
+                Some(slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(
+                    px, w as u32, hh as u32,
+                ))
             });
             let _ = slint::invoke_from_event_loop(move || {
                 with(|sh| {
@@ -752,7 +780,13 @@ impl Shell {
         let v: serde_json::Value = serde_json::from_str(arg).unwrap_or_default();
         let timer = v["kind"] == "timer";
         let label = v["label"].as_str().unwrap_or("");
-        let title = if timer { t!("shell.time-up") } else if label.is_empty() { t!("shell.alarm") } else { label.to_string() };
+        let title = if timer {
+            t!("shell.time-up")
+        } else if label.is_empty() {
+            t!("shell.alarm")
+        } else {
+            label.to_string()
+        };
         eprintln!("taunus-shell: ringing: {title}");
         self.w.ring.set_heading(title.into());
         self.w.ring.set_can_snooze(!timer);
@@ -776,9 +810,12 @@ impl Shell {
         self.ring_hide();
         let what = what.to_string();
         std::thread::spawn(move || {
-            if let Ok(mut s) = std::os::unix::net::UnixStream::connect(taunus_core::paths::runtime_dir().join("taunus-clockd.sock")) {
+            if let Ok(mut s) = std::os::unix::net::UnixStream::connect(
+                taunus_core::paths::runtime_dir().join("taunus-clockd.sock"),
+            ) {
                 use std::io::Write;
-                let _ = s.write_all(format!("{}\n", serde_json::json!({ "ring": what })).as_bytes());
+                let _ =
+                    s.write_all(format!("{}\n", serde_json::json!({ "ring": what })).as_bytes());
             }
         });
     }
@@ -854,7 +891,6 @@ impl Shell {
             with(|sh| raise(sh.w.privacy.window()));
         });
     }
-
 }
 
 // ------------------------------------------------------------------ background work
@@ -863,17 +899,22 @@ impl Shell {
 fn load_apps() {
     std::thread::spawn(move || {
         let enabled = Settings::load().launcher_apps();
-        let mut list: Vec<apps::App> = apps::all().into_iter().filter(|a| a.in_launcher(&enabled)).collect();
+        let mut list: Vec<apps::App> =
+            apps::all().into_iter().filter(|a| a.in_launcher(&enabled)).collect();
         list.sort_by_key(|a| a.name.to_lowercase());
-        let icons: Vec<Option<std::path::PathBuf>> =
-            list.iter().map(|a| a.icon.as_deref().and_then(|i| apps::icon_path(i, 96, ICON_THEMES))).collect();
+        let icons: Vec<Option<std::path::PathBuf>> = list
+            .iter()
+            .map(|a| a.icon.as_deref().and_then(|i| apps::icon_path(i, 96, ICON_THEMES)))
+            .collect();
         let all = apps::all();
         let _ = slint::invoke_from_event_loop(move || {
             with(|sh| {
                 sh.apps = all;
                 let model = sh.w.home.get_apps();
                 let same = model.row_count() == list.len()
-                    && list.iter().enumerate().all(|(i, a)| model.row_data(i).is_some_and(|e| e.id == a.id && e.name == a.name));
+                    && list.iter().enumerate().all(|(i, a)| {
+                        model.row_data(i).is_some_and(|e| e.id == a.id && e.name == a.name)
+                    });
                 if same {
                     return;
                 }
@@ -882,7 +923,12 @@ fn load_apps() {
                     .zip(icons)
                     .map(|(a, icon)| {
                         let img = icon.and_then(|p| slint::Image::load_from_path(&p).ok());
-                        AppEntry { id: a.id.clone().into(), name: a.name.clone().into(), has_icon: img.is_some(), icon: img.unwrap_or_default() }
+                        AppEntry {
+                            id: a.id.clone().into(),
+                            name: a.name.clone().into(),
+                            has_icon: img.is_some(),
+                            icon: img.unwrap_or_default(),
+                        }
                     })
                     .collect();
                 sh.w.home.set_apps(Rc::new(VecModel::from(entries)).into());
@@ -935,7 +981,6 @@ fn load_wallpaper(new: bool) {
     });
 }
 
-
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(first) = args.first() {
@@ -945,7 +990,15 @@ fn main() {
             client(&parts.join(" "));
         }
         if first == "--help" || first == "-h" {
-            println!("{}", include_str!("main.rs").lines().take_while(|l| l.starts_with("//!")).map(|l| l.trim_start_matches("//!").trim_start_matches(' ')).collect::<Vec<_>>().join("\n"));
+            println!(
+                "{}",
+                include_str!("main.rs")
+                    .lines()
+                    .take_while(|l| l.starts_with("//!"))
+                    .map(|l| l.trim_start_matches("//!").trim_start_matches(' '))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            );
             return;
         }
     }
@@ -969,7 +1022,8 @@ fn main() {
     let w = create_windows(boot);
     taunus_theme::follow_language();
     let s = Settings::load();
-    let size = taunus_wl::screen_size().map(|(w, h)| (w as f32, h as f32)).unwrap_or((1280.0, 800.0));
+    let size =
+        taunus_wl::screen_size().map(|(w, h)| (w as f32, h as f32)).unwrap_or((1280.0, 800.0));
 
     let proto = match proto::start(|ev| {
         let _ = slint::invoke_from_event_loop(move || {
@@ -983,7 +1037,10 @@ fn main() {
         }
     };
     if let Some(p) = &proto {
-        eprintln!("taunus-shell: apps connect through {}", p.sandbox.as_deref().unwrap_or("the main socket (no sandbox)"));
+        eprintln!(
+            "taunus-shell: apps connect through {}",
+            p.sandbox.as_deref().unwrap_or("the main socket (no sandbox)")
+        );
     }
     hide_cursor(proto.as_deref());
 
@@ -1057,7 +1114,9 @@ fn main() {
         // double tap on the background: the always-on display, if it is on (else nothing happens)
         sh.w.home.on_sleep(|| {
             later(|sh| {
-                if sh.nav.state == State::Home && Settings::load().aod().shows_at(taunus_core::time::minute_of_day()) {
+                if sh.nav.state == State::Home
+                    && Settings::load().aod().shows_at(taunus_core::time::minute_of_day())
+                {
                     sh.screen_off();
                 }
             })

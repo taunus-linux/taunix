@@ -34,7 +34,11 @@ pub fn start(ui: &ChatWindow) {
 fn start_local(ui: &ChatWindow) {
     let Some(model) = llm::installed() else {
         let m = &llm::MODELS[0];
-        set_state(ui, "missing", &t!("chat.model-size", m.name, format!("{:.1}", m.size as f64 / 1e9)));
+        set_state(
+            ui,
+            "missing",
+            &t!("chat.model-size", m.name, format!("{:.1}", m.size as f64 / 1e9)),
+        );
         return;
     };
     ui.global::<Chat>().set_model_name(model.name.into());

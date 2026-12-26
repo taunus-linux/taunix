@@ -119,8 +119,15 @@ impl Shell {
         taunus_wl::set_pointer_hook(taunus_focus::pointer);
 
         // over the wallpaper: white focus, dark content on it
-        let (ink, on_ink) = (slint::Color::from_rgb_u8(0xff, 0xff, 0xff), slint::Color::from_rgb_u8(0x1b, 0x1b, 0x1f));
-        for t in [self.w.home.global::<Theme>(), self.w.lock.global::<Theme>(), self.w.auth.global::<Theme>()] {
+        let (ink, on_ink) = (
+            slint::Color::from_rgb_u8(0xff, 0xff, 0xff),
+            slint::Color::from_rgb_u8(0x1b, 0x1b, 0x1f),
+        );
+        for t in [
+            self.w.home.global::<Theme>(),
+            self.w.lock.global::<Theme>(),
+            self.w.auth.global::<Theme>(),
+        ] {
             t.set_focus_ink(ink);
             t.set_focus_on_ink(on_ink);
         }
@@ -146,7 +153,8 @@ impl Shell {
             let home = self.w.home.as_weak();
             l.set_active_handler(move |on| {
                 if let Some(h) = home.upgrade() {
-                    h.window().dispatch_event(slint::platform::WindowEvent::WindowActiveChanged(on));
+                    h.window()
+                        .dispatch_event(slint::platform::WindowEvent::WindowActiveChanged(on));
                 }
             });
         }
@@ -204,13 +212,37 @@ mod tests {
 
     #[test]
     fn owner_priority() {
-        let all = Facts { ring: true, aod: true, blackout: true, locked: true, auth: true, dialog: true, recents: true, home: true };
+        let all = Facts {
+            ring: true,
+            aod: true,
+            blackout: true,
+            locked: true,
+            auth: true,
+            dialog: true,
+            recents: true,
+            home: true,
+        };
         assert_eq!(owner(&all), Owner::Ring);
         assert_eq!(owner(&Facts { ring: false, ..all }), Owner::Aod);
-        assert_eq!(owner(&Facts { aod: false, blackout: true, locked: true, ..Facts::default() }), Owner::Blackout);
-        assert_eq!(owner(&Facts { locked: true, auth: true, dialog: true, home: true, ..Facts::default() }), Owner::Lock);
+        assert_eq!(
+            owner(&Facts { aod: false, blackout: true, locked: true, ..Facts::default() }),
+            Owner::Blackout
+        );
+        assert_eq!(
+            owner(&Facts {
+                locked: true,
+                auth: true,
+                dialog: true,
+                home: true,
+                ..Facts::default()
+            }),
+            Owner::Lock
+        );
         assert_eq!(owner(&Facts { auth: true, dialog: true, ..Facts::default() }), Owner::Auth);
-        assert_eq!(owner(&Facts { dialog: true, recents: true, ..Facts::default() }), Owner::Dialog);
+        assert_eq!(
+            owner(&Facts { dialog: true, recents: true, ..Facts::default() }),
+            Owner::Dialog
+        );
         assert_eq!(owner(&Facts { recents: true, home: true, ..Facts::default() }), Owner::Stage);
         assert_eq!(owner(&Facts { home: true, ..Facts::default() }), Owner::Home);
         assert_eq!(owner(&Facts::default()), Owner::None);

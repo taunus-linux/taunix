@@ -43,7 +43,9 @@ impl Hub {
     pub fn local(&mut self, kind: ClientKind, m: ToLink, now: Instant) -> Option<FromLink> {
         use ClientKind::{Companion, Settings, Shell};
         match (kind, m) {
-            (Shell, ToLink::State { passcode, setup_done }) => self.session_state(passcode, setup_done),
+            (Shell, ToLink::State { passcode, setup_done }) => {
+                self.session_state(passcode, setup_done)
+            }
             (Shell, ToLink::CodeDismissed) => self.code_dismissed(now),
             (Shell, ToLink::PairToken { conn, token }) => self.pair_token(conn, &token),
             (Shell, ToLink::PairTap { conn }) => self.pair_tap(conn),
@@ -99,7 +101,11 @@ impl Hub {
     }
 
     /// A file transfer of connection `conn`: companiond is asked to take it. False: it cannot.
-    pub fn transfer_wanted(&mut self, conn: u64, header: taunus_companion_proto::transfer::Header) -> bool {
+    pub fn transfer_wanted(
+        &mut self,
+        conn: u64,
+        header: taunus_companion_proto::transfer::Header,
+    ) -> bool {
         self.to_companion(FromLink::Transfer { conn, header })
     }
 

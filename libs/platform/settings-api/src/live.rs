@@ -9,7 +9,8 @@ use taunus_net::radio::{self, Radio};
 use taunus_quickshare::{Choice, State};
 use taunus_system::refresh;
 
-const QUICK_SHARE: [(&str, Choice); 3] = [("off", Choice::Off), ("10min", Choice::TenMinutes), ("always", Choice::Always)];
+const QUICK_SHARE: [(&str, Choice); 3] =
+    [("off", Choice::Off), ("10min", Choice::TenMinutes), ("always", Choice::Always)];
 
 fn rates() -> Vec<u32> {
     let profile = taunus_device::get().ok().and_then(|p| p.display.refresh.as_ref());
@@ -65,14 +66,26 @@ pub fn set(name: &str, v: &Value) -> Result<(), Error> {
     if let Some(r) = radio_of(name) {
         return radio::set_powered(r, switch(name, v)?).map_err(Error::failed);
     }
-    let percent = || v.as_u64().filter(|n| *n <= 100).map(|n| n as u8).ok_or_else(|| Error::invalid(format!("{name} must be 0..100")));
+    let percent = || {
+        v.as_u64()
+            .filter(|n| *n <= 100)
+            .map(|n| n as u8)
+            .ok_or_else(|| Error::invalid(format!("{name} must be 0..100")))
+    };
     match name {
         "quick_share" => {
-            let choice = QUICK_SHARE.iter().find(|c| v.as_str() == Some(c.0)).ok_or_else(|| Error::invalid("quick_share must be off, 10min or always"))?;
+            let choice = QUICK_SHARE
+                .iter()
+                .find(|c| v.as_str() == Some(c.0))
+                .ok_or_else(|| Error::invalid("quick_share must be off, 10min or always"))?;
             taunus_quickshare::set(choice.1).map_err(Error::failed)
         }
-        "volume" => crate::audio::set(AudioSet { volume: Some(percent()?), mute: None }).map(|_| ()),
-        "mute" => crate::audio::set(AudioSet { volume: None, mute: Some(switch(name, v)?) }).map(|_| ()),
+        "volume" => {
+            crate::audio::set(AudioSet { volume: Some(percent()?), mute: None }).map(|_| ())
+        }
+        "mute" => {
+            crate::audio::set(AudioSet { volume: None, mute: Some(switch(name, v)?) }).map(|_| ())
+        }
         "brightness" => {
             // not all the way to black: the phone may be the only way back
             Backlight::new().set(f32::from(percent()?.max(3)) / 100.0);
@@ -87,7 +100,8 @@ pub fn set(name: &str, v: &Value) -> Result<(), Error> {
         }
         "refresh_rate" => {
             let hz = v.as_u64().map(|n| n as u32).filter(|n| rates().contains(n));
-            refresh::ask(hz.ok_or_else(|| Error::invalid("not a rate of this display"))?).map_err(Error::failed)
+            refresh::ask(hz.ok_or_else(|| Error::invalid("not a rate of this display"))?)
+                .map_err(Error::failed)
         }
         _ => Err(Error::invalid(format!("unknown setting: {name}"))),
     }
@@ -106,5 +120,7 @@ pub fn tell(command: &str) -> Result<(), Error> {
 pub fn tell_voice(request: Value) -> bool {
     use std::io::Write;
     let socket = taunus_core::paths::runtime_dir().join("taunus-voice.sock");
-    std::os::unix::net::UnixStream::connect(socket).and_then(|mut s| writeln!(s, "{request}")).is_ok()
+    std::os::unix::net::UnixStream::connect(socket)
+        .and_then(|mut s| writeln!(s, "{request}"))
+        .is_ok()
 }

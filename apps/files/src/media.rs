@@ -29,7 +29,11 @@ pub struct List {
 impl List {
     pub fn around(entries: &[Entry], path: &Path) -> List {
         let want = kind(path);
-        let files: Vec<PathBuf> = entries.iter().filter(|e| !e.dir && !e.closed && kind(&e.path) == want).map(|e| e.path.clone()).collect();
+        let files: Vec<PathBuf> = entries
+            .iter()
+            .filter(|e| !e.dir && !e.closed && kind(&e.path) == want)
+            .map(|e| e.path.clone())
+            .collect();
         let at = files.iter().position(|f| f == path).unwrap_or(0);
         List { files, at }
     }

@@ -9,9 +9,9 @@ use crate::{Backend, SettingsWindow};
 use serde_json::{Map, Value};
 use slint::ComponentHandle;
 use std::cell::RefCell;
-use taunus_i18n::t;
 use std::rc::Rc;
 use taunus_core::{control::send, form::FormFactor, settings::Settings};
+use taunus_i18n::t;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Step {
@@ -37,7 +37,13 @@ fn seen_map(v: Option<&Value>) -> Map<String, Value> {
 
 pub fn pending(seen: Option<&Value>, everything: bool) -> Vec<Step> {
     let seen = seen_map(seen);
-    STEPS.iter().copied().filter(|s| everything || seen.get(s.id).and_then(Value::as_i64).is_none_or(|r| r < s.revision)).collect()
+    STEPS
+        .iter()
+        .copied()
+        .filter(|s| {
+            everything || seen.get(s.id).and_then(Value::as_i64).is_none_or(|r| r < s.revision)
+        })
+        .collect()
 }
 
 /// The `setup_seen` value after the user finished `step`.
@@ -78,7 +84,13 @@ impl Flow {
             }
             (t!("setup.welcome-title"), sub, t!("setup.set-up"))
         } else {
-            let news: Vec<&str> = self.steps.iter().filter_map(|s| CHANGES.iter().find(|c| c.0 == s.id && c.1 == s.revision).map(|c| c.2)).collect();
+            let news: Vec<&str> = self
+                .steps
+                .iter()
+                .filter_map(|s| {
+                    CHANGES.iter().find(|c| c.0 == s.id && c.1 == s.revision).map(|c| c.2)
+                })
+                .collect();
             let sub = if news.is_empty() { t!("setup.update-sub") } else { news.join(" ") };
             (t!("setup.new-settings"), sub, t!("common.continue"))
         }
@@ -88,7 +100,11 @@ impl Flow {
         let b = ui.global::<Backend>();
         b.set_setup_pos(self.pos);
         b.set_setup_count(self.count());
-        let page = self.steps.get(self.pos.max(0) as usize).filter(|_| self.pos >= 0).map_or(-1, |s| s.page);
+        let page = self
+            .steps
+            .get(self.pos.max(0) as usize)
+            .filter(|_| self.pos >= 0)
+            .map_or(-1, |s| s.page);
         b.set_setup_page(page);
         if self.pos < 0 {
             let (title, sub, label) = self.welcome();

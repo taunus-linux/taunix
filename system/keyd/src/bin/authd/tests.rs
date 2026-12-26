@@ -28,12 +28,18 @@ fn right_code_gives_a_token_that_verifies_wrong_code_does_not() {
     let key = SigningKey::from_bytes(&[9u8; 32]);
     let nonce = "ab".repeat(16);
     // no passcode: no proofs
-    assert_eq!(sign_for(&g, &key, 1000, &format!("attest vault.open {nonce} 123456"), 0).err(), Some(Refusal::NoPasscode));
+    assert_eq!(
+        sign_for(&g, &key, 1000, &format!("attest vault.open {nonce} 123456"), 0).err(),
+        Some(Refusal::NoPasscode)
+    );
     handle(&c, &g, &key, Peer::Window, 1000, "passcode - 123456", 0).unwrap();
     let t = sign_for(&g, &key, 1000, &format!("attest vault.open {nonce} 123456"), 0).ok().unwrap();
     let pk = key.verifying_key().to_bytes();
     assert!(attest::verify_with(&pk, &t, "vault.open", &nonce, attest::now()).is_ok());
-    assert_eq!(sign_for(&g, &key, 1000, &format!("attest vault.open {nonce} 123457"), 0).err(), Some(Refusal::Wrong));
+    assert_eq!(
+        sign_for(&g, &key, 1000, &format!("attest vault.open {nonce} 123457"), 0).err(),
+        Some(Refusal::Wrong)
+    );
     assert!(matches!(sign_for(&g, &key, 1000, "attest Vault x 1", 0), Err(Refusal::Other(_))));
 }
 
@@ -62,7 +68,14 @@ fn only_the_window_changes_the_passcode() {
     assert_eq!(h(Peer::Link, "passcode key ok").unwrap().1, Act::Key("ok"));
     assert!(h(Peer::Link, "passcode key 10").is_err() && h(Peer::Link, "passcode key").is_err());
     assert_eq!(h(Peer::Link, "passcode open on").unwrap().1, Act::Open("on"));
-    for line in ["passcode open change", "passcode open off", "passcode 123456 654321", "rootdebug off", "attest a.b c d", "factory-reset 123456"] {
+    for line in [
+        "passcode open change",
+        "passcode open off",
+        "passcode 123456 654321",
+        "rootdebug off",
+        "attest a.b c d",
+        "factory-reset 123456",
+    ] {
         assert!(h(Peer::Link, line).is_err(), "{line}");
     }
     for who in [Peer::Shell, Peer::Settings] {
@@ -111,9 +124,15 @@ fn requests_by_peer_and_build_type() {
     let k = "ab".repeat(32);
     let h = |g: &Guard, who, line: &str| handle(&c, g, &key, who, 1000, line, 100);
     // only the shell turns rooted debugging on or off, or asks for proofs
-    assert!(matches!(h(&g, Peer::Settings, &format!("rootdebug on 123456 {k}")), Err(Refusal::Other(_))));
+    assert!(matches!(
+        h(&g, Peer::Settings, &format!("rootdebug on 123456 {k}")),
+        Err(Refusal::Other(_))
+    ));
     assert!(matches!(h(&g, Peer::Settings, "rootdebug off"), Err(Refusal::Other(_))));
-    assert!(matches!(h(&g, Peer::Settings, &format!("attest a.b {} 123456", "ab".repeat(16))), Err(Refusal::Other(_))));
+    assert!(matches!(
+        h(&g, Peer::Settings, &format!("attest a.b {} 123456", "ab".repeat(16))),
+        Err(Refusal::Other(_))
+    ));
     // release: the passcode first, 6+ digits, the right one
     assert_eq!(h(&g, Peer::Shell, &format!("rootdebug on - {k}")).err(), Some(Refusal::NoPasscode));
     assert_eq!(h(&g, Peer::Window, "passcode - 1234").unwrap().0, "ok");
@@ -121,7 +140,10 @@ fn requests_by_peer_and_build_type() {
     assert_eq!(h(&g, Peer::Window, "passcode 9999 123456").err(), Some(Refusal::Wrong));
     assert_eq!(h(&g, Peer::Window, "passcode 1234 123456").unwrap().0, "ok");
     assert_eq!(h(&g, Peer::Shell, &format!("rootdebug on 654321 {k}")).err(), Some(Refusal::Wrong));
-    assert_eq!(h(&g, Peer::Shell, &format!("rootdebug on 123456 {k}")).unwrap(), ("ok".into(), Act::Start));
+    assert_eq!(
+        h(&g, Peer::Shell, &format!("rootdebug on 123456 {k}")).unwrap(),
+        ("ok".into(), Act::Start)
+    );
     assert_eq!(h(&g, Peer::Shell, "rootdebug status").unwrap().0, "on");
     assert!(matches!(h(&g, Peer::Shell, "rootdebug keep"), Err(Refusal::Other(_))));
     // removing the passcode stops it
@@ -130,7 +152,10 @@ fn requests_by_peer_and_build_type() {
     // debug: a tap is enough, for every allowed computer, kept after a restart
     let dbg = Guard::new(c.dir.clone(), c.run.clone(), true);
     let k2 = "cd".repeat(32);
-    assert_eq!(h(&dbg, Peer::Shell, &format!("rootdebug on - {k} {k2}")).unwrap(), ("ok".into(), Act::Start));
+    assert_eq!(
+        h(&dbg, Peer::Shell, &format!("rootdebug on - {k} {k2}")).unwrap(),
+        ("ok".into(), Act::Start)
+    );
     std::fs::remove_file(&c.run).unwrap();
     assert_eq!(h(&dbg, Peer::Shell, "rootdebug status").unwrap().0, "pending");
     assert_eq!(h(&dbg, Peer::Shell, "rootdebug keep").unwrap(), ("ok".into(), Act::Start));
@@ -169,6 +194,9 @@ fn factory_reset() {
     assert!(matches!(h(Peer::Shell, "factory-reset 246810"), Err(Refusal::Wait(_))));
     assert!(!c.reset.exists());
     // a wall clock set forward does not end the wait
-    assert!(matches!(handle(&c, &g, &key, Peer::Shell, uid, "factory-reset 246810", 100_000), Err(Refusal::Wait(_))));
+    assert!(matches!(
+        handle(&c, &g, &key, Peer::Shell, uid, "factory-reset 246810", 100_000),
+        Err(Refusal::Wait(_))
+    ));
     assert!(!c.reset.exists());
 }

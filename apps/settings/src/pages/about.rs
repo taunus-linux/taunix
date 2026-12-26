@@ -17,9 +17,16 @@ pub fn row(label: &str, value: &str) -> InfoRow {
 
 fn rows(i: &sysinfo::Info) -> Vec<InfoRow> {
     // BUILD_TYPE of cargo xtask, compiled in
-    let build = if taunus_core::DEBUG_BUILD { t!("about.debug-build") } else { t!("about.release-build") };
+    let build =
+        if taunus_core::DEBUG_BUILD { t!("about.debug-build") } else { t!("about.release-build") };
     // "Name" stays English: about.slint compares the label with it
-    vec![row(&t!("about.device"), &i.device), row("Name", &i.name), row(&t!("about.storage"), &i.storage), row(&t!("about.ip"), &i.ip), row(&t!("about.build"), &build)]
+    vec![
+        row(&t!("about.device"), &i.device),
+        row("Name", &i.name),
+        row(&t!("about.storage"), &i.storage),
+        row(&t!("about.ip"), &i.ip),
+        row(&t!("about.build"), &build),
+    ]
 }
 
 /// Refreshed whenever the page is opened (storage and IP change).

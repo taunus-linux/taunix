@@ -7,7 +7,10 @@ fn home() -> PathBuf {
 
 /// ~/.config
 pub fn xdg_config() -> PathBuf {
-    std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| home().join(".config"))
+    std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".config"))
 }
 
 /// ~/.config/taunus (settings.json, passcode, tdt-authorized, ...)
@@ -17,12 +20,20 @@ pub fn config_dir() -> PathBuf {
 
 /// ~/.cache/taunus
 pub fn cache_dir() -> PathBuf {
-    std::env::var_os("XDG_CACHE_HOME").filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| home().join(".cache")).join("taunus")
+    std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".cache"))
+        .join("taunus")
 }
 
 /// ~/.local/share/taunus (bigger user data: language models, chat history)
 pub fn data_dir() -> PathBuf {
-    std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| home().join(".local/share")).join("taunus")
+    std::env::var_os("XDG_DATA_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".local/share"))
+        .join("taunus")
 }
 
 /// ~/Pictures
@@ -122,7 +133,12 @@ pub fn only_instance(name: &str) -> std::io::Result<Option<std::fs::File>> {
 fn only_instance_in(dir: &std::path::Path, name: &str) -> std::io::Result<Option<std::fs::File>> {
     use std::os::fd::AsRawFd;
     use std::os::unix::fs::OpenOptionsExt;
-    let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).mode(0o600).open(dir.join(format!("{name}.lock")))?;
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .mode(0o600)
+        .open(dir.join(format!("{name}.lock")))?;
     if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
         let e = std::io::Error::last_os_error();
         return if e.kind() == std::io::ErrorKind::WouldBlock { Ok(None) } else { Err(e) };

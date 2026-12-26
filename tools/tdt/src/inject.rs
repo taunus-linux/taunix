@@ -1,8 +1,8 @@
 //! Touch injection through wlr-virtual-pointer: one virtual finger (press / drag / release at
 //! absolute positions). The shell and apps see it as a single touch point.
 use crate::seq::Step;
-use std::time::{Duration, Instant};
 use crate::wl::{millis, Wl};
+use std::time::{Duration, Instant};
 use wayland_client::protocol::wl_pointer::ButtonState;
 
 const BTN_LEFT: u32 = 0x110;

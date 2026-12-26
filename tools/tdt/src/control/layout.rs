@@ -9,7 +9,11 @@ pub fn host_layout(explicit: Option<&str>) -> (String, String) {
     if let Ok(l) = std::env::var("XKB_DEFAULT_LAYOUT") {
         return (l, std::env::var("XKB_DEFAULT_VARIANT").unwrap_or_default());
     }
-    let ctl = Command::new("localectl").arg("status").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+    let ctl = Command::new("localectl")
+        .arg("status")
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
     let field = |name: &str| {
         ctl.as_deref()
             .and_then(|t| t.lines().find_map(|l| l.trim().strip_prefix(name)))

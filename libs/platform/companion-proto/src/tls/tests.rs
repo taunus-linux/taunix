@@ -4,7 +4,11 @@ use std::io::{Read, Write};
 
 type Pair = (ClientConnection, ServerConnection);
 
-fn handshake(phone: &Identity, device: &Identity, pin: Option<Fingerprint>) -> Result<Pair, rustls::Error> {
+fn handshake(
+    phone: &Identity,
+    device: &Identity,
+    pin: Option<Fingerprint>,
+) -> Result<Pair, rustls::Error> {
     let name = ServerName::try_from(SERVER_NAME).unwrap();
     let mut c = ClientConnection::new(client_config(phone, pin)?, name)?;
     let mut s = ServerConnection::new(server_config(device)?)?;

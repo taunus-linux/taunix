@@ -23,7 +23,13 @@ fn main() {
             }
         }
     }
-    let seed = seed.unwrap_or_else(|| if new { taunus_wallpaper::new_seed() } else { taunus_wallpaper::current_seed() });
+    let seed = seed.unwrap_or_else(|| {
+        if new {
+            taunus_wallpaper::new_seed()
+        } else {
+            taunus_wallpaper::current_seed()
+        }
+    });
     let custom = out.is_some();
     let dir = out.unwrap_or_else(taunus_wallpaper::cache_dir);
     let t = std::time::Instant::now();
@@ -31,7 +37,11 @@ fn main() {
         Ok(wp) => {
             println!("seed {seed}  {:.0} ms", t.elapsed().as_secs_f64() * 1000.0);
             println!("{}\n{}", wp.sharp.display(), wp.blur.display());
-            println!("accent {}  surface {}", taunus_wallpaper::hex(wp.scheme.accent), taunus_wallpaper::hex(wp.scheme.surface));
+            println!(
+                "accent {}  surface {}",
+                taunus_wallpaper::hex(wp.scheme.accent),
+                taunus_wallpaper::hex(wp.scheme.surface)
+            );
             if new && !custom {
                 taunus_wallpaper::prune(seed);
             }

@@ -8,8 +8,18 @@ fn api() -> toml::Table {
 
 /// The wire keys api.toml lists for the type or event `name`.
 fn keys(api: &toml::Table, section: &str, name: &str) -> BTreeSet<String> {
-    let item = api[section].as_array().unwrap().iter().find(|t| t["name"].as_str() == Some(name)).unwrap_or_else(|| panic!("{name} is not in api.toml"));
-    item["fields"].as_array().unwrap().iter().map(|f| f["name"].as_str().unwrap().to_string()).collect()
+    let item = api[section]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"].as_str() == Some(name))
+        .unwrap_or_else(|| panic!("{name} is not in api.toml"));
+    item["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["name"].as_str().unwrap().to_string())
+        .collect()
 }
 
 fn keys_of<T: serde::Serialize>(v: &T) -> BTreeSet<String> {
@@ -19,13 +29,25 @@ fn keys_of<T: serde::Serialize>(v: &T) -> BTreeSet<String> {
 #[test]
 fn types_have_the_listed_keys() {
     let api = api();
-    let clock = Clock { timer: Some(Timer::default()), ringing: Some(Ring { kind: "alarm".into(), label: String::new(), ringtone: String::new(), since_ms: 0 }), ..Clock::default() };
+    let clock = Clock {
+        timer: Some(Timer::default()),
+        ringing: Some(Ring {
+            kind: "alarm".into(),
+            label: String::new(),
+            ringtone: String::new(),
+            since_ms: 0,
+        }),
+        ..Clock::default()
+    };
     assert_eq!(keys_of(&Alarm::default()), keys(&api, "types", "Alarm"));
     assert_eq!(keys_of(&Timer::default()), keys(&api, "types", "Timer"));
     assert_eq!(keys_of(&Stopwatch::default()), keys(&api, "types", "Stopwatch"));
     assert_eq!(keys_of(&clock), keys(&api, "types", "Clock"));
     assert_eq!(keys_of(clock.ringing.as_ref().unwrap()), keys(&api, "types", "Ring"));
-    assert_eq!(keys_of(&Snoozed { label: String::new(), at_ms: 0, ringtone: String::new() }), keys(&api, "types", "Snoozed"));
+    assert_eq!(
+        keys_of(&Snoozed { label: String::new(), at_ms: 0, ringtone: String::new() }),
+        keys(&api, "types", "Snoozed")
+    );
 }
 
 #[test]

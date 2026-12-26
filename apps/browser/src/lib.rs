@@ -31,7 +31,10 @@ pub enum Event {
     Title(String),
     Progress(f32),
     Loading(bool),
-    History { back: bool, forward: bool },
+    History {
+        back: bool,
+        forward: bool,
+    },
     /// a text field has focus (raise the keyboard) or lost it
     Editing(bool),
     /// a page could not load
@@ -97,7 +100,8 @@ thread_local! {
 }
 
 fn post(id: u64, ev: Event) {
-    let inner = VIEWS.with(|v| v.borrow().iter().find(|(i, _)| *i == id).and_then(|(_, w)| w.upgrade()));
+    let inner =
+        VIEWS.with(|v| v.borrow().iter().find(|(i, _)| *i == id).and_then(|(_, w)| w.upgrade()));
     let Some(inner) = inner else { return };
     let hs: Vec<Handler> = inner.handlers.borrow().clone();
     for h in hs {
@@ -205,22 +209,24 @@ impl WebView {
                     upload::ask(id, v["choose"]["multiple"] == true);
                     continue;
                 }
-                post_from_thread(id, move || if let Some(u) = v["url"].as_str() {
-                    Event::Url(u.into())
-                } else if let Some(t) = v["title"].as_str() {
-                    Event::Title(t.into())
-                } else if let Some(p) = v["progress"].as_f64() {
-                    Event::Progress(p as f32)
-                } else if let Some(l) = v["loading"].as_bool() {
-                    Event::Loading(l)
-                } else if let Some(h) = v["history"].as_array() {
-                    Event::History { back: h[0] == true, forward: h[1] == true }
-                } else if let Some(e) = v["error"].as_str() {
-                    Event::Error(e.into())
-                } else if let Some(e) = v["fatal"].as_str() {
-                    Event::Fatal(e.into())
-                } else {
-                    Event::Error(String::new())
+                post_from_thread(id, move || {
+                    if let Some(u) = v["url"].as_str() {
+                        Event::Url(u.into())
+                    } else if let Some(t) = v["title"].as_str() {
+                        Event::Title(t.into())
+                    } else if let Some(p) = v["progress"].as_f64() {
+                        Event::Progress(p as f32)
+                    } else if let Some(l) = v["loading"].as_bool() {
+                        Event::Loading(l)
+                    } else if let Some(h) = v["history"].as_array() {
+                        Event::History { back: h[0] == true, forward: h[1] == true }
+                    } else if let Some(e) = v["error"].as_str() {
+                        Event::Error(e.into())
+                    } else if let Some(e) = v["fatal"].as_str() {
+                        Event::Fatal(e.into())
+                    } else {
+                        Event::Error(String::new())
+                    }
                 });
             }
         });
@@ -239,7 +245,9 @@ impl WebView {
     fn send(&self, v: serde_json::Value) {
         let mut e = self.0.engine.borrow_mut();
         let dead = match e.as_mut() {
-            Some((c, stdin)) => c.try_wait().ok().flatten().is_some() || writeln!(stdin, "{v}").is_err(),
+            Some((c, stdin)) => {
+                c.try_wait().ok().flatten().is_some() || writeln!(stdin, "{v}").is_err()
+            }
             None => true,
         };
         if dead {
@@ -248,7 +256,11 @@ impl WebView {
     }
 
     fn alive(&self) -> bool {
-        self.0.engine.borrow_mut().as_mut().is_some_and(|(c, _)| c.try_wait().ok().flatten().is_none())
+        self.0
+            .engine
+            .borrow_mut()
+            .as_mut()
+            .is_some_and(|(c, _)| c.try_wait().ok().flatten().is_none())
     }
 
     /// Opens `url`. Plain words search the web; "example.com" becomes https://example.com.
@@ -406,18 +418,22 @@ pub fn normalize(input: &str) -> String {
     if t.is_empty() {
         return "about:blank".into();
     }
-    let has_scheme = ["http://", "https://", "about:", "file://", "data:"].iter().any(|s| t.starts_with(s));
+    let has_scheme =
+        ["http://", "https://", "about:", "file://", "data:"].iter().any(|s| t.starts_with(s));
     if has_scheme {
         return t.to_string();
     }
-    let hostish = !t.contains(' ') && (t.contains('.') || t.starts_with("localhost")) && !t.ends_with('.');
+    let hostish =
+        !t.contains(' ') && (t.contains('.') || t.starts_with("localhost")) && !t.ends_with('.');
     if hostish {
         return format!("https://{t}");
     }
     let q: String = t
         .bytes()
         .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
             b' ' => "+".into(),
             _ => format!("%{b:02X}"),
         })

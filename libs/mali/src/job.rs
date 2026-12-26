@@ -67,7 +67,12 @@ impl JobHeader {
 }
 
 /// A write-value job: header + payload, 56 bytes.
-pub fn write_value(index: u16, address: u64, kind: WriteValueType, value: u64) -> [u8; HEADER_SIZE + 24] {
+pub fn write_value(
+    index: u16,
+    address: u64,
+    kind: WriteValueType,
+    value: u64,
+) -> [u8; HEADER_SIZE + 24] {
     let mut b = [0u8; HEADER_SIZE + 24];
     let h = JobHeader { job_type: JobType::WriteValue as u8, index, ..JobHeader::default() };
     b[..HEADER_SIZE].copy_from_slice(&h.encode());
@@ -84,10 +89,20 @@ mod tests {
 
     #[test]
     fn header_packs_type_index_and_next() {
-        let h = JobHeader { job_type: JobType::WriteValue as u8, barrier: true, index: 3, dep1: 1, dep2: 2, next: 0x1234_5678_9abc };
+        let h = JobHeader {
+            job_type: JobType::WriteValue as u8,
+            barrier: true,
+            index: 3,
+            dep1: 1,
+            dep2: 2,
+            next: 0x1234_5678_9abc,
+        };
         let b = h.encode();
         assert_eq!(&b[..16], &[0u8; 16], "GPU-written words start at zero");
-        assert_eq!(u32::from_le_bytes(b[16..20].try_into().unwrap()), 1 | 2 << 1 | 1 << 8 | 3 << 16);
+        assert_eq!(
+            u32::from_le_bytes(b[16..20].try_into().unwrap()),
+            1 | 2 << 1 | 1 << 8 | 3 << 16
+        );
         assert_eq!(u32::from_le_bytes(b[20..24].try_into().unwrap()), 1 | 2 << 16);
         assert_eq!(u64::from_le_bytes(b[24..32].try_into().unwrap()), 0x1234_5678_9abc);
     }

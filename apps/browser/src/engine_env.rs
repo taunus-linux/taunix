@@ -3,10 +3,28 @@
 //! and the engine holds the key to the saved logins.
 
 const KEEP: &[&str] = &[
-    "WAYLAND_DISPLAY", "GDK_BACKEND", "GSK_RENDERER", "GDK_DISABLE", "GTK_A11Y", "NO_AT_BRIDGE",
-    "HOME", "USER", "LOGNAME", "PATH", "LANG", "LANGUAGE", "TZ",
-    "XDG_RUNTIME_DIR", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_SESSION_TYPE",
-    "DBUS_SESSION_BUS_ADDRESS", "TAUNUS_WEBVIEW_NO_GPU", "TAUNUS_WEBVIEW_KEY_FD", "TAUNUS_WEBVIEW_PRIVATE",
+    "WAYLAND_DISPLAY",
+    "GDK_BACKEND",
+    "GSK_RENDERER",
+    "GDK_DISABLE",
+    "GTK_A11Y",
+    "NO_AT_BRIDGE",
+    "HOME",
+    "USER",
+    "LOGNAME",
+    "PATH",
+    "LANG",
+    "LANGUAGE",
+    "TZ",
+    "XDG_RUNTIME_DIR",
+    "XDG_DATA_HOME",
+    "XDG_CACHE_HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_SESSION_TYPE",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "TAUNUS_WEBVIEW_NO_GPU",
+    "TAUNUS_WEBVIEW_KEY_FD",
+    "TAUNUS_WEBVIEW_PRIVATE",
 ];
 
 pub fn keep(name: &std::ffi::OsStr) -> bool {

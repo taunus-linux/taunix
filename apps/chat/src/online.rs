@@ -11,9 +11,14 @@ fn request(req: Value, wait: Duration) -> Result<Value, String> {
 }
 
 /// The final reply to `req`; the progress replies before it (`delta`, `thinking`, `tool`) go to `on_progress`.
-fn request_streamed(req: Value, wait: Duration, on_progress: &mut dyn FnMut(&Value)) -> Result<Value, String> {
+fn request_streamed(
+    req: Value,
+    wait: Duration,
+    on_progress: &mut dyn FnMut(&Value),
+) -> Result<Value, String> {
     let path = taunus_core::paths::runtime_dir().join("taunus-accountsd.sock");
-    let mut s = UnixStream::connect(path).map_err(|_| "the accounts service is not running".to_string())?;
+    let mut s =
+        UnixStream::connect(path).map_err(|_| "the accounts service is not running".to_string())?;
     s.set_read_timeout(Some(wait)).ok();
     let mut req = req;
     req["rid"] = json!(3);
@@ -22,7 +27,10 @@ fn request_streamed(req: Value, wait: Duration, on_progress: &mut dyn FnMut(&Val
         let line = line.map_err(|_| "no answer in time".to_string())?;
         match serde_json::from_str::<Value>(&line) {
             Ok(v) if v["reply"] == 3 => {
-                if v.get("answer").is_some() || v.get("error").is_some() || v.get("accounts").is_some() {
+                if v.get("answer").is_some()
+                    || v.get("error").is_some()
+                    || v.get("accounts").is_some()
+                {
                     return Ok(v);
                 }
                 on_progress(&v);
@@ -56,19 +64,33 @@ pub enum Event<'a> {
 /// `on_event` gets the answer as it comes (when the assistant streams), its reasoning and its tool calls.
 pub fn ask(convo: &[(String, String)], on_event: &mut dyn FnMut(Event)) -> Result<String, String> {
     let (q, earlier) = convo.split_last().ok_or("nothing to ask")?;
-    let earlier: Vec<Value> = earlier.iter().filter(|(r, _)| r != "system").map(|(r, c)| json!({"role": r, "content": c})).collect();
+    let earlier: Vec<Value> = earlier
+        .iter()
+        .filter(|(r, _)| r != "system")
+        .map(|(r, c)| json!({"role": r, "content": c}))
+        .collect();
     // the wait is between pieces
-    let v = request_streamed(json!({"ask": q.1, "conversation": earlier, "stream": true}), Duration::from_secs(180), &mut |v| {
-        if let Some(d) = v["delta"].as_str() {
-            on_event(Event::Text(d));
-        } else if let Some(t) = v["thinking"].as_str() {
-            on_event(Event::Thinking(t));
-        } else if v["tool"].is_object() {
-            on_event(Event::Tool(v["tool"]["name"].as_str().unwrap_or(""), &v["tool"]["input"]));
-        } else if v["tool_result"].is_object() {
-            on_event(Event::ToolDone(v["tool_result"]["text"].as_str().unwrap_or(""), v["tool_result"]["error"] == true));
-        }
-    })?;
+    let v = request_streamed(
+        json!({"ask": q.1, "conversation": earlier, "stream": true}),
+        Duration::from_secs(180),
+        &mut |v| {
+            if let Some(d) = v["delta"].as_str() {
+                on_event(Event::Text(d));
+            } else if let Some(t) = v["thinking"].as_str() {
+                on_event(Event::Thinking(t));
+            } else if v["tool"].is_object() {
+                on_event(Event::Tool(
+                    v["tool"]["name"].as_str().unwrap_or(""),
+                    &v["tool"]["input"],
+                ));
+            } else if v["tool_result"].is_object() {
+                on_event(Event::ToolDone(
+                    v["tool_result"]["text"].as_str().unwrap_or(""),
+                    v["tool_result"]["error"] == true,
+                ));
+            }
+        },
+    )?;
     match v["answer"].as_str() {
         Some(a) => Ok(a.to_string()),
         None => Err(v["error"].as_str().unwrap_or("Claude did not answer").to_string()),

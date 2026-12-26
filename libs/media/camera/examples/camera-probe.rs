@@ -16,16 +16,30 @@ fn main() -> Result<(), String> {
     let t0 = Instant::now();
     let pl = pipeline::open(c)?;
     println!("open {} ms, stride {}", t0.elapsed().as_millis(), pl.stream.stride);
-    let mut isp = isp::Isp::new(isp::Order::parse(&c.bayer).unwrap(), isp::Packing::parse(&c.packing).unwrap(), isp::Turn { rotation: c.rotation, mirror: c.front }, c.black_level);
+    let mut isp = isp::Isp::new(
+        isp::Order::parse(&c.bayer).unwrap(),
+        isp::Packing::parse(&c.packing).unwrap(),
+        isp::Turn { rotation: c.rotation, mirror: c.front },
+        c.black_level,
+    );
     let r = |id| pl.sensor.range(id).map(|(a, b, d)| (a, b, pl.sensor.get(id).unwrap_or(d)));
-    let mut ae = Exposure::new(r(v4l2::CID_EXPOSURE).ok_or("no exposure")?, r(v4l2::CID_ANALOGUE_GAIN).ok_or("no gain")?);
+    let mut ae = Exposure::new(
+        r(v4l2::CID_EXPOSURE).ok_or("no exposure")?,
+        r(v4l2::CID_ANALOGUE_GAIN).ok_or("no gain")?,
+    );
     let (w, h) = isp.out_size(pl.stream.width, pl.stream.height);
     let mut out = vec![0u8; (w * h * 3) as usize];
     let (mut busy, mut last) = (0u128, Instant::now());
     for i in 0..n {
         let f = pl.stream.next(1000)?.ok_or("timeout")?;
         let t = Instant::now();
-        let s = isp.process(f.data, pl.stream.stride as usize, pl.stream.width, pl.stream.height, &mut out);
+        let s = isp.process(
+            f.data,
+            pl.stream.stride as usize,
+            pl.stream.width,
+            pl.stream.height,
+            &mut out,
+        );
         busy += t.elapsed().as_micros();
         drop(f);
         isp.balance(&s);

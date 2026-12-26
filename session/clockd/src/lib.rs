@@ -140,7 +140,9 @@ impl Alarm {
         if !self.on {
             return None;
         }
-        (0..=7).map(|d| local_at(now, d, self.hour, self.minute)).find(|&t| t > now && (self.days == [false; 7] || self.days[weekday(t)]))
+        (0..=7)
+            .map(|d| local_at(now, d, self.hour, self.minute))
+            .find(|&t| t > now && (self.days == [false; 7] || self.days[weekday(t)]))
     }
 
     pub fn repeats(&self) -> bool {
@@ -155,22 +157,46 @@ impl Alarm {
             [true, true, true, true, true, true, true] => taunus_i18n::t!("clock.every-day"),
             [true, true, true, true, true, false, false] => taunus_i18n::t!("clock.weekdays"),
             [false, false, false, false, false, true, true] => taunus_i18n::t!("clock.weekends"),
-            d => N.iter().zip(d).filter(|(_, on)| *on).map(|(n, _)| *n).collect::<Vec<_>>().join(", "),
+            d => N
+                .iter()
+                .zip(d)
+                .filter(|(_, on)| *on)
+                .map(|(n, _)| *n)
+                .collect::<Vec<_>>()
+                .join(", "),
         }
     }
 }
 
 impl Clock {
     fn alarm_due(a: &Alarm, at_ms: i64) -> Due {
-        Due { at_ms, kind: "alarm", label: a.label.clone(), ringtone: a.ringtone.clone(), id: Some(a.id) }
+        Due {
+            at_ms,
+            kind: "alarm",
+            label: a.label.clone(),
+            ringtone: a.ringtone.clone(),
+            id: Some(a.id),
+        }
     }
 
     fn snooze_due(s: &Snoozed) -> Due {
-        Due { at_ms: s.at_ms, kind: "alarm", label: s.label.clone(), ringtone: s.ringtone.clone(), id: None }
+        Due {
+            at_ms: s.at_ms,
+            kind: "alarm",
+            label: s.label.clone(),
+            ringtone: s.ringtone.clone(),
+            id: None,
+        }
     }
 
     fn timer_due(&self, at_ms: i64) -> Due {
-        Due { at_ms, kind: "timer", label: taunus_i18n::t!("clock.timer"), ringtone: self.timer_ringtone.clone(), id: None }
+        Due {
+            at_ms,
+            kind: "timer",
+            label: taunus_i18n::t!("clock.timer"),
+            ringtone: self.timer_ringtone.clone(),
+            id: None,
+        }
     }
 
     /// The next thing that rings after `now`.
@@ -185,16 +211,30 @@ impl Clock {
     /// Everything that rings now: alarms due after `after` and by `now`, every snooze and the timer once they are
     /// over (also when they ran out while the device was off). Ordered by time.
     pub fn due(&self, after: i64, now: i64) -> Vec<Due> {
-        let mut v: Vec<_> = self.alarms.iter().filter_map(|a| a.next(after).filter(|&t| t <= now).map(|t| Self::alarm_due(a, t))).collect();
+        let mut v: Vec<_> = self
+            .alarms
+            .iter()
+            .filter_map(|a| a.next(after).filter(|&t| t <= now).map(|t| Self::alarm_due(a, t)))
+            .collect();
         v.extend(self.snoozed.iter().filter(|s| s.at_ms <= now).map(Self::snooze_due));
-        v.extend(self.timer.as_ref().and_then(|t| t.end_ms).filter(|&e| e <= now).map(|e| self.timer_due(e)));
+        v.extend(
+            self.timer
+                .as_ref()
+                .and_then(|t| t.end_ms)
+                .filter(|&e| e <= now)
+                .map(|e| self.timer_due(e)),
+        );
         v.sort_by_key(|d| d.at_ms);
         v
     }
 
     /// The next alarm (for "Next: Wed 06:30"), not timers.
     pub fn next_alarm(&self, now: i64) -> Option<i64> {
-        self.alarms.iter().filter_map(|a| a.next(now)).chain(self.snoozed.iter().map(|s| s.at_ms)).min()
+        self.alarms
+            .iter()
+            .filter_map(|a| a.next(now))
+            .chain(self.snoozed.iter().map(|s| s.at_ms))
+            .min()
     }
 }
 
@@ -242,7 +282,12 @@ mod tests {
         assert_eq!(t.left(2_000_000), 0);
         let s = Stopwatch { since_ms: Some(1000), acc_ms: 500, laps: vec![] };
         assert_eq!(s.elapsed(3000), 2500);
-        let c = Clock { timer: Some(t), snoozed: vec![Snoozed { label: "x".into(), at_ms: 900_000, ringtone: "s.ogg".into() }], timer_ringtone: "t.ogg".into(), ..Default::default() };
+        let c = Clock {
+            timer: Some(t),
+            snoozed: vec![Snoozed { label: "x".into(), at_ms: 900_000, ringtone: "s.ogg".into() }],
+            timer_ringtone: "t.ogg".into(),
+            ..Default::default()
+        };
         assert_eq!(c.next_due(0).map(|d| (d.at_ms, d.kind)), Some((900_000, "alarm")));
         assert_eq!(c.due(0, 950_000).len(), 1);
         let tones: Vec<_> = c.due(0, 1_000_000).into_iter().map(|d| (d.kind, d.ringtone)).collect();

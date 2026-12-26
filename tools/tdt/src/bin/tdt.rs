@@ -106,7 +106,8 @@ fn connect_as(host: &str, root: bool, verbose: bool) -> Result<Session, String> 
     let public = key.verifying_key().to_bytes();
     let client_nonce = keys::random_bytes::<32>().map_err(|e| e.to_string())?;
     let sig = keys::sign(&key, &keys::client_message(role, &device, &device_nonce, &client_nonce));
-    write_frame(&mut stream, Kind::Auth, &[&public[..], &client_nonce, &sig[..]].concat()).map_err(|e| e.to_string())?;
+    write_frame(&mut stream, Kind::Auth, &[&public[..], &client_nonce, &sig[..]].concat())
+        .map_err(|e| e.to_string())?;
     // the daemon proves it holds the key; only then the key is compared with the remembered one
     let (kind, proof) = read_frame(&mut stream).map_err(|e| format!("auth: {e}"))?;
     if kind == Kind::Deny {
@@ -116,7 +117,11 @@ fn connect_as(host: &str, root: bool, verbose: bool) -> Result<Session, String> 
         (Kind::Proof, Ok(p)) => p,
         _ => return Err("the device did not prove its key".into()),
     };
-    if !keys::verify(&device, &keys::device_message(role, &public, &device_nonce, &client_nonce), &proof) {
+    if !keys::verify(
+        &device,
+        &keys::device_message(role, &public, &device_nonce, &client_nonce),
+        &proof,
+    ) {
         return Err("the device's key proof is wrong: not talking to it".into());
     }
     let pinned_host = addr.rsplit_once(':').map(|(h, _)| h).unwrap_or(&addr).to_string();
@@ -131,7 +136,10 @@ fn connect_as(host: &str, root: bool, verbose: bool) -> Result<Session, String> 
             Kind::Ok => break,
             Kind::Wait => {
                 if verbose || true {
-                    eprintln!("tdt: waiting for permission on the device (key {}) ...", String::from_utf8_lossy(&p));
+                    eprintln!(
+                        "tdt: waiting for permission on the device (key {}) ...",
+                        String::from_utf8_lossy(&p)
+                    );
                 }
                 stream.set_read_timeout(Some(Duration::from_secs(70))).ok();
             }
@@ -243,7 +251,13 @@ fn shell(host: &str, cmd: &[String]) -> i32 {
             let now = term_size();
             if now != last {
                 last = now;
-                if write_frame(&mut *out.lock().unwrap(), Kind::Resize, format!("{} {}", now.0, now.1).as_bytes()).is_err() {
+                if write_frame(
+                    &mut *out.lock().unwrap(),
+                    Kind::Resize,
+                    format!("{} {}", now.0, now.1).as_bytes(),
+                )
+                .is_err()
+                {
                     break;
                 }
             }
@@ -270,7 +284,11 @@ fn wait_reboot(host: &str) -> i32 {
         eprintln!(" timed out");
         false
     };
-    if step("restarting", false, 60) && step("waiting for the device", true, 300) { 0 } else { 1 }
+    if step("restarting", false, 60) && step("waiting for the device", true, 300) {
+        0
+    } else {
+        1
+    }
 }
 
 /// The text to type for `tdt type -s`: a line from stdin. On a terminal it is asked for without echo and
@@ -314,7 +332,11 @@ const CHUNK: usize = 64 * 1024;
 fn base_name(path: &str) -> String {
     let p = path.trim_end_matches('/');
     let n = p.rsplit('/').next().unwrap_or("");
-    if n.is_empty() || n == "." || n == ".." { "root".into() } else { n.to_string() }
+    if n.is_empty() || n == "." || n == ".." {
+        "root".into()
+    } else {
+        n.to_string()
+    }
 }
 
 /// Send `src` (file or directory) to `remote`. Returns the exit code of the device.
@@ -322,18 +344,24 @@ fn push_one(host: &str, src: &str, remote: &str) -> i32 {
     let meta = std::fs::metadata(src).unwrap_or_else(|e| die(&format!("{src}: {e}")));
     let root = ROOT.load(Ordering::Relaxed);
     let mut s = connect(host, false).unwrap_or_else(|e| die(&e));
-    let name = base_name(&std::fs::canonicalize(src).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| src.to_string()));
+    let name = base_name(
+        &std::fs::canonicalize(src)
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_else(|_| src.to_string()),
+    );
     let mut total = 0usize;
     let mut tar = None;
     if meta.is_dir() {
-        s.request("push", &format!("{remote}\ntar\n{name}")).unwrap_or_else(|e| die(&e.to_string()));
+        s.request("push", &format!("{remote}\ntar\n{name}"))
+            .unwrap_or_else(|e| die(&e.to_string()));
         let mut cmd = Command::new("tar");
         cmd.args(["-c", "-C", src]);
         if root {
             cmd.args(["--owner=0", "--group=0", "--numeric-owner"]);
         }
         cmd.arg(".");
-        let mut child = cmd.stdout(Stdio::piped()).spawn().unwrap_or_else(|e| die(&format!("tar: {e}")));
+        let mut child =
+            cmd.stdout(Stdio::piped()).spawn().unwrap_or_else(|e| die(&format!("tar: {e}")));
         let mut r = child.stdout.take().unwrap();
         let mut buf = vec![0u8; CHUNK];
         while let Ok(n) = r.read(&mut buf) {
@@ -342,13 +370,14 @@ fn push_one(host: &str, src: &str, remote: &str) -> i32 {
             }
             total += n;
             if write_frame(&mut *s.out.lock().unwrap(), Kind::Stdin, &buf[..n]).is_err() {
-                break;      // the device stopped listening: its error follows
+                break; // the device stopped listening: its error follows
             }
         }
         tar = Some(child);
     } else {
         use std::os::unix::fs::PermissionsExt;
-        s.request("push", &format!("{remote}\n{:o}\n{name}", meta.permissions().mode() & 0o7777)).unwrap_or_else(|e| die(&e.to_string()));
+        s.request("push", &format!("{remote}\n{:o}\n{name}", meta.permissions().mode() & 0o7777))
+            .unwrap_or_else(|e| die(&e.to_string()));
         let mut f = std::fs::File::open(src).unwrap_or_else(|e| die(&format!("{src}: {e}")));
         let mut buf = vec![0u8; CHUNK];
         while let Ok(n) = f.read(&mut buf) {
@@ -388,15 +417,21 @@ fn pull_one(host: &str, remote: &str, local: &str) -> i32 {
             Err(e) => die(&format!("connection lost: {e}")),
         }
     };
-    let into_dir = local.ends_with('/') || std::fs::metadata(local).map(|m| m.is_dir()).unwrap_or(false);
-    let target = if into_dir { std::path::Path::new(local).join(base_name(remote)) } else { std::path::PathBuf::from(local) };
+    let into_dir =
+        local.ends_with('/') || std::fs::metadata(local).map(|m| m.is_dir()).unwrap_or(false);
+    let target = if into_dir {
+        std::path::Path::new(local).join(base_name(remote))
+    } else {
+        std::path::PathBuf::from(local)
+    };
     let mut total = 0usize;
     enum Sink {
         File(std::fs::File, std::path::PathBuf),
         Tar(std::process::Child),
     }
     let mut sink = if header.trim() == "tar" {
-        std::fs::create_dir_all(&target).unwrap_or_else(|e| die(&format!("{}: {e}", target.display())));
+        std::fs::create_dir_all(&target)
+            .unwrap_or_else(|e| die(&format!("{}: {e}", target.display())));
         Sink::Tar(
             Command::new("tar")
                 .args(["-x", "-C"])
@@ -412,7 +447,8 @@ fn pull_one(host: &str, remote: &str, local: &str) -> i32 {
         }
         let mode = parts.next().and_then(|m| u32::from_str_radix(m, 8).ok()).unwrap_or(0o644);
         let part = std::path::PathBuf::from(format!("{}.tdt-part", target.display()));
-        let f = std::fs::File::create(&part).unwrap_or_else(|e| die(&format!("{}: {e}", target.display())));
+        let f = std::fs::File::create(&part)
+            .unwrap_or_else(|e| die(&format!("{}: {e}", target.display())));
         use std::os::unix::fs::PermissionsExt;
         let _ = f.set_permissions(std::fs::Permissions::from_mode(mode));
         Sink::File(f, part)
@@ -424,7 +460,9 @@ fn pull_one(host: &str, remote: &str, local: &str) -> i32 {
                 total += p.len();
                 let ok = match &mut sink {
                     Sink::File(f, _) => f.write_all(&p).is_ok(),
-                    Sink::Tar(c) => c.stdin.as_mut().map(|i| i.write_all(&p).is_ok()).unwrap_or(false),
+                    Sink::Tar(c) => {
+                        c.stdin.as_mut().map(|i| i.write_all(&p).is_ok()).unwrap_or(false)
+                    }
                 };
                 if !ok {
                     eprintln!("tdt: cannot write {}", target.display());
@@ -447,7 +485,8 @@ fn pull_one(host: &str, remote: &str, local: &str) -> i32 {
         Sink::File(f, part) => {
             drop(f);
             if code == 0 {
-                std::fs::rename(&part, &target).unwrap_or_else(|e| die(&format!("{}: {e}", target.display())));
+                std::fs::rename(&part, &target)
+                    .unwrap_or_else(|e| die(&format!("{}: {e}", target.display())));
             } else {
                 let _ = std::fs::remove_file(&part);
             }
@@ -472,7 +511,7 @@ fn push(host: &str, rest: &[String]) -> i32 {
     let (srcs, remote) = rest.split_at(rest.len() - 1);
     let mut remote = remote[0].clone();
     if srcs.len() > 1 && !remote.ends_with('/') {
-        remote.push('/');       // several items need a directory to land in
+        remote.push('/'); // several items need a directory to land in
     }
     let mut worst = 0;
     for src in srcs {
@@ -488,7 +527,11 @@ fn pull(host: &str, rest: &[String]) -> i32 {
     if rest.is_empty() {
         die("usage: tdt pull <remote>... [local]");
     }
-    let (srcs, local) = if rest.len() == 1 { (rest, ".".to_string()) } else { (&rest[..rest.len() - 1], rest[rest.len() - 1].clone()) };
+    let (srcs, local) = if rest.len() == 1 {
+        (rest, ".".to_string())
+    } else {
+        (&rest[..rest.len() - 1], rest[rest.len() - 1].clone())
+    };
     let local = if srcs.len() > 1 && !local.ends_with('/') { format!("{local}/") } else { local };
     let mut worst = 0;
     for src in srcs {
@@ -511,7 +554,11 @@ fn remote(host: &str, rest: &[String], window: bool) -> i32 {
         _ => die("usage: tdt mirror|control [--layout L[:V]]"),
     };
     let s = connect(host, false).unwrap_or_else(|e| die(&e));
-    let result = if window { mirror(s.stream, layout) } else { tdt::control::capture::run(s.stream, layout) };
+    let result = if window {
+        mirror(s.stream, layout)
+    } else {
+        tdt::control::capture::run(s.stream, layout)
+    };
     match result {
         Ok(()) => 0,
         Err(e) => {
@@ -535,7 +582,15 @@ fn timestamp() -> String {
     let t = unsafe { libc::time(std::ptr::null_mut()) };
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
     unsafe { libc::localtime_r(&t, &mut tm) };
-    format!("{:04}{:02}{:02}-{:02}{:02}{:02}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec)
+    format!(
+        "{:04}{:02}{:02}-{:02}{:02}{:02}",
+        tm.tm_year + 1900,
+        tm.tm_mon + 1,
+        tm.tm_mday,
+        tm.tm_hour,
+        tm.tm_min,
+        tm.tm_sec
+    )
 }
 
 fn main() {
@@ -599,8 +654,17 @@ fn main() {
                 s.request("info", "").ok();
                 let mut text = Vec::new();
                 s.drain(&mut text);
-                let root = if host.contains(':') { "" } else if connect_as(&host, true, false).is_ok() { "root: on" } else { "root: off" };
-                println!("{host}\tdevice\t{} {root}", String::from_utf8_lossy(&text).replace('\n', " ").trim());
+                let root = if host.contains(':') {
+                    ""
+                } else if connect_as(&host, true, false).is_ok() {
+                    "root: on"
+                } else {
+                    "root: off"
+                };
+                println!(
+                    "{host}\tdevice\t{} {root}",
+                    String::from_utf8_lossy(&text).replace('\n', " ").trim()
+                );
                 0
             }
             Err(e) => {
@@ -615,7 +679,8 @@ fn main() {
             if rest.is_empty() {
                 die("usage: tdt ui <taunus-shell args>, e.g. tdt ui --home");
             }
-            let quoted: Vec<String> = rest.iter().map(|a| format!("'{}'", a.replace('\'', "'\\''"))).collect();
+            let quoted: Vec<String> =
+                rest.iter().map(|a| format!("'{}'", a.replace('\'', "'\\''"))).collect();
             shell(&host, &["taunus-shell".to_string(), quoted.join(" ")])
         }
         "press" => {
@@ -625,14 +690,16 @@ fn main() {
             shell(&host, &["taunus-shell".to_string(), format!("--vkey {code}")])
         }
         "screenshot" => {
-            let target = rest.first().cloned().unwrap_or_else(|| format!("screenshot-{}.png", timestamp()));
+            let target =
+                rest.first().cloned().unwrap_or_else(|| format!("screenshot-{}.png", timestamp()));
             let mut png = Vec::new();
             let code = simple(&host, "screenshot", "", &mut png);
             if code == 0 {
                 if target == "-" {
                     io::stdout().write_all(&png).unwrap_or_else(|e| die(&e.to_string()));
                 } else {
-                    std::fs::write(&target, &png).unwrap_or_else(|e| die(&format!("{target}: {e}")));
+                    std::fs::write(&target, &png)
+                        .unwrap_or_else(|e| die(&format!("{target}: {e}")));
                     eprintln!("{target} ({} KiB)", png.len() / 1024);
                 }
             }
@@ -644,7 +711,9 @@ fn main() {
             let mut it = rest.iter();
             while let Some(a) = it.next() {
                 match a.as_str() {
-                    "-a" | "--app" => filter = it.next().cloned().unwrap_or_else(|| die("-a needs an app name")),
+                    "-a" | "--app" => {
+                        filter = it.next().cloned().unwrap_or_else(|| die("-a needs an app name"))
+                    }
                     f => target = Some(f.to_string()),
                 }
             }
@@ -652,10 +721,15 @@ fn main() {
             let code = simple(&host, &format!("layout {filter}"), "", &mut text);
             if code == 0 {
                 match target.as_deref() {
-                    None | Some("-") => io::stdout().write_all(&text).unwrap_or_else(|e| die(&e.to_string())),
+                    None | Some("-") => {
+                        io::stdout().write_all(&text).unwrap_or_else(|e| die(&e.to_string()))
+                    }
                     Some(t) => {
                         std::fs::write(t, &text).unwrap_or_else(|e| die(&format!("{t}: {e}")));
-                        eprintln!("{t} ({} lines)", text.split(|b| *b == b'\n').count().saturating_sub(1));
+                        eprintln!(
+                            "{t} ({} lines)",
+                            text.split(|b| *b == b'\n').count().saturating_sub(1)
+                        );
                     }
                 }
             }
@@ -663,7 +737,8 @@ fn main() {
         }
         "reboot" | "shutdown" | "poweroff" => {
             let verb = if cmd == "reboot" { "reboot" } else { "shutdown" };
-            let recovery = verb == "reboot" && rest.iter().any(|a| a == "recovery" || a == "--recovery");
+            let recovery =
+                verb == "reboot" && rest.iter().any(|a| a == "recovery" || a == "--recovery");
             let req = if recovery { "reboot recovery" } else { verb };
             let code = simple(&host, req, "", io::sink());
             let wait = !recovery && rest.iter().any(|a| a == "-w" || a == "--wait");
@@ -671,7 +746,16 @@ fn main() {
                 wait_reboot(&host)
             } else {
                 if code == 0 {
-                    eprintln!("{}", if recovery { "restarting into recovery" } else if verb == "reboot" { "restarting" } else { "switching off" });
+                    eprintln!(
+                        "{}",
+                        if recovery {
+                            "restarting into recovery"
+                        } else if verb == "reboot" {
+                            "restarting"
+                        } else {
+                            "switching off"
+                        }
+                    );
                 }
                 code
             }

@@ -56,8 +56,14 @@ impl Label {
     fn lines(self) -> Option<[(usize, usize, &'static [u8]); 2]> {
         match self {
             Label::None => None,
-            Label::Update => Some([bitmap(include_bytes!("../assets/update_title.a8")), bitmap(include_bytes!("../assets/update_note.a8"))]),
-            Label::Setup => Some([bitmap(include_bytes!("../assets/setup_title.a8")), bitmap(include_bytes!("../assets/setup_note.a8"))]),
+            Label::Update => Some([
+                bitmap(include_bytes!("../assets/update_title.a8")),
+                bitmap(include_bytes!("../assets/update_note.a8")),
+            ]),
+            Label::Setup => Some([
+                bitmap(include_bytes!("../assets/setup_title.a8")),
+                bitmap(include_bytes!("../assets/setup_note.a8")),
+            ]),
         }
     }
 }
@@ -81,11 +87,27 @@ fn pixel(x: usize, y: usize, (lw, lh): (usize, usize), fill: f32, label: Label) 
         let (_, by) = bar_pos(lw, lh);
         let ty = by + BAR_H + 48;
         let ny = ty + th + 6;
-        if y >= ty && y < ty + th && x >= lw.saturating_sub(tw) / 2 && x < lw.saturating_sub(tw) / 2 + tw {
-            return mix(BG, [236, 238, 242], title[(y - ty) * tw + (x - lw.saturating_sub(tw) / 2)] as f32 / 255.0);
+        if y >= ty
+            && y < ty + th
+            && x >= lw.saturating_sub(tw) / 2
+            && x < lw.saturating_sub(tw) / 2 + tw
+        {
+            return mix(
+                BG,
+                [236, 238, 242],
+                title[(y - ty) * tw + (x - lw.saturating_sub(tw) / 2)] as f32 / 255.0,
+            );
         }
-        if y >= ny && y < ny + nh && x >= lw.saturating_sub(nw) / 2 && x < lw.saturating_sub(nw) / 2 + nw {
-            return mix(BG, [160, 165, 176], note[(y - ny) * nw + (x - lw.saturating_sub(nw) / 2)] as f32 / 255.0);
+        if y >= ny
+            && y < ny + nh
+            && x >= lw.saturating_sub(nw) / 2
+            && x < lw.saturating_sub(nw) / 2 + nw
+        {
+            return mix(
+                BG,
+                [160, 165, 176],
+                note[(y - ny) * nw + (x - lw.saturating_sub(nw) / 2)] as f32 / 255.0,
+            );
         }
     }
     let top = lh.saturating_sub(wh + 56 + BAR_H) / 2;
@@ -98,7 +120,9 @@ fn pixel(x: usize, y: usize, (lw, lh): (usize, usize), fill: f32, label: Label) 
         // rounded ends: distance to the capsule
         let r = BAR_H as f32 / 2.0;
         let cx = (x as f32 + 0.5 - bx as f32).clamp(r, BAR_W as f32 - r);
-        let d = ((x as f32 + 0.5 - bx as f32 - cx).powi(2) + (y as f32 + 0.5 - by as f32 - r).powi(2)).sqrt();
+        let d = ((x as f32 + 0.5 - bx as f32 - cx).powi(2)
+            + (y as f32 + 0.5 - by as f32 - r).powi(2))
+        .sqrt();
         let cover = (r + 0.5 - d).clamp(0.0, 1.0);
         let on = (x - bx) as f32 + 0.5 <= fill * BAR_W as f32;
         let c = if on { ACCENT } else { mix(BG, [255, 255, 255], 0.13) };
@@ -114,14 +138,26 @@ fn main() {
         let mut out = format!("P6\n{SHOT_W} {SHOT_H}\n255\n").into_bytes();
         for y in 0..SHOT_H {
             for x in 0..SHOT_W {
-                out.extend_from_slice(&pixel(x, y, (SHOT_W, SHOT_H), pct / 100.0, match a.get(3).map(String::as_str) { Some("update") => Label::Update, Some("setup") => Label::Setup, _ => Label::None }));
+                out.extend_from_slice(&pixel(
+                    x,
+                    y,
+                    (SHOT_W, SHOT_H),
+                    pct / 100.0,
+                    match a.get(3).map(String::as_str) {
+                        Some("update") => Label::Update,
+                        Some("setup") => Label::Setup,
+                        _ => Label::None,
+                    },
+                ));
             }
         }
-        std::fs::write(a.get(1).map(String::as_str).unwrap_or("/tmp/splash.ppm"), out).expect("write");
+        std::fs::write(a.get(1).map(String::as_str).unwrap_or("/tmp/splash.ppm"), out)
+            .expect("write");
         return;
     }
     // `--update BYTES`: a system image of that size is being written (taunus-flash)
-    let update = (a.first().map(String::as_str) == Some("--update")).then(|| a.get(1).and_then(|n| n.parse().ok()).unwrap_or(1));
+    let update = (a.first().map(String::as_str) == Some("--update"))
+        .then(|| a.get(1).and_then(|n| n.parse().ok()).unwrap_or(1));
     run(update);
 }
 
@@ -193,11 +229,22 @@ impl Fb {
         let fd = f.into_raw_fd();
         let mut v = VarInfo::default();
         let mut x: FixInfo = unsafe { std::mem::zeroed() };
-        if unsafe { libc::ioctl(fd, 0x4600, &mut v) } != 0 || unsafe { libc::ioctl(fd, 0x4602, &mut x) } != 0 {
+        if unsafe { libc::ioctl(fd, 0x4600, &mut v) } != 0
+            || unsafe { libc::ioctl(fd, 0x4602, &mut x) } != 0
+        {
             return None;
         }
         let len = x.smem_len as usize;
-        let map = unsafe { libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, fd, 0) };
+        let map = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                len,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED,
+                fd,
+                0,
+            )
+        };
         if map == libc::MAP_FAILED || v.bits_per_pixel < 24 {
             return None;
         }
@@ -242,7 +289,9 @@ impl Fb {
                     continue;
                 }
                 let c = pixel(lx, ly, (lw, lh), fill, label);
-                let v = (c[0] as u32) << self.shifts[0] | (c[1] as u32) << self.shifts[1] | (c[2] as u32) << self.shifts[2];
+                let v = (c[0] as u32) << self.shifts[0]
+                    | (c[1] as u32) << self.shifts[1]
+                    | (c[2] as u32) << self.shifts[2];
                 let off = fy * self.stride + fx * self.bytes;
                 if off + 4 <= self.len {
                     unsafe { (self.map.add(off) as *mut u32).write_unaligned(v) };
@@ -281,12 +330,17 @@ fn quiet_console() {
 // ---------------------------------------------------------------- progress
 
 fn names(dir: &str) -> Vec<String> {
-    std::fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect()).unwrap_or_default()
+    std::fs::read_dir(dir)
+        .map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect())
+        .unwrap_or_default()
 }
 
 /// Share of the services of the boot runlevels that are up.
 fn services_up() -> f32 {
-    let mut all: Vec<String> = ["sysinit", "boot", "default"].iter().flat_map(|l| names(&format!("/etc/runlevels/{l}"))).collect();
+    let mut all: Vec<String> = ["sysinit", "boot", "default"]
+        .iter()
+        .flat_map(|l| names(&format!("/etc/runlevels/{l}")))
+        .collect();
     all.sort();
     all.dedup();
     if all.is_empty() {
@@ -378,7 +432,10 @@ fn run(update: Option<u64>) {
                 if up >= 0.999 && done_at.is_none() {
                     done_at = Some(Instant::now());
                 }
-                (Source::Services, if ready { 1.0 } else { target(up, done_at.map(|t| t.elapsed())) })
+                (
+                    Source::Services,
+                    if ready { 1.0 } else { target(up, done_at.map(|t| t.elapsed())) },
+                )
             }
         };
         // another job took over the bar (first-boot setup finished, the services start): it starts over

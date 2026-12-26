@@ -38,7 +38,9 @@ impl Problem {
         match (state, error) {
             ("rejected", "") | ("cancelled", "cancelled on this device") => None,
             (_, "no answer before the deadline") => Some(Problem::Timeout),
-            (_, e) if e.starts_with("not enough free space") => Some(Problem::NoSpace(e.to_string())),
+            (_, e) if e.starts_with("not enough free space") => {
+                Some(Problem::NoSpace(e.to_string()))
+            }
             ("cancelled", _) => Some(Problem::Cancelled),
             (_, e) => Some(Problem::Other(e.to_string())),
         }
@@ -106,9 +108,17 @@ impl Share {
             Phase::Asking => (0, t!("share.wants", self.from), String::new(), String::new(), 0.0),
             Phase::Receiving { done } => {
                 let part = *done as f64 / self.bytes.max(1) as f64;
-                (1, t!("share.receiving", self.from), t!("share.of", taunus_fs::size(*done), size), String::new(), part.min(1.0) as f32)
+                (
+                    1,
+                    t!("share.receiving", self.from),
+                    t!("share.of", taunus_fs::size(*done), size),
+                    String::new(),
+                    part.min(1.0) as f32,
+                )
             }
-            Phase::Saved => (2, t!("share.received", self.from), t!("share.saved", folder), String::new(), 1.0),
+            Phase::Saved => {
+                (2, t!("share.received", self.from), t!("share.saved", folder), String::new(), 1.0)
+            }
             Phase::Failed(problem) => {
                 let (status, detail) = problem.text();
                 (3, t!("share.nothing", self.from), status, detail, 0.0)
@@ -136,13 +146,19 @@ mod tests {
     #[test]
     fn what_the_card_shows() {
         let home = Path::new("/home/pad");
-        assert_eq!(shown(Path::new("/home/pad/Pictures/Backgrounds"), home), "Pictures › Backgrounds");
+        assert_eq!(
+            shown(Path::new("/home/pad/Pictures/Backgrounds"), home),
+            "Pictures › Backgrounds"
+        );
         assert_eq!(shown(Path::new("/home/pad"), home), "/home/pad");
         assert_eq!(shown(Path::new("/media/x"), home), "/media/x");
         assert_eq!(clean("a\nPIN 0000\u{7}"), "aPIN 0000");
         assert_eq!(clean(&"x".repeat(200)).chars().count(), 160);
         assert_eq!(short("notes.pdf"), "notes.pdf");
-        assert_eq!(short("IMG_20261205_184233_beach_sunset_edited.jpg"), "IMG_20261205_1842…edited.jpg");
+        assert_eq!(
+            short("IMG_20261205_184233_beach_sunset_edited.jpg"),
+            "IMG_20261205_1842…edited.jpg"
+        );
     }
 
     #[test]
@@ -150,8 +166,17 @@ mod tests {
         assert_eq!(Problem::of("rejected", ""), None);
         assert_eq!(Problem::of("cancelled", "cancelled on this device"), None);
         assert_eq!(Problem::of("cancelled", "cancelled by the sender"), Some(Problem::Cancelled));
-        assert_eq!(Problem::of("rejected", "no answer before the deadline"), Some(Problem::Timeout));
-        assert!(matches!(Problem::of("rejected", "not enough free space in /x"), Some(Problem::NoSpace(_))));
-        assert_eq!(Problem::of("failed", "connection reset"), Some(Problem::Other("connection reset".into())));
+        assert_eq!(
+            Problem::of("rejected", "no answer before the deadline"),
+            Some(Problem::Timeout)
+        );
+        assert!(matches!(
+            Problem::of("rejected", "not enough free space in /x"),
+            Some(Problem::NoSpace(_))
+        ));
+        assert_eq!(
+            Problem::of("failed", "connection reset"),
+            Some(Problem::Other("connection reset".into()))
+        );
     }
 }

@@ -63,7 +63,12 @@ fn watch(tx: Sender, state: Arc<Mutex<State>>, alive: Arc<()>) {
                 let _ = tx.send(&ToLink::Info(info));
             }
         }
-        let listening = state.lock().unwrap().peers.iter().any(|p| matches!(p.role, Role::Guest | Role::Companion));
+        let listening = state
+            .lock()
+            .unwrap()
+            .peers
+            .iter()
+            .any(|p| matches!(p.role, Role::Guest | Role::Companion));
         if listening {
             if let Ok(a) = audio::get() {
                 let before = state.lock().unwrap().audio.replace(a);

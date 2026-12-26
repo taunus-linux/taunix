@@ -8,7 +8,9 @@ use taunus_fs::chooser::Request;
 
 struct P(Rc<MinimalSoftwareWindow>);
 impl slint::platform::Platform for P {
-    fn create_window_adapter(&self) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
+    fn create_window_adapter(
+        &self,
+    ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
         Ok(self.0.clone())
     }
 }
@@ -51,7 +53,8 @@ pub fn rig(request: Option<Request>, tv: bool) -> Rig {
     if tv {
         taunus_focus::note_key();
     }
-    let control = control::wire(&ui, Browser::new(taunus_fs::Root::new(home.path()).unwrap(), request));
+    let control =
+        control::wire(&ui, Browser::new(taunus_fs::Root::new(home.path()).unwrap(), request));
     ui.show().unwrap();
     win.dispatch_event(WindowEvent::WindowActiveChanged(true));
     let r = Rig { ui, control, home, win, size };
@@ -105,7 +108,13 @@ impl Rig {
     }
 
     pub fn row(&self, name: &str) -> i32 {
-        self.control.borrow().browser.entries.iter().position(|e| e.name == name).unwrap_or_else(|| panic!("no {name}")) as i32
+        self.control
+            .borrow()
+            .browser
+            .entries
+            .iter()
+            .position(|e| e.name == name)
+            .unwrap_or_else(|| panic!("no {name}")) as i32
     }
 
     pub fn shot(&self, name: &str) {
@@ -113,7 +122,9 @@ impl Rig {
         self.settle();
         let rgb: Vec<u8> = self.draw().iter().flat_map(|p| [p.r, p.g, p.b]).collect();
         std::fs::create_dir_all(&d).unwrap();
-        let image = taunus_wallpaper::Image { w: self.size.0 as usize, h: self.size.1 as usize, rgb };
-        taunus_wallpaper::write_png(&image, &std::path::Path::new(&d).join(format!("{name}.png"))).unwrap();
+        let image =
+            taunus_wallpaper::Image { w: self.size.0 as usize, h: self.size.1 as usize, rgb };
+        taunus_wallpaper::write_png(&image, &std::path::Path::new(&d).join(format!("{name}.png")))
+            .unwrap();
     }
 }

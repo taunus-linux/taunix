@@ -186,7 +186,11 @@ fn ioctl<T>(f: &File, req: libc::c_ulong, arg: &mut T) -> std::io::Result<()> {
 
 fn open(path: &Path) -> Result<File, String> {
     // std opens with O_CLOEXEC
-    std::fs::OpenOptions::new().read(true).write(true).open(path).map_err(|e| format!("{}: {e}", path.display()))
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// The /dev node of the video4linux device (video* or v4l-subdev*) called `name`.
@@ -219,9 +223,13 @@ impl Subdev {
         f.format.width = width;
         f.format.height = height;
         f.format.code = code;
-        ioctl(&self.file, VIDIOC_SUBDEV_S_FMT, &mut f).map_err(|e| format!("pad {pad} format: {e}"))?;
+        ioctl(&self.file, VIDIOC_SUBDEV_S_FMT, &mut f)
+            .map_err(|e| format!("pad {pad} format: {e}"))?;
         if (f.format.width, f.format.height, f.format.code) != (width, height, code) {
-            return Err(format!("pad {pad} took {}x{} code {:#x}", f.format.width, f.format.height, f.format.code));
+            return Err(format!(
+                "pad {pad} took {}x{} code {:#x}",
+                f.format.width, f.format.height, f.format.code
+            ));
         }
         Ok(())
     }
@@ -276,7 +284,13 @@ impl Drop for Frame<'_> {
 }
 
 impl Stream {
-    pub fn open(path: &Path, width: u32, height: u32, fourcc: u32, count: u32) -> Result<Stream, String> {
+    pub fn open(
+        path: &Path,
+        width: u32,
+        height: u32,
+        fourcc: u32,
+        count: u32,
+    ) -> Result<Stream, String> {
         let file = open(path)?;
         let mut f: Format = zeroed();
         f.type_ = CAPTURE_MPLANE;
@@ -291,7 +305,14 @@ impl Stream {
             return Err(format!("capture took {}x{} {:#x}", p.width, p.height, p.pixelformat));
         }
         let stride = p.plane_fmt[0].bytesperline;
-        let mut rb = RequestBuffers { count, type_: CAPTURE_MPLANE, memory: MEMORY_MMAP, capabilities: 0, flags: 0, reserved: [0; 3] };
+        let mut rb = RequestBuffers {
+            count,
+            type_: CAPTURE_MPLANE,
+            memory: MEMORY_MMAP,
+            capabilities: 0,
+            flags: 0,
+            reserved: [0; 3],
+        };
         ioctl(&file, VIDIOC_REQBUFS, &mut rb).map_err(|e| format!("buffers: {e}"))?;
         let mut s = Stream { file, bufs: Vec::new(), width, height, stride, on: false };
         for i in 0..rb.count {
@@ -305,7 +326,14 @@ impl Stream {
             ioctl(&s.file, VIDIOC_QUERYBUF, &mut b).map_err(|e| format!("buffer {i}: {e}"))?;
             let len = plane.length as usize;
             let ptr = unsafe {
-                libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ, libc::MAP_SHARED, s.file.as_raw_fd(), (plane.m & 0xffff_ffff) as libc::off_t)
+                libc::mmap(
+                    std::ptr::null_mut(),
+                    len,
+                    libc::PROT_READ,
+                    libc::MAP_SHARED,
+                    s.file.as_raw_fd(),
+                    (plane.m & 0xffff_ffff) as libc::off_t,
+                )
             };
             if ptr == libc::MAP_FAILED {
                 return Err(format!("map buffer {i}: {}", std::io::Error::last_os_error()));
@@ -336,7 +364,11 @@ impl Stream {
         let n = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
         if n < 0 {
             let e = std::io::Error::last_os_error();
-            return if e.kind() == std::io::ErrorKind::Interrupted { Ok(None) } else { Err(format!("poll: {e}")) };
+            return if e.kind() == std::io::ErrorKind::Interrupted {
+                Ok(None)
+            } else {
+                Err(format!("poll: {e}"))
+            };
         }
         if n == 0 {
             return Ok(None);

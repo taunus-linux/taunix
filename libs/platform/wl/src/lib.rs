@@ -22,22 +22,26 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use khronos_egl as egl;
-use slint::platform::femtovg_renderer::{FemtoVGRenderer, OpenGLInterface};
-use slint::platform::{EventLoopProxy, PointerEventButton, WindowAdapter, WindowEvent};
-use slint::{LogicalPosition, PhysicalSize, PlatformError};
-use smithay_client_toolkit as sctk;
 use sctk::compositor::{CompositorHandler, CompositorState};
 use sctk::output::{OutputHandler, OutputState};
 use sctk::registry::{ProvidesRegistryState, RegistryState};
 use sctk::seat::pointer::{PointerEvent, PointerEventKind, PointerHandler};
 use sctk::seat::touch::TouchHandler;
 use sctk::seat::{Capability, SeatHandler, SeatState};
-use wayland_client::protocol::wl_callback::{self, WlCallback};
-use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1::{self, ZwlrLayerShellV1};
-use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{self, ZwlrLayerSurfaceV1};
+use slint::platform::femtovg_renderer::{FemtoVGRenderer, OpenGLInterface};
+use slint::platform::{EventLoopProxy, PointerEventButton, WindowAdapter, WindowEvent};
+use slint::{LogicalPosition, PhysicalSize, PlatformError};
+use smithay_client_toolkit as sctk;
 use wayland_client::globals::registry_queue_init;
-use wayland_client::protocol::{wl_output, wl_pointer, wl_seat, wl_surface::WlSurface, wl_touch::WlTouch};
+use wayland_client::protocol::wl_callback::{self, WlCallback};
+use wayland_client::protocol::{
+    wl_output, wl_pointer, wl_seat, wl_surface::WlSurface, wl_touch::WlTouch,
+};
 use wayland_client::{Connection, EventQueue, Proxy, QueueHandle};
+use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1::{self, ZwlrLayerShellV1};
+use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
+    self, ZwlrLayerSurfaceV1,
+};
 
 pub use sctk::shell::wlr_layer::{Anchor, KeyboardInteractivity, Layer as LayerKind};
 
@@ -174,8 +178,12 @@ pub fn init() -> Result<(), Box<dyn Error>> {
         pointer_pos: (0.0, 0.0),
         pointer_held: false,
     };
-    slint::platform::set_platform(Box::new(WlPlatform { shared: sh, queue: RefCell::new(queue), state: RefCell::new(state) }))
-        .map_err(|e| format!("set_platform: {e:?}"))?;
+    slint::platform::set_platform(Box::new(WlPlatform {
+        shared: sh,
+        queue: RefCell::new(queue),
+        state: RefCell::new(state),
+    }))
+    .map_err(|e| format!("set_platform: {e:?}"))?;
     Ok(())
 }
 
@@ -191,20 +199,35 @@ struct EglShared {
 
 impl EglShared {
     fn new(conn: &Connection) -> Result<Self, Box<dyn Error>> {
-        let egl = unsafe { Egl::load_required_from_filename("libEGL.so.1") }.map_err(|e| format!("libEGL: {e}"))?;
+        let egl = unsafe { Egl::load_required_from_filename("libEGL.so.1") }
+            .map_err(|e| format!("libEGL: {e}"))?;
         let dpy_ptr = conn.backend().display_ptr() as *mut c_void;
-        let display = unsafe { egl.get_display(dpy_ptr as egl::NativeDisplayType) }.ok_or("eglGetDisplay")?;
+        let display =
+            unsafe { egl.get_display(dpy_ptr as egl::NativeDisplayType) }.ok_or("eglGetDisplay")?;
         egl.initialize(display)?;
         egl.bind_api(egl::OPENGL_ES_API)?;
         let attrs = [
-            egl::SURFACE_TYPE, egl::WINDOW_BIT,
-            egl::RENDERABLE_TYPE, egl::OPENGL_ES2_BIT,
-            egl::RED_SIZE, 8, egl::GREEN_SIZE, 8, egl::BLUE_SIZE, 8, egl::ALPHA_SIZE, 8,
-            egl::STENCIL_SIZE, 8,
+            egl::SURFACE_TYPE,
+            egl::WINDOW_BIT,
+            egl::RENDERABLE_TYPE,
+            egl::OPENGL_ES2_BIT,
+            egl::RED_SIZE,
+            8,
+            egl::GREEN_SIZE,
+            8,
+            egl::BLUE_SIZE,
+            8,
+            egl::ALPHA_SIZE,
+            8,
+            egl::STENCIL_SIZE,
+            8,
             egl::NONE,
         ];
         let config = egl.choose_first_config(display, &attrs)?.ok_or("no EGL config")?;
-        let gles3 = egl.get_config_attrib(display, config, egl::RENDERABLE_TYPE).map(|t| t & 0x40 != 0).unwrap_or(false);
+        let gles3 = egl
+            .get_config_attrib(display, config, egl::RENDERABLE_TYPE)
+            .map(|t| t & 0x40 != 0)
+            .unwrap_or(false);
         Ok(EglShared { egl, display, config, gles3 })
     }
 }
@@ -219,20 +242,48 @@ struct GlContext {
 }
 
 impl GlContext {
-    fn new(egl: Rc<EglShared>, wl: &WlSurface, qh: &QueueHandle<State>, w: u32, h: u32) -> Result<Self, Box<dyn Error>> {
+    fn new(
+        egl: Rc<EglShared>,
+        wl: &WlSurface,
+        qh: &QueueHandle<State>,
+        w: u32,
+        h: u32,
+    ) -> Result<Self, Box<dyn Error>> {
         let wl_egl = wayland_egl::WlEglSurface::new(wl.id(), w.max(1) as i32, h.max(1) as i32)?;
         let e = &egl.egl;
-        let surface = unsafe { e.create_window_surface(egl.display, egl.config, wl_egl.ptr() as egl::NativeWindowType, None)? };
+        let surface = unsafe {
+            e.create_window_surface(
+                egl.display,
+                egl.config,
+                wl_egl.ptr() as egl::NativeWindowType,
+                None,
+            )?
+        };
         let ver = if egl.gles3 { 3 } else { 2 };
         let context = e
-            .create_context(egl.display, egl.config, None, &[egl::CONTEXT_CLIENT_VERSION, ver, egl::NONE])
-            .or_else(|_| e.create_context(egl.display, egl.config, None, &[egl::CONTEXT_CLIENT_VERSION, 2, egl::NONE]))?;
+            .create_context(
+                egl.display,
+                egl.config,
+                None,
+                &[egl::CONTEXT_CLIENT_VERSION, ver, egl::NONE],
+            )
+            .or_else(|_| {
+                e.create_context(
+                    egl.display,
+                    egl.config,
+                    None,
+                    &[egl::CONTEXT_CLIENT_VERSION, 2, egl::NONE],
+                )
+            })?;
         e.make_current(egl.display, Some(surface), Some(surface), Some(context))?;
         // Interval 0: we pace with our own frame callbacks. With 1, every swap leaves a Mesa throttle callback
         // that the next swap waits for, whatever the interval is by then; a covered (home under an app) or
         // unmapped surface never gets it, and the whole shell hangs in eglSwapBuffers (then labwc drops us).
         // TAUNUS_WL_VSYNC=1 turns Mesa's throttling back on for experiments.
-        e.swap_interval(egl.display, if std::env::var("TAUNUS_WL_VSYNC").as_deref() == Ok("1") { 1 } else { 0 })?;
+        e.swap_interval(
+            egl.display,
+            if std::env::var("TAUNUS_WL_VSYNC").as_deref() == Ok("1") { 1 } else { 0 },
+        )?;
         Ok(GlContext { egl, surface, context, wl_egl, wl: wl.clone(), qh: qh.clone() })
     }
 }
@@ -240,7 +291,12 @@ impl GlContext {
 unsafe impl OpenGLInterface for GlContext {
     fn ensure_current(&self) -> Result<(), BoxErr> {
         let e = &self.egl;
-        e.egl.make_current(e.display, Some(self.surface), Some(self.surface), Some(self.context))?;
+        e.egl.make_current(
+            e.display,
+            Some(self.surface),
+            Some(self.surface),
+            Some(self.context),
+        )?;
         Ok(())
     }
     fn swap_buffers(&self) -> Result<(), BoxErr> {
@@ -387,7 +443,9 @@ impl Layer {
         let h = if h == 0 { spec.size.1.max(1) } else { h };
         if self.size.get() != (w, h) {
             self.size.set((w, h));
-            self.window.dispatch_event(WindowEvent::Resized { size: PhysicalSize::new(w, h).to_logical(1.0) });
+            self.window.dispatch_event(WindowEvent::Resized {
+                size: PhysicalSize::new(w, h).to_logical(1.0),
+            });
         }
         self.configured.set(true);
         self.needs_redraw.set(true);
@@ -509,7 +567,10 @@ impl EventLoopProxy for LoopProxy {
         self.poke();
         Ok(())
     }
-    fn invoke_from_event_loop(&self, event: Box<dyn FnOnce() + Send>) -> Result<(), slint::EventLoopError> {
+    fn invoke_from_event_loop(
+        &self,
+        event: Box<dyn FnOnce() + Send>,
+    ) -> Result<(), slint::EventLoopError> {
         self.calls.lock().unwrap().push(event);
         self.poke();
         Ok(())
@@ -521,11 +582,19 @@ impl slint::platform::Platform for WlPlatform {
         let sh = &self.shared;
         let spec = NEXT_SPEC.with(|n| n.borrow().clone()).unwrap_or_default();
         let wl = sh.compositor.create_surface(&sh.qh);
-        let layer = sh.layer_shell.get_layer_surface(&wl, None, spec.layer.into(), spec.namespace.into(), &sh.qh, wl.clone());
+        let layer = sh.layer_shell.get_layer_surface(
+            &wl,
+            None,
+            spec.layer.into(),
+            spec.namespace.into(),
+            &sh.qh,
+            wl.clone(),
+        );
         apply_spec(&layer, &spec);
         wl.commit();
         let (w, h) = (spec.size.0.max(1), spec.size.1.max(1));
-        let gl = GlContext::new(sh.egl.clone(), &wl, &sh.qh, w, h).map_err(|e| PlatformError::Other(format!("EGL: {e}")))?;
+        let gl = GlContext::new(sh.egl.clone(), &wl, &sh.qh, w, h)
+            .map_err(|e| PlatformError::Other(format!("EGL: {e}")))?;
         let renderer = FemtoVGRenderer::new(gl)?;
         let adapter = Rc::<Layer>::new_cyclic(|weak| {
             let window = slint::Window::new(weak.clone() as Weak<dyn WindowAdapter>);
@@ -601,7 +670,8 @@ impl slint::platform::Platform for WlPlatform {
                 let n = unsafe { libc::poll(fds.as_mut_ptr(), 2, timeout_ms) };
                 if n > 0 && fds[0].revents & libc::POLLIN != 0 {
                     if let Err(e) = guard.read() {
-                        if !matches!(e, wayland_client::backend::WaylandError::Io(ref io) if io.kind() == std::io::ErrorKind::WouldBlock) {
+                        if !matches!(e, wayland_client::backend::WaylandError::Io(ref io) if io.kind() == std::io::ErrorKind::WouldBlock)
+                        {
                             return Err(err(&e));
                         }
                     }
@@ -654,20 +724,51 @@ fn to_slint(win: &Rc<Layer>, ev: WindowEvent) {
 }
 
 impl CompositorHandler for State {
-    fn scale_factor_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: i32) {}
-    fn transform_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: wl_output::Transform) {}
+    fn scale_factor_changed(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &WlSurface,
+        _: i32,
+    ) {
+    }
+    fn transform_changed(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &WlSurface,
+        _: wl_output::Transform,
+    ) {
+    }
     fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, surface: &WlSurface, _: u32) {
         if let Some(w) = self.shared.find(surface) {
             if TRACE.with(|t| *t) {
                 if let Some(t) = w.frame_pending.get() {
-                    eprintln!("taunus-wl: frame done {:.1} ms after commit", t.elapsed().as_secs_f64() * 1000.0);
+                    eprintln!(
+                        "taunus-wl: frame done {:.1} ms after commit",
+                        t.elapsed().as_secs_f64() * 1000.0
+                    );
                 }
             }
             w.frame_pending.set(None);
         }
     }
-    fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: &wl_output::WlOutput) {}
-    fn surface_leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: &wl_output::WlOutput) {}
+    fn surface_enter(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &WlSurface,
+        _: &wl_output::WlOutput,
+    ) {
+    }
+    fn surface_leave(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &WlSurface,
+        _: &wl_output::WlOutput,
+    ) {
+    }
 }
 
 impl OutputHandler for State {
@@ -688,13 +789,28 @@ impl OutputHandler for State {
 }
 
 impl wayland_client::Dispatch<ZwlrLayerShellV1, ()> for State {
-    fn event(_: &mut Self, _: &ZwlrLayerShellV1, _: zwlr_layer_shell_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    fn event(
+        _: &mut Self,
+        _: &ZwlrLayerShellV1,
+        _: zwlr_layer_shell_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
 }
 
 /// Layer surfaces carry their wl_surface. Not sctk's LayerSurface: that one acks every configure on arrival,
 /// stale ones included (see `Layer::stale`).
 impl wayland_client::Dispatch<ZwlrLayerSurfaceV1, WlSurface> for State {
-    fn event(st: &mut Self, layer: &ZwlrLayerSurfaceV1, ev: zwlr_layer_surface_v1::Event, wl: &WlSurface, _: &Connection, _: &QueueHandle<Self>) {
+    fn event(
+        st: &mut Self,
+        layer: &ZwlrLayerSurfaceV1,
+        ev: zwlr_layer_surface_v1::Event,
+        wl: &WlSurface,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
         let Some(w) = st.shared.find(wl) else { return };
         match ev {
             zwlr_layer_surface_v1::Event::Configure { serial, width, height } => {
@@ -717,7 +833,14 @@ impl wayland_client::Dispatch<ZwlrLayerSurfaceV1, WlSurface> for State {
 struct UnmapSync(WlSurface);
 
 impl wayland_client::Dispatch<WlCallback, UnmapSync> for State {
-    fn event(st: &mut Self, _: &WlCallback, ev: wl_callback::Event, UnmapSync(wl): &UnmapSync, _: &Connection, _: &QueueHandle<Self>) {
+    fn event(
+        st: &mut Self,
+        _: &WlCallback,
+        ev: wl_callback::Event,
+        UnmapSync(wl): &UnmapSync,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
         if let wl_callback::Event::Done { .. } = ev {
             if let Some(w) = st.shared.find(wl) {
                 w.stale.set(w.stale.get().saturating_sub(1));
@@ -731,7 +854,13 @@ impl SeatHandler for State {
         &mut self.seats
     }
     fn new_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
-    fn new_capability(&mut self, _: &Connection, qh: &QueueHandle<Self>, seat: wl_seat::WlSeat, cap: Capability) {
+    fn new_capability(
+        &mut self,
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+        seat: wl_seat::WlSeat,
+        cap: Capability,
+    ) {
         if NO_INPUT.load(std::sync::atomic::Ordering::Relaxed) {
             return;
         }
@@ -745,7 +874,13 @@ impl SeatHandler for State {
             self.kbd.kb = Some(seat.get_keyboard(qh, ()));
         }
     }
-    fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat, cap: Capability) {
+    fn remove_capability(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: wl_seat::WlSeat,
+        cap: Capability,
+    ) {
         if cap == Capability::Touch {
             if let Some(t) = self.touch.take() {
                 t.release();
@@ -764,7 +899,17 @@ impl SeatHandler for State {
 }
 
 impl TouchHandler for State {
-    fn down(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: u32, surface: WlSurface, id: i32, p: (f64, f64)) {
+    fn down(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &WlTouch,
+        _: u32,
+        _: u32,
+        surface: WlSurface,
+        id: i32,
+        p: (f64, f64),
+    ) {
         let Some(w) = self.shared.find(&surface) else { return };
         let first = self.touches.values().all(|(s, _)| s != &surface);
         self.touches.insert(id, (surface, p));
@@ -775,7 +920,10 @@ impl TouchHandler for State {
             return;
         }
         to_slint(&w, WindowEvent::PointerMoved { position: pos(p) });
-        to_slint(&w, WindowEvent::PointerPressed { position: pos(p), button: PointerEventButton::Left });
+        to_slint(
+            &w,
+            WindowEvent::PointerPressed { position: pos(p), button: PointerEventButton::Left },
+        );
     }
     fn up(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: u32, id: i32) {
         let Some((surface, p)) = self.touches.remove(&id) else { return };
@@ -784,11 +932,22 @@ impl TouchHandler for State {
             return;
         }
         if self.touches.values().all(|(s, _)| s != &surface) {
-            to_slint(&w, WindowEvent::PointerReleased { position: pos(p), button: PointerEventButton::Left });
+            to_slint(
+                &w,
+                WindowEvent::PointerReleased { position: pos(p), button: PointerEventButton::Left },
+            );
             to_slint(&w, WindowEvent::PointerExited);
         }
     }
-    fn motion(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, id: i32, p: (f64, f64)) {
+    fn motion(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &WlTouch,
+        _: u32,
+        id: i32,
+        p: (f64, f64),
+    ) {
         let Some(entry) = self.touches.get_mut(&id) else { return };
         entry.1 = p;
         let surface = entry.0.clone();
@@ -802,7 +961,16 @@ impl TouchHandler for State {
             to_slint(&w, WindowEvent::PointerMoved { position: pos(p) });
         }
     }
-    fn shape(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: i32, _: f64, _: f64) {}
+    fn shape(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &WlTouch,
+        _: i32,
+        _: f64,
+        _: f64,
+    ) {
+    }
     fn orientation(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: i32, _: f64) {}
     fn cancel(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch) {
         let touched: Vec<_> = self.touches.drain().map(|(_, (s, _))| s).collect();
@@ -817,7 +985,13 @@ impl TouchHandler for State {
 }
 
 impl PointerHandler for State {
-    fn pointer_frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_pointer::WlPointer, events: &[PointerEvent]) {
+    fn pointer_frame(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_pointer::WlPointer,
+        events: &[PointerEvent],
+    ) {
         for ev in events {
             let Some(w) = self.shared.find(&ev.surface) else { continue };
             let p = pos(ev.position);
@@ -835,19 +1009,23 @@ impl PointerHandler for State {
                 }
                 PointerEventKind::Motion { .. } => {
                     self.pointer_pos = ev.position;
-                    if self.pointer_held && w.dispatch_touch(Touch::Move { id: -1, x: p.x, y: p.y }) {
+                    if self.pointer_held && w.dispatch_touch(Touch::Move { id: -1, x: p.x, y: p.y })
+                    {
                         continue;
                     }
                     to_slint(&w, WindowEvent::PointerMoved { position: p });
                 }
-                PointerEventKind::Press { button: 0x110, .. } if w.dispatch_touch(Touch::Down { id: -1, x: p.x, y: p.y }) => {
+                PointerEventKind::Press { button: 0x110, .. }
+                    if w.dispatch_touch(Touch::Down { id: -1, x: p.x, y: p.y }) =>
+                {
                     self.pointer_held = true;
                 }
                 PointerEventKind::Release { button: 0x110, .. } if self.pointer_held => {
                     self.pointer_held = false;
                     w.dispatch_touch(Touch::Up { id: -1 });
                 }
-                PointerEventKind::Press { button, .. } | PointerEventKind::Release { button, .. } => {
+                PointerEventKind::Press { button, .. }
+                | PointerEventKind::Release { button, .. } => {
                     let b = match button {
                         0x110 => PointerEventButton::Left,
                         0x111 => PointerEventButton::Right,
@@ -862,11 +1040,14 @@ impl PointerHandler for State {
                     to_slint(&w, e);
                 }
                 PointerEventKind::Axis { vertical, horizontal, .. } => {
-                    to_slint(&w, WindowEvent::PointerScrolled {
-                        position: p,
-                        delta_x: -horizontal.absolute as f32,
-                        delta_y: -vertical.absolute as f32,
-                    });
+                    to_slint(
+                        &w,
+                        WindowEvent::PointerScrolled {
+                            position: p,
+                            delta_x: -horizontal.absolute as f32,
+                            delta_y: -vertical.absolute as f32,
+                        },
+                    );
                 }
             }
         }

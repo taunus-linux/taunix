@@ -20,7 +20,8 @@ pub fn spawn_mic(tx: Sender<Ev>) {
                 let mut out = c.stdout.take().unwrap();
                 let mut buf = vec![0u8; wake::STEP * 2];
                 while out.read_exact(&mut buf).is_ok() {
-                    let pcm = buf.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+                    let pcm =
+                        buf.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
                     if tx.send(Ev::Audio(pcm)).is_err() {
                         let _ = c.kill();
                         return;

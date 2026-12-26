@@ -27,7 +27,8 @@ pub mod graph;
 pub mod ics;
 pub mod ollama;
 
-pub const KINDS: &[&str] = &["icloud", "google", "microsoft", "caldav", "ics", "homeassistant", "claude", "ollama"];
+pub const KINDS: &[&str] =
+    &["icloud", "google", "microsoft", "caldav", "ics", "homeassistant", "claude", "ollama"];
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Cal {
@@ -125,7 +126,10 @@ impl Store {
     }
 
     pub fn load() -> Store {
-        std::fs::read(Self::file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+        std::fs::read(Self::file())
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
     }
 
     pub fn save(&self) {
@@ -155,11 +159,16 @@ impl Store {
     }
 
     pub fn of_kind(&self, kind: &str) -> Option<&Account> {
-        self.accounts.iter().find(|a| a.kind == kind && (!a.secret.is_empty() || !a.refresh.is_empty()))
+        self.accounts
+            .iter()
+            .find(|a| a.kind == kind && (!a.secret.is_empty() || !a.refresh.is_empty()))
     }
 
     pub fn ms_client_id(&self) -> String {
-        std::env::var("TAUNUS_MS_CLIENT_ID").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| self.microsoft_client_id.clone())
+        std::env::var("TAUNUS_MS_CLIENT_ID")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| self.microsoft_client_id.clone())
     }
 
     pub fn clients(&self) -> Clients {
@@ -233,7 +242,9 @@ pub fn net_text(e: &ureq::Error) -> String {
     match e {
         ureq::Error::Timeout(_) => taunus_i18n::t!("accounts.no-answer"),
         ureq::Error::HostNotFound => taunus_i18n::t!("accounts.host-not-found"),
-        ureq::Error::Io(_) | ureq::Error::ConnectionFailed => taunus_i18n::t!("accounts.unreachable"),
+        ureq::Error::Io(_) | ureq::Error::ConnectionFailed => {
+            taunus_i18n::t!("accounts.unreachable")
+        }
         ureq::Error::Tls(_) | ureq::Error::Rustls(_) => taunus_i18n::t!("accounts.tls-failed"),
         other => taunus_i18n::t!("accounts.network-error", other),
     }
@@ -247,7 +258,9 @@ pub fn base64(b: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut s = String::with_capacity(b.len().div_ceil(3) * 4);
     for c in b.chunks(3) {
-        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        let n = (c[0] as u32) << 16
+            | (*c.get(1).unwrap_or(&0) as u32) << 8
+            | *c.get(2).unwrap_or(&0) as u32;
         for i in 0..4 {
             if i <= c.len() {
                 s.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
@@ -294,7 +307,10 @@ pub struct Fetched {
 }
 
 /// Reads each calendar that is on with `read`; one that fails is noted and the others are still read.
-pub(crate) fn per_calendar(a: &Account, mut read: impl FnMut(&Cal) -> Result<Vec<Event>, String>) -> Fetched {
+pub(crate) fn per_calendar(
+    a: &Account,
+    mut read: impl FnMut(&Cal) -> Result<Vec<Event>, String>,
+) -> Fetched {
     let mut f = Fetched::default();
     for c in a.calendars.iter().filter(|c| c.on) {
         match read(c) {
@@ -314,14 +330,22 @@ pub fn sync(a: &mut Account, clients: &Clients, from: i64, to: i64) -> Result<Fe
     let ag = agent();
     let Fetched { mut events, failed } = match a.kind.as_str() {
         "icloud" | "caldav" => dav::sync(&ag, a, from, to)?,
-        "google" if !a.is_legacy_google() => google::sync(&ag, &google::Endpoints::google(), &clients.google, a, from, to)?,
+        "google" if !a.is_legacy_google() => {
+            google::sync(&ag, &google::Endpoints::google(), &clients.google, a, from, to)?
+        }
         // a Google calendar added by its private iCal link
         "google" | "ics" => {
             let url = clean_url(&a.url);
             let text = ics::fetch(&ag, &url)?;
-            let name = ics::calendar_name(&text).or_else(|| Some(a.name.clone()).filter(|n| !n.is_empty())).unwrap_or_else(|| {
-                if a.kind == "google" { "Google Calendar".into() } else { host(&url).to_string() }
-            });
+            let name = ics::calendar_name(&text)
+                .or_else(|| Some(a.name.clone()).filter(|n| !n.is_empty()))
+                .unwrap_or_else(|| {
+                    if a.kind == "google" {
+                        "Google Calendar".into()
+                    } else {
+                        host(&url).to_string()
+                    }
+                });
             merge_cals(a, vec![Cal { id: url.clone(), name, color: String::new(), on: true }]);
             if a.calendars.first().map(|c| c.on) == Some(false) {
                 Fetched::default()
@@ -348,7 +372,11 @@ pub fn sync(a: &mut Account, clients: &Clients, from: i64, to: i64) -> Result<Fe
     a.status = match failed.len() {
         0 => String::new(),
         _ => {
-            let names: Vec<&str> = failed.iter().filter_map(|(id, _)| a.calendars.iter().find(|c| c.id == *id)).map(|c| c.name.as_str()).collect();
+            let names: Vec<&str> = failed
+                .iter()
+                .filter_map(|(id, _)| a.calendars.iter().find(|c| c.id == *id))
+                .map(|c| c.name.as_str())
+                .collect();
             taunus_i18n::t!("accounts.could-not-load", names.join(", "))
         }
     };
@@ -372,9 +400,23 @@ mod tests {
 
     #[test]
     fn one_failing_calendar_does_not_stop_the_others() {
-        let cal = |id: &str, on: bool| Cal { id: id.into(), name: id.to_uppercase(), color: String::new(), on };
-        let a = Account { calendars: vec![cal("a", true), cal("b", true), cal("c", false)], ..Default::default() };
-        let f = per_calendar(&a, |c| if c.id == "b" { Err("403".into()) } else { Ok(vec![Event { cal: c.id.clone(), ..Default::default() }]) });
+        let cal = |id: &str, on: bool| Cal {
+            id: id.into(),
+            name: id.to_uppercase(),
+            color: String::new(),
+            on,
+        };
+        let a = Account {
+            calendars: vec![cal("a", true), cal("b", true), cal("c", false)],
+            ..Default::default()
+        };
+        let f = per_calendar(&a, |c| {
+            if c.id == "b" {
+                Err("403".into())
+            } else {
+                Ok(vec![Event { cal: c.id.clone(), ..Default::default() }])
+            }
+        });
         assert_eq!(f.events.len(), 1);
         assert_eq!(f.failed, vec![("b".to_string(), "403".to_string())]);
     }

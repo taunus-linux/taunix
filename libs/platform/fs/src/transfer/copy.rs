@@ -58,7 +58,12 @@ impl Job<'_> {
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
             .open(from)
             .map_err(|e| Error::io(from, e))?;
-        let mut output = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(to).map_err(|e| Error::io(to, e))?;
+        let mut output = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(to)
+            .map_err(|e| Error::io(to, e))?;
         let name = from.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let mut buf = vec![0u8; 256 * 1024];
         loop {
@@ -71,7 +76,11 @@ impl Job<'_> {
             }
             output.write_all(&buf[..n]).map_err(|e| Error::io(to, e))?;
             self.done += n as u64;
-            (self.progress)(Progress { done: self.done, total: self.total.max(self.done), name: &name });
+            (self.progress)(Progress {
+                done: self.done,
+                total: self.total.max(self.done),
+                name: &name,
+            });
         }
         output.set_permissions(meta.permissions()).map_err(|e| Error::io(to, e))?;
         if let Ok(t) = meta.modified() {

@@ -15,7 +15,9 @@ fn shot(page: &str, out: &str, loading: bool) -> Result<(), Box<dyn std::error::
     use std::rc::Rc;
     struct P(Rc<MinimalSoftwareWindow>);
     impl slint::platform::Platform for P {
-        fn create_window_adapter(&self) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
+        fn create_window_adapter(
+            &self,
+        ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
             Ok(self.0.clone())
         }
     }
@@ -26,7 +28,9 @@ fn shot(page: &str, out: &str, loading: bool) -> Result<(), Box<dyn std::error::
     let ui = BrowserWindow::new()?;
     taunus_theme::follow_language();
     let p = ui.global::<WebPage>();
-    p.set_frame(slint::Image::load_from_path(std::path::Path::new(page)).map_err(|_| "page image")?);
+    p.set_frame(
+        slint::Image::load_from_path(std::path::Path::new(page)).map_err(|_| "page image")?,
+    );
     p.set_url("https://example.com/".into());
     p.set_title("Example Domain".into());
     p.set_can_back(true);
@@ -39,7 +43,10 @@ fn shot(page: &str, out: &str, loading: bool) -> Result<(), Box<dyn std::error::
         r.render(&mut buf, w as usize);
     });
     let rgb: Vec<u8> = buf.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
-    taunus_wallpaper::write_png(&taunus_wallpaper::Image { w: w as usize, h: h as usize, rgb }, std::path::Path::new(out))?;
+    taunus_wallpaper::write_png(
+        &taunus_wallpaper::Image { w: w as usize, h: h as usize, rgb },
+        std::path::Path::new(out),
+    )?;
     Ok(())
 }
 
@@ -60,7 +67,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // an address given to us, else where we were last, else the start page
     let url = std::env::args()
         .nth(1)
-        .or_else(|| taunus_core::lifecycle::load_state("browser").and_then(|v| v["url"].as_str().map(str::to_string)))
+        .or_else(|| {
+            taunus_core::lifecycle::load_state("browser")
+                .and_then(|v| v["url"].as_str().map(str::to_string))
+        })
         .unwrap_or_else(|| HOME.into());
     let web = WebView::new(&taunus_browser::normalize(&url))?;
     taunus_browser::bind!(ui, web);

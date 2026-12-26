@@ -19,10 +19,23 @@ pub fn key(c: &Config) -> Result<()> {
     let pem = private()?;
     if !pem.exists() {
         std::fs::create_dir_all(pem.parent().unwrap()).map_err(|e| e.to_string())?;
-        run::run(Command::new("sh").arg("-c").arg("umask 077 && openssl genpkey -algorithm ed25519 -out \"$1\"").arg("sh").arg(&pem))?;
-        say(&format!("new skill key {} (keep it out of the repository; back it up)", pem.display()));
+        run::run(
+            Command::new("sh")
+                .arg("-c")
+                .arg("umask 077 && openssl genpkey -algorithm ed25519 -out \"$1\"")
+                .arg("sh")
+                .arg(&pem),
+        )?;
+        say(&format!(
+            "new skill key {} (keep it out of the repository; back it up)",
+            pem.display()
+        ));
     }
-    let der = Command::new("openssl").args(["pkey", "-pubout", "-outform", "DER", "-in"]).arg(&pem).output().map_err(|e| e.to_string())?;
+    let der = Command::new("openssl")
+        .args(["pkey", "-pubout", "-outform", "DER", "-in"])
+        .arg(&pem)
+        .output()
+        .map_err(|e| e.to_string())?;
     if !der.status.success() || der.stdout.len() < 32 {
         return Err("openssl could not read the skill key".into());
     }
@@ -37,7 +50,10 @@ pub fn stage(c: &Config) -> Result<bool> {
     let to = c.stage("usr/share/taunus/skills");
     let pem = private()?;
     if !pem.exists() {
-        say(&format!("warning: no skill key ({}; cargo xtask skill-key): no skills in the image", pem.display()));
+        say(&format!(
+            "warning: no skill key ({}; cargo xtask skill-key): no skills in the image",
+            pem.display()
+        ));
         return Ok(std::fs::remove_dir_all(&to).is_ok());
     }
     let src = c.root.join("skills");
@@ -51,7 +67,8 @@ pub fn stage(c: &Config) -> Result<bool> {
     let mut changed = false;
     for id in &ids {
         let from = src.join(id);
-        let message = taunus_skills_api::bundle::message(&from).map_err(|e| format!("{id}: {e}"))?;
+        let message =
+            taunus_skills_api::bundle::message(&from).map_err(|e| format!("{id}: {e}"))?;
         let sig = sign(&pem, &message)?;
         changed |= copy(&from, &to.join(id))?;
         let sig_file = to.join(id).join(taunus_skills_api::SIG_FILE);
@@ -60,7 +77,9 @@ pub fn stage(c: &Config) -> Result<bool> {
             changed = true;
         }
         // what was staged is what was signed (nothing left over from an older version)
-        if taunus_skills_api::bundle::message(&to.join(id)).map_err(|e| format!("{id}: {e}"))? != message {
+        if taunus_skills_api::bundle::message(&to.join(id)).map_err(|e| format!("{id}: {e}"))?
+            != message
+        {
             return Err(format!("{id}: the staged files differ from skills/{id}").into());
         }
     }
@@ -100,7 +119,12 @@ fn sign(pem: &Path, message: &[u8]) -> Result<String> {
     let dir = tempfile_dir()?;
     let msg = dir.join("message");
     std::fs::write(&msg, message).map_err(|e| e.to_string())?;
-    let out = Command::new("openssl").args(["pkeyutl", "-sign", "-rawin", "-inkey"]).arg(pem).arg("-in").arg(&msg).output();
+    let out = Command::new("openssl")
+        .args(["pkeyutl", "-sign", "-rawin", "-inkey"])
+        .arg(pem)
+        .arg("-in")
+        .arg(&msg)
+        .output();
     let _ = std::fs::remove_dir_all(&dir);
     let out = out.map_err(|e| format!("openssl: {e}"))?;
     if !out.status.success() || out.stdout.len() != 64 {
@@ -119,7 +143,9 @@ fn base64(b: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut s = String::new();
     for c in b.chunks(3) {
-        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        let n = (c[0] as u32) << 16
+            | (*c.get(1).unwrap_or(&0) as u32) << 8
+            | *c.get(2).unwrap_or(&0) as u32;
         for i in 0..4 {
             s.push(if i <= c.len() { T[(n >> (18 - 6 * i)) as usize & 63] as char } else { '=' });
         }

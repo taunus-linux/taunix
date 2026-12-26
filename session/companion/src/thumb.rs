@@ -22,7 +22,9 @@ pub fn make(root: &Root, r: ThumbRequest) -> Result<Thumb, Error> {
     }
     let _one = BUSY.lock().unwrap_or_else(|e| e.into_inner());
     let no = |_| Error::unsupported("no preview of this");
-    let mut reader = ImageReader::open(&path).and_then(ImageReader::with_guessed_format).map_err(|e| Error::failed(e.to_string()))?;
+    let mut reader = ImageReader::open(&path)
+        .and_then(ImageReader::with_guessed_format)
+        .map_err(|e| Error::failed(e.to_string()))?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_EDGE);
     limits.max_image_height = Some(MAX_EDGE);
@@ -36,8 +38,13 @@ pub fn make(root: &Root, r: ThumbRequest) -> Result<Thumb, Error> {
     let edge = r.size.clamp(16, MAX_THUMB);
     let small = picture.thumbnail(edge, edge).to_rgb8();
     let mut jpeg = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 75).encode_image(&small).map_err(no)?;
-    Ok(Thumb { mime: "image/jpeg".into(), data: base64::engine::general_purpose::STANDARD.encode(jpeg) })
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 75)
+        .encode_image(&small)
+        .map_err(no)?;
+    Ok(Thumb {
+        mime: "image/jpeg".into(),
+        data: base64::engine::general_purpose::STANDARD.encode(jpeg),
+    })
 }
 
 #[cfg(test)]
@@ -57,7 +64,10 @@ mod tests {
         let root = Root::new(d.path()).unwrap();
         let t = make(&root, ThumbRequest { path: "a.png".into(), size: 4000 }).unwrap();
         assert!(t.data.len() < 60 * 1024, "{}", t.data.len());
-        let back = image::load_from_memory(&base64::engine::general_purpose::STANDARD.decode(&t.data).unwrap()).unwrap();
+        let back = image::load_from_memory(
+            &base64::engine::general_purpose::STANDARD.decode(&t.data).unwrap(),
+        )
+        .unwrap();
         assert_eq!((back.width(), back.height()), (256, 199));
         assert!(make(&root, ThumbRequest { path: "b.png".into(), size: 64 }).is_err());
     }

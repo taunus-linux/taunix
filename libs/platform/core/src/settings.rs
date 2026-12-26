@@ -5,7 +5,8 @@ use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
 /// Text size steps (Settings > Display): name and scale factor.
-pub const TEXT_STEPS: [(&str, f32); 5] = [("Small", 1.0), ("Default", 1.2), ("Large", 1.4), ("Larger", 1.65), ("Largest", 1.9)];
+pub const TEXT_STEPS: [(&str, f32); 5] =
+    [("Small", 1.0), ("Default", 1.2), ("Large", 1.4), ("Larger", 1.65), ("Largest", 1.9)];
 pub const DEFAULT_TEXT_STEP: usize = 1;
 /// UI fonts (Settings > Display), all bundled with the theme: family name; the first is the default.
 pub const FONTS: [&str; 2] = ["Poppins", "Inter"];
@@ -180,12 +181,18 @@ impl Settings {
     pub fn location(&self) -> Option<Location> {
         let v = self.get("location")?;
         let (lat, lon) = (v["lat"].as_f64()?, v["lon"].as_f64()?);
-        ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon))
-            .then(|| Location { lat, lon, name: v["name"].as_str().unwrap_or("").to_string() })
+        ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then(|| Location {
+            lat,
+            lon,
+            name: v["name"].as_str().unwrap_or("").to_string(),
+        })
     }
 
     /// Merge `kv` into the file on disk (re-read first, so concurrent writers keep their keys).
-    pub fn save_in(dir: &Path, kv: impl IntoIterator<Item = (String, Value)>) -> std::io::Result<Settings> {
+    pub fn save_in(
+        dir: &Path,
+        kv: impl IntoIterator<Item = (String, Value)>,
+    ) -> std::io::Result<Settings> {
         let mut s = Self::load_from(dir);
         for (k, v) in kv {
             s.map.insert(k, v);
@@ -276,10 +283,18 @@ pub fn scaled(px: f32, scale: f32) -> f32 {
 pub fn write_text_files(step: usize) -> std::io::Result<()> {
     let step = step.min(TEXT_STEPS.len() - 1);
     let scale = TEXT_STEPS[step].1;
-    let font = Settings::save([("text_step".to_string(), Value::from(step)), ("text_scale".to_string(), Value::from(scale as f64))])?.font();
+    let font = Settings::save([
+        ("text_step".to_string(), Value::from(step)),
+        ("text_scale".to_string(), Value::from(scale as f64)),
+    ])?
+    .font();
     let size = (14.0 * scale).round() as i32;
     let cfg = crate::paths::config_dir();
-    crate::paths::write_atomic(&cfg.join("foot-font.ini"), format!("font=DejaVu Sans Mono:size={size}\n").as_bytes(), None)?;
+    crate::paths::write_atomic(
+        &cfg.join("foot-font.ini"),
+        format!("font=DejaVu Sans Mono:size={size}\n").as_bytes(),
+        None,
+    )?;
     let gtk = format!("[Settings]\ngtk-font-name={font} {size}\ngtk-decoration-layout=\n");
     let xdg = crate::paths::xdg_config();
     crate::paths::write_atomic(&xdg.join("gtk-3.0/settings.ini"), gtk.as_bytes(), None)?;
@@ -290,14 +305,33 @@ pub fn write_text_files(step: usize) -> std::io::Result<()> {
 mod aod_tests {
     use super::*;
     fn aod(from: u32, until: u32) -> Aod {
-        Aod { on: true, clock: 1, date: true, wallpaper: false, light: 1, scheduled: true, from, until }
+        Aod {
+            on: true,
+            clock: 1,
+            date: true,
+            wallpaper: false,
+            light: 1,
+            scheduled: true,
+            from,
+            until,
+        }
     }
     #[test]
     fn schedule_window() {
         let day = aod(7 * 60, 23 * 60);
-        assert!(day.shows_at(7 * 60) && day.shows_at(12 * 60) && !day.shows_at(23 * 60) && !day.shows_at(3 * 60));
+        assert!(
+            day.shows_at(7 * 60)
+                && day.shows_at(12 * 60)
+                && !day.shows_at(23 * 60)
+                && !day.shows_at(3 * 60)
+        );
         let night = aod(22 * 60, 6 * 60);
-        assert!(night.shows_at(23 * 60) && night.shows_at(0) && night.shows_at(5 * 60 + 59) && !night.shows_at(12 * 60));
+        assert!(
+            night.shows_at(23 * 60)
+                && night.shows_at(0)
+                && night.shows_at(5 * 60 + 59)
+                && !night.shows_at(12 * 60)
+        );
         assert!(Aod { scheduled: false, ..aod(1, 2) }.shows_at(600));
         assert!(!Aod { on: false, ..aod(0, 1440) }.shows_at(600));
         assert_eq!(hhmm(7 * 60 + 5), "07:05");
@@ -311,7 +345,11 @@ mod tests {
     #[test]
     fn load_save_keeps_unknown_keys() {
         let d = tempfile::tempdir().unwrap();
-        std::fs::write(Settings::file(d.path()), br#"{"other_program_key": [1,2], "text_step": 3}"#).unwrap();
+        std::fs::write(
+            Settings::file(d.path()),
+            br#"{"other_program_key": [1,2], "text_step": 3}"#,
+        )
+        .unwrap();
         let s = Settings::load_from(d.path());
         assert_eq!(s.text_step(), 3);
         Settings::save_in(d.path(), [("developer".into(), Value::Bool(true))]).unwrap();
@@ -325,9 +363,16 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         assert_eq!(Settings::load_from(d.path()).text_step_for(FormFactor::Tab), DEFAULT_TEXT_STEP);
         assert_eq!(Settings::load_from(d.path()).text_step_for(FormFactor::Tv), TV_TEXT_STEP);
-        std::fs::write(Settings::file(d.path()), br#"{"text_step": 9, "hud_seconds": 4, "bar_side": "up"}"#).unwrap();
+        std::fs::write(
+            Settings::file(d.path()),
+            br#"{"text_step": 9, "hud_seconds": 4, "bar_side": "up"}"#,
+        )
+        .unwrap();
         let s = Settings::load_from(d.path());
-        assert_eq!((s.text_step_for(FormFactor::Tab), s.hud_seconds(), s.bar_side()), (DEFAULT_TEXT_STEP, 3, "left"));
+        assert_eq!(
+            (s.text_step_for(FormFactor::Tab), s.hud_seconds(), s.bar_side()),
+            (DEFAULT_TEXT_STEP, 3, "left")
+        );
         std::fs::write(Settings::file(d.path()), b"[1]").unwrap();
         assert!(Settings::load_from(d.path()).map.is_empty());
     }
@@ -352,7 +397,11 @@ mod tests {
         let here = Location { lat: 50.11, lon: 8.68, name: "Frankfurt".into() };
         Settings::save_in(d.path(), [("location".into(), here.to_json())]).unwrap();
         assert_eq!(Settings::load_from(d.path()).location(), Some(here));
-        Settings::save_in(d.path(), [("location".into(), serde_json::json!({"lat": 91, "lon": 0}))]).unwrap();
+        Settings::save_in(
+            d.path(),
+            [("location".into(), serde_json::json!({"lat": 91, "lon": 0}))],
+        )
+        .unwrap();
         assert_eq!(Settings::load_from(d.path()).location(), None);
     }
 

@@ -34,7 +34,15 @@ fn broadcast(hub: &Hub, e: Event) {
 fn peer_uid(s: &UnixStream) -> Option<u32> {
     let mut cred = libc::ucred { pid: 0, uid: 0, gid: 0 };
     let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
-    let r = unsafe { libc::getsockopt(s.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, &mut cred as *mut _ as *mut libc::c_void, &mut len) };
+    let r = unsafe {
+        libc::getsockopt(
+            s.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            &mut cred as *mut _ as *mut libc::c_void,
+            &mut len,
+        )
+    };
     (r == 0).then_some(cred.uid)
 }
 
@@ -67,7 +75,13 @@ fn serve(hub: Hub, profile: &'static Profile) {
     }
 }
 
-fn requests(c: UnixStream, uid: Option<u32>, session: Option<u32>, hub: Hub, profile: &'static Profile) {
+fn requests(
+    c: UnixStream,
+    uid: Option<u32>,
+    session: Option<u32>,
+    hub: Hub,
+    profile: &'static Profile,
+) {
     for line in BufReader::new(&c).lines() {
         let Ok(line) = line else { break };
         let reply = match Request::parse(&line) {
@@ -100,7 +114,9 @@ fn requests(c: UnixStream, uid: Option<u32>, session: Option<u32>, hub: Hub, pro
                     let _h = hub.lock().unwrap();
                     let _ = (&c).write_all(b"ok\n");
                 }
-                let ok = std::process::Command::new(format!("/sbin/{}", r.word())).status().is_ok_and(|s| s.success());
+                let ok = std::process::Command::new(format!("/sbin/{}", r.word()))
+                    .status()
+                    .is_ok_and(|s| s.success());
                 if !ok {
                     log(TAG, &format!("/sbin/{} failed", r.word()));
                 }
@@ -116,13 +132,21 @@ fn requests(c: UnixStream, uid: Option<u32>, session: Option<u32>, hub: Hub, pro
 
 /// /dev/input/eventN of the input device called `name`.
 fn find_input(name: &str) -> Option<String> {
-    let mut dirs: Vec<String> =
-        std::fs::read_dir("/sys/class/input").ok()?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|d| d.starts_with("input")).collect();
+    let mut dirs: Vec<String> = std::fs::read_dir("/sys/class/input")
+        .ok()?
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|d| d.starts_with("input"))
+        .collect();
     dirs.sort();
     dirs.into_iter().find_map(|d| {
         let n = std::fs::read_to_string(format!("/sys/class/input/{d}/name")).ok()?;
         (n.trim() == name).then_some(())?;
-        let ev = std::fs::read_dir(format!("/sys/class/input/{d}")).ok()?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).find(|e| e.starts_with("event"))?;
+        let ev = std::fs::read_dir(format!("/sys/class/input/{d}"))
+            .ok()?
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .find(|e| e.starts_with("event"))?;
         Some(format!("/dev/input/{ev}"))
     })
 }
@@ -134,7 +158,12 @@ fn switches(f: &std::fs::File, codes: &[u16]) -> Option<Vec<bool>> {
     if unsafe { libc::ioctl(f.as_raw_fd(), req as _, sw.as_mut_ptr()) } < 0 {
         return None;
     }
-    Some(codes.iter().map(|c| sw.get(*c as usize / 8).is_some_and(|b| b & (1 << (c % 8)) != 0)).collect())
+    Some(
+        codes
+            .iter()
+            .map(|c| sw.get(*c as usize / 8).is_some_and(|b| b & (1 << (c % 8)) != 0))
+            .collect(),
+    )
 }
 
 /// Take the device's own buttons from everyone else (EVIOCGRAB): labwc binds the volume and power keys of
@@ -179,7 +208,10 @@ fn keys(p: &Profile, path: &str, hub: &Hub) {
     let sw: Vec<u16> = [mute, cover].into_iter().flatten().collect();
     if let Some(now) = switches(&f, &sw) {
         let mut it = now.into_iter();
-        let evs = [mute.map(|_| Event::Mute(it.next().unwrap())), cover.map(|_| Event::Cover(it.next().unwrap()))];
+        let evs = [
+            mute.map(|_| Event::Mute(it.next().unwrap())),
+            cover.map(|_| Event::Cover(it.next().unwrap())),
+        ];
         for e in evs.into_iter().flatten() {
             // only what changed (a client that connected earlier has the old state)
             let mut st = hub.lock().unwrap().state;
@@ -210,10 +242,14 @@ fn keys(p: &Profile, path: &str, hub: &Hub) {
             Ok(n) => n,
         };
         for chunk in buf[..n].chunks_exact(size) {
-            let ev: libc::input_event = unsafe { std::ptr::read_unaligned(chunk.as_ptr() as *const _) };
+            let ev: libc::input_event =
+                unsafe { std::ptr::read_unaligned(chunk.as_ptr() as *const _) };
             let e = match ev.type_ {
                 EV_KEY if Some(ev.code) == power && ev.value == 1 => Some(Event::Power),
-                EV_KEY => combo.as_mut().filter(|c| c.is_key(ev.code)).and_then(|c| c.key(ev.code, ev.value, Instant::now())),
+                EV_KEY => combo
+                    .as_mut()
+                    .filter(|c| c.is_key(ev.code))
+                    .and_then(|c| c.key(ev.code, ev.value, Instant::now())),
                 EV_SW if Some(ev.code) == mute => Some(Event::Mute(ev.value != 0)),
                 EV_SW if Some(ev.code) == cover => Some(Event::Cover(ev.value != 0)),
                 _ => None,
@@ -229,19 +265,26 @@ fn keys(p: &Profile, path: &str, hub: &Hub) {
 /// user's). amixer, not ALSA bindings: it runs once.
 fn initial_volume(p: &Profile) {
     let Some(a) = &p.audio else { return };
-    let (Some(v), control) = (a.initial_volume, a.volume_control.as_deref().unwrap_or("Master")) else { return };
+    let (Some(v), control) = (a.initial_volume, a.volume_control.as_deref().unwrap_or("Master"))
+    else {
+        return;
+    };
     let marker = std::path::Path::new("/run/taunus-hwd.volume");
     if marker.exists() {
         return;
     }
     for _ in 0..30 {
         if std::path::Path::new("/proc/asound").join(&a.card).exists() {
-            let out = std::process::Command::new("amixer").args(["-c", &a.card, "sget", control]).output();
+            let out = std::process::Command::new("amixer")
+                .args(["-c", &a.card, "sget", control])
+                .output();
             let Some(out) = out.ok().filter(|o| o.status.success()) else { break };
             let now = taunus_system::hwd::amixer_percents(&String::from_utf8_lossy(&out.stdout));
             if taunus_system::hwd::needs_initial_volume(&now) {
                 log(TAG, &format!("{} {control}: {v}%", a.card));
-                let _ = std::process::Command::new("amixer").args(["-q", "-c", &a.card, "-M", "sset", control, &format!("{v}%")]).status();
+                let _ = std::process::Command::new("amixer")
+                    .args(["-q", "-c", &a.card, "-M", "sset", control, &format!("{v}%")])
+                    .status();
             }
             let _ = std::fs::write(marker, "");
             return;

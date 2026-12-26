@@ -46,7 +46,11 @@ impl Playing {
     /// Where the song is `since` the position was told (it runs on while playing).
     pub fn position_at(&self, since: Duration) -> u64 {
         let p = self.position_ms + if self.playing { since.as_millis() as u64 } else { 0 };
-        if self.duration_ms > 0 { p.min(self.duration_ms) } else { p }
+        if self.duration_ms > 0 {
+            p.min(self.duration_ms)
+        } else {
+            p
+        }
     }
 }
 
@@ -108,7 +112,9 @@ impl Shell {
                     }
                     for line in BufReader::new(s).lines() {
                         let Ok(line) = line else { break };
-                        let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+                        let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else {
+                            continue;
+                        };
                         let _ = slint::invoke_from_event_loop(move || {
                             with(|sh| sh.media_event(v));
                         });
@@ -175,7 +181,11 @@ impl Shell {
         }
         let art = p.as_ref().map(|p| p.art.clone()).unwrap_or_default();
         if art != self.media.art {
-            let img = if art.is_empty() { None } else { slint::Image::load_from_path(std::path::Path::new(&art)).ok() };
+            let img = if art.is_empty() {
+                None
+            } else {
+                slint::Image::load_from_path(std::path::Path::new(&art)).ok()
+            };
             h.set_np_art(img.unwrap_or_default());
             self.media.art = art;
         }
@@ -300,13 +310,20 @@ mod tests {
         let v = serde_json::json!({"device": "Ada's phone", "title": "Song", "artist": "Band", "album": "",
             "duration": 200000, "position": 42000, "status": "playing", "controls": true, "art": "/run/c.jpg"});
         let p = Playing::parse(&v).unwrap();
-        assert!(p.playing && p.controls && p.title == "Song" && p.duration_ms == 200_000 && p.art == "/run/c.jpg");
+        assert!(
+            p.playing
+                && p.controls
+                && p.title == "Song"
+                && p.duration_ms == 200_000
+                && p.art == "/run/c.jpg"
+        );
         assert!(Playing::parse(&serde_json::Value::Null).is_none());
     }
 
     #[test]
     fn position_runs_while_playing() {
-        let mut p = Playing { position_ms: 1000, duration_ms: 5000, playing: true, ..Default::default() };
+        let mut p =
+            Playing { position_ms: 1000, duration_ms: 5000, playing: true, ..Default::default() };
         assert_eq!(p.position_at(Duration::from_millis(1500)), 2500);
         assert_eq!(p.position_at(Duration::from_secs(60)), 5000, "not past the end");
         p.playing = false;
@@ -326,7 +343,10 @@ mod tests {
         let paused = Playing::default();
         assert!(starts(None, &playing));
         assert!(starts(Some(&paused), &playing));
-        assert!(!starts(Some(&playing), &Playing { title: "next".into(), ..playing.clone() }), "next song: no");
+        assert!(
+            !starts(Some(&playing), &Playing { title: "next".into(), ..playing.clone() }),
+            "next song: no"
+        );
         assert!(!starts(None, &paused));
     }
 }

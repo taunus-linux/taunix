@@ -66,7 +66,14 @@ pub struct Args {
 }
 
 fn parse(args: &[String]) -> Result<Args> {
-    let mut a = Args { command: String::new(), force: false, boot: false, no_test: false, wipe_data: false, restore: None };
+    let mut a = Args {
+        command: String::new(),
+        force: false,
+        boot: false,
+        no_test: false,
+        wipe_data: false,
+        restore: None,
+    };
     let mut it = args.iter();
     a.command = it.next().cloned().unwrap_or_default();
     while let Some(x) = it.next() {
@@ -75,7 +82,9 @@ fn parse(args: &[String]) -> Result<Args> {
             ("deploy", "--boot") => a.boot = true,
             ("rootfs" | "all" | "sdcard", "--no-test") => a.no_test = true,
             ("deploy", "--wipe-data") => a.wipe_data = true,
-            ("flash", "--restore") => a.restore = Some(it.next().ok_or("--restore needs the backup dir")?.clone()),
+            ("flash", "--restore") => {
+                a.restore = Some(it.next().ok_or("--restore needs the backup dir")?.clone())
+            }
             (c, x) => return Err(format!("unknown {c} option {x}")),
         }
     }
@@ -83,7 +92,22 @@ fn parse(args: &[String]) -> Result<Args> {
 }
 
 fn execute(a: &Args) -> Result<()> {
-    let known = ["kernel", "rootfs", "all", "check", "tdt", "ui", "sdk", "sdcard", "test", "sync", "deploy", "flash", "status", "skill-key"];
+    let known = [
+        "kernel",
+        "rootfs",
+        "all",
+        "check",
+        "tdt",
+        "ui",
+        "sdk",
+        "sdcard",
+        "test",
+        "sync",
+        "deploy",
+        "flash",
+        "status",
+        "skill-key",
+    ];
     if !known.contains(&a.command.as_str()) {
         eprintln!("{HELP}");
         std::process::exit(2);

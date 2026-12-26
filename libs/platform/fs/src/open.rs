@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 fn socket() -> PathBuf {
-    PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").unwrap_or_else(|| "/tmp".into())).join("taunus-files.sock")
+    PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").unwrap_or_else(|| "/tmp".into()))
+        .join("taunus-files.sock")
 }
 
 /// True when a running Files took it. Otherwise start `taunus-files <folder>`.
@@ -14,7 +15,9 @@ pub fn hand(folder: &Path) -> bool {
 }
 
 fn hand_to(socket: &Path, folder: &Path) -> bool {
-    UnixStream::connect(socket).and_then(|mut s| s.write_all(folder.as_os_str().as_encoded_bytes())).is_ok()
+    UnixStream::connect(socket)
+        .and_then(|mut s| s.write_all(folder.as_os_str().as_encoded_bytes()))
+        .is_ok()
 }
 
 /// Files' side: `show` runs for every folder asked for, on a thread of its own.
@@ -53,7 +56,10 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         listen_at(&socket, move |p| tx.send(p).unwrap());
         assert!(hand_to(&socket, Path::new("/home/pad/Pictures")));
-        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), PathBuf::from("/home/pad/Pictures"));
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(5)).unwrap(),
+            PathBuf::from("/home/pad/Pictures")
+        );
         std::fs::remove_dir_all(d).unwrap();
     }
 }

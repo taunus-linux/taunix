@@ -23,7 +23,13 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
         let op = it.next().unwrap();
         let nums: Result<Vec<f64>, _> = it.map(|v| v.parse::<f64>()).collect();
         let n = nums.map_err(|_| format!("bad number in `{line}`"))?;
-        let need = |k: usize| if n.len() >= k { Ok(()) } else { Err(format!("`{op}` needs {k} numbers: `{line}`")) };
+        let need = |k: usize| {
+            if n.len() >= k {
+                Ok(())
+            } else {
+                Err(format!("`{op}` needs {k} numbers: `{line}`"))
+            }
+        };
         match op {
             "down" => {
                 need(2)?;
@@ -40,11 +46,19 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             }
             "tap" => {
                 need(2)?;
-                out.extend([Step::Down(n[0], n[1]), Step::Wait(n.get(2).copied().unwrap_or(50.0)), Step::Up]);
+                out.extend([
+                    Step::Down(n[0], n[1]),
+                    Step::Wait(n.get(2).copied().unwrap_or(50.0)),
+                    Step::Up,
+                ]);
             }
             "swipe" => {
                 need(4)?;
-                out.extend([Step::Down(n[0], n[1]), Step::Move(n[2], n[3], n.get(4).copied().unwrap_or(250.0)), Step::Up]);
+                out.extend([
+                    Step::Down(n[0], n[1]),
+                    Step::Move(n[2], n[3], n.get(4).copied().unwrap_or(250.0)),
+                    Step::Up,
+                ]);
             }
             _ => return Err(format!("unknown step `{op}`")),
         }
@@ -61,7 +75,10 @@ mod tests {
 
     #[test]
     fn expands_shorthands() {
-        assert_eq!(parse("tap 10 20").unwrap(), vec![Step::Down(10.0, 20.0), Step::Wait(50.0), Step::Up]);
+        assert_eq!(
+            parse("tap 10 20").unwrap(),
+            vec![Step::Down(10.0, 20.0), Step::Wait(50.0), Step::Up]
+        );
         assert_eq!(
             parse("swipe 1 2 3 4 100 # comment").unwrap(),
             vec![Step::Down(1.0, 2.0), Step::Move(3.0, 4.0, 100.0), Step::Up]

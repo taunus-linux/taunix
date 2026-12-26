@@ -11,7 +11,12 @@ pub const PORT: u16 = 11434;
 pub const AUTO: &str = "auto";
 
 fn agent(secs: u64) -> ureq::Agent {
-    ureq::Agent::config_builder().http_status_as_error(false).timeout_global(Some(Duration::from_secs(secs))).user_agent("Taunus/1.0").build().into()
+    ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .timeout_global(Some(Duration::from_secs(secs)))
+        .user_agent("Taunus/1.0")
+        .build()
+        .into()
 }
 
 /// What the user typed → `http://host:port` (no path; the default port when none is given).
@@ -21,36 +26,63 @@ pub fn clean(url: &str) -> Result<String, String> {
     let scheme = if u.starts_with("https://") { "https" } else { "http" };
     let host = rest.split('/').next().unwrap_or("");
     if host.is_empty() || host.contains(['@', ' ']) {
-        return Err("Enter the server's address, e.g. 192.168.1.20 or http://pc.local:11434.".into());
+        return Err(
+            "Enter the server's address, e.g. 192.168.1.20 or http://pc.local:11434.".into()
+        );
     }
-    let has_port = host.rsplit_once(':').is_some_and(|(_, p)| p.parse::<u16>().is_ok()) && !host.ends_with(']');
+    let has_port = host.rsplit_once(':').is_some_and(|(_, p)| p.parse::<u16>().is_ok())
+        && !host.ends_with(']');
     Ok(if has_port { format!("{scheme}://{host}") } else { format!("{scheme}://{host}:{PORT}") })
 }
 
 /// The models the server has, each with whether it can use tools (the assistant's calendar, timers, skills).
 pub fn models(url: &str) -> Result<Vec<(String, bool)>, String> {
     let ag = agent(5);
-    let mut r = ag.get(format!("{url}/api/tags")).call().map_err(|e| format!("No Ollama server at {url} ({}).", crate::net_text(&e)))?;
+    let mut r = ag
+        .get(format!("{url}/api/tags"))
+        .call()
+        .map_err(|e| format!("No Ollama server at {url} ({}).", crate::net_text(&e)))?;
     if r.status() != 200 {
-        return Err(format!("{url} is not an Ollama server ({}).", crate::status_text(r.status().as_u16())));
+        return Err(format!(
+            "{url} is not an Ollama server ({}).",
+            crate::status_text(r.status().as_u16())
+        ));
     }
-    let v: Value = r.body_mut().read_json().map_err(|_| format!("{url} is not an Ollama server."))?;
-    let models: Vec<String> = v["models"].as_array().into_iter().flatten().filter_map(|m| m["name"].as_str().map(String::from)).collect();
+    let v: Value =
+        r.body_mut().read_json().map_err(|_| format!("{url} is not an Ollama server."))?;
+    let models: Vec<String> = v["models"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["name"].as_str().map(String::from))
+        .collect();
     let tools = |m: &str| -> bool {
-        ag.post(format!("{url}/api/show")).send_json(json!({"model": m})).ok().and_then(|mut r| r.body_mut().read_json::<Value>().ok()).is_some_and(|v| {
-            v["capabilities"].as_array().is_some_and(|c| c.iter().any(|c| c == "tools"))
-        })
+        ag.post(format!("{url}/api/show"))
+            .send_json(json!({"model": m}))
+            .ok()
+            .and_then(|mut r| r.body_mut().read_json::<Value>().ok())
+            .is_some_and(|v| {
+                v["capabilities"].as_array().is_some_and(|c| c.iter().any(|c| c == "tools"))
+            })
     };
-    Ok(models.into_iter().map(|m| {
-        let t = tools(&m);
-        (m, t)
-    }).collect())
+    Ok(models
+        .into_iter()
+        .map(|m| {
+            let t = tools(&m);
+            (m, t)
+        })
+        .collect())
 }
 
 /// The models, and the one to use first: the first that can use tools, else the first.
 pub fn check(url: &str) -> Result<(Vec<(String, bool)>, String), String> {
     let models = models(url)?;
-    let pick = models.iter().find(|m| m.1).or(models.first()).map(|m| m.0.clone()).ok_or("The Ollama server has no model yet (ollama pull …).")?;
+    let pick = models
+        .iter()
+        .find(|m| m.1)
+        .or(models.first())
+        .map(|m| m.0.clone())
+        .ok_or("The Ollama server has no model yet (ollama pull …).")?;
     Ok((models, pick))
 }
 
@@ -66,15 +98,24 @@ pub fn detect() -> Option<String> {
     // the USB network of /init (usb0 172.16.42.1, the computer gets a lease from udhcpd)
     for line in std::fs::read_to_string("/proc/net/arp").unwrap_or_default().lines().skip(1) {
         let f: Vec<&str> = line.split_whitespace().collect();
-        if f.len() >= 3 && f[0].starts_with("172.16.42.") && f[0] != "172.16.42.1" && f[2] != "0x0" {
+        if f.len() >= 3 && f[0].starts_with("172.16.42.") && f[0] != "172.16.42.1" && f[2] != "0x0"
+        {
             hosts.push(f[0].to_string());
         }
     }
     hosts.dedup();
     let ag = agent(1);
-    hosts.into_iter().filter(|h| !h.is_empty()).map(|h| if h.contains(':') { format!("http://[{h}]:{PORT}") } else { format!("http://{h}:{PORT}") }).find(|u| {
-        ag.get(format!("{u}/api/tags")).call().is_ok_and(|r| r.status() == 200)
-    })
+    hosts
+        .into_iter()
+        .filter(|h| !h.is_empty())
+        .map(|h| {
+            if h.contains(':') {
+                format!("http://[{h}]:{PORT}")
+            } else {
+                format!("http://{h}:{PORT}")
+            }
+        })
+        .find(|u| ag.get(format!("{u}/api/tags")).call().is_ok_and(|r| r.status() == 200))
 }
 
 /// The server an account means now.
@@ -100,7 +141,14 @@ fn tools(home: bool, skills: &[Value]) -> Vec<Value> {
 
 /// One question → the answer, like `assist::ask`, through Ollama's own chat API (streamed: `on_step` gets the
 /// answer as it comes, and the tools it uses). `history` is in that API's form. Thinking is off.
-pub fn ask(url: &str, model: &str, question: &str, history: &mut Vec<Value>, t: &mut dyn Tools, on_step: &mut dyn FnMut(Step)) -> Result<String, String> {
+pub fn ask(
+    url: &str,
+    model: &str,
+    question: &str,
+    history: &mut Vec<Value>,
+    t: &mut dyn Tools,
+    on_step: &mut dyn FnMut(Step),
+) -> Result<String, String> {
     let url = resolve(url)?;
     // no overall limit: a long answer streams for a while; a model being loaded takes up to a minute or two
     let ag: ureq::Agent = ureq::Agent::config_builder()
@@ -140,7 +188,11 @@ pub fn ask(url: &str, model: &str, question: &str, history: &mut Vec<Value>, t: 
             }
             history.pop();
             eprintln!("taunus-accountsd: ollama {code}: {msg}");
-            return Err(if msg.is_empty() { crate::status_text(code) } else { format!("Ollama: {msg}") });
+            return Err(if msg.is_empty() {
+                crate::status_text(code)
+            } else {
+                format!("Ollama: {msg}")
+            });
         }
         let (text, calls) = read_stream(r.body_mut().as_reader(), &mut |step| {
             if let Step::Text(piece) = step {
@@ -165,7 +217,9 @@ pub fn ask(url: &str, model: &str, question: &str, history: &mut Vec<Value>, t: 
         for c in &calls {
             let name = c["function"]["name"].as_str().unwrap_or("").to_string();
             let args = &c["function"]["arguments"];
-            let input = args.as_str().map_or_else(|| args.clone(), |s| serde_json::from_str(s).unwrap_or(json!({})));
+            let input = args
+                .as_str()
+                .map_or_else(|| args.clone(), |s| serde_json::from_str(s).unwrap_or(json!({})));
             let skill = taunus_skills_api::client::is_skill_tool(&name);
             skill_calls += skill as usize;
             let res = if skill && skill_calls > assist::MAX_SKILL_CALLS {
@@ -187,7 +241,10 @@ pub fn ask(url: &str, model: &str, question: &str, history: &mut Vec<Value>, t: 
 
 /// Ollama's stream: one JSON object per line, `message.thinking` and `message.content` pieces, tool calls whole,
 /// `done` at the end.
-fn read_stream(r: impl std::io::Read, on_step: &mut dyn FnMut(Step)) -> Result<(String, Vec<Value>), String> {
+fn read_stream(
+    r: impl std::io::Read,
+    on_step: &mut dyn FnMut(Step),
+) -> Result<(String, Vec<Value>), String> {
     use std::io::BufRead;
     let (mut text, mut calls) = (String::new(), Vec::new());
     for line in std::io::BufReader::new(r).lines() {
@@ -242,9 +299,12 @@ mod tests {
     #[test]
     fn stream_pieces_and_calls() {
         let s = concat!(
-            r#"{"message":{"role":"assistant","content":"Hel"},"done":false}"#, "\n",
-            r#"{"message":{"role":"assistant","content":"lo","tool_calls":[{"function":{"name":"set_timer","arguments":{"seconds":5}}}]},"done":false}"#, "\n",
-            r#"{"message":{"role":"assistant","content":""},"done":true}"#, "\n",
+            r#"{"message":{"role":"assistant","content":"Hel"},"done":false}"#,
+            "\n",
+            r#"{"message":{"role":"assistant","content":"lo","tool_calls":[{"function":{"name":"set_timer","arguments":{"seconds":5}}}]},"done":false}"#,
+            "\n",
+            r#"{"message":{"role":"assistant","content":""},"done":true}"#,
+            "\n",
         );
         let mut pieces = vec![];
         let (text, calls) = read_stream(s.as_bytes(), &mut |p| {
@@ -280,11 +340,18 @@ mod tests {
         eprintln!("models {models:?}, using {pick}");
         let mut h = vec![];
         let mut streamed = String::new();
-        let a = ask(&url, &pick, "Set a timer for 3 minutes, then tell me in one short sentence.", &mut h, &mut NoTools, &mut |p| {
-            if let Step::Text(p) = p {
-                streamed.push_str(p)
-            }
-        })
+        let a = ask(
+            &url,
+            &pick,
+            "Set a timer for 3 minutes, then tell me in one short sentence.",
+            &mut h,
+            &mut NoTools,
+            &mut |p| {
+                if let Step::Text(p) = p {
+                    streamed.push_str(p)
+                }
+            },
+        )
         .unwrap();
         assert!(streamed.contains(a.trim()), "streamed {streamed:?}");
         eprintln!("answer: {a}\n{h:#?}");

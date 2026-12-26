@@ -8,7 +8,7 @@ use std::process::{Child, Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use tdt::keys::{host_key, hex};
+use tdt::keys::{hex, host_key};
 
 fn free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
@@ -33,7 +33,11 @@ fn fake_shell(run: &Path) {
             let mut q = String::new();
             let _ = c.read_to_string(&mut q);
             if q == "state" {
-                let _ = write!(c, "state home under home\n{}\n", fs::read_to_string(&lock).unwrap_or_default().trim());
+                let _ = write!(
+                    c,
+                    "state home under home\n{}\n",
+                    fs::read_to_string(&lock).unwrap_or_default().trim()
+                );
             }
         }
     });
@@ -41,7 +45,9 @@ fn fake_shell(run: &Path) {
 
 fn start(config: &Path, port: u16, root: bool) -> Daemon {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_tdtd"));
-    cmd.env("TDTD_BIND", format!("127.0.0.1:{port}")).env("TDTD_CONFIG", config).env("TDTD_AUTH", config.join("rootdebug"));
+    cmd.env("TDTD_BIND", format!("127.0.0.1:{port}"))
+        .env("TDTD_CONFIG", config)
+        .env("TDTD_AUTH", config.join("rootdebug"));
     cmd.env("XDG_RUNTIME_DIR", config.join("run"));
     if root {
         cmd.arg("--root");
@@ -70,7 +76,11 @@ impl Env {
             .current_dir(&self.work)
             .output()
             .unwrap();
-        (o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned())
+        (
+            o.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&o.stdout).into_owned(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
     }
 }
 
@@ -78,7 +88,8 @@ impl Env {
 fn push_pull_and_root_mode() {
     let base = std::env::temp_dir().join(format!("tdt-test-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
-    let (home, config, work, device) = (base.join("home"), base.join("device-config"), base.join("work"), base.join("device"));
+    let (home, config, work, device) =
+        (base.join("home"), base.join("device-config"), base.join("work"), base.join("device"));
     for d in [&home, &config, &work, &device] {
         fs::create_dir_all(d).unwrap();
     }
@@ -116,7 +127,10 @@ fn push_pull_and_root_mode() {
     // to an explicit new name, overwriting
     fs::write(&src, "second\n").unwrap();
     let renamed = device.join("renamed.txt");
-    assert_eq!(env.tdt(user_port, &["push", src.to_str().unwrap(), renamed.to_str().unwrap()]).0, 0);
+    assert_eq!(
+        env.tdt(user_port, &["push", src.to_str().unwrap(), renamed.to_str().unwrap()]).0,
+        0
+    );
     assert_eq!(fs::read_to_string(&renamed).unwrap(), "second\n");
 
     // big file (many frames), pulled back byte for byte
@@ -125,7 +139,10 @@ fn push_pull_and_root_mode() {
     assert_eq!(env.tdt(user_port, &["push", "big.bin", dev]).0, 0);
     let back = work.join("back");
     fs::create_dir_all(&back).unwrap();
-    let (code, _, err) = env.tdt(user_port, &["pull", device.join("big.bin").to_str().unwrap(), back.to_str().unwrap()]);
+    let (code, _, err) = env.tdt(
+        user_port,
+        &["pull", device.join("big.bin").to_str().unwrap(), back.to_str().unwrap()],
+    );
     assert_eq!(code, 0, "pull file: {err}");
     assert_eq!(fs::read(back.join("big.bin")).unwrap(), big);
 
@@ -137,7 +154,8 @@ fn push_pull_and_root_mode() {
     assert_eq!(env.tdt(user_port, &["push", "tree", dev]).0, 0);
     assert_eq!(fs::read_to_string(device.join("tree/sub dir/two.txt")).unwrap(), "2");
     let out = work.join("out");
-    let (code, _, err) = env.tdt(user_port, &["pull", device.join("tree").to_str().unwrap(), out.to_str().unwrap()]);
+    let (code, _, err) =
+        env.tdt(user_port, &["pull", device.join("tree").to_str().unwrap(), out.to_str().unwrap()]);
     assert_eq!(code, 0, "pull dir: {err}");
     assert_eq!(fs::read_to_string(out.join("one.txt")).unwrap(), "1");
     assert_eq!(fs::read_to_string(out.join("sub dir/two.txt")).unwrap(), "2");
@@ -172,7 +190,10 @@ fn push_pull_and_root_mode() {
         assert_ne!(env.tdt(user_port, &["push", "big.bin", dev]).0, 0);
     }
     // the root daemon asks too (release)
-    assert_eq!(env.tdt(root_port, &["--root", "shell", "true"]).0 == 0, cfg!(feature = "debug-build"));
+    assert_eq!(
+        env.tdt(root_port, &["--root", "shell", "true"]).0 == 0,
+        cfg!(feature = "debug-build")
+    );
     // no shell to ask: refused too
     fs::write(run.join("lock"), "").unwrap();
     assert_eq!(env.tdt(user_port, &["shell", "true"]).0 == 0, cfg!(feature = "debug-build"));
@@ -193,7 +214,8 @@ fn push_pull_and_root_mode() {
     assert!(err.contains("not the one"), "{err}");
 
     // settings.json and the allowed computers are the session user's: they do not matter to the root daemon
-    fs::write(config.join("settings.json"), r#"{"developer": false, "developer_root": false}"#).unwrap();
+    fs::write(config.join("settings.json"), r#"{"developer": false, "developer_root": false}"#)
+        .unwrap();
     fs::write(config.join("tdt-authorized"), "").unwrap();
     assert_eq!(env.tdt(root_port, &["--root", "shell", "true"]).0, 0);
 

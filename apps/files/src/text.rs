@@ -13,7 +13,13 @@ pub fn clock(secs: f64) -> String {
 
 pub fn detail(e: &Entry) -> String {
     let date = taunus_core::time::strftime_at("%Y-%m-%d %H:%M", e.modified);
-    let what = if e.link { t!("files.link") } else if e.dir { t!("files.folder") } else { size(e.size) };
+    let what = if e.link {
+        t!("files.link")
+    } else if e.dir {
+        t!("files.folder")
+    } else {
+        size(e.size)
+    };
     format!("{what} · {date}")
 }
 

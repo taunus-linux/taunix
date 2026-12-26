@@ -25,7 +25,11 @@ pub fn after_restart(setting: Option<FormFactor>) -> FormFactor {
 }
 
 /// The first that is set wins; anything unknown counts as unset.
-pub fn resolve(env: Option<&str>, setting: Option<FormFactor>, profile: Option<FormFactor>) -> FormFactor {
+pub fn resolve(
+    env: Option<&str>,
+    setting: Option<FormFactor>,
+    profile: Option<FormFactor>,
+) -> FormFactor {
     env.and_then(FormFactor::parse).or(setting).or(profile).unwrap_or_default()
 }
 

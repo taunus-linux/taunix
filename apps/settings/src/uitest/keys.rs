@@ -88,7 +88,11 @@ fn pair_popup_traps_and_back_declines() {
     r.shot("pair");
     for k in [Key::LeftArrow, Key::LeftArrow, Key::DownArrow, Key::UpArrow] {
         r.press(k);
-        assert!(["Cancel", "Pair"].contains(&r.focus().as_str()), "stays in the popup: {}", r.focus());
+        assert!(
+            ["Cancel", "Pair"].contains(&r.focus().as_str()),
+            "stays in the popup: {}",
+            r.focus()
+        );
     }
     r.press(Key::Escape);
     assert_eq!(answers.borrow().as_slice(), &[false]);
@@ -157,10 +161,20 @@ fn setup_password_popup_back_closes_it() {
 fn bluetooth_devices_rows_and_their_options_buttons() {
     let r = started(true);
     let b = r.ui.global::<Backend>();
-    let dev = |id: &str, title: &str, paired: bool, kind: &str| NetRow { id: id.into(), title: title.into(), paired, kind: kind.into(), ..Default::default() };
+    let dev = |id: &str, title: &str, paired: bool, kind: &str| NetRow {
+        id: id.into(),
+        title: title.into(),
+        paired,
+        kind: kind.into(),
+        ..Default::default()
+    };
     b.set_bt_available(true);
     b.set_bt_on(true);
-    b.set_bt_rows(slint::ModelRc::new(slint::VecModel::from(vec![dev("/a", "Phone", true, "phone"), dev("/b", "Speaker", true, "speaker"), dev("/c", "Remote", false, "")])));
+    b.set_bt_rows(slint::ModelRc::new(slint::VecModel::from(vec![
+        dev("/a", "Phone", true, "phone"),
+        dev("/b", "Speaker", true, "speaker"),
+        dev("/c", "Remote", false, ""),
+    ])));
     r.down_to("Bluetooth");
     r.press(Key::RightArrow);
     r.down_to("Phone");
@@ -207,9 +221,15 @@ fn location_results_in_order() {
     b.set_loc_state("online".into());
     r.press(Key::RightArrow);
     r.down_to("Search for a town or address");
-    b.set_loc_results(Rc::new(slint::VecModel::from(
-        ["One", "Two", "Three", "Four", "Five"].iter().map(|n| PlaceRow { name: (*n).into(), lat: 50.0, lon: 8.0 }).collect::<Vec<_>>(),
-    )).into());
+    b.set_loc_results(
+        Rc::new(slint::VecModel::from(
+            ["One", "Two", "Three", "Four", "Five"]
+                .iter()
+                .map(|n| PlaceRow { name: (*n).into(), lat: 50.0, lon: 8.0 })
+                .collect::<Vec<_>>(),
+        ))
+        .into(),
+    );
     r.wait(100);
     let mut seen = Vec::new();
     for _ in 0..5 {
@@ -237,7 +257,8 @@ fn speech_languages_by_keys() {
     };
     let on = vec![row("de", "Deutsch", true, true, -1), row("en", "English (US)", true, false, -1)];
     let spare = vec![on[1].clone()];
-    let more = vec![row("fr", "Français", false, false, 37), row("it", "Italiano", false, false, -1)];
+    let more =
+        vec![row("fr", "Français", false, false, 37), row("it", "Italiano", false, false, -1)];
     // no taunus-voice here: the rows come from the test
     b.on_speech_open(|| {});
     b.set_speech_in_use(1);

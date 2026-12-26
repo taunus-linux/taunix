@@ -10,9 +10,13 @@ pub enum Class {
     /// Escape (the remote's Back)
     Back,
     /// Tab, or Shift-Tab with `back`
-    Tab { back: bool },
+    Tab {
+        back: bool,
+    },
     /// PageUp / PageDown
-    Page { up: bool },
+    Page {
+        up: bool,
+    },
     /// a character that types something (Space included)
     Printable,
     /// Shift, Control, Alt, Meta …: never act alone
@@ -40,9 +44,19 @@ pub fn classify(text: &str) -> Class {
         _ if c == ch(Key::Backtab) => Class::Tab { back: true },
         _ if c == ch(Key::PageUp) => Class::Page { up: true },
         _ if c == ch(Key::PageDown) => Class::Page { up: false },
-        _ if [Key::Shift, Key::ShiftR, Key::Control, Key::ControlR, Key::Alt, Key::AltGr, Key::Meta, Key::MetaR, Key::CapsLock]
-            .into_iter()
-            .any(|k| c == ch(k)) =>
+        _ if [
+            Key::Shift,
+            Key::ShiftR,
+            Key::Control,
+            Key::ControlR,
+            Key::Alt,
+            Key::AltGr,
+            Key::Meta,
+            Key::MetaR,
+            Key::CapsLock,
+        ]
+        .into_iter()
+        .any(|k| c == ch(k)) =>
         {
             Class::Modifier
         }

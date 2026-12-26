@@ -25,7 +25,8 @@ fn walk(dir: &Path, prefix: &str, out: &mut Vec<(String, String)>) -> Result<(),
     let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     for e in entries {
         let e = e.map_err(|e| e.to_string())?;
-        let name = e.file_name().into_string().map_err(|_| "a file name is not UTF-8".to_string())?;
+        let name =
+            e.file_name().into_string().map_err(|_| "a file name is not UTF-8".to_string())?;
         if name.contains(['\n', ' ']) {
             return Err(format!("file name with a space or line break: {name:?}"));
         }
@@ -61,7 +62,11 @@ mod tests {
         std::fs::write(d.path().join("lib/a.rb"), "1").unwrap();
         let m = message(d.path()).unwrap();
         let text = String::from_utf8(m.clone()).unwrap();
-        assert!(text.starts_with("taunus-skill-v1\n") && text.contains(" lib/a.rb\n") && text.contains(" skill.json\n"));
+        assert!(
+            text.starts_with("taunus-skill-v1\n")
+                && text.contains(" lib/a.rb\n")
+                && text.contains(" skill.json\n")
+        );
         std::fs::write(d.path().join("skill.sig"), "x").unwrap();
         assert_eq!(message(d.path()).unwrap(), m, "the signature itself is not covered");
         std::fs::write(d.path().join("lib/a.rb"), "2").unwrap();

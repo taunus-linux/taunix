@@ -17,14 +17,21 @@ impl Hub {
     }
 
     pub(super) fn setup_passcode(&mut self, p: Value) -> Result<Value, Error> {
-        let p: PasscodeParams = serde_json::from_value(p).map_err(|e| Error::invalid(e.to_string()))?;
+        let p: PasscodeParams =
+            serde_json::from_value(p).map_err(|e| Error::invalid(e.to_string()))?;
         match p.action {
             Do::Open => match self.authd("passcode open on")?.as_str() {
                 "ok" | "busy" => {}
-                other => return Err(Error::failed(format!("the device would not open it: {other}"))),
+                other => {
+                    return Err(Error::failed(format!("the device would not open it: {other}")))
+                }
             },
             Do::Key => {
-                let key = p.key.as_deref().filter(|k| is_pad_key(k)).ok_or_else(|| Error::invalid("no such key"))?;
+                let key = p
+                    .key
+                    .as_deref()
+                    .filter(|k| is_pad_key(k))
+                    .ok_or_else(|| Error::invalid("no such key"))?;
                 if self.authd(&format!("passcode key {key}"))? != "ok" {
                     return Err(Error::failed("the passcode window is not open"));
                 }
@@ -34,7 +41,10 @@ impl Hub {
             }
             Do::State => {}
         }
-        Ok(json!(PasscodeState { set: self.passcode_set()?, open: self.authd("passcode state")? == "open" }))
+        Ok(json!(PasscodeState {
+            set: self.passcode_set()?,
+            open: self.authd("passcode state")? == "open"
+        }))
     }
 
     /// Setup may only end with a passcode.

@@ -45,19 +45,47 @@ fn run() -> Result<(), String> {
     unsafe { libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0) };
     unsafe { libc::umask(0o077) };
     let profile = taunus_device::get().ok();
-    let name = o.name.clone().or_else(|| profile.map(|p| p.name.clone())).unwrap_or_else(|| "Taunus".into());
+    let name = o
+        .name
+        .clone()
+        .or_else(|| profile.map(|p| p.name.clone()))
+        .unwrap_or_else(|| "Taunus".into());
     let form = profile.map_or("tab", |p| p.form_factor.as_str()).to_string();
-    let build = std::fs::read_to_string("/etc/taunus-build").map(|s| s.trim().to_string()).unwrap_or_default();
+    let build = std::fs::read_to_string("/etc/taunus-build")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
     let store = Store::open(&o.dir)?;
-    let info = Info { name: name.clone(), form, lang: "en".into(), font: "Poppins".into(), ..Default::default() };
-    let hub = Hub::new(store, Settings { authd_key: o.authd_key.clone(), authd: taunus_core::authd::request, build, info });
-    eprintln!("taunus-linkd: {} build, device {}", taunus_core::build_type(), hub.fingerprint().hex());
+    let info = Info {
+        name: name.clone(),
+        form,
+        lang: "en".into(),
+        font: "Poppins".into(),
+        ..Default::default()
+    };
+    let hub = Hub::new(
+        store,
+        Settings {
+            authd_key: o.authd_key.clone(),
+            authd: taunus_core::authd::request,
+            build,
+            info,
+        },
+    );
+    eprintln!(
+        "taunus-linkd: {} build, device {}",
+        taunus_core::build_type(),
+        hub.fingerprint().hex()
+    );
     let shared = Shared::new(hub)?;
 
-    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?;
     let tasks = tokio::task::LocalSet::new();
     rt.block_on(tasks.run_until(async {
-        let listener = local::bind(&o.socket).map_err(|e| format!("{}: {e}", o.socket.display()))?;
+        let listener =
+            local::bind(&o.socket).map_err(|e| format!("{}: {e}", o.socket.display()))?;
         tokio::task::spawn_local(local::serve(shared.clone(), listener, o.uid));
         tokio::task::spawn_local(serve::run(shared.clone(), name));
         let mut second = tokio::time::interval(Duration::from_secs(1));

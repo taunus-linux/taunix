@@ -6,7 +6,7 @@ use crate::{Backend, SettingsWindow};
 use slint::ComponentHandle;
 use std::cell::RefCell;
 use std::time::Duration;
-use taunus_core::{authd, control::send, setup_link, settings::Settings};
+use taunus_core::{authd, control::send, settings::Settings, setup_link};
 
 thread_local! {
     static TIMER: RefCell<Option<slint::Timer>> = const { RefCell::new(None) };
@@ -48,7 +48,10 @@ pub fn watch(ui: &SettingsWindow, steps: Vec<Step>) {
 fn finish(steps: &[Step]) {
     if !authd::status().is_ok_and(|s| s.length().is_some()) {
         // not yet: the phone may ask again
-        let _ = setup_link::write_in(&setup_link::path(), setup_link::Remote { finish: false, ..setup_link::read() });
+        let _ = setup_link::write_in(
+            &setup_link::path(),
+            setup_link::Remote { finish: false, ..setup_link::read() },
+        );
         return;
     }
     let mut seen = Settings::load().get("setup_seen").cloned();

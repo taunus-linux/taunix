@@ -6,7 +6,9 @@ use std::rc::Rc;
 
 struct P(Rc<MinimalSoftwareWindow>);
 impl slint::platform::Platform for P {
-    fn create_window_adapter(&self) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
+    fn create_window_adapter(
+        &self,
+    ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
         Ok(self.0.clone())
     }
 }
@@ -149,7 +151,9 @@ fn trap_enters_wraps_and_returns() {
 #[test]
 fn removed_row_gives_way_to_its_neighbour() {
     let ui = show(|| FocusRows::new().unwrap(), true);
-    let rows = Rc::new(slint::VecModel::from((0..5).map(|i| slint::SharedString::from(format!("r{i}"))).collect::<Vec<_>>()));
+    let rows = Rc::new(slint::VecModel::from(
+        (0..5).map(|i| slint::SharedString::from(format!("r{i}"))).collect::<Vec<_>>(),
+    ));
     ui.set_rows(rows.clone().into());
     let w = ui.window();
     tick(w);

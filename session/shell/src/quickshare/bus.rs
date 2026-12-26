@@ -23,7 +23,12 @@ pub enum Call {
 }
 
 fn proxy<'a>(conn: &Connection, path: &str, interface: &'a str) -> zbus::Result<Proxy<'a>> {
-    Builder::new(conn).destination(BUS)?.path(path.to_string())?.interface(interface)?.cache_properties(CacheProperties::No).build()
+    Builder::new(conn)
+        .destination(BUS)?
+        .path(path.to_string())?
+        .interface(interface)?
+        .cache_properties(CacheProperties::No)
+        .build()
 }
 
 fn name_of(dict: &HashMap<String, OwnedValue>) -> String {
@@ -61,7 +66,11 @@ fn listen() -> zbus::Result<()> {
     let conn = Connection::session()?;
     // also while ldropd is not running yet
     for signal in proxy(&conn, ROOT, MANAGER)?.receive_signal("IncomingRequest")? {
-        let share = signal.body().deserialize::<OwnedObjectPath>().map_err(zbus::Error::from).and_then(|p| read(&conn, p));
+        let share = signal
+            .body()
+            .deserialize::<OwnedObjectPath>()
+            .map_err(zbus::Error::from)
+            .and_then(|p| read(&conn, p));
         match share {
             Ok(share) => {
                 let transfer = share.transfer.clone();
@@ -124,7 +133,8 @@ pub fn call(transfer: OwnedObjectPath, what: Call) {
             let conn = Connection::session()?;
             let manager = proxy(&conn, ROOT, MANAGER)?;
             match &what {
-                Call::Accept(dir) => manager.call::<_, _, ()>("AcceptInto", &(&transfer, dir.to_string_lossy().as_ref())),
+                Call::Accept(dir) => manager
+                    .call::<_, _, ()>("AcceptInto", &(&transfer, dir.to_string_lossy().as_ref())),
                 Call::Reject => manager.call::<_, _, ()>("Reject", &(&transfer,)),
                 Call::Cancel => manager.call::<_, _, ()>("Cancel", &(&transfer,)),
             }

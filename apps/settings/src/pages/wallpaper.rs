@@ -64,13 +64,22 @@ fn open(weak: &Window) {
     let s = Settings::load();
     let marked = wp::marked_names(&s);
     let paths = wp::pictures();
-    let name = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = |p: &std::path::Path| {
+        p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    };
     let tiles: Vec<PictureTile> = paths
         .iter()
-        .map(|p| PictureTile { name: name(p).into(), thumb: Default::default(), marked: marked.contains(&name(p)) })
+        .map(|p| PictureTile {
+            name: name(p).into(),
+            thumb: Default::default(),
+            marked: marked.contains(&name(p)),
+        })
         .collect();
     b.set_collections(ModelRc::new(VecModel::from(
-        std::iter::once(String::new()).chain(taunus_core::paths::background_collections()).map(slint::SharedString::from).collect::<Vec<_>>(),
+        std::iter::once(String::new())
+            .chain(taunus_core::paths::background_collections())
+            .map(slint::SharedString::from)
+            .collect::<Vec<_>>(),
     )));
     b.set_collection(wp::collection(&s).into());
     b.set_picture_count(tiles.len() as i32);
@@ -84,7 +93,11 @@ fn open(weak: &Window) {
             let sent = weak.upgrade_in_event_loop(move |ui| {
                 let model = ui.global::<Backend>().get_pictures();
                 if let Some(mut tile) = model.row_data(i).filter(|t| t.name == file.as_str()) {
-                    let pixels = slint::SharedPixelBuffer::clone_from_slice(&img.rgb, img.w as u32, img.h as u32);
+                    let pixels = slint::SharedPixelBuffer::clone_from_slice(
+                        &img.rgb,
+                        img.w as u32,
+                        img.h as u32,
+                    );
                     tile.thumb = slint::Image::from_rgb8(pixels);
                     model.set_row_data(i, tile);
                 }
@@ -117,7 +130,8 @@ fn toggle(weak: &Window, i: usize) {
     tile.marked = !tile.marked;
     let (file, on) = (tile.name.to_string(), tile.marked);
     model.set_row_data(i, tile);
-    let marked: Vec<String> = model.iter().filter(|t| t.marked).map(|t| t.name.to_string()).collect();
+    let marked: Vec<String> =
+        model.iter().filter(|t| t.marked).map(|t| t.name.to_string()).collect();
     b.set_pictures_marked(marked.len() as i32);
     if on {
         save([("wallpaper_picture", file.into())]);

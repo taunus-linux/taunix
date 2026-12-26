@@ -97,7 +97,11 @@ pub struct Palette {
 impl Palette {
     /// Shape colours with their weights expanded (what the renderer picks from).
     pub fn shapes(&self) -> Vec<Rgb> {
-        self.trio.iter().zip(self.weights).flat_map(|(c, w)| std::iter::repeat(*c).take(w)).collect()
+        self.trio
+            .iter()
+            .zip(self.weights)
+            .flat_map(|(c, w)| std::iter::repeat(*c).take(w))
+            .collect()
     }
 }
 
@@ -106,7 +110,8 @@ impl Palette {
 pub fn palette(rng: &mut Rng) -> Palette {
     let h0 = BASE_HUES[rng.below(BASE_HUES.len())] + rng.uniform(-0.015, 0.015);
     let (sat, val) = (rng.uniform(0.46, 0.62), rng.uniform(0.90, 0.98));
-    let (offs, weights) = if rng.f() < 0.5 { ([0.0, 0.07, -0.07], [1, 1, 1]) } else { ([0.0, 0.06, 0.5], [2, 2, 1]) };
+    let (offs, weights) =
+        if rng.f() < 0.5 { ([0.0, 0.07, -0.07], [1, 1, 1]) } else { ([0.0, 0.06, 0.5], [2, 2, 1]) };
     let mut trio = [[0.0; 3]; 3];
     for (i, o) in offs.iter().enumerate() {
         trio[i] = hsv(h0 + o, sat + rng.uniform(-0.04, 0.04), val + rng.uniform(-0.03, 0.02));
@@ -138,7 +143,11 @@ pub fn scheme(p: &Palette) -> Scheme {
         v += 0.01;
         accent = hsv(h, 0.45 - (v - 0.8), v);
     }
-    let on_accent = if contrast([0.0; 3], accent) >= contrast([1.0; 3], accent) { hsv(h, 0.6, 0.12) } else { [1.0; 3] };
+    let on_accent = if contrast([0.0; 3], accent) >= contrast([1.0; 3], accent) {
+        hsv(h, 0.6, 0.12)
+    } else {
+        [1.0; 3]
+    };
     Scheme { accent, on_accent, background, surface, surface_high }
 }
 
@@ -166,7 +175,9 @@ fn box_radii(sigma: f32) -> [usize; 3] {
     }
     let wl = wl.max(1);
     let wu = wl + 2;
-    let m = ((12.0 * sigma * sigma - n * (wl * wl) as f32 - 4.0 * n * wl as f32 - 3.0 * n) / (-4.0 * wl as f32 - 4.0)).round() as i32;
+    let m = ((12.0 * sigma * sigma - n * (wl * wl) as f32 - 4.0 * n * wl as f32 - 3.0 * n)
+        / (-4.0 * wl as f32 - 4.0))
+        .round() as i32;
     let mut out = [0; 3];
     for (i, o) in out.iter_mut().enumerate() {
         *o = (if (i as i32) < m { wl } else { wu } as usize - 1) / 2;
@@ -202,7 +213,9 @@ fn box_v(src: &[f32], dst: &mut [f32], w: usize, h: usize, r: usize) {
             }
         }
         for y in 0..h {
-            let out = unsafe { std::slice::from_raw_parts_mut((dp as *mut f32).add(y * w + x0), x1 - x0) };
+            let out = unsafe {
+                std::slice::from_raw_parts_mut((dp as *mut f32).add(y * w + x0), x1 - x0)
+            };
             let (add, sub) = (row(y as isize + r as isize + 1), row(y as isize - r as isize));
             for i in 0..out.len() {
                 out[i] = acc[i] * inv;
@@ -267,7 +280,8 @@ impl Blob {
         let stretch = rng.uniform(1.0, 1.8);
         let mut harm = [(0.0, 0.0); 4];
         for (i, k) in (2..6).enumerate() {
-            harm[i] = (rng.uniform(0.10, 0.26) / ((k - 1) as f32).powf(0.6), rng.uniform(0.0, 6.28));
+            harm[i] =
+                (rng.uniform(0.10, 0.26) / ((k - 1) as f32).powf(0.6), rng.uniform(0.0, 6.28));
         }
         Blob { cx, cy, r, ang, stretch, harm }
     }
@@ -300,7 +314,11 @@ pub fn render(seed: u64, w: usize, h: usize) -> (Image, Palette) {
 
     // big soft colour fields
     for _ in 0..7 {
-        let (cx, cy, r) = (rng.uniform(-0.1, 1.1) * wf, rng.uniform(-0.1, 1.1) * hf, rng.uniform(260.0, 480.0) * scale);
+        let (cx, cy, r) = (
+            rng.uniform(-0.1, 1.1) * wf,
+            rng.uniform(-0.1, 1.1) * hf,
+            rng.uniform(260.0, 480.0) * scale,
+        );
         let col = cols[rng.below(cols.len())];
         canvas.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
             for (x, p) in row.iter_mut().enumerate() {
@@ -327,14 +345,22 @@ pub fn render(seed: u64, w: usize, h: usize) -> (Image, Palette) {
         }
     }
     spots.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let light = { let n = 0.5f32.hypot(0.7); [-0.5 / n, -0.7 / n] };
-    let hv = { let n = (0.35f32 * 0.35 + 0.25 + 1.0).sqrt(); [-0.35 / n, -0.5 / n, 1.0 / n] };
+    let light = {
+        let n = 0.5f32.hypot(0.7);
+        [-0.5 / n, -0.7 / n]
+    };
+    let hv = {
+        let n = (0.35f32 * 0.35 + 0.25 + 1.0).sqrt();
+        [-0.35 / n, -0.5 / n, 1.0 / n]
+    };
     for (r, cx, cy) in spots {
         let blob = Blob::new(cx, cy, r, &mut rng);
         // everything below happens in the blob's box (plus room for shadow and blur)
         let ext = blob.extent() + 100.0 * scale;
-        let (x0, x1) = (((cx - ext).floor().max(0.0)) as usize, ((cx + ext).ceil().min(wf)) as usize);
-        let (y0, y1) = (((cy - ext).floor().max(0.0)) as usize, ((cy + ext).ceil().min(hf)) as usize);
+        let (x0, x1) =
+            (((cx - ext).floor().max(0.0)) as usize, ((cx + ext).ceil().min(wf)) as usize);
+        let (y0, y1) =
+            (((cy - ext).floor().max(0.0)) as usize, ((cy + ext).ceil().min(hf)) as usize);
         if x1 <= x0 || y1 <= y0 {
             continue;
         }
@@ -410,14 +436,21 @@ pub fn render(seed: u64, w: usize, h: usize) -> (Image, Palette) {
                 let gl = egx[n].hypot(egy[n]);
                 let mag = (gl * 3.2).clamp(0.0, 1.0);
                 let face = -egx[n] / (gl + 1e-6) * light[0] + -egy[n] / (gl + 1e-6) * light[1];
-                let rim = mag * (0.18 + 0.82 * face.clamp(0.0, 1.0).powf(1.4) + 0.45 * (-face).clamp(0.0, 1.0).powi(2));
+                let rim = mag
+                    * (0.18
+                        + 0.82 * face.clamp(0.0, 1.0).powf(1.4)
+                        + 0.45 * (-face).clamp(0.0, 1.0).powi(2));
                 let (nx, ny, nz) = (-gx[n] * 14.0, -gy[n] * 14.0, 1.0f32);
                 let nl = (nx * nx + ny * ny + nz * nz).sqrt();
-                let spec = ((nx * hv[0] + ny * hv[1] + nz * hv[2]) / nl).clamp(0.0, 1.0).powi(70) * 0.55;
+                let spec =
+                    ((nx * hv[0] + ny * hv[1] + nz * hv[2]) / nl).clamp(0.0, 1.0).powi(70) * 0.55;
                 let p = &mut row[x0 + i];
                 for c in 0..3 {
                     let pane = tint[c] * (1.0 - tt) + tint2[c] * tt;
-                    let mut body = frost[c][n] * (0.20 + 0.95 * pane) * 0.66 + refr[n][c] * 0.06 + pane * 0.46 + 0.04;
+                    let mut body = frost[c][n] * (0.20 + 0.95 * pane) * 0.66
+                        + refr[n][c] * 0.06
+                        + pane * 0.46
+                        + 0.04;
                     body += (0.10 + pane * 0.06) * sheen;
                     let lit = (body + rim * 0.95 + spec).clamp(0.0, 1.0);
                     p[c] = p[c] * (1.0 - mv) + lit * mv;
@@ -450,7 +483,9 @@ pub fn blurred(img: &Image, sigma: f32) -> Image {
     for (c, p) in planes.iter_mut().enumerate() {
         p.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
             for (x, v) in row.iter_mut().enumerate() {
-                let at = |dx: usize, dy: usize| img.rgb[((2 * y + dy) * img.w + 2 * x + dx) * 3 + c] as f32;
+                let at = |dx: usize, dy: usize| {
+                    img.rgb[((2 * y + dy) * img.w + 2 * x + dx) * 3 + c] as f32
+                };
                 *v = (at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1)) * 0.25;
             }
         });

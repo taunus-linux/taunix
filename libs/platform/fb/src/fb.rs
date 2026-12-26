@@ -87,7 +87,14 @@ impl Framebuffer {
         }
         let len = x.smem_len as usize;
         let map = unsafe {
-            libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, fd, 0)
+            libc::mmap(
+                std::ptr::null_mut(),
+                len,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED,
+                fd,
+                0,
+            )
         };
         if map == libc::MAP_FAILED || v.bits_per_pixel < 24 {
             unsafe { libc::close(fd) };

@@ -65,7 +65,8 @@ pub(crate) fn call_out(user: u64, args: &J) -> J {
 }
 
 pub(crate) fn with<T: Default>(h: u64, f: impl FnOnce(&Window) -> Result<T, String>) -> T {
-    let w = STATE.with(|s| s.borrow().windows.get(&h).map(|w| (w.ui.clone_strong(), w.def.clone())));
+    let w =
+        STATE.with(|s| s.borrow().windows.get(&h).map(|w| (w.ui.clone_strong(), w.def.clone())));
     match w {
         Some((ui, def)) => f(&Window { ui, def }).unwrap_or_else(fail),
         None => fail(format!("no window {h}")),
@@ -76,7 +77,10 @@ pub(crate) fn with<T: Default>(h: u64, f: impl FnOnce(&Window) -> Result<T, Stri
 pub(crate) fn type_of(w: &Window, global: Option<&str>, n: &str) -> Type {
     let found = match global {
         None => w.def.properties_and_callbacks().find(|(k, _)| *k == n).map(|(_, (t, _))| t),
-        Some(g) => w.def.global_properties_and_callbacks(g).and_then(|mut it| it.find(|(k, _)| *k == n).map(|(_, (t, _))| t)),
+        Some(g) => w
+            .def
+            .global_properties_and_callbacks(g)
+            .and_then(|mut it| it.find(|(k, _)| *k == n).map(|(_, (t, _))| t)),
     };
     found.unwrap_or(Type::Invalid)
 }
@@ -100,7 +104,10 @@ pub extern "C" fn tui_set_dispatch(f: Dispatch) {
 
 #[no_mangle]
 pub extern "C" fn tui_last_error() -> *mut c_char {
-    ERROR.with(|e| e.borrow_mut().take()).and_then(|e| CString::new(e).ok()).map_or(std::ptr::null_mut(), CString::into_raw)
+    ERROR
+        .with(|e| e.borrow_mut().take())
+        .and_then(|e| CString::new(e).ok())
+        .map_or(std::ptr::null_mut(), CString::into_raw)
 }
 
 /// # Safety
@@ -111,4 +118,3 @@ pub unsafe extern "C" fn tui_free(p: *mut c_char) {
         drop(unsafe { CString::from_raw(p) });
     }
 }
-

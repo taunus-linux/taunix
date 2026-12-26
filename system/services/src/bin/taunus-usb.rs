@@ -13,14 +13,16 @@ const ADDR: [u8; 4] = [172, 16, 42, 1];
 const MASK: [u8; 4] = [255, 255, 255, 0];
 
 fn w(rel: &str, v: &str) -> std::io::Result<()> {
-    fs::write(Path::new(G).join(rel), v).map_err(|e| std::io::Error::new(e.kind(), format!("{rel}: {e}")))
+    fs::write(Path::new(G).join(rel), v)
+        .map_err(|e| std::io::Error::new(e.kind(), format!("{rel}: {e}")))
 }
 
 fn start() -> Result<(), String> {
     let p = taunus_system::profile(TAG);
     let cfs = Path::new("/sys/kernel/config");
     if !taunus_system::mountpoint(cfs) {
-        taunus_system::mount(Some("none"), "/sys/kernel/config", Some("configfs"), 0, None).map_err(|e| format!("configfs: {e}"))?;
+        taunus_system::mount(Some("none"), "/sys/kernel/config", Some("configfs"), 0, None)
+            .map_err(|e| format!("configfs: {e}"))?;
     }
     if fs::read_to_string(Path::new(G).join("UDC")).is_ok_and(|u| !u.trim().is_empty()) {
         return Ok(()); // already up
@@ -39,21 +41,25 @@ fn start() -> Result<(), String> {
     w("bDeviceSubClass", "0x02").map_err(e)?;
     w("bDeviceProtocol", "0x01").map_err(e)?;
     let cmdline = fs::read_to_string("/proc/cmdline").unwrap_or_default();
-    w("strings/0x409/serialnumber", &p.usb.serial(&cmdline).unwrap_or_else(|| p.id.clone())).map_err(e)?;
+    w("strings/0x409/serialnumber", &p.usb.serial(&cmdline).unwrap_or_else(|| p.id.clone()))
+        .map_err(e)?;
     w("strings/0x409/manufacturer", &p.usb.manufacturer).map_err(e)?;
     w("strings/0x409/product", &p.usb.product).map_err(e)?;
-    w("configs/c.1/strings/0x409/configuration", &format!("ACM+{}", net_fn.to_ascii_uppercase())).map_err(e)?;
+    w("configs/c.1/strings/0x409/configuration", &format!("ACM+{}", net_fn.to_ascii_uppercase()))
+        .map_err(e)?;
     w("configs/c.1/MaxPower", "250").map_err(e)?;
     for f in ["acm.gs0", net_inst.as_str()] {
         let link = Path::new(G).join("configs/c.1").join(f);
         if fs::symlink_metadata(&link).is_err() {
-            std::os::unix::fs::symlink(Path::new(G).join("functions").join(f), &link).map_err(|err| format!("{f}: {err}"))?;
+            std::os::unix::fs::symlink(Path::new(G).join("functions").join(f), &link)
+                .map_err(|err| format!("{f}: {err}"))?;
         }
     }
     let mut udc = None;
     for _ in 0..50 {
         udc = fs::read_dir("/sys/class/udc").ok().and_then(|d| {
-            let mut v: Vec<String> = d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+            let mut v: Vec<String> =
+                d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
             v.sort();
             v.into_iter().next()
         });

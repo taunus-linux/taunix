@@ -36,7 +36,11 @@ fn show(ui: &SettingsWindow, state: Option<AdminState>) {
     let rows: Vec<PhoneRow> = state
         .phones
         .iter()
-        .map(|p| PhoneRow { id: p.id.as_str().into(), name: p.name.as_str().into(), line: line(p).into() })
+        .map(|p| PhoneRow {
+            id: p.id.as_str().into(),
+            name: p.name.as_str().into(),
+            line: line(p).into(),
+        })
         .collect();
     b.set_phone_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
 }

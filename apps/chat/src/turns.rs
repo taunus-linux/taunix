@@ -37,7 +37,12 @@ fn attach(turns: &mut [Turn], tools: Steps) {
 
 /// A question just asked.
 pub fn asked(question: &str) -> Turn {
-    Turn { question: text::display(question).into(), pending: true, answering: true, ..Default::default() }
+    Turn {
+        question: text::display(question).into(),
+        pending: true,
+        answering: true,
+        ..Default::default()
+    }
 }
 
 fn update_last(turns: &VecModel<Turn>, f: impl FnOnce(&mut Turn)) {
@@ -73,10 +78,11 @@ mod tests {
 
     #[test]
     fn history_pairs_up() {
-        let h: Vec<(String, String)> = [("assistant", "hi"), ("user", "a"), ("user", "b"), ("assistant", "c")]
-            .iter()
-            .map(|(r, t)| (r.to_string(), t.to_string()))
-            .collect();
+        let h: Vec<(String, String)> =
+            [("assistant", "hi"), ("user", "a"), ("user", "b"), ("assistant", "c")]
+                .iter()
+                .map(|(r, t)| (r.to_string(), t.to_string()))
+                .collect();
         let t = from_history(&h);
         let pairs: Vec<_> = t.iter().map(|t| (t.question.as_str(), t.answer.as_str())).collect();
         assert_eq!(pairs, [("", "hi"), ("a", ""), ("b", "c")]);

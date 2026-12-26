@@ -49,17 +49,33 @@ fn check(r: i32) -> io::Result<i32> {
 }
 
 fn socket() -> io::Result<OwnedFd> {
-    let fd = check(unsafe { libc::socket(AF_BLUETOOTH, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, BTPROTO_L2CAP) })?;
+    let fd = check(unsafe {
+        libc::socket(AF_BLUETOOTH, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, BTPROTO_L2CAP)
+    })?;
     Ok(unsafe { OwnedFd::from_raw_fd(fd) })
 }
 
 fn set<T>(fd: RawFd, option: i32, value: &T) -> io::Result<()> {
-    check(unsafe { libc::setsockopt(fd, SOL_BLUETOOTH, option, value as *const T as *const libc::c_void, std::mem::size_of::<T>() as u32) })?;
+    check(unsafe {
+        libc::setsockopt(
+            fd,
+            SOL_BLUETOOTH,
+            option,
+            value as *const T as *const libc::c_void,
+            std::mem::size_of::<T>() as u32,
+        )
+    })?;
     Ok(())
 }
 
 fn bind(fd: RawFd, a: &SockaddrL2) -> io::Result<()> {
-    check(unsafe { libc::bind(fd, a as *const SockaddrL2 as *const libc::sockaddr, std::mem::size_of::<SockaddrL2>() as u32) })?;
+    check(unsafe {
+        libc::bind(
+            fd,
+            a as *const SockaddrL2 as *const libc::sockaddr,
+            std::mem::size_of::<SockaddrL2>() as u32,
+        )
+    })?;
     Ok(())
 }
 
@@ -116,7 +132,14 @@ impl Listener {
         loop {
             let mut ready = self.fd.readable().await?;
             let r = ready.try_io(|fd| {
-                let n = check(unsafe { libc::accept4(fd.as_raw_fd(), std::ptr::null_mut(), std::ptr::null_mut(), libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK) })?;
+                let n = check(unsafe {
+                    libc::accept4(
+                        fd.as_raw_fd(),
+                        std::ptr::null_mut(),
+                        std::ptr::null_mut(),
+                        libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK,
+                    )
+                })?;
                 Ok(unsafe { OwnedFd::from_raw_fd(n) })
             });
             if let Ok(fd) = r {
@@ -148,7 +171,9 @@ impl Read for &Raw {
 
 impl Write for &Raw {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        let n = unsafe { libc::send(self.0.as_raw_fd(), buf.as_ptr().cast(), buf.len(), libc::MSG_NOSIGNAL) };
+        let n = unsafe {
+            libc::send(self.0.as_raw_fd(), buf.as_ptr().cast(), buf.len(), libc::MSG_NOSIGNAL)
+        };
         if n < 0 {
             Err(io::Error::last_os_error())
         } else {
@@ -174,7 +199,15 @@ impl Stream {
     fn new(fd: OwnedFd) -> io::Result<Stream> {
         let mut mtu: u16 = 0;
         let mut size = 2 as libc::socklen_t;
-        let r = unsafe { libc::getsockopt(fd.as_raw_fd(), SOL_BLUETOOTH, BT_SNDMTU, (&mut mtu as *mut u16).cast(), &mut size) };
+        let r = unsafe {
+            libc::getsockopt(
+                fd.as_raw_fd(),
+                SOL_BLUETOOTH,
+                BT_SNDMTU,
+                (&mut mtu as *mut u16).cast(),
+                &mut size,
+            )
+        };
         let mtu = if r == 0 { (mtu as usize).max(MIN_MTU) } else { MIN_MTU };
         Ok(Stream { fd: async_fd(Raw(fd))?, mtu, packet: vec![0; 65536], at: 0, len: 0 })
     }
@@ -186,14 +219,24 @@ impl Stream {
         bind(fd.as_raw_fd(), &address([0; 6], BDADDR_LE_PUBLIC, 0))?;
         receive_mtu(fd.as_raw_fd());
         let a = address(bdaddr, bdaddr_type, psm);
-        check(unsafe { libc::connect(fd.as_raw_fd(), &a as *const SockaddrL2 as *const libc::sockaddr, std::mem::size_of::<SockaddrL2>() as u32) })?;
+        check(unsafe {
+            libc::connect(
+                fd.as_raw_fd(),
+                &a as *const SockaddrL2 as *const libc::sockaddr,
+                std::mem::size_of::<SockaddrL2>() as u32,
+            )
+        })?;
         nonblocking(fd.as_raw_fd())?;
         Stream::new(fd)
     }
 }
 
 impl AsyncRead for Stream {
-    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context, out: &mut ReadBuf) -> Poll<io::Result<()>> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context,
+        out: &mut ReadBuf,
+    ) -> Poll<io::Result<()>> {
         let this = &mut *self;
         while this.at == this.len {
             let mut ready = ready!(this.fd.poll_read_ready(cx))?;

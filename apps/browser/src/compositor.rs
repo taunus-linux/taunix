@@ -20,25 +20,35 @@ use smithay::output::{Mode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::calloop::channel::{channel, Channel, Event as ChEvent, Sender};
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{EventLoop, Interest, Mode as CMode, PostAction};
-use smithay::reexports::wayland_protocols::wp::text_input::zv3::server::{zwp_text_input_manager_v3, zwp_text_input_v3};
+use smithay::reexports::wayland_protocols::wp::text_input::zv3::server::{
+    zwp_text_input_manager_v3, zwp_text_input_v3,
+};
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
-use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason, ObjectId};
-use smithay::reexports::wayland_server::protocol::{wl_buffer, wl_callback, wl_seat, wl_surface::WlSurface};
-use smithay::reexports::wayland_server::{Client, DataInit, Dispatch, Display, DisplayHandle, GlobalDispatch, New, Resource};
+use smithay::reexports::wayland_server::backend::{
+    ClientData, ClientId, DisconnectReason, ObjectId,
+};
+use smithay::reexports::wayland_server::protocol::{
+    wl_buffer, wl_callback, wl_seat, wl_surface::WlSurface,
+};
+use smithay::reexports::wayland_server::{
+    Client, DataInit, Dispatch, Display, DisplayHandle, GlobalDispatch, New, Resource,
+};
 use smithay::utils::{Logical, Point, Rectangle, Transform, SERIAL_COUNTER};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
-    get_parent, with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState, CompositorHandler,
-    CompositorState, SubsurfaceCachedState, SurfaceAttributes, TraversalAction,
+    get_parent, with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState,
+    CompositorHandler, CompositorState, SubsurfaceCachedState, SurfaceAttributes, TraversalAction,
 };
 use smithay::wayland::output::{OutputHandler, OutputManagerState};
+use smithay::wayland::selection::data_device::{
+    ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
+};
+use smithay::wayland::selection::SelectionHandler;
 use smithay::wayland::shell::xdg::{
-    PopupSurface, PositionerState, SurfaceCachedState, ToplevelSurface, XdgShellHandler, XdgShellState,
-    XdgToplevelSurfaceData, XdgPopupSurfaceData,
+    PopupSurface, PositionerState, SurfaceCachedState, ToplevelSurface, XdgPopupSurfaceData,
+    XdgShellHandler, XdgShellState, XdgToplevelSurfaceData,
 };
 use smithay::wayland::shm::{with_buffer_contents, ShmHandler, ShmState};
-use smithay::wayland::selection::data_device::{ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler};
-use smithay::wayland::selection::SelectionHandler;
 use smithay::wayland::socket::ListeningSocketSource;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -174,7 +184,10 @@ impl St {
 
     /// A tap outside open popups closes them (like a click outside a menu).
     fn dismiss_popups(&mut self, p: Point<f64, Logical>) {
-        let inside = self.popup_at.iter().any(|(_, at, (w, h))| Rectangle::new(*at, (*w, *h).into()).to_f64().contains(p));
+        let inside = self
+            .popup_at
+            .iter()
+            .any(|(_, at, (w, h))| Rectangle::new(*at, (*w, *h).into()).to_f64().contains(p));
         if !inside {
             for pp in self.popups.drain(..) {
                 pp.send_popup_done();
@@ -241,7 +254,11 @@ impl St {
                 let p: Point<f64, Logical> = (x, y).into();
                 let focus = self.under(p);
                 let pointer = self.pointer.clone();
-                pointer.motion(self, focus, &MotionEvent { location: p, serial: SERIAL_COUNTER.next_serial(), time });
+                pointer.motion(
+                    self,
+                    focus,
+                    &MotionEvent { location: p, serial: SERIAL_COUNTER.next_serial(), time },
+                );
                 pointer.frame(self);
             }
             Cmd::Button(button, pressed, x, y) => {
@@ -251,16 +268,31 @@ impl St {
                 }
                 let focus = self.under(p);
                 let pointer = self.pointer.clone();
-                pointer.motion(self, focus, &MotionEvent { location: p, serial: SERIAL_COUNTER.next_serial(), time });
-                let state = if pressed { smithay::backend::input::ButtonState::Pressed } else { smithay::backend::input::ButtonState::Released };
-                pointer.button(self, &ButtonEvent { serial: SERIAL_COUNTER.next_serial(), time, button, state });
+                pointer.motion(
+                    self,
+                    focus,
+                    &MotionEvent { location: p, serial: SERIAL_COUNTER.next_serial(), time },
+                );
+                let state = if pressed {
+                    smithay::backend::input::ButtonState::Pressed
+                } else {
+                    smithay::backend::input::ButtonState::Released
+                };
+                pointer.button(
+                    self,
+                    &ButtonEvent { serial: SERIAL_COUNTER.next_serial(), time, button, state },
+                );
                 pointer.frame(self);
             }
             Cmd::Scroll(x, y, dx, dy) => {
                 let p: Point<f64, Logical> = (x, y).into();
                 let focus = self.under(p);
                 let pointer = self.pointer.clone();
-                pointer.motion(self, focus, &MotionEvent { location: p, serial: SERIAL_COUNTER.next_serial(), time });
+                pointer.motion(
+                    self,
+                    focus,
+                    &MotionEvent { location: p, serial: SERIAL_COUNTER.next_serial(), time },
+                );
                 // its own frame: GTK delivers only the motion of a frame that has both, and drops the scroll
                 pointer.frame(self);
                 use smithay::backend::input::{Axis, AxisSource};
@@ -268,23 +300,41 @@ impl St {
                 // as a mouse wheel: 15 px per notch (120 = one notch)
                 let mut f = AxisFrame::new(time).source(AxisSource::Wheel);
                 if dx != 0.0 {
-                    f = f.value(Axis::Horizontal, -dx).v120(Axis::Horizontal, (-dx * 8.0).round() as i32);
+                    f = f
+                        .value(Axis::Horizontal, -dx)
+                        .v120(Axis::Horizontal, (-dx * 8.0).round() as i32);
                 }
                 if dy != 0.0 {
-                    f = f.value(Axis::Vertical, -dy).v120(Axis::Vertical, (-dy * 8.0).round() as i32);
+                    f = f
+                        .value(Axis::Vertical, -dy)
+                        .v120(Axis::Vertical, (-dy * 8.0).round() as i32);
                 }
                 pointer.axis(self, f);
                 pointer.frame(self);
             }
             Cmd::Key(code, pressed) => {
                 let kb = self.keyboard.clone();
-                let state = if pressed { smithay::backend::input::KeyState::Pressed } else { smithay::backend::input::KeyState::Released };
-                kb.input::<(), _>(self, (code + 8).into(), state, SERIAL_COUNTER.next_serial(), time, |_, _, _| FilterResult::Forward);
+                let state = if pressed {
+                    smithay::backend::input::KeyState::Pressed
+                } else {
+                    smithay::backend::input::KeyState::Released
+                };
+                kb.input::<(), _>(
+                    self,
+                    (code + 8).into(),
+                    state,
+                    SERIAL_COUNTER.next_serial(),
+                    time,
+                    |_, _, _| FilterResult::Forward,
+                );
             }
             Cmd::Text(text) => {
                 let focused = self.keyboard.current_focus();
                 let ti = focused.as_ref().and_then(|s| {
-                    self.text_inputs.iter().find(|t| t.id().same_client_as(&s.id()) && self.ti.get(&t.id()).is_some_and(|x| x.enabled))
+                    self.text_inputs.iter().find(|t| {
+                        t.id().same_client_as(&s.id())
+                            && self.ti.get(&t.id()).is_some_and(|x| x.enabled)
+                    })
                 });
                 if let Some(t) = ti {
                     t.commit_string(Some(text));
@@ -378,7 +428,9 @@ impl St {
             for p in self.popups.clone() {
                 let Some(at) = popup_origin(&p, &t) else { continue };
                 draw_tree(dst, w, h, p.wl_surface(), at, false);
-                let size = PIXELS.with(|px| px.borrow().get(&p.wl_surface().id()).map(|x| (x.w, x.h))).unwrap_or((0, 0));
+                let size = PIXELS
+                    .with(|px| px.borrow().get(&p.wl_surface().id()).map(|x| (x.w, x.h)))
+                    .unwrap_or((0, 0));
                 self.popup_at.push((p.wl_surface().clone(), at, size));
             }
         }
@@ -392,7 +444,8 @@ impl St {
 /// TAUNUS_WEB_DUMP=/path.png: the composed picture, at most once a second and always the newest one in the end
 /// (debugging without a screen). Written on its own thread.
 fn dump(buf: &SharedPixelBuffer<Rgba8Pixel>) {
-    static TX: std::sync::OnceLock<Option<std::sync::mpsc::Sender<SharedPixelBuffer<Rgba8Pixel>>>> = std::sync::OnceLock::new();
+    static TX: std::sync::OnceLock<Option<std::sync::mpsc::Sender<SharedPixelBuffer<Rgba8Pixel>>>> =
+        std::sync::OnceLock::new();
     let tx = TX.get_or_init(|| {
         let path = std::env::var_os("TAUNUS_WEB_DUMP")?;
         let (tx, rx) = std::sync::mpsc::channel::<SharedPixelBuffer<Rgba8Pixel>>();
@@ -402,8 +455,13 @@ fn dump(buf: &SharedPixelBuffer<Rgba8Pixel>) {
                 while let Ok(b) = rx.try_recv() {
                     buf = b;
                 }
-                let rgb: Vec<u8> = buf.as_bytes().chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
-                let img = taunus_wallpaper::Image { w: buf.width() as usize, h: buf.height() as usize, rgb };
+                let rgb: Vec<u8> =
+                    buf.as_bytes().chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+                let img = taunus_wallpaper::Image {
+                    w: buf.width() as usize,
+                    h: buf.height() as usize,
+                    rgb,
+                };
                 let _ = taunus_wallpaper::write_png(&img, std::path::Path::new(&path));
             }
         });
@@ -427,15 +485,24 @@ fn root(s: &WlSurface) -> WlSurface {
 }
 
 fn geometry(s: &WlSurface) -> Rectangle<i32, Logical> {
-    with_states(s, |st| st.cached_state.get::<SurfaceCachedState>().current().geometry).unwrap_or_default()
+    with_states(s, |st| st.cached_state.get::<SurfaceCachedState>().current().geometry)
+        .unwrap_or_default()
 }
 
 fn initial_sent_toplevel(s: &WlSurface) -> bool {
-    with_states(s, |st| st.data_map.get::<XdgToplevelSurfaceData>().map(|d| d.lock().unwrap().initial_configure_sent)).unwrap_or(false)
+    with_states(s, |st| {
+        st.data_map
+            .get::<XdgToplevelSurfaceData>()
+            .map(|d| d.lock().unwrap().initial_configure_sent)
+    })
+    .unwrap_or(false)
 }
 
 fn initial_sent_popup(s: &WlSurface) -> bool {
-    with_states(s, |st| st.data_map.get::<XdgPopupSurfaceData>().map(|d| d.lock().unwrap().initial_configure_sent)).unwrap_or(false)
+    with_states(s, |st| {
+        st.data_map.get::<XdgPopupSurfaceData>().map(|d| d.lock().unwrap().initial_configure_sent)
+    })
+    .unwrap_or(false)
 }
 
 /// Where a popup's surface origin is on our picture (popups of popups: their parent's place first).
@@ -445,17 +512,29 @@ fn popup_origin(p: &PopupSurface, top: &ToplevelSurface) -> Option<Point<i32, Lo
         neg(geometry(&parent).loc)
     } else {
         // a nested popup: find it among the known ones by walking the xdg parents
-        let pp = with_states(&parent, |st| st.data_map.get::<XdgPopupSurfaceData>().map(|d| (d.lock().unwrap().parent.clone(), d.lock().unwrap().current.geometry)))?;
+        let pp = with_states(&parent, |st| {
+            st.data_map
+                .get::<XdgPopupSurfaceData>()
+                .map(|d| (d.lock().unwrap().parent.clone(), d.lock().unwrap().current.geometry))
+        })?;
         let (grand, g) = pp;
         let grand = grand?;
-        let grand_origin = if &grand == top.wl_surface() { neg(geometry(&grand).loc) } else { return None };
+        let grand_origin =
+            if &grand == top.wl_surface() { neg(geometry(&grand).loc) } else { return None };
         grand_origin + geometry(&grand).loc + g.loc - geometry(&parent).loc
     };
     let g = p.with_pending_state(|s| s.geometry);
     Some(parent_origin + geometry(&parent).loc + g.loc - geometry(p.wl_surface()).loc)
 }
 
-fn draw_tree(dst: &mut [u8], w: i32, h: i32, top: &WlSurface, at: Point<i32, Logical>, opaque_first: bool) {
+fn draw_tree(
+    dst: &mut [u8],
+    w: i32,
+    h: i32,
+    top: &WlSurface,
+    at: Point<i32, Logical>,
+    opaque_first: bool,
+) {
     let mut first = opaque_first;
     with_surface_tree_downward(
         top,
@@ -495,7 +574,8 @@ fn blit(dst: &mut [u8], w: i32, h: i32, src: &Pixels, x: i32, y: i32, copy: bool
         if dy < 0 || dy >= h {
             continue;
         }
-        let s = &src.px[((sy * src.w + (x0 - x)) * 4) as usize..((sy * src.w + (x1 - x)) * 4) as usize];
+        let s =
+            &src.px[((sy * src.w + (x0 - x)) * 4) as usize..((sy * src.w + (x1 - x)) * 4) as usize];
         let d = &mut dst[((dy * w + x0) * 4) as usize..((dy * w + x1) * 4) as usize];
         if copy {
             d.copy_from_slice(s);
@@ -518,8 +598,11 @@ fn blit(dst: &mut [u8], w: i32, h: i32, src: &Pixels, x: i32, y: i32, copy: bool
 fn copy_buffer(s: &WlSurface, b: &wl_buffer::WlBuffer) {
     let r = with_buffer_contents(b, |ptr, len, d| {
         let (w, h, stride) = (d.width, d.height, d.stride);
-        let opaque = d.format == smithay::reexports::wayland_server::protocol::wl_shm::Format::Xrgb8888;
-        let src = unsafe { std::slice::from_raw_parts(ptr.add(d.offset as usize), len - d.offset as usize) };
+        let opaque =
+            d.format == smithay::reexports::wayland_server::protocol::wl_shm::Format::Xrgb8888;
+        let src = unsafe {
+            std::slice::from_raw_parts(ptr.add(d.offset as usize), len - d.offset as usize)
+        };
         let mut px = vec![0u8; (w * h * 4) as usize];
         for y in 0..h {
             let row = &src[(y * stride) as usize..(y * stride + w * 4) as usize];
@@ -599,7 +682,12 @@ impl XdgShellHandler for St {
         self.popups.push(surface);
     }
     fn grab(&mut self, _: PopupSurface, _: wl_seat::WlSeat, _: smithay::utils::Serial) {}
-    fn reposition_request(&mut self, surface: PopupSurface, positioner: PositionerState, token: u32) {
+    fn reposition_request(
+        &mut self,
+        surface: PopupSurface,
+        positioner: PositionerState,
+        token: u32,
+    ) {
         let g = self.constrain(&positioner);
         surface.with_pending_state(|s| {
             s.geometry = g;
@@ -620,7 +708,8 @@ impl St {
     fn constrain(&self, p: &PositionerState) -> Rectangle<i32, Logical> {
         let mut g = p.get_geometry();
         let (w, h) = self.size;
-        let parent_at = self.toplevel.as_ref().map(|_| Point::<i32, Logical>::from((0, 0))).unwrap_or_default();
+        let parent_at =
+            self.toplevel.as_ref().map(|_| Point::<i32, Logical>::from((0, 0))).unwrap_or_default();
         let abs = parent_at + g.loc;
         if abs.y + g.size.h > h {
             // above the anchor instead (menus near the bottom)
@@ -667,7 +756,14 @@ delegate_data_device!(St);
 // ---- text-input-v3 (only what tells "a text field has focus" and delivers text)
 
 impl GlobalDispatch<zwp_text_input_manager_v3::ZwpTextInputManagerV3, ()> for St {
-    fn bind(_: &mut St, _: &DisplayHandle, _: &Client, r: New<zwp_text_input_manager_v3::ZwpTextInputManagerV3>, _: &(), init: &mut DataInit<'_, St>) {
+    fn bind(
+        _: &mut St,
+        _: &DisplayHandle,
+        _: &Client,
+        r: New<zwp_text_input_manager_v3::ZwpTextInputManagerV3>,
+        _: &(),
+        init: &mut DataInit<'_, St>,
+    ) {
         init.init(r, ());
     }
 }
@@ -733,7 +829,10 @@ impl Dispatch<zwp_text_input_v3::ZwpTextInputV3, ()> for St {
 }
 
 /// Starts the compositor on its own thread. Returns the socket name (for WAYLAND_DISPLAY) and the command sender.
-pub fn spawn(size: (i32, i32), out: impl FnMut(Out) + Send + 'static) -> std::io::Result<(String, Sender<Cmd>)> {
+pub fn spawn(
+    size: (i32, i32),
+    out: impl FnMut(Out) + Send + 'static,
+) -> std::io::Result<(String, Sender<Cmd>)> {
     let (tx, rx): (Sender<Cmd>, Channel<Cmd>) = channel();
     let (ready_tx, ready_rx) = std::sync::mpsc::channel::<std::io::Result<String>>();
     std::thread::Builder::new().name("web-compositor".into()).spawn(move || {
@@ -745,13 +844,22 @@ pub fn spawn(size: (i32, i32), out: impl FnMut(Out) + Send + 'static) -> std::io
     Ok((name, tx))
 }
 
-fn run(size: (i32, i32), out: Box<dyn FnMut(Out) + Send>, rx: Channel<Cmd>, ready: &std::sync::mpsc::Sender<std::io::Result<String>>) -> Result<(), String> {
+fn run(
+    size: (i32, i32),
+    out: Box<dyn FnMut(Out) + Send>,
+    rx: Channel<Cmd>,
+    ready: &std::sync::mpsc::Sender<std::io::Result<String>>,
+) -> Result<(), String> {
     let mut lp: EventLoop<St> = EventLoop::try_new().map_err(|e| e.to_string())?;
     let display: Display<St> = Display::new().map_err(|e| e.to_string())?;
     let dh = display.handle();
 
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let name = format!("taunus-web-{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    let name = format!(
+        "taunus-web-{}-{}",
+        std::process::id(),
+        N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
     let socket = ListeningSocketSource::with_name(&name).map_err(|e| e.to_string())?;
     lp.handle()
         .insert_source(socket, |stream, _, st: &mut St| {
@@ -769,11 +877,9 @@ fn run(size: (i32, i32), out: Box<dyn FnMut(Out) + Send>, rx: Channel<Cmd>, read
         })
         .map_err(|e| e.to_string())?;
     lp.handle()
-        .insert_source(rx, |ev, _, st: &mut St| {
-            match ev {
-                ChEvent::Msg(c) => st.cmd(c),
-                ChEvent::Closed => st.quit = true,
-            }
+        .insert_source(rx, |ev, _, st: &mut St| match ev {
+            ChEvent::Msg(c) => st.cmd(c),
+            ChEvent::Closed => st.quit = true,
         })
         .map_err(|e| e.to_string())?;
 
@@ -784,18 +890,29 @@ fn run(size: (i32, i32), out: Box<dyn FnMut(Out) + Send>, rx: Channel<Cmd>, read
     let data_device = DataDeviceState::new::<St>(&dh);
     let mut seat_state = SeatState::new();
     let mut seat = seat_state.new_wl_seat(&dh, "seat0");
-    let keyboard = seat.add_keyboard(Default::default(), 400, 30).map_err(|e| format!("keyboard: {e:?}"))?;
+    let keyboard =
+        seat.add_keyboard(Default::default(), 400, 30).map_err(|e| format!("keyboard: {e:?}"))?;
     let pointer = seat.add_pointer();
     let touch = seat.add_touch();
     dh.create_global::<St, zwp_text_input_manager_v3::ZwpTextInputManagerV3, ()>(1, ());
 
     let output = Output::new(
         "web".into(),
-        PhysicalProperties { size: (0, 0).into(), subpixel: Subpixel::Unknown, make: "Taunus".into(), model: "WebView".into() },
+        PhysicalProperties {
+            size: (0, 0).into(),
+            subpixel: Subpixel::Unknown,
+            make: "Taunus".into(),
+            model: "WebView".into(),
+        },
     );
     output.create_global::<St>(&dh);
     let mode = Mode { size: size.into(), refresh: 60_000 };
-    output.change_current_state(Some(mode), Some(Transform::Normal), Some(Scale::Integer(1)), Some((0, 0).into()));
+    output.change_current_state(
+        Some(mode),
+        Some(Transform::Normal),
+        Some(Scale::Integer(1)),
+        Some((0, 0).into()),
+    );
     output.set_preferred(mode);
 
     let mut st = St {

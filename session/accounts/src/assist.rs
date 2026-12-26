@@ -14,15 +14,29 @@ fn ha_url(base: &str, path: &str) -> String {
 }
 
 fn ha_get(ag: &ureq::Agent, base: &str, token: &str, path: &str) -> Result<Value, String> {
-    let mut r = ag.get(&ha_url(base, path)).header("Authorization", &format!("Bearer {token}")).call().map_err(|e| crate::net_text(&e))?;
+    let mut r = ag
+        .get(&ha_url(base, path))
+        .header("Authorization", &format!("Bearer {token}"))
+        .call()
+        .map_err(|e| crate::net_text(&e))?;
     if !r.status().is_success() {
         return Err(crate::status_text(r.status().as_u16()));
     }
     r.body_mut().with_config().limit(16 << 20).read_json::<Value>().map_err(|e| crate::net_text(&e))
 }
 
-fn ha_post(ag: &ureq::Agent, base: &str, token: &str, path: &str, body: &Value) -> Result<Value, String> {
-    let mut r = ag.post(&ha_url(base, path)).header("Authorization", &format!("Bearer {token}")).send_json(body).map_err(|e| crate::net_text(&e))?;
+fn ha_post(
+    ag: &ureq::Agent,
+    base: &str,
+    token: &str,
+    path: &str,
+    body: &Value,
+) -> Result<Value, String> {
+    let mut r = ag
+        .post(&ha_url(base, path))
+        .header("Authorization", &format!("Bearer {token}"))
+        .send_json(body)
+        .map_err(|e| crate::net_text(&e))?;
     if !r.status().is_success() {
         return Err(crate::status_text(r.status().as_u16()));
     }
@@ -36,7 +50,13 @@ pub fn ha_check(ag: &ureq::Agent, base: &str, token: &str) -> Result<String, Str
 }
 
 /// Home Assistant's Assist: (spoken answer, conversation id).
-pub fn ha_conversation(ag: &ureq::Agent, base: &str, token: &str, text: &str, conv: Option<&str>) -> Result<(String, Option<String>), String> {
+pub fn ha_conversation(
+    ag: &ureq::Agent,
+    base: &str,
+    token: &str,
+    text: &str,
+    conv: Option<&str>,
+) -> Result<(String, Option<String>), String> {
     let mut body = json!({"text": text, "language": "en"});
     if let Some(c) = conv {
         body["conversation_id"] = c.into();
@@ -46,10 +66,31 @@ pub fn ha_conversation(ag: &ureq::Agent, base: &str, token: &str, text: &str, co
     Ok((speech, v["conversation_id"].as_str().map(String::from)))
 }
 
-const HA_DOMAINS: &[&str] = &["light", "switch", "climate", "cover", "lock", "fan", "media_player", "scene", "script", "vacuum", "sensor", "binary_sensor", "weather", "person", "alarm_control_panel"];
+const HA_DOMAINS: &[&str] = &[
+    "light",
+    "switch",
+    "climate",
+    "cover",
+    "lock",
+    "fan",
+    "media_player",
+    "scene",
+    "script",
+    "vacuum",
+    "sensor",
+    "binary_sensor",
+    "weather",
+    "person",
+    "alarm_control_panel",
+];
 
 /// Devices with their state, one per line, filtered by words in the name or id.
-pub fn ha_devices(ag: &ureq::Agent, base: &str, token: &str, filter: &str) -> Result<String, String> {
+pub fn ha_devices(
+    ag: &ureq::Agent,
+    base: &str,
+    token: &str,
+    filter: &str,
+) -> Result<String, String> {
     let v = ha_get(ag, base, token, "/api/states")?;
     let words: Vec<String> = filter.to_lowercase().split_whitespace().map(String::from).collect();
     let mut lines = vec![];
@@ -61,7 +102,12 @@ pub fn ha_devices(ag: &ureq::Agent, base: &str, token: &str, filter: &str) -> Re
         }
         let a = &s["attributes"];
         // only sensors people ask about
-        if domain == "sensor" && !matches!(a["device_class"].as_str(), Some("temperature" | "humidity" | "battery" | "power" | "energy")) {
+        if domain == "sensor"
+            && !matches!(
+                a["device_class"].as_str(),
+                Some("temperature" | "humidity" | "battery" | "power" | "energy")
+            )
+        {
             continue;
         }
         let name = a["friendly_name"].as_str().unwrap_or(id);
@@ -69,8 +115,19 @@ pub fn ha_devices(ag: &ureq::Agent, base: &str, token: &str, filter: &str) -> Re
         if !words.iter().all(|w| hay.contains(w.as_str())) {
             continue;
         }
-        let mut line = format!("{id} \"{name}\": {}{}", s["state"].as_str().unwrap_or("?"), a["unit_of_measurement"].as_str().map(|u| format!(" {u}")).unwrap_or_default());
-        for k in ["brightness", "current_temperature", "temperature", "current_position", "media_title", "temperature_unit"] {
+        let mut line = format!(
+            "{id} \"{name}\": {}{}",
+            s["state"].as_str().unwrap_or("?"),
+            a["unit_of_measurement"].as_str().map(|u| format!(" {u}")).unwrap_or_default()
+        );
+        for k in [
+            "brightness",
+            "current_temperature",
+            "temperature",
+            "current_position",
+            "media_title",
+            "temperature_unit",
+        ] {
             if !a[k].is_null() {
                 line += &format!(", {k} {}", a[k]);
             }
@@ -86,7 +143,14 @@ pub fn ha_devices(ag: &ureq::Agent, base: &str, token: &str, filter: &str) -> Re
     Ok(lines.join("\n"))
 }
 
-pub fn ha_service(ag: &ureq::Agent, base: &str, token: &str, domain: &str, service: &str, data: &Value) -> Result<String, String> {
+pub fn ha_service(
+    ag: &ureq::Agent,
+    base: &str,
+    token: &str,
+    domain: &str,
+    service: &str,
+    data: &Value,
+) -> Result<String, String> {
     let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     if !ok(domain) || !ok(service) {
         return Err("bad domain or service".into());
@@ -152,8 +216,18 @@ pub fn tools(home: bool) -> Value {
 
 fn fmt_event(e: &crate::Event) -> String {
     use chrono::{Local, TimeZone};
-    let t = |ms: i64| Local.timestamp_millis_opt(ms).single().map(|d| d.format("%a %Y-%m-%d %H:%M").to_string()).unwrap_or_default();
-    let mut s = if e.all_day { format!("{} all day", &t(e.start_ms)[..14]) } else { format!("{} to {}", t(e.start_ms), &t(e.end_ms)[15..]) };
+    let t = |ms: i64| {
+        Local
+            .timestamp_millis_opt(ms)
+            .single()
+            .map(|d| d.format("%a %Y-%m-%d %H:%M").to_string())
+            .unwrap_or_default()
+    };
+    let mut s = if e.all_day {
+        format!("{} all day", &t(e.start_ms)[..14])
+    } else {
+        format!("{} to {}", t(e.start_ms), &t(e.end_ms)[15..])
+    };
     s += &format!(": {}", e.title);
     if !e.location.is_empty() {
         s += &format!(" at {}", e.location);
@@ -164,12 +238,22 @@ fn fmt_event(e: &crate::Event) -> String {
     s
 }
 
-pub(crate) fn run_tool(ag: &ureq::Agent, t: &mut dyn Tools, name: &str, i: &Value) -> Result<String, String> {
+pub(crate) fn run_tool(
+    ag: &ureq::Agent,
+    t: &mut dyn Tools,
+    name: &str,
+    i: &Value,
+) -> Result<String, String> {
     match name {
         "calendar_events" => {
             use chrono::{Local, NaiveDate, TimeZone};
-            let d = NaiveDate::parse_from_str(i["from"].as_str().unwrap_or(""), "%Y-%m-%d").map_err(|_| "from must be YYYY-MM-DD")?;
-            let from = Local.from_local_datetime(&d.and_hms_opt(0, 0, 0).unwrap()).earliest().ok_or("bad date")?.timestamp_millis();
+            let d = NaiveDate::parse_from_str(i["from"].as_str().unwrap_or(""), "%Y-%m-%d")
+                .map_err(|_| "from must be YYYY-MM-DD")?;
+            let from = Local
+                .from_local_datetime(&d.and_hms_opt(0, 0, 0).unwrap())
+                .earliest()
+                .ok_or("bad date")?
+                .timestamp_millis();
             let days = i["days"].as_i64().unwrap_or(1).clamp(1, 60);
             let ev = t.events(from, from + days * crate::DAY_MS);
             if ev.is_empty() {
@@ -178,16 +262,26 @@ pub(crate) fn run_tool(ag: &ureq::Agent, t: &mut dyn Tools, name: &str, i: &Valu
             Ok(ev.iter().map(fmt_event).collect::<Vec<_>>().join("\n"))
         }
         "set_timer" => {
-            let s = i["seconds"].as_i64().filter(|s| (1..=86400).contains(s)).ok_or("seconds 1..86400")?;
-            t.clock(json!({"timer":"start","ms":s*1000,"label":i["label"].as_str().unwrap_or("")}))?;
+            let s = i["seconds"]
+                .as_i64()
+                .filter(|s| (1..=86400).contains(s))
+                .ok_or("seconds 1..86400")?;
+            t.clock(
+                json!({"timer":"start","ms":s*1000,"label":i["label"].as_str().unwrap_or("")}),
+            )?;
             Ok(format!("Timer running for {s} s."))
         }
         "cancel_timer" => t.clock(json!({"timer":"cancel"})).map(|_| "Timer cancelled.".into()),
-        "start_stopwatch" => t.clock(json!({"stopwatch":"start"})).map(|_| "Stopwatch running.".into()),
+        "start_stopwatch" => {
+            t.clock(json!({"stopwatch":"start"})).map(|_| "Stopwatch running.".into())
+        }
         "set_alarm" => {
             let h = i["hour"].as_u64().filter(|h| *h < 24).ok_or("hour 0..23")?;
             let m = i["minute"].as_u64().filter(|m| *m < 60).ok_or("minute 0..59")?;
-            let days: Vec<bool> = i["days"].as_array().map(|d| d.iter().map(|b| b.as_bool().unwrap_or(false)).collect()).unwrap_or(vec![false; 7]);
+            let days: Vec<bool> = i["days"]
+                .as_array()
+                .map(|d| d.iter().map(|b| b.as_bool().unwrap_or(false)).collect())
+                .unwrap_or(vec![false; 7]);
             if days.len() != 7 {
                 return Err("days needs 7 entries".into());
             }
@@ -199,7 +293,14 @@ pub(crate) fn run_tool(ag: &ureq::Agent, t: &mut dyn Tools, name: &str, i: &Valu
             if name == "home_devices" {
                 ha_devices(ag, &url, &token, i["filter"].as_str().unwrap_or(""))
             } else {
-                ha_service(ag, &url, &token, i["domain"].as_str().unwrap_or(""), i["service"].as_str().unwrap_or(""), &i["data"])
+                ha_service(
+                    ag,
+                    &url,
+                    &token,
+                    i["domain"].as_str().unwrap_or(""),
+                    i["service"].as_str().unwrap_or(""),
+                    &i["data"],
+                )
             }
         }
         // a skill's tool (taunus-skillsd runs it in its sandbox)
@@ -234,7 +335,14 @@ pub enum Step<'a> {
 
 /// One question → the answer text. `history` holds earlier turns of this conversation (kept by
 /// the caller for follow-ups) and gets this turn appended.
-pub fn ask(key: &str, model: &str, question: &str, history: &mut Vec<Value>, t: &mut dyn Tools, on_step: &mut dyn FnMut(Step)) -> Result<String, String> {
+pub fn ask(
+    key: &str,
+    model: &str,
+    question: &str,
+    history: &mut Vec<Value>,
+    t: &mut dyn Tools,
+    on_step: &mut dyn FnMut(Step),
+) -> Result<String, String> {
     let ag = crate::agent();
     let home = t.home().is_some();
     let now = chrono::Local::now().format("%A, %Y-%m-%d %H:%M %Z");
@@ -264,7 +372,12 @@ pub fn ask(key: &str, model: &str, question: &str, history: &mut Vec<Value>, t: 
             .send_json(&body)
             .map_err(|e| crate::net_text(&e))?;
         let code = r.status().as_u16();
-        let v: Value = r.body_mut().with_config().limit(16 << 20).read_json().map_err(|e| crate::net_text(&e))?;
+        let v: Value = r
+            .body_mut()
+            .with_config()
+            .limit(16 << 20)
+            .read_json()
+            .map_err(|e| crate::net_text(&e))?;
         if code != 200 {
             history.pop();
             let msg = v["error"]["message"].as_str().unwrap_or("");
@@ -282,19 +395,24 @@ pub fn ask(key: &str, model: &str, question: &str, history: &mut Vec<Value>, t: 
         for b in content.as_array().into_iter().flatten() {
             match b["type"].as_str() {
                 Some("thinking") => on_step(Step::Thinking(b["thinking"].as_str().unwrap_or(""))),
-                Some("server_tool_use") => on_step(Step::Tool(b["name"].as_str().unwrap_or(""), &b["input"])),
+                Some("server_tool_use") => {
+                    on_step(Step::Tool(b["name"].as_str().unwrap_or(""), &b["input"]))
+                }
                 _ => {}
             }
         }
         match v["stop_reason"].as_str().unwrap_or("") {
             "tool_use" => {
                 let mut results = vec![];
-                for b in content.as_array().into_iter().flatten().filter(|b| b["type"] == "tool_use") {
+                for b in
+                    content.as_array().into_iter().flatten().filter(|b| b["type"] == "tool_use")
+                {
                     let name = b["name"].as_str().unwrap_or("");
                     let skill = taunus_skills_api::client::is_skill_tool(name);
                     skill_calls += skill as usize;
                     let res = if skill && skill_calls > MAX_SKILL_CALLS {
-                        Err("Too many skill calls for one question: answer with what you have.".into())
+                        Err("Too many skill calls for one question: answer with what you have."
+                            .into())
                     } else {
                         on_step(Step::Tool(name, &b["input"]));
                         run_tool(&ag, t, name, &b["input"])
@@ -312,7 +430,13 @@ pub fn ask(key: &str, model: &str, question: &str, history: &mut Vec<Value>, t: 
             "pause_turn" => {}
             "refusal" => return Ok("Sorry, I can't help with that.".into()),
             _ => {
-                let text: Vec<&str> = content.as_array().into_iter().flatten().filter(|b| b["type"] == "text").filter_map(|b| b["text"].as_str()).collect();
+                let text: Vec<&str> = content
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|b| b["type"] == "text")
+                    .filter_map(|b| b["text"].as_str())
+                    .collect();
                 let text = text.join(" ").trim().to_string();
                 return Ok(if text.is_empty() { "Done.".into() } else { text });
             }
@@ -324,7 +448,12 @@ pub fn ask(key: &str, model: &str, question: &str, history: &mut Vec<Value>, t: 
 /// Checks a Claude API key with the free models endpoint.
 pub fn claude_check(key: &str) -> Result<(), String> {
     let ag = crate::agent();
-    let r = ag.get("https://api.anthropic.com/v1/models?limit=1").header("x-api-key", key).header("anthropic-version", "2026-10-21").call().map_err(|e| crate::net_text(&e))?;
+    let r = ag
+        .get("https://api.anthropic.com/v1/models?limit=1")
+        .header("x-api-key", key)
+        .header("anthropic-version", "2026-10-21")
+        .call()
+        .map_err(|e| crate::net_text(&e))?;
     match r.status().as_u16() {
         200 => Ok(()),
         401 | 403 => Err("The API key was refused.".into()),
@@ -339,7 +468,12 @@ mod tests {
     struct Fake(Vec<Value>);
     impl Tools for Fake {
         fn events(&mut self, _: i64, _: i64) -> Vec<crate::Event> {
-            vec![crate::Event { title: "Dentist".into(), start_ms: 1_795_500_000_000, end_ms: 1_795_503_600_000, ..Default::default() }]
+            vec![crate::Event {
+                title: "Dentist".into(),
+                start_ms: 1_795_500_000_000,
+                end_ms: 1_795_503_600_000,
+                ..Default::default()
+            }]
         }
         fn clock(&mut self, req: Value) -> Result<(), String> {
             self.0.push(req);
@@ -359,7 +493,9 @@ mod tests {
         assert!(run_tool(&ag, &mut f, "set_alarm", &json!({"hour": 25, "minute": 5})).is_err());
         assert_eq!(f.0[0]["ms"], 300_000);
         assert_eq!(f.0[1]["alarm"]["days"], json!(vec![false; 7]));
-        let ev = run_tool(&ag, &mut f, "calendar_events", &json!({"from": "2026-11-24", "days": 2})).unwrap();
+        let ev =
+            run_tool(&ag, &mut f, "calendar_events", &json!({"from": "2026-11-24", "days": 2}))
+                .unwrap();
         assert!(ev.contains("Dentist"), "{ev}");
         assert!(run_tool(&ag, &mut f, "home_action", &json!({})).is_err());
     }

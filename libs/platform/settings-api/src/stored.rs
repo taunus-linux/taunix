@@ -2,7 +2,9 @@
 use serde_json::{json, Value};
 use std::path::Path;
 use taunus_companion_proto::Error;
-use taunus_core::settings::{hhmm, write_text_files, Settings, APP_LOCK_APPS, FONTS, HUD_STEPS, TEXT_STEPS};
+use taunus_core::settings::{
+    hhmm, write_text_files, Settings, APP_LOCK_APPS, FONTS, HUD_STEPS, TEXT_STEPS,
+};
 
 pub const WALLPAPER_MODES: [(&str, i64); 3] = [("shape", 1), ("color", 0), ("pictures", 2)];
 const WALLPAPER_EVERY: [u64; 6] = [0, 5, 15, 60, 360, 1440];
@@ -39,7 +41,10 @@ pub fn choices(name: &str) -> Vec<Value> {
         "wallpaper_mode" => WALLPAPER_MODES.iter().map(|m| json!(m.0)).collect(),
         "wallpaper_every" => WALLPAPER_EVERY.iter().map(|m| json!(m)).collect(),
         // "" is the Backgrounds folder itself
-        "wallpaper_collection" => std::iter::once(String::new()).chain(taunus_core::paths::background_collections()).map(Value::from).collect(),
+        "wallpaper_collection" => std::iter::once(String::new())
+            .chain(taunus_core::paths::background_collections())
+            .map(Value::from)
+            .collect(),
         "text_size" => TEXT_STEPS.iter().map(|s| json!(s.0.to_lowercase())).collect(),
         "font" => words(&FONTS),
         "banner_seconds" => HUD_STEPS.iter().map(|s| json!(s)).collect(),
@@ -66,7 +71,10 @@ pub fn value(s: &Settings, name: &str) -> Option<Value> {
             json!(WALLPAPER_MODES.iter().find(|m| m.1 == at).map_or("shape", |m| m.0))
         }
         "wallpaper_every" => json!(s.int("wallpaper_every").unwrap_or(5)),
-        "wallpaper_collection" => json!(s.str("wallpaper_collection").filter(|c| choices(name).iter().any(|k| k == c)).unwrap_or("")),
+        "wallpaper_collection" => json!(s
+            .str("wallpaper_collection")
+            .filter(|c| choices(name).iter().any(|k| k == c))
+            .unwrap_or("")),
         "text_size" => json!(TEXT_STEPS[s.text_step()].0.to_lowercase()),
         "font" => json!(s.font()),
         "banner_seconds" => json!(s.hud_seconds()),
@@ -79,7 +87,9 @@ pub fn value(s: &Settings, name: &str) -> Option<Value> {
         "form_factor" => json!(s.form_factor_override().map_or("auto", |f| f.as_str())),
         "bar_side" => json!(s.bar_side()),
         "navigation" => json!(NAVIGATION[usize::from(s.nav_home_button())]),
-        "location" => s.location().map_or(Value::Null, |l| json!({"lat": l.lat, "lon": l.lon, "name": l.name})),
+        "location" => s
+            .location()
+            .map_or(Value::Null, |l| json!({"lat": l.lat, "lon": l.lon, "name": l.name})),
         "browser_lock" => json!(s.app_lock().iter().any(|a| a == APP_LOCK_APPS[0].0)),
         "developer" => json!(s.developer()),
         "launcher_apps" => json!(s.launcher_apps()),
@@ -98,7 +108,8 @@ fn pick(name: &str, v: &Value) -> Result<usize, Error> {
         _ => c == v,
     });
     found.ok_or_else(|| {
-        let list: Vec<String> = all.iter().map(|c| c.as_str().map_or_else(|| c.to_string(), str::to_string)).collect();
+        let list: Vec<String> =
+            all.iter().map(|c| c.as_str().map_or_else(|| c.to_string(), str::to_string)).collect();
         Error::invalid(format!("{name} must be one of: {}", list.join(", ")))
     })
 }
@@ -107,7 +118,12 @@ fn pick(name: &str, v: &Value) -> Result<usize, Error> {
 fn minute(name: &str, v: &Value) -> Result<u32, Error> {
     v.as_str()
         .and_then(|t| t.split_once(':'))
-        .and_then(|(h, m)| Some((h.parse::<u32>().ok().filter(|h| *h < 24)?, m.parse::<u32>().ok().filter(|m| *m < 60)?)))
+        .and_then(|(h, m)| {
+            Some((
+                h.parse::<u32>().ok().filter(|h| *h < 24)?,
+                m.parse::<u32>().ok().filter(|m| *m < 60)?,
+            ))
+        })
         .map(|(h, m)| h * 60 + m)
         .ok_or_else(|| Error::invalid(format!("{name} must be a time like \"07:30\"")))
 }
@@ -121,13 +137,18 @@ fn location(v: &Value) -> Result<Value, Error> {
     if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
         return Err(bad());
     }
-    let name: String = v["name"].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect();
+    let name: String =
+        v["name"].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect();
     Ok(json!({"lat": lat, "lon": lon, "name": name}))
 }
 
 /// Check and write one stored setting; the command that makes the shell follow, if it needs one.
 pub fn store(dir: &Path, name: &str, v: &Value) -> Result<Option<String>, Error> {
-    let save = |key: &str, v: Value| Settings::save_in(dir, [(key.to_string(), v)]).map(|_| ()).map_err(|e| Error::failed(e.to_string()));
+    let save = |key: &str, v: Value| {
+        Settings::save_in(dir, [(key.to_string(), v)])
+            .map(|_| ())
+            .map_err(|e| Error::failed(e.to_string()))
+    };
     let on_off = |on: bool| if on { "on" } else { "off" };
     if let Some(&(_, key, _, command)) = SWITCHES.iter().find(|w| w.0 == name) {
         let on = switch(name, v)?;
@@ -189,8 +210,11 @@ pub fn store(dir: &Path, name: &str, v: &Value) -> Result<Option<String>, Error>
             save("app_lock", json!(list))?;
         }
         "launcher_apps" => {
-            let list: Option<Vec<&str>> = v.as_array().and_then(|a| a.iter().map(Value::as_str).collect());
-            let list = list.filter(|l| l.len() <= 100).ok_or_else(|| Error::invalid("launcher_apps must be a list of app ids"))?;
+            let list: Option<Vec<&str>> =
+                v.as_array().and_then(|a| a.iter().map(Value::as_str).collect());
+            let list = list
+                .filter(|l| l.len() <= 100)
+                .ok_or_else(|| Error::invalid("launcher_apps must be a list of app ids"))?;
             save(name, json!(list))?;
         }
         _ => return Err(Error::invalid(format!("unknown setting: {name}"))),

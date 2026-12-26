@@ -50,7 +50,13 @@ impl Cover {
 
     /// The cover file for the phone's track ("" none yet); asks for the session and the image as needed.
     pub fn art(&mut self, p: Option<&Phone>) -> String {
-        let want = p.and_then(|p| Some(Want { address: p.address.clone(), port: p.obex_port?, handle: p.img_handle.clone() }));
+        let want = p.and_then(|p| {
+            Some(Want {
+                address: p.address.clone(),
+                port: p.obex_port?,
+                handle: p.img_handle.clone(),
+            })
+        });
         let want = want.filter(|w| !w.address.is_empty());
         if want != self.last {
             let _ = self.tx.send(want.clone());
@@ -58,7 +64,9 @@ impl Cover {
         }
         let Some(w) = want else { return String::new() };
         let done = self.done.lock().unwrap();
-        done.get(&(w.address, w.handle)).map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()
+        done.get(&(w.address, w.handle))
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default()
     }
 }
 
@@ -78,17 +86,28 @@ fn run(rx: Receiver<Option<Want>>, done: Done, fetched: impl Fn()) {
         let same = |s: &Session, w: &Want| s.address == w.address && s.port == w.port;
         if let Some(s) = session.take_if(|s| !want.as_ref().is_some_and(|w| same(s, w))) {
             if let Some(c) = &conn {
-                let _ = c.call_method(Some(OBEX), "/org/bluez/obex", Some("org.bluez.obex.Client1"), "RemoveSession", &(&s.path,));
+                let _ = c.call_method(
+                    Some(OBEX),
+                    "/org/bluez/obex",
+                    Some("org.bluez.obex.Client1"),
+                    "RemoveSession",
+                    &(&s.path,),
+                );
             }
             done.lock().unwrap().clear();
         }
         let Some(w) = want else { continue };
         if session.is_none() {
-            if failed.as_ref().is_some_and(|(a, p, t)| *a == w.address && *p == w.port && t.elapsed() < RETRY) {
+            if failed
+                .as_ref()
+                .is_some_and(|(a, p, t)| *a == w.address && *p == w.port && t.elapsed() < RETRY)
+            {
                 continue;
             }
             if conn.is_none() {
-                conn = Connection::session().map_err(|e| eprintln!("taunus-castd: cover art: session bus: {e}")).ok();
+                conn = Connection::session()
+                    .map_err(|e| eprintln!("taunus-castd: cover art: session bus: {e}"))
+                    .ok();
             }
             let Some(c) = &conn else { continue };
             match open(c, &w) {
@@ -123,7 +142,13 @@ fn open(c: &Connection, w: &Want) -> zbus::Result<OwnedObjectPath> {
     let mut args: HashMap<&str, Value> = HashMap::new();
     args.insert("Target", Value::from("bip-avrcp"));
     args.insert("PSM", Value::U16(w.port));
-    let reply = c.call_method(Some(OBEX), "/org/bluez/obex", Some("org.bluez.obex.Client1"), "CreateSession", &(&w.address, args))?;
+    let reply = c.call_method(
+        Some(OBEX),
+        "/org/bluez/obex",
+        Some("org.bluez.obex.Client1"),
+        "CreateSession",
+        &(&w.address, args),
+    )?;
     reply.body().deserialize()
 }
 
@@ -139,12 +164,19 @@ fn fetch(c: &Connection, session: &OwnedObjectPath, handle: &str) -> Result<Path
         .call_method(Some(OBEX), session, image, "Get", &(&target, handle, empty))
         .or_else(|_| c.call_method(Some(OBEX), session, image, "GetThumbnail", &(&target, handle)))
         .map_err(|e| e.to_string())?;
-    let (transfer, _): (OwnedObjectPath, HashMap<String, OwnedValue>) = reply.body().deserialize().map_err(|e| e.to_string())?;
+    let (transfer, _): (OwnedObjectPath, HashMap<String, OwnedValue>) =
+        reply.body().deserialize().map_err(|e| e.to_string())?;
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(20) {
         std::thread::sleep(Duration::from_millis(100));
         let status = c
-            .call_method(Some(OBEX), &transfer, Some("org.freedesktop.DBus.Properties"), "Get", &("org.bluez.obex.Transfer1", "Status"))
+            .call_method(
+                Some(OBEX),
+                &transfer,
+                Some("org.freedesktop.DBus.Properties"),
+                "Get",
+                &("org.bluez.obex.Transfer1", "Status"),
+            )
             .ok()
             .and_then(|r| r.body().deserialize::<OwnedValue>().ok())
             .and_then(|v| String::try_from(v).ok());

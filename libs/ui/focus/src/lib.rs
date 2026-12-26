@@ -21,7 +21,10 @@ mod tree;
 #[cfg(feature = "winit")]
 pub mod winit;
 
-pub use hook::{enter, install_hook, note_key, pointer, pre_key, register, release, send_key, set_back, set_hold, settle_soon};
+pub use hook::{
+    enter, install_hook, note_key, pointer, pre_key, register, release, send_key, set_back,
+    set_hold, settle_soon,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dir {

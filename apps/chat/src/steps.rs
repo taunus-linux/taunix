@@ -32,9 +32,15 @@ impl Steps {
     pub fn thinking(&mut self, piece: &str) {
         if self.think_from.is_none() {
             self.think_from = Some(Instant::now());
-            self.list.push(Entry::Think { text: t!("chat.thinking"), reasoning: String::new(), done: false });
+            self.list.push(Entry::Think {
+                text: t!("chat.thinking"),
+                reasoning: String::new(),
+                done: false,
+            });
         }
-        if let Some(Entry::Think { reasoning, .. }) = self.list.iter_mut().rev().find(|e| matches!(e, Entry::Think { .. })) {
+        if let Some(Entry::Think { reasoning, .. }) =
+            self.list.iter_mut().rev().find(|e| matches!(e, Entry::Think { .. }))
+        {
             reasoning.push_str(piece);
         }
     }
@@ -83,9 +89,10 @@ impl Steps {
         self.list
             .iter()
             .filter_map(|e| match e {
-                Entry::Tool(Call { name, input, result: Some((result, failed)) }) => {
-                    Some(json!({"name": name, "input": input, "result": result, "failed": failed}).to_string())
-                }
+                Entry::Tool(Call { name, input, result: Some((result, failed)) }) => Some(
+                    json!({"name": name, "input": input, "result": result, "failed": failed})
+                        .to_string(),
+                ),
                 _ => None,
             })
             .collect()
@@ -95,7 +102,11 @@ impl Steps {
     pub fn restore(&mut self, record: &str) {
         let Ok(v) = serde_json::from_str::<Value>(record) else { return };
         let result = (v["result"].as_str().unwrap_or("").to_string(), v["failed"] != false);
-        self.list.push(Entry::Tool(Call { name: v["name"].as_str().unwrap_or("").into(), input: v["input"].clone(), result: Some(result) }));
+        self.list.push(Entry::Tool(Call {
+            name: v["name"].as_str().unwrap_or("").into(),
+            input: v["input"].clone(),
+            result: Some(result),
+        }));
     }
 
     pub fn rows(&self) -> Vec<Step> {
@@ -128,7 +139,9 @@ impl Steps {
             .list
             .iter()
             .filter_map(|e| match e {
-                Entry::Tool(c) if (c.name.as_str(), c.result.as_ref().map(|r| r.1)) == key => Some(c),
+                Entry::Tool(c) if (c.name.as_str(), c.result.as_ref().map(|r| r.1)) == key => {
+                    Some(c)
+                }
                 _ => None,
             })
             .collect();
@@ -185,14 +198,54 @@ fn words(name: &str, input: &Value, failed: Option<bool>, count: usize) -> Strin
         };
     }
     match name {
-        "web_search" => say!(t!("chat.searching", query), t!("chat.done-search", query), t!("chat.many-search", count), t!("chat.failed-search")),
-        "calendar_events" => say!(t!("chat.tool-calendar"), t!("chat.done-calendar"), t!("chat.many-calendar", count), t!("chat.failed-calendar")),
-        "set_timer" => say!(t!("chat.tool-timer"), t!("chat.done-timer"), t!("chat.many-timer", count), t!("chat.failed-timer")),
-        "cancel_timer" => say!(t!("chat.tool-cancel-timer"), t!("chat.done-cancel-timer"), t!("chat.many-cancel-timer", count), t!("chat.failed-cancel-timer")),
-        "start_stopwatch" => say!(t!("chat.tool-stopwatch"), t!("chat.done-stopwatch"), t!("chat.many-stopwatch", count), t!("chat.failed-stopwatch")),
-        "set_alarm" => say!(t!("chat.tool-alarm"), t!("chat.done-alarm"), t!("chat.many-alarm", count), t!("chat.failed-alarm")),
-        "home_devices" => say!(t!("chat.tool-home-devices"), t!("chat.done-home-devices"), t!("chat.many-home-devices", count), t!("chat.failed-home-devices")),
-        "home_action" => say!(t!("chat.tool-home-action"), t!("chat.done-home-action"), t!("chat.many-home-action", count), t!("chat.failed-home-action")),
+        "web_search" => say!(
+            t!("chat.searching", query),
+            t!("chat.done-search", query),
+            t!("chat.many-search", count),
+            t!("chat.failed-search")
+        ),
+        "calendar_events" => say!(
+            t!("chat.tool-calendar"),
+            t!("chat.done-calendar"),
+            t!("chat.many-calendar", count),
+            t!("chat.failed-calendar")
+        ),
+        "set_timer" => say!(
+            t!("chat.tool-timer"),
+            t!("chat.done-timer"),
+            t!("chat.many-timer", count),
+            t!("chat.failed-timer")
+        ),
+        "cancel_timer" => say!(
+            t!("chat.tool-cancel-timer"),
+            t!("chat.done-cancel-timer"),
+            t!("chat.many-cancel-timer", count),
+            t!("chat.failed-cancel-timer")
+        ),
+        "start_stopwatch" => say!(
+            t!("chat.tool-stopwatch"),
+            t!("chat.done-stopwatch"),
+            t!("chat.many-stopwatch", count),
+            t!("chat.failed-stopwatch")
+        ),
+        "set_alarm" => say!(
+            t!("chat.tool-alarm"),
+            t!("chat.done-alarm"),
+            t!("chat.many-alarm", count),
+            t!("chat.failed-alarm")
+        ),
+        "home_devices" => say!(
+            t!("chat.tool-home-devices"),
+            t!("chat.done-home-devices"),
+            t!("chat.many-home-devices", count),
+            t!("chat.failed-home-devices")
+        ),
+        "home_action" => say!(
+            t!("chat.tool-home-action"),
+            t!("chat.done-home-action"),
+            t!("chat.many-home-action", count),
+            t!("chat.failed-home-action")
+        ),
         _ => {
             let label = skill_label(name, input);
             match failed {
@@ -272,7 +325,10 @@ mod tests {
 
     #[test]
     fn skill_words() {
-        assert_eq!(skill_label("weather__forecast", &json!({"place": "Berlin"})), "Weather · forecast · Berlin");
+        assert_eq!(
+            skill_label("weather__forecast", &json!({"place": "Berlin"})),
+            "Weather · forecast · Berlin"
+        );
         assert_eq!(skill_label("lookup", &json!({})), "lookup");
         assert_eq!(kind("set_timer"), "timer");
     }

@@ -17,8 +17,30 @@ impl Rng {
 }
 
 const PIECES: [&str; 24] = [
-    "{", "}", "[", "]", "\"", ":", ",", "id", "m", "p", "hello", "name", "code.start", "code.pake", "code.confirm", "msg", "mac", "put", "get",
-    "-1", "1e999", "null", "\\u0000", "AAAAAAAA",
+    "{",
+    "}",
+    "[",
+    "]",
+    "\"",
+    ":",
+    ",",
+    "id",
+    "m",
+    "p",
+    "hello",
+    "name",
+    "code.start",
+    "code.pake",
+    "code.confirm",
+    "msg",
+    "mac",
+    "put",
+    "get",
+    "-1",
+    "1e999",
+    "null",
+    "\\u0000",
+    "AAAAAAAA",
 ];
 
 fn junk(r: &mut Rng) -> String {
@@ -35,7 +57,11 @@ fn value(r: &mut Rng, depth: usize) -> Value {
         5 => (0..r.next(4)).map(|_| value(r, depth + 1)).collect(),
         _ => {
             let keys = ["msg", "mac", "name", "key", "action", "text", "flow", "path", "id", "on"];
-            Value::Object((0..r.next(4)).map(|_| (keys[r.next(keys.len())].to_string(), value(r, depth + 1))).collect())
+            Value::Object(
+                (0..r.next(4))
+                    .map(|_| (keys[r.next(keys.len())].to_string(), value(r, depth + 1)))
+                    .collect(),
+            )
         }
     }
 }
@@ -79,7 +105,11 @@ fn a_stranger_sending_nonsense_stays_a_stranger() {
             let line = junk(&mut r);
             e.hub.line(p.conn, &line, now)
         } else {
-            let m = if r.next(2) == 0 { ["code.start", "code.pake", "code.confirm"][r.next(3)] } else { methods[r.next(methods.len())] };
+            let m = if r.next(2) == 0 {
+                ["code.start", "code.pake", "code.confirm"][r.next(3)]
+            } else {
+                methods[r.next(methods.len())]
+            };
             let params = value(&mut r, 0);
             e.hub.request(p.conn, Some(i as u32), m, params, now);
             true
@@ -87,7 +117,9 @@ fn a_stranger_sending_nonsense_stays_a_stranger() {
         p.drain();
         // nothing of it reaches the session
         assert!(drain(&mut e.daemon).iter().all(|m| !matches!(m, FromLink::Request { .. })));
-        assert!(drain(&mut e.shell).iter().all(|m| !matches!(m, FromLink::Request { .. } | FromLink::Pair(_))));
+        assert!(drain(&mut e.shell)
+            .iter()
+            .all(|m| !matches!(m, FromLink::Request { .. } | FromLink::Pair(_))));
         if !alive {
             p = e.connect(9, Link::Bluetooth);
         }

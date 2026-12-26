@@ -77,7 +77,10 @@ fn by_keys() {
 
 #[test]
 fn chooser_save_asks_before_replacing() {
-    let r = rig(Some(Request { mode: Mode::Save, name: Some("new.txt".into()), ..Default::default() }), false);
+    let r = rig(
+        Some(Request { mode: Mode::Save, name: Some("new.txt".into()), ..Default::default() }),
+        false,
+    );
     assert_eq!(r.files().get_kind(), Kind::Save);
     r.shot("save");
     r.files().invoke_open(r.row("notes.txt"));
@@ -117,7 +120,9 @@ fn pictures_and_music() {
     let r = rig(None, false);
     let home = r.home.path().to_path_buf();
     // a real picture, and a sound that only has to be listed: nothing is played in tests
-    image::RgbImage::from_fn(800, 500, |x, y| image::Rgb([(x / 4) as u8, (y / 2) as u8, 160])).save(home.join("view.png")).unwrap();
+    image::RgbImage::from_fn(800, 500, |x, y| image::Rgb([(x / 4) as u8, (y / 2) as u8, 160]))
+        .save(home.join("view.png"))
+        .unwrap();
     r.control.borrow_mut().browser.refresh();
     crate::view::render(&r.ui, &r.control.borrow().browser);
     r.files().invoke_open(r.row("view.png"));

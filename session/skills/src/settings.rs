@@ -7,9 +7,24 @@ use taunus_net::radio::{self, Radio};
 use taunus_settings_api as api;
 
 const ALLOWED: [&str; 18] = [
-    "wifi", "bluetooth", "casting_bluetooth", "casting_airplay", "casting_spotify", "adaptive_brightness",
-    "animations", "aod", "aod_date", "aod_wallpaper", "aod_schedule", "text_size", "font", "banner_seconds",
-    "aod_clock", "aod_brightness", "aod_from", "aod_until",
+    "wifi",
+    "bluetooth",
+    "casting_bluetooth",
+    "casting_airplay",
+    "casting_spotify",
+    "adaptive_brightness",
+    "animations",
+    "aod",
+    "aod_date",
+    "aod_wallpaper",
+    "aod_schedule",
+    "text_size",
+    "font",
+    "banner_seconds",
+    "aod_clock",
+    "aod_brightness",
+    "aod_from",
+    "aod_until",
 ];
 /// The assistant that switched Wi-Fi off may be online: time to tell the user first.
 const WIFI_OFF_AFTER: Duration = Duration::from_secs(8);
@@ -21,7 +36,11 @@ fn there(name: &str) -> bool {
 }
 
 pub fn get() -> Value {
-    let all: Map<String, Value> = ALLOWED.iter().filter(|n| there(n)).filter_map(|n| Some((n.to_string(), api::get(n)?))).collect();
+    let all: Map<String, Value> = ALLOWED
+        .iter()
+        .filter(|n| there(n))
+        .filter_map(|n| Some((n.to_string(), api::get(n)?)))
+        .collect();
     Value::Object(all)
 }
 
@@ -72,7 +91,9 @@ mod tests {
             assert!(api::names().any(|n| n == name), "{name}");
             assert!(check(name, false).is_ok());
         }
-        for name in ["lock_screen_off", "developer", "browser_lock", "aod_no_lock", "rooted_debugging"] {
+        for name in
+            ["lock_screen_off", "developer", "browser_lock", "aod_no_lock", "rooted_debugging"]
+        {
             assert!(check(name, false).is_err(), "{name}");
         }
     }

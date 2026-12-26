@@ -14,20 +14,33 @@ fn apis() -> Vec<(String, Api)> {
     list.lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|path| (path.to_string(), Api::parse(&std::fs::read_to_string(root().join(path)).unwrap()).unwrap_or_else(|e| panic!("{path}: {e}"))))
+        .map(|path| {
+            (
+                path.to_string(),
+                Api::parse(&std::fs::read_to_string(root().join(path)).unwrap())
+                    .unwrap_or_else(|e| panic!("{path}: {e}")),
+            )
+        })
         .collect()
 }
 
 fn same(file: &str, made: &str) {
-    let on_disk = std::fs::read_to_string(root().join(file)).unwrap_or_else(|_| panic!("{file} is missing: regenerate the SDK"));
-    assert!(on_disk == made, "{file} is out of date: regenerate the SDK (see the top of this file)");
+    let on_disk = std::fs::read_to_string(root().join(file))
+        .unwrap_or_else(|_| panic!("{file} is missing: regenerate the SDK"));
+    assert!(
+        on_disk == made,
+        "{file} is out of date: regenerate the SDK (see the top of this file)"
+    );
 }
 
 #[test]
 fn csharp_is_up_to_date() {
     same("sdk/csharp/src/Taunus.Runtime.cs", csharp::RUNTIME);
     for (path, api) in apis() {
-        same(&format!("sdk/csharp/src/{}.g.cs", api.service), &csharp::generate(&api, &path).unwrap());
+        same(
+            &format!("sdk/csharp/src/{}.g.cs", api.service),
+            &csharp::generate(&api, &path).unwrap(),
+        );
     }
 }
 
@@ -36,7 +49,10 @@ fn ruby_is_up_to_date() {
     let apis = apis();
     same("sdk/ruby/lib/taunus/runtime.rb", ruby::RUNTIME);
     for (path, api) in &apis {
-        same(&format!("sdk/ruby/lib/taunus/{}.rb", api.service.to_ascii_lowercase()), &ruby::generate(api, path).unwrap());
+        same(
+            &format!("sdk/ruby/lib/taunus/{}.rb", api.service.to_ascii_lowercase()),
+            &ruby::generate(api, path).unwrap(),
+        );
     }
     same("sdk/ruby/lib/taunus.rb", &ruby::index(&apis.iter().map(|(_, a)| a).collect::<Vec<_>>()));
 }

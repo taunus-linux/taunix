@@ -13,7 +13,8 @@ pub struct Subscriptions(HashMap<u64, HashMap<&'static str, Option<Value>>>);
 impl Subscriptions {
     /// The list replaces the earlier one; what stays is told again.
     pub fn set(&mut self, conn: u64, topics: &[String]) {
-        let wanted = TOPICS.iter().filter(|t| topics.iter().any(|w| w == *t)).map(|t| (*t, None)).collect();
+        let wanted =
+            TOPICS.iter().filter(|t| topics.iter().any(|w| w == *t)).map(|t| (*t, None)).collect();
         self.0.insert(conn, wanted);
     }
 
@@ -45,7 +46,11 @@ impl Subscriptions {
                     let before = last.as_ref().and_then(Value::as_object).unwrap_or(&empty);
                     for (name, value) in now.as_object().into_iter().flatten() {
                         if before.get(name) != Some(value) {
-                            out.push((conn, "settings.changed", json!({"name": name, "value": value})));
+                            out.push((
+                                conn,
+                                "settings.changed",
+                                json!({"name": name, "value": value}),
+                            ));
                         }
                     }
                 }
@@ -93,7 +98,12 @@ fn look(topic: &str, round: u32, known: &mut Map<String, Value>) -> Option<Value
 }
 
 /// One round (once a second).
-pub fn tell(tx: &Sender, subs: &std::sync::Mutex<crate::State>, round: u32, known: &mut Map<String, Value>) {
+pub fn tell(
+    tx: &Sender,
+    subs: &std::sync::Mutex<crate::State>,
+    round: u32,
+    known: &mut Map<String, Value>,
+) {
     let wanted = subs.lock().unwrap().subs.wanted();
     for topic in wanted {
         let Some(now) = look(topic, round, known) else { continue };
@@ -117,7 +127,10 @@ mod tests {
         let first = s.changed("settings", &json!({"a": 1, "b": 2}));
         assert_eq!(first.len(), 2);
         assert!(s.changed("settings", &json!({"a": 1, "b": 2})).is_empty());
-        assert_eq!(s.changed("settings", &json!({"a": 1, "b": 3})), [(1, "settings.changed", json!({"name": "b", "value": 3}))]);
+        assert_eq!(
+            s.changed("settings", &json!({"a": 1, "b": 3})),
+            [(1, "settings.changed", json!({"name": "b", "value": 3}))]
+        );
         assert_eq!(s.changed("wifi", &json!({})), [(2, "wifi.state", json!({}))]);
         // subscribing again tells again
         s.set(1, &["settings".into()]);

@@ -19,11 +19,20 @@ fn check(r: libc::c_int, what: &str) -> Result<(), String> {
     }
 }
 
-fn mount(src: Option<&str>, target: &str, fstype: Option<&str>, flags: libc::c_ulong, data: Option<&str>) -> Result<(), String> {
+fn mount(
+    src: Option<&str>,
+    target: &str,
+    fstype: Option<&str>,
+    flags: libc::c_ulong,
+    data: Option<&str>,
+) -> Result<(), String> {
     let (s, f, d) = (src.map(cstr), fstype.map(cstr), data.map(cstr));
     let t = cstr(target);
     let p = |c: &Option<CString>| c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr());
-    check(unsafe { libc::mount(p(&s), t.as_ptr(), p(&f), flags, p(&d) as *const libc::c_void) }, &format!("mount {target}"))
+    check(
+        unsafe { libc::mount(p(&s), t.as_ptr(), p(&f), flags, p(&d) as *const libc::c_void) },
+        &format!("mount {target}"),
+    )
 }
 
 /// The flags a bind's mount already has: a remount inside a user namespace must keep them (they are locked).
@@ -56,7 +65,13 @@ fn bind(from: &str, to: &str, rw: bool) -> Result<(), String> {
     }
     mount(Some(from), to, None, libc::MS_BIND | libc::MS_REC, None)?;
     let ro = if rw { 0 } else { libc::MS_RDONLY };
-    mount(None, to, None, libc::MS_BIND | libc::MS_REMOUNT | libc::MS_NOSUID | ro | kept_flags(to), None)
+    mount(
+        None,
+        to,
+        None,
+        libc::MS_BIND | libc::MS_REMOUNT | libc::MS_NOSUID | ro | kept_flags(to),
+        None,
+    )
 }
 
 fn write(path: &str, text: &str) -> Result<(), String> {
@@ -73,7 +88,9 @@ macro_rules! limit {
 
 /// The sandbox side; returns only on failure (it ends in Ruby, or exits with Ruby's status).
 pub fn run(args: &[String]) -> String {
-    let [skill, entry, sdk, data] = args else { return "usage: --sandbox <skill dir> <entry> <sdk dir> <data dir|->".into() };
+    let [skill, entry, sdk, data] = args else {
+        return "usage: --sandbox <skill dir> <entry> <sdk dir> <data dir|->".into();
+    };
     match setup(skill, entry, sdk, data) {
         Ok(never) => match never {},
         Err(e) => e,
@@ -86,7 +103,13 @@ fn setup(skill: &str, entry: &str, sdk: &str, data: &str) -> Result<Never, Strin
     // ends with skillsd
     unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) };
     let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
-    let ns = libc::CLONE_NEWUSER | libc::CLONE_NEWNS | libc::CLONE_NEWPID | libc::CLONE_NEWNET | libc::CLONE_NEWIPC | libc::CLONE_NEWUTS | libc::CLONE_NEWCGROUP;
+    let ns = libc::CLONE_NEWUSER
+        | libc::CLONE_NEWNS
+        | libc::CLONE_NEWPID
+        | libc::CLONE_NEWNET
+        | libc::CLONE_NEWIPC
+        | libc::CLONE_NEWUTS
+        | libc::CLONE_NEWCGROUP;
     check(unsafe { libc::unshare(ns) }, "unshare")?;
     // inside: uid 1000 (not 0), so Ruby's exec leaves no capabilities
     write("/proc/self/setgroups", "deny")?;
@@ -98,7 +121,11 @@ fn setup(skill: &str, entry: &str, sdk: &str, data: &str) -> Result<Never, Strin
     if pid > 0 {
         let mut status = 0;
         unsafe { libc::waitpid(pid, &mut status, 0) };
-        std::process::exit(if libc::WIFEXITED(status) { libc::WEXITSTATUS(status) } else { 128 + libc::WTERMSIG(status) });
+        std::process::exit(if libc::WIFEXITED(status) {
+            libc::WEXITSTATUS(status)
+        } else {
+            128 + libc::WTERMSIG(status)
+        });
     }
     unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) };
 
@@ -131,21 +158,42 @@ fn setup(skill: &str, entry: &str, sdk: &str, data: &str) -> Result<Never, Strin
         binds.push((hold(&format!("/dev/{d}"))?, format!("dev/{d}"), true));
     }
     let r = "/tmp";
-    mount(Some("tmpfs"), r, Some("tmpfs"), libc::MS_NOSUID | libc::MS_NODEV, Some("size=1m,mode=0755"))?;
+    mount(
+        Some("tmpfs"),
+        r,
+        Some("tmpfs"),
+        libc::MS_NOSUID | libc::MS_NODEV,
+        Some("size=1m,mode=0755"),
+    )?;
     std::fs::create_dir_all(format!("{r}/dev")).map_err(|e| e.to_string())?;
     for (from, to, rw) in &binds {
         bind(from, &format!("{r}/{to}"), *rw)?;
     }
     drop(held);
     std::fs::create_dir_all(format!("{r}/tmp")).map_err(|e| e.to_string())?;
-    mount(Some("tmpfs"), &format!("{r}/tmp"), Some("tmpfs"), libc::MS_NOSUID | libc::MS_NODEV, Some("size=16m,mode=0777"))?;
+    mount(
+        Some("tmpfs"),
+        &format!("{r}/tmp"),
+        Some("tmpfs"),
+        libc::MS_NOSUID | libc::MS_NODEV,
+        Some("size=16m,mode=0777"),
+    )?;
     std::fs::create_dir_all(format!("{r}/old")).map_err(|e| e.to_string())?;
     let (new, old) = (cstr(r), cstr(&format!("{r}/old")));
-    check(unsafe { libc::syscall(libc::SYS_pivot_root, new.as_ptr(), old.as_ptr()) } as libc::c_int, "pivot_root")?;
+    check(
+        unsafe { libc::syscall(libc::SYS_pivot_root, new.as_ptr(), old.as_ptr()) } as libc::c_int,
+        "pivot_root",
+    )?;
     check(unsafe { libc::chdir(cstr("/").as_ptr()) }, "chdir")?;
     check(unsafe { libc::umount2(cstr("/old").as_ptr(), libc::MNT_DETACH) }, "umount old root")?;
     let _ = std::fs::remove_dir("/old");
-    mount(None, "/", None, libc::MS_REMOUNT | libc::MS_BIND | libc::MS_RDONLY | libc::MS_NOSUID | libc::MS_NODEV, None)?;
+    mount(
+        None,
+        "/",
+        None,
+        libc::MS_REMOUNT | libc::MS_BIND | libc::MS_RDONLY | libc::MS_NOSUID | libc::MS_NODEV,
+        None,
+    )?;
     let host = b"skill";
     unsafe { libc::sethostname(host.as_ptr() as *const libc::c_char, host.len()) };
     check(unsafe { libc::chdir(cstr("/skill").as_ptr()) }, "chdir /skill")?;
@@ -160,8 +208,10 @@ fn setup(skill: &str, entry: &str, sdk: &str, data: &str) -> Result<Never, Strin
     check(unsafe { libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) }, "no_new_privs")?;
     crate::seccomp::apply()?;
 
-    let argv = [cstr("ruby"), cstr("-I"), cstr("/sdk"), cstr("--"), cstr(&format!("/skill/{entry}"))];
-    let envp = [cstr("PATH=/usr/bin"), cstr("HOME=/tmp"), cstr("TMPDIR=/tmp"), cstr("LANG=C.UTF-8")];
+    let argv =
+        [cstr("ruby"), cstr("-I"), cstr("/sdk"), cstr("--"), cstr(&format!("/skill/{entry}"))];
+    let envp =
+        [cstr("PATH=/usr/bin"), cstr("HOME=/tmp"), cstr("TMPDIR=/tmp"), cstr("LANG=C.UTF-8")];
     let mut a: Vec<*const libc::c_char> = argv.iter().map(|c| c.as_ptr()).collect();
     a.push(std::ptr::null());
     let mut e: Vec<*const libc::c_char> = envp.iter().map(|c| c.as_ptr()).collect();

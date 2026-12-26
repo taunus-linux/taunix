@@ -55,7 +55,10 @@ impl App {
             return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "empty Exec"));
         };
         let mut c = std::process::Command::new(prog);
-        c.args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+        c.args(args)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
         for (k, v) in env {
             c.env(k, v);
         }
@@ -89,7 +92,9 @@ pub fn settings_app() -> App {
 /// $XDG_DATA_HOME plus $XDG_DATA_DIRS, most important first.
 pub fn data_dirs() -> Vec<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-    let mut v = vec![std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".local/share"))];
+    let mut v = vec![std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".local/share"))];
     let sys = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
     let sys = if sys.is_empty() { "/usr/local/share:/usr/share".to_string() } else { sys };
     v.extend(sys.split(':').filter(|s| !s.is_empty()).map(PathBuf::from));
@@ -138,7 +143,12 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn current_desktops() -> Vec<String> {
-    std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().split(':').map(|s| s.to_lowercase()).filter(|s| !s.is_empty()).collect()
+    std::env::var("XDG_CURRENT_DESKTOP")
+        .unwrap_or_default()
+        .split(':')
+        .map(|s| s.to_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect()
 }
 
 /// Parse the [Desktop Entry] group of one file.
@@ -164,7 +174,11 @@ pub fn parse(path: &Path, id: &str) -> Option<App> {
     }
     let yes = |k: &str| kv.get(k).is_some_and(|v| *v == "true");
     let desks = current_desktops();
-    let list = |k: &str| kv.get(k).map(|v| v.split(';').map(|s| s.to_lowercase()).filter(|s| !s.is_empty()).collect::<Vec<_>>());
+    let list = |k: &str| {
+        kv.get(k).map(|v| {
+            v.split(';').map(|s| s.to_lowercase()).filter(|s| !s.is_empty()).collect::<Vec<_>>()
+        })
+    };
     let mut shown = !yes("NoDisplay") && !yes("Hidden");
     if let Some(only) = list("OnlyShowIn") {
         shown &= desks.iter().any(|d| only.contains(d));
@@ -198,7 +212,11 @@ fn which(prog: &str) -> Option<PathBuf> {
     if prog.contains('/') {
         return Path::new(prog).exists().then(|| PathBuf::from(prog));
     }
-    std::env::var("PATH").unwrap_or_else(|_| "/usr/local/bin:/usr/bin:/bin".into()).split(':').map(|d| Path::new(d).join(prog)).find(|p| p.exists())
+    std::env::var("PATH")
+        .unwrap_or_else(|_| "/usr/local/bin:/usr/bin:/bin".into())
+        .split(':')
+        .map(|d| Path::new(d).join(prog))
+        .find(|p| p.exists())
 }
 
 /// Split Exec= into argv: double quotes group, `\` escapes inside them, field codes dropped
@@ -245,7 +263,10 @@ pub fn exec_argv(exec: &str, name: &str, icon: Option<&str>, file: &Path) -> Vec
             "%c" => out.push(name.into()),
             "%k" => out.push(file.to_string_lossy().into_owned()),
             _ => {
-                let s = a.replace("%%", "\u{0}").replace("%c", name).replace("%k", &file.to_string_lossy());
+                let s = a
+                    .replace("%%", "\u{0}")
+                    .replace("%c", name)
+                    .replace("%k", &file.to_string_lossy());
                 let s: String = {
                     let mut r = String::new();
                     let mut it = s.chars().peekable();
@@ -299,7 +320,13 @@ pub fn icon_path_in(name: &str, size: u32, themes: &[&str], dirs: &[PathBuf]) ->
                         let f = cat.path().join(format!("{name}.{ext}"));
                         if f.exists() {
                             // scalable fits every size; otherwise prefer the smallest size >= wanted
-                            let score = if dsize == 0 { 1 } else if dsize >= size { dsize - size + 2 } else { 10_000 + size - dsize };
+                            let score = if dsize == 0 {
+                                1
+                            } else if dsize >= size {
+                                dsize - size + 2
+                            } else {
+                                10_000 + size - dsize
+                            };
                             if best.as_ref().is_none_or(|(s, _)| score < *s) {
                                 best = Some((score, f));
                             }
@@ -335,9 +362,18 @@ mod tests {
             std::fs::write(&p, body).unwrap();
             parse(&p, name).unwrap()
         };
-        let clock = mk("taunus-alarm.desktop", "[Desktop Entry]\nType=Application\nName=Clock\nExec=taunus-alarm\n");
-        let by_exec = mk("org.example.Notes.desktop", "[Desktop Entry]\nType=Application\nName=Notes\nExec=/usr/local/bin/taunus-notes %u\n");
-        let ff = mk("org.mozilla.firefox.desktop", "[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox %u\n");
+        let clock = mk(
+            "taunus-alarm.desktop",
+            "[Desktop Entry]\nType=Application\nName=Clock\nExec=taunus-alarm\n",
+        );
+        let by_exec = mk(
+            "org.example.Notes.desktop",
+            "[Desktop Entry]\nType=Application\nName=Notes\nExec=/usr/local/bin/taunus-notes %u\n",
+        );
+        let ff = mk(
+            "org.mozilla.firefox.desktop",
+            "[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox %u\n",
+        );
         let none: Vec<String> = Vec::new();
         assert!(clock.in_launcher(&none) && by_exec.in_launcher(&none));
         assert!(!ff.in_launcher(&none));
@@ -348,10 +384,18 @@ mod tests {
     fn exec_parsing() {
         let f = Path::new("/a/b.desktop");
         assert_eq!(exec_argv("firefox %u", "Firefox", None, f), ["firefox"]);
-        assert_eq!(exec_argv(r#"sh -c "echo \"hi there\"" %F"#, "x", None, f), ["sh", "-c", "echo \"hi there\""]);
-        assert_eq!(exec_argv("app %i --name=%c 100%%", "My App", Some("ic"), f), ["app", "--icon", "ic", "--name=My App", "100%"]);
-        assert_eq!(exec_argv(r#"/usr/bin/env --unset=X prog --mode=full @@u %U @@"#, "B", None, f),
-            ["/usr/bin/env", "--unset=X", "prog", "--mode=full", "@@u", "@@"]);
+        assert_eq!(
+            exec_argv(r#"sh -c "echo \"hi there\"" %F"#, "x", None, f),
+            ["sh", "-c", "echo \"hi there\""]
+        );
+        assert_eq!(
+            exec_argv("app %i --name=%c 100%%", "My App", Some("ic"), f),
+            ["app", "--icon", "ic", "--name=My App", "100%"]
+        );
+        assert_eq!(
+            exec_argv(r#"/usr/bin/env --unset=X prog --mode=full @@u %U @@"#, "B", None, f),
+            ["/usr/bin/env", "--unset=X", "prog", "--mode=full", "@@u", "@@"]
+        );
         assert_eq!(exec_argv(r#"prog """#, "x", None, f), ["prog", ""]);
     }
 
@@ -373,7 +417,10 @@ mod tests {
         }
         let apps = all_in(&[user, sys]);
         let names: Vec<_> = apps.iter().map(|a| (a.name.as_str(), a.should_show())).collect();
-        assert_eq!(names, [("alpha", false), ("Firefox (mine)", true), ("Foot Server", false), ("Hidden", false)]);
+        assert_eq!(
+            names,
+            [("alpha", false), ("Firefox (mine)", true), ("Foot Server", false), ("Hidden", false)]
+        );
         let ff = apps.iter().find(|a| a.id == "org.mozilla.firefox.desktop").unwrap();
         assert!(ff.matches("org.mozilla.firefox") && ff.matches("firefox") && !ff.matches("fire"));
     }
@@ -381,17 +428,33 @@ mod tests {
     #[test]
     fn icons() {
         let d = tempfile::tempdir().unwrap();
-        for p in ["icons/hicolor/48x48/apps/a.png", "icons/hicolor/128x128/apps/a.png", "icons/hicolor/scalable/apps/b.svg",
-                  "icons/Papirus/64x64/apps/a.svg", "pixmaps/c.png"] {
+        for p in [
+            "icons/hicolor/48x48/apps/a.png",
+            "icons/hicolor/128x128/apps/a.png",
+            "icons/hicolor/scalable/apps/b.svg",
+            "icons/Papirus/64x64/apps/a.svg",
+            "pixmaps/c.png",
+        ] {
             let f = d.path().join(p);
             std::fs::create_dir_all(f.parent().unwrap()).unwrap();
             std::fs::write(f, "").unwrap();
         }
         let dirs = [d.path().to_path_buf()];
-        let rel = |p: Option<PathBuf>| p.map(|p| p.strip_prefix(d.path()).unwrap().to_string_lossy().into_owned());
-        assert_eq!(rel(icon_path_in("a", 96, &[], &dirs)).as_deref(), Some("icons/hicolor/128x128/apps/a.png"));
-        assert_eq!(rel(icon_path_in("a", 96, &["Papirus"], &dirs)).as_deref(), Some("icons/Papirus/64x64/apps/a.svg"));
-        assert_eq!(rel(icon_path_in("b", 96, &[], &dirs)).as_deref(), Some("icons/hicolor/scalable/apps/b.svg"));
+        let rel = |p: Option<PathBuf>| {
+            p.map(|p| p.strip_prefix(d.path()).unwrap().to_string_lossy().into_owned())
+        };
+        assert_eq!(
+            rel(icon_path_in("a", 96, &[], &dirs)).as_deref(),
+            Some("icons/hicolor/128x128/apps/a.png")
+        );
+        assert_eq!(
+            rel(icon_path_in("a", 96, &["Papirus"], &dirs)).as_deref(),
+            Some("icons/Papirus/64x64/apps/a.svg")
+        );
+        assert_eq!(
+            rel(icon_path_in("b", 96, &[], &dirs)).as_deref(),
+            Some("icons/hicolor/scalable/apps/b.svg")
+        );
         assert_eq!(rel(icon_path_in("c", 96, &[], &dirs)).as_deref(), Some("pixmaps/c.png"));
         assert_eq!(icon_path_in("zzz", 96, &[], &dirs), None);
     }

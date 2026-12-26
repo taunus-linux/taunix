@@ -4,8 +4,8 @@ use super::{about::row, refresh as rate, sysinfo};
 use crate::{worker, Backend, KeyRow, LauncherApp, SettingsWindow};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::time::Duration;
-use taunus_core::rootdebug::{self, fingerprint};
 use taunus_core::form::{self, FormFactor};
+use taunus_core::rootdebug::{self, fingerprint};
 use taunus_core::{control::send, settings::Settings, tdt};
 use taunus_i18n::t;
 
@@ -22,13 +22,23 @@ fn root_footer() -> String {
 fn root_info(keys: &[(String, String)]) -> String {
     let Some(a) = rootdebug::state() else { return String::new() };
     let who = match &a.keys[..] {
-        [k] => keys.iter().find(|(x, _)| x == k).map(|(_, n)| n.clone()).filter(|n| !n.is_empty()).map(|n| t!("developer.named-computer", n, fingerprint(k))).unwrap_or_else(|| fingerprint(k)),
+        [k] => keys
+            .iter()
+            .find(|(x, _)| x == k)
+            .map(|(_, n)| n.clone())
+            .filter(|n| !n.is_empty())
+            .map(|n| t!("developer.named-computer", n, fingerprint(k)))
+            .unwrap_or_else(|| fingerprint(k)),
         ks => t!("developer.computers", ks.len()),
     };
     if a.expires == 0 {
         who
     } else {
-        t!("developer.until", who, taunus_core::time::strftime_at("%H:%M", rootdebug::expiry_wall(a.expires)))
+        t!(
+            "developer.until",
+            who,
+            taunus_core::time::strftime_at("%H:%M", rootdebug::expiry_wall(a.expires))
+        )
     }
 }
 
@@ -44,10 +54,19 @@ pub fn refresh(ui: &SettingsWindow) {
     b.set_dev_bounds(s.layout_bounds());
     b.set_dev_ldac(s.bluetooth_ldac());
     let i = sysinfo::gather();
-    b.set_dev_info(ModelRc::new(VecModel::from(vec![row(&t!("developer.system"), &i.system), row(&t!("developer.kernel"), &i.kernel), row(&t!("developer.memory"), &i.memory), row(&t!("developer.uptime"), &i.uptime)])));
+    b.set_dev_info(ModelRc::new(VecModel::from(vec![
+        row(&t!("developer.system"), &i.system),
+        row(&t!("developer.kernel"), &i.kernel),
+        row(&t!("developer.memory"), &i.memory),
+        row(&t!("developer.uptime"), &i.uptime),
+    ])));
     let keys: Vec<KeyRow> = keys
         .into_iter()
-        .map(|(key, name)| KeyRow { name: if name.is_empty() { t!("developer.computer") } else { name }.into(), fingerprint: fingerprint(&key).into(), id: key.into() })
+        .map(|(key, name)| KeyRow {
+            name: if name.is_empty() { t!("developer.computer") } else { name }.into(),
+            fingerprint: fingerprint(&key).into(),
+            id: key.into(),
+        })
         .collect();
     b.set_dev_keys(ModelRc::new(VecModel::from(keys)));
     show_form(ui, s.form_factor_override());
@@ -75,7 +94,11 @@ fn refresh_launcher(ui: &SettingsWindow) {
         .collect();
     let b = ui.global::<Backend>();
     let model = b.get_launcher_apps();
-    let same = model.row_count() == rows.len() && rows.iter().enumerate().all(|(i, r)| model.row_data(i).is_some_and(|m| m.id == r.id && m.on == r.on));
+    let same = model.row_count() == rows.len()
+        && rows
+            .iter()
+            .enumerate()
+            .all(|(i, r)| model.row_data(i).is_some_and(|m| m.id == r.id && m.on == r.on));
     if !same {
         b.set_launcher_apps(ModelRc::new(VecModel::from(rows)));
     }
@@ -140,7 +163,8 @@ pub fn connect(ui: &SettingsWindow) {
     });
     let weak = ui.as_weak();
     b.on_remove_key(move |id| {
-        let keys: Vec<_> = tdt::keys().into_iter().filter(|(k, _)| k.as_str() != id.as_str()).collect();
+        let keys: Vec<_> =
+            tdt::keys().into_iter().filter(|(k, _)| k.as_str() != id.as_str()).collect();
         let _ = tdt::save_keys(&keys);
         // rooted debugging follows the allowed computers
         worker::spawn(|| {

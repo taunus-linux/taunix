@@ -34,7 +34,15 @@ fn env() -> Env {
     std::fs::write(&key, hex::encode(authd.verifying_key().to_bytes())).unwrap();
     let store = Store::open(dir.path()).unwrap();
     let info = Info { name: "Kitchen".into(), form: "tab".into(), ..Default::default() };
-    let mut hub = Hub::new(store, Settings { authd_key: key, authd: |_| Err("no auth service".into()), build: "test".into(), info });
+    let mut hub = Hub::new(
+        store,
+        Settings {
+            authd_key: key,
+            authd: |_| Err("no auth service".into()),
+            build: "test".into(),
+            info,
+        },
+    );
     let (s, shell) = mpsc::channel(QUEUE);
     let (c, daemon) = mpsc::channel(QUEUE);
     assert!(hub.attach(ClientKind::Shell, s) && hub.attach(ClientKind::Companion, c));
@@ -62,7 +70,10 @@ impl Env {
     fn connect(&mut self, who: u8, link: Link) -> Phone {
         let (tx, rx) = mpsc::channel(QUEUE);
         let exporter = [who ^ 0x55; 32];
-        let conn = self.hub.connect(Fingerprint([who; 32]), "Pixel", link, exporter, tx, false).expect("room");
+        let conn = self
+            .hub
+            .connect(Fingerprint([who; 32]), "Pixel", link, exporter, tx, false)
+            .expect("room");
         Phone { conn, rx, exporter, next: 0 }
     }
 
@@ -114,7 +125,9 @@ impl Env {
 
     fn token(&self, purpose: &str, nonce: &str) -> String {
         let now = taunus_core::attest::now();
-        let sig = self.authd.sign(taunus_core::attest::message(1000, purpose, nonce, now, now + 60).as_bytes());
+        let sig = self
+            .authd
+            .sign(taunus_core::attest::message(1000, purpose, nonce, now, now + 60).as_bytes());
         taunus_core::attest::token(1000, purpose, nonce, now, now + 60, &sig.to_bytes())
     }
 
@@ -165,7 +178,12 @@ fn valid(method: &str) -> Value {
 /// Every method, for every role and link: what the allow list does not name is refused and reaches nobody.
 #[test]
 fn nothing_outside_the_role_gets_through() {
-    for (role, link) in [(Role::None, Link::Bluetooth), (Role::None, Link::Wifi), (Role::Guest, Link::Bluetooth), (Role::Setup, Link::Bluetooth)] {
+    for (role, link) in [
+        (Role::None, Link::Bluetooth),
+        (Role::None, Link::Wifi),
+        (Role::Guest, Link::Bluetooth),
+        (Role::Setup, Link::Bluetooth),
+    ] {
         let mut e = env();
         e.state(true, role != Role::Setup);
         let mut p = e.connect(1, link);
@@ -177,7 +195,11 @@ fn nothing_outside_the_role_gets_through() {
         drain(&mut e.daemon);
         for method in role::methods().filter(|m| !role.may(m, link)) {
             let got = e.call(&mut p, method, valid(method));
-            assert_eq!(got.map_err(|e| e.code), Err(taunus_companion_proto::Code::Forbidden), "{role:?} {link:?} {method}");
+            assert_eq!(
+                got.map_err(|e| e.code),
+                Err(taunus_companion_proto::Code::Forbidden),
+                "{role:?} {link:?} {method}"
+            );
         }
         let (shell, daemon) = e.requests();
         assert!(shell.is_empty() && daemon.is_empty(), "{role:?} {link:?}: {shell:?} {daemon:?}");
@@ -196,11 +218,22 @@ fn a_guest_drives_the_remote_and_the_shell_knows_it_is_a_guest() {
     assert_eq!((shell[0].m.as_str(), shell[0].role), ("remote.key", Role::Guest));
     assert_eq!((daemon[0].m.as_str(), daemon[0].role), ("audio.get", Role::Guest));
     // bad input never reaches the shell
-    for (m, p_) in [("remote.key", json!({"key": "power", "action": "down"})), ("remote.text", json!({"text": "x".repeat(5000)})), ("remote.pointer", json!({"dx": 1e9, "dy": 0}))] {
-        assert_eq!(e.call(&mut p, m, p_).map_err(|e| e.code), Err(taunus_companion_proto::Code::Invalid), "{m}");
+    for (m, p_) in [
+        ("remote.key", json!({"key": "power", "action": "down"})),
+        ("remote.text", json!({"text": "x".repeat(5000)})),
+        ("remote.pointer", json!({"dx": 1e9, "dy": 0})),
+    ] {
+        assert_eq!(
+            e.call(&mut p, m, p_).map_err(|e| e.code),
+            Err(taunus_companion_proto::Code::Invalid),
+            "{m}"
+        );
     }
     assert!(e.requests().0.is_empty());
-    assert_eq!(e.call(&mut p, "fly", json!({})).map_err(|e| e.code), Err(taunus_companion_proto::Code::Unsupported));
+    assert_eq!(
+        e.call(&mut p, "fly", json!({})).map_err(|e| e.code),
+        Err(taunus_companion_proto::Code::Unsupported)
+    );
     // the code is remembered until linkd restarts, over Bluetooth only
     e.hub.disconnect(p.conn);
     assert!(matches!(drain(&mut e.shell).first(), Some(FromLink::Gone(_))));
@@ -218,7 +251,10 @@ fn wrong_codes_run_out() {
         let got = e.type_code(&mut p, Some("abcdef")).unwrap_err();
         assert_eq!(got.reason.as_deref(), Some("wrong_code"));
     }
-    assert!(matches!(drain(&mut e.shell).last(), Some(FromLink::Code(None))), "the card goes with the code");
+    assert!(
+        matches!(drain(&mut e.shell).last(), Some(FromLink::Code(None))),
+        "the card goes with the code"
+    );
     let got = e.call(&mut p, "code.start", json!({})).unwrap_err();
     assert_eq!((got.code, got.wait.unwrap() >= 30), (taunus_companion_proto::Code::Rate, true));
     // a confirm without an exchange, and a second MAC for one exchange
@@ -266,7 +302,10 @@ fn only_so_many_strangers() {
     let mut e = Env::claimed();
     let _held: Vec<Phone> = (0..4).map(|n| e.connect(n, Link::Bluetooth)).collect();
     let (tx, _rx) = mpsc::channel(QUEUE);
-    assert!(e.hub.connect(Fingerprint([9; 32]), "x", Link::Bluetooth, [0; 32], tx, false).is_none());
+    assert!(e
+        .hub
+        .connect(Fingerprint([9; 32]), "x", Link::Bluetooth, [0; 32], tx, false)
+        .is_none());
     let mut own = e.companion(20, Link::Wifi);
     assert!(!own.closed(), "companions still get in");
 }
@@ -280,7 +319,9 @@ fn flooding_is_slowed() {
         e.hub.request(p.conn, Some(i), "phones.list", json!({}), now);
         let got = p.drain();
         if i >= 310 {
-            assert!(matches!(&got[0], ToPhone::Reply { result: Err(x), .. } if x.code == taunus_companion_proto::Code::Rate));
+            assert!(
+                matches!(&got[0], ToPhone::Reply { result: Err(x), .. } if x.code == taunus_companion_proto::Code::Rate)
+            );
             return;
         }
         let _ = got;

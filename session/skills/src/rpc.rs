@@ -43,7 +43,8 @@ impl Lines {
                 return Err("the skill did not answer in time".into());
             }
             let mut p = libc::pollfd { fd: self.fd.as_raw_fd(), events: libc::POLLIN, revents: 0 };
-            if unsafe { libc::poll(&mut p, 1, left.as_millis().min(i32::MAX as u128) as i32) } <= 0 {
+            if unsafe { libc::poll(&mut p, 1, left.as_millis().min(i32::MAX as u128) as i32) } <= 0
+            {
                 continue;
             }
             let mut chunk = [0u8; 16384];
@@ -72,7 +73,9 @@ impl Running {
         } else {
             "-".into()
         };
-        let log = std::fs::File::create(format!("/tmp/taunus-skill-{}.log", skill.id)).map(Stdio::from).unwrap_or(Stdio::null());
+        let log = std::fs::File::create(format!("/tmp/taunus-skill-{}.log", skill.id))
+            .map(Stdio::from)
+            .unwrap_or(Stdio::null());
         let mut child = Command::new(&launch.exe)
             .arg("--sandbox")
             .arg(&skill.dir)
@@ -92,7 +95,12 @@ impl Running {
         r.request("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "taunus-skillsd", "version": "1"}}), until, &mut |_, _| Err("not now".into()))?;
         r.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}))?;
         let list = r.request("tools/list", json!({}), until, &mut |_, _| Err("not now".into()))?;
-        let mut offered: Vec<&str> = list["tools"].as_array().into_iter().flatten().filter_map(|t| t["name"].as_str()).collect();
+        let mut offered: Vec<&str> = list["tools"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|t| t["name"].as_str())
+            .collect();
         let mut declared: Vec<&str> = skill.tools.iter().map(|t| t.name.as_str()).collect();
         offered.sort();
         declared.sort();
@@ -107,7 +115,13 @@ impl Running {
     }
 
     /// One request; the skill's own requests in between go to `host` (method, params → result or error text).
-    fn request(&mut self, method: &str, params: Value, until: Instant, host: &mut dyn FnMut(&str, &Value) -> Result<Value, String>) -> Result<Value, String> {
+    fn request(
+        &mut self,
+        method: &str,
+        params: Value,
+        until: Instant,
+        host: &mut dyn FnMut(&str, &Value) -> Result<Value, String>,
+    ) -> Result<Value, String> {
         self.next += 1;
         let id = self.next;
         self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))?;
@@ -119,7 +133,9 @@ impl Running {
                 if !m["id"].is_null() {
                     let reply = match host(method, &m["params"]) {
                         Ok(result) => json!({"jsonrpc": "2.0", "id": m["id"], "result": result}),
-                        Err(e) => json!({"jsonrpc": "2.0", "id": m["id"], "error": {"code": -32000, "message": e}}),
+                        Err(e) => {
+                            json!({"jsonrpc": "2.0", "id": m["id"], "error": {"code": -32000, "message": e}})
+                        }
                     };
                     self.send(&reply)?;
                 }
@@ -137,14 +153,30 @@ impl Running {
 
     /// `tools/call`: the result as text for the model (cut at MAX_RESULT), or the tool's error (inner Err). The outer
     /// Err is the process failing (ended, late, garbled): it is not used again.
-    pub fn call(&mut self, tool: &str, input: &Value, host: &mut dyn FnMut(&str, &Value) -> Result<Value, String>) -> Result<Result<String, String>, String> {
+    pub fn call(
+        &mut self,
+        tool: &str,
+        input: &Value,
+        host: &mut dyn FnMut(&str, &Value) -> Result<Value, String>,
+    ) -> Result<Result<String, String>, String> {
         self.used = Instant::now();
-        let r = self.request("tools/call", json!({"name": tool, "arguments": input}), Instant::now() + CALL_TIME, host);
+        let r = self.request(
+            "tools/call",
+            json!({"name": tool, "arguments": input}),
+            Instant::now() + CALL_TIME,
+            host,
+        );
         self.used = Instant::now();
         let r = r?;
         let text = match r.get("structuredContent") {
             Some(v) if !v.is_null() => v.to_string(),
-            _ => r["content"].as_array().into_iter().flatten().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join("\n"),
+            _ => r["content"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|c| c["text"].as_str())
+                .collect::<Vec<_>>()
+                .join("\n"),
         };
         let text = cut(&text);
         Ok(if r["isError"] == true { Err(text) } else { Ok(text) })

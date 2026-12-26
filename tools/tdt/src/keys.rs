@@ -76,12 +76,22 @@ pub fn config_dir(app: &str) -> PathBuf {
 }
 
 /// What the computer signs: it talks to this daemon (`role`), this device key, this connection.
-pub fn client_message(role: u8, device: &[u8; 32], device_nonce: &[u8; 32], client_nonce: &[u8; 32]) -> Vec<u8> {
+pub fn client_message(
+    role: u8,
+    device: &[u8; 32],
+    device_nonce: &[u8; 32],
+    client_nonce: &[u8; 32],
+) -> Vec<u8> {
     [AUTH_TAG, &[role], device, device_nonce, client_nonce].concat()
 }
 
 /// What the daemon signs back: it is this daemon, answering this computer on this connection.
-pub fn device_message(role: u8, client: &[u8; 32], device_nonce: &[u8; 32], client_nonce: &[u8; 32]) -> Vec<u8> {
+pub fn device_message(
+    role: u8,
+    client: &[u8; 32],
+    device_nonce: &[u8; 32],
+    client_nonce: &[u8; 32],
+) -> Vec<u8> {
     [HOST_TAG, &[role], client, device_nonce, client_nonce].concat()
 }
 
@@ -90,7 +100,9 @@ pub fn sign(key: &SigningKey, msg: &[u8]) -> [u8; 64] {
 }
 
 pub fn verify(public: &[u8; 32], msg: &[u8], sig: &[u8; 64]) -> bool {
-    VerifyingKey::from_bytes(public).and_then(|k| k.verify(msg, &Signature::from_bytes(sig))).is_ok()
+    VerifyingKey::from_bytes(public)
+        .and_then(|k| k.verify(msg, &Signature::from_bytes(sig)))
+        .is_ok()
 }
 
 /// What the computer knew about a device key.
@@ -118,7 +130,11 @@ pub fn pin(file: &std::path::Path, host: &str, role: u8, key: &[u8; 32]) -> Resu
                 return if k == hex(key) {
                     Ok(Pin::Same)
                 } else {
-                    Err(format!("the device key of {host} changed (was {}, now {})", fingerprint(&unhex(k).and_then(|v| v.try_into().ok()).unwrap_or([0; 32])), fingerprint(key)))
+                    Err(format!(
+                        "the device key of {host} changed (was {}, now {})",
+                        fingerprint(&unhex(k).and_then(|v| v.try_into().ok()).unwrap_or([0; 32])),
+                        fingerprint(key)
+                    ))
                 };
             }
         }
@@ -138,7 +154,8 @@ pub fn pin(file: &std::path::Path, host: &str, role: u8, key: &[u8; 32]) -> Resu
 /// Forget the device keys of `host`; true if there were any.
 pub fn forget(file: &std::path::Path, host: &str) -> io::Result<bool> {
     let text = fs::read_to_string(file).unwrap_or_default();
-    let keep: Vec<&str> = text.lines().filter(|l| l.split_whitespace().next() != Some(host)).collect();
+    let keep: Vec<&str> =
+        text.lines().filter(|l| l.split_whitespace().next() != Some(host)).collect();
     let gone = keep.len() != text.lines().count();
     if gone {
         fs::write(file, keep.iter().map(|l| format!("{l}\n")).collect::<String>())?;

@@ -39,8 +39,17 @@ pub fn parse_metadata(json: &str) -> Result<BTreeMap<String, Package>> {
     Ok(list
         .iter()
         .map(|p| {
-            let dir = Path::new(p["manifest_path"].as_str().unwrap_or_default()).parent().unwrap_or(Path::new("")).to_path_buf();
-            let deps = p["dependencies"].as_array().into_iter().flatten().filter(|d| d["path"].is_string()).map(|d| text(&d["name"])).collect();
+            let dir = Path::new(p["manifest_path"].as_str().unwrap_or_default())
+                .parent()
+                .unwrap_or(Path::new(""))
+                .to_path_buf();
+            let deps = p["dependencies"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|d| d["path"].is_string())
+                .map(|d| text(&d["name"]))
+                .collect();
             (text(&p["name"]), Package { id: text(&p["id"]), dir, deps })
         })
         .collect())
@@ -93,7 +102,9 @@ fn fingerprints(c: &Config, all: &BTreeMap<String, Package>) -> Result<BTreeMap<
 fn passed(output: &str) -> u64 {
     output
         .lines()
-        .filter_map(|l| l.strip_prefix("test result: ok. ")?.split_whitespace().next()?.parse::<u64>().ok())
+        .filter_map(|l| {
+            l.strip_prefix("test result: ok. ")?.split_whitespace().next()?.parse::<u64>().ok()
+        })
         .sum()
 }
 
@@ -103,13 +114,20 @@ fn test_programs(messages: &str) -> Vec<(String, PathBuf)> {
         .lines()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
         .filter(|m| m["reason"] == "compiler-artifact" && m["profile"]["test"] == true)
-        .filter_map(|m| Some((m["package_id"].as_str()?.to_string(), PathBuf::from(m["executable"].as_str()?))))
+        .filter_map(|m| {
+            Some((m["package_id"].as_str()?.to_string(), PathBuf::from(m["executable"].as_str()?)))
+        })
         .collect()
 }
 
 fn ui(c: &Config, force: bool) -> Result<()> {
     let dir = &c.root;
-    let all = parse_metadata(&run::output(run::cargo(dir).args(["metadata", "--format-version", "1", "--no-deps"]))?)?;
+    let all = parse_metadata(&run::output(run::cargo(dir).args([
+        "metadata",
+        "--format-version",
+        "1",
+        "--no-deps",
+    ]))?)?;
     let prints = fingerprints(c, &all)?;
     let stamps = Stamps::new(&c.base);
     let step = |n: &str| format!("test-{n}");
@@ -119,10 +137,17 @@ fn ui(c: &Config, force: bool) -> Result<()> {
         say("ui tests: nothing changed since they passed");
         return Ok(());
     }
-    say(&format!("ui tests: {}", changed.iter().map(|n| n.trim_start_matches("taunus-")).collect::<Vec<_>>().join(" ")));
+    say(&format!(
+        "ui tests: {}",
+        changed.iter().map(|n| n.trim_start_matches("taunus-")).collect::<Vec<_>>().join(" ")
+    ));
     let jobs = run::jobs();
     let workspace = ["test", "--release", &jobs, "--workspace"];
-    let built = run::output(run::cargo(dir).args(workspace).args(["--no-run", "--message-format=json-render-diagnostics"]))?;
+    let built = run::output(
+        run::cargo(dir)
+            .args(workspace)
+            .args(["--no-run", "--message-format=json-render-diagnostics"]),
+    )?;
     let programs = test_programs(&built);
     let mut failed = Vec::new();
     let mut ok = Vec::new();
@@ -166,7 +191,8 @@ fn ui(c: &Config, force: bool) -> Result<()> {
 }
 
 /// A tool in tools/ (a workspace of its own) and the files outside it that its tests read.
-const TOOLS: &[(&str, &[&str])] = &[("tdt", &[]), ("apigen", &["session", "sdk"]), ("cargo-taunus", &[])];
+const TOOLS: &[(&str, &[&str])] =
+    &[("tdt", &[]), ("apigen", &["session", "sdk"]), ("cargo-taunus", &[])];
 
 fn tool(c: &Config, force: bool, name: &str, extra: &[&str]) -> Result<()> {
     let dir = c.root.join("tools").join(name);

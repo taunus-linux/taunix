@@ -64,7 +64,8 @@ pub fn delay(count: u32) -> u64 {
 }
 
 fn digits_ok(code: &str) -> bool {
-    (passcode::MIN..=passcode::MAX).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_digit())
+    (passcode::MIN..=passcode::MAX).contains(&code.len())
+        && code.bytes().all(|b| b.is_ascii_digit())
 }
 
 pub struct Guard {
@@ -83,7 +84,14 @@ pub struct Guard {
 
 impl Guard {
     pub fn new(dir: PathBuf, run: PathBuf, debug: bool) -> Guard {
-        Guard { dir, run, debug, mem: Cell::new((0, 0)), hold: Cell::new(0), clock: rootdebug::boot_now }
+        Guard {
+            dir,
+            run,
+            debug,
+            mem: Cell::new((0, 0)),
+            hold: Cell::new(0),
+            clock: rootdebug::boot_now,
+        }
     }
 
     fn fails(&self) -> (u32, u64) {
@@ -97,7 +105,12 @@ impl Guard {
     /// Store the count. The file keeps its size and is written in place: no new inode or block is needed.
     fn set_fails(&self, count: u32, until: u64) -> std::io::Result<()> {
         self.mem.set((count, until));
-        let mut f = std::fs::OpenOptions::new().write(true).create(true).mode(0o600).custom_flags(libc::O_NOFOLLOW).open(self.dir.join("fails"))?;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW)
+            .open(self.dir.join("fails"))?;
         f.seek(std::io::SeekFrom::Start(0))?;
         f.write_all(format!("{count:>10} {until:>20}\n").as_bytes())?;
         f.sync_data()
@@ -120,7 +133,8 @@ impl Guard {
         let (n, _) = self.fails();
         let n = n + 1;
         self.hold.set((self.clock)() + delay(n));
-        self.set_fails(n, now + delay(n)).map_err(|e| other(format!("cannot count the try: {e}")))?;
+        self.set_fails(n, now + delay(n))
+            .map_err(|e| other(format!("cannot count the try: {e}")))?;
         if right() {
             self.mem.set((0, 0));
             self.hold.set(0);
@@ -143,10 +157,14 @@ impl Guard {
         }
         if !self.has_passcode() {
             let mut b = Vec::new();
-            let read = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW).open(passcode::file(user_dir)).and_then(|mut f| {
-                use std::io::Read;
-                std::io::Read::by_ref(&mut f).take(4096).read_to_end(&mut b)
-            });
+            let read = std::fs::OpenOptions::new()
+                .read(true)
+                .custom_flags(libc::O_NOFOLLOW)
+                .open(passcode::file(user_dir))
+                .and_then(|mut f| {
+                    use std::io::Read;
+                    std::io::Read::by_ref(&mut f).take(4096).read_to_end(&mut b)
+                });
             if read.is_ok() && passcode::valid(&b) {
                 match write_atomic(&passcode::file(&self.dir), &b, Some(0o600)) {
                     Ok(()) => eprintln!("taunus-authd: took over the passcode of older systems"),
@@ -170,7 +188,12 @@ impl Guard {
     }
 
     /// Set (`Some`) or remove (`None`) the passcode. When one is set, `old` has to be it.
-    pub fn set_passcode(&self, old: Option<&str>, new: Option<&str>, now: u64) -> Result<(), Refusal> {
+    pub fn set_passcode(
+        &self,
+        old: Option<&str>,
+        new: Option<&str>,
+        now: u64,
+    ) -> Result<(), Refusal> {
         if new.is_some_and(|n| !digits_ok(n)) {
             return Err(other("the passcode must be 4-32 digits"));
         }
@@ -199,7 +222,13 @@ impl Guard {
     /// Turn rooted debugging on for `keys`. Release: one computer, the passcode (6+ digits), until LIFETIME is over.
     /// Debug: no code, any number of computers, kept over a restart. `now`: wall clock (the passcode delay),
     /// `boot`: [`rootdebug::boot_now`] (the expiry).
-    pub fn on(&self, code: Option<&str>, keys: &[String], now: u64, boot: u64) -> Result<Auth, Refusal> {
+    pub fn on(
+        &self,
+        code: Option<&str>,
+        keys: &[String],
+        now: u64,
+        boot: u64,
+    ) -> Result<Auth, Refusal> {
         if keys.is_empty() || !keys.iter().all(|k| rootdebug::key_ok(k)) {
             return Err(other("bad computer key"));
         }
@@ -240,7 +269,8 @@ impl Guard {
         if !self.debug {
             return Err(other("nothing is kept over a restart in release builds"));
         }
-        let a = rootdebug::read_in(&self.kept()).ok_or_else(|| other("rooted debugging was not on"))?;
+        let a =
+            rootdebug::read_in(&self.kept()).ok_or_else(|| other("rooted debugging was not on"))?;
         self.write_run(&a).map_err(other)?;
         Ok(a)
     }
@@ -315,7 +345,10 @@ mod tests {
         assert!(g.check("654321", 100).is_ok());
         assert_eq!(g.check("123456", 100), Err(Refusal::Wrong));
         // bad new codes are refused before anything is checked
-        assert!(matches!(g.set_passcode(Some("654321"), Some("12a4"), 100), Err(Refusal::Other(_))));
+        assert!(matches!(
+            g.set_passcode(Some("654321"), Some("12a4"), 100),
+            Err(Refusal::Other(_))
+        ));
         assert!(matches!(g.set_passcode(Some("654321"), Some("123"), 100), Err(Refusal::Other(_))));
         // remove (with the code), then a first set is possible again
         g.set_passcode(Some("654321"), None, 100).unwrap();
@@ -411,8 +444,14 @@ mod tests {
         g.set_passcode(None, Some("1234"), 100).unwrap();
         assert_eq!(g.on(Some("1234"), &[k1.clone()], 100, 100), Err(Refusal::Short));
         g.set_passcode(Some("1234"), Some("123456"), 100).unwrap();
-        assert!(matches!(g.on(Some("123456"), &[k1.clone(), k2.clone()], 100, 100), Err(Refusal::Other(_))));
-        assert!(matches!(g.on(Some("123456"), &["AB".repeat(32)], 100, 100), Err(Refusal::Other(_))));
+        assert!(matches!(
+            g.on(Some("123456"), &[k1.clone(), k2.clone()], 100, 100),
+            Err(Refusal::Other(_))
+        ));
+        assert!(matches!(
+            g.on(Some("123456"), &["AB".repeat(32)], 100, 100),
+            Err(Refusal::Other(_))
+        ));
         assert_eq!(g.on(None, &[k1.clone()], 100, 100), Err(Refusal::Wrong));
         assert_eq!(g.on(Some("654321"), &[k1.clone()], 100, 100), Err(Refusal::Wrong));
         assert!(!g.run.exists());

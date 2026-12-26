@@ -30,7 +30,13 @@ pub extern "C" fn tui_model_len(id: u64) -> i64 {
 /// Row `i`, or every row with `i` = -1.
 #[no_mangle]
 pub extern "C" fn tui_model_get(id: u64, i: i64) -> *mut c_char {
-    let r = model::get(id).and_then(|m| if i < 0 { Ok(m.all()) } else { m.row(i as usize).ok_or_else(|| format!("no row {i}")) });
+    let r = model::get(id).and_then(|m| {
+        if i < 0 {
+            Ok(m.all())
+        } else {
+            m.row(i as usize).ok_or_else(|| format!("no row {i}"))
+        }
+    });
     r.map(|j| out(&j)).unwrap_or_else(fail)
 }
 

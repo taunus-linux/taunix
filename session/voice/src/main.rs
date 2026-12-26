@@ -106,10 +106,11 @@ struct Turn {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--feed") {
-        let path = std::fs::canonicalize(args.get(2).map(String::as_str).unwrap_or("")).unwrap_or_else(|e| {
-            eprintln!("taunus-voice --feed FILE: {e}");
-            std::process::exit(2)
-        });
+        let path = std::fs::canonicalize(args.get(2).map(String::as_str).unwrap_or(""))
+            .unwrap_or_else(|e| {
+                eprintln!("taunus-voice --feed FILE: {e}");
+                std::process::exit(2)
+            });
         let mut s = UnixStream::connect(socket_path()).unwrap_or_else(|e| {
             eprintln!("taunus-voice: {e}");
             std::process::exit(1)
@@ -131,7 +132,9 @@ fn main() {
     };
     pin(LITTLE_CORES);
     let (tx, rx) = channel::<Ev>();
-    let wake_dir = std::env::var_os("TAUNUS_VOICE_WAKE_DIR").map(PathBuf::from).unwrap_or_else(|| WAKE_DIR.into());
+    let wake_dir = std::env::var_os("TAUNUS_VOICE_WAKE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| WAKE_DIR.into());
     let mut wake = match wake::Wake::load(&wake_dir, WAKE_MODEL) {
         Ok(w) => w,
         Err(e) => {
@@ -195,7 +198,10 @@ fn main() {
                         }
                         Verdict::Done => {
                             let (buf, _) = turn.recording.take().unwrap();
-                            eprintln!("taunus-voice: question of {:.1} s", buf.len() as f32 / 16000.0);
+                            eprintln!(
+                                "taunus-voice: question of {:.1} s",
+                                buf.len() as f32 / 16000.0
+                            );
                             turn.transcribing = true;
                             set_state!("transcribing");
                             let _ = stt.send(SttCmd::End);
@@ -207,14 +213,22 @@ fn main() {
                         Ok(Some(score)) => {
                             best = best.max(score);
                             if score >= THRESHOLD {
-                                eprintln!("taunus-voice: wake word ({score:.2}), floor {:.0} dB", floor.0);
+                                eprintln!(
+                                    "taunus-voice: wake word ({score:.2}), floor {:.0} dB",
+                                    floor.0
+                                );
                                 wake.reset();
                                 // a new question replaces one still being answered (or read out)
                                 turn.stop.store(true, Ordering::Relaxed);
                                 let _ = speaker.send(tts::Say::Stop);
                                 turns += 1;
                                 let online = online_assistant();
-                                turn = Turn { n: turns, recording: Some((Vec::new(), Endpoint::default())), online, ..Default::default() };
+                                turn = Turn {
+                                    n: turns,
+                                    recording: Some((Vec::new(), Endpoint::default())),
+                                    online,
+                                    ..Default::default()
+                                };
                                 set_state!("listening");
                                 let _ = stt.send(SttCmd::Begin);
                                 if !online && server.is_none() && llm_loading.is_none() {
@@ -222,7 +236,10 @@ fn main() {
                                         llm_loading = Some(turns);
                                         let tx = tx.clone();
                                         std::thread::spawn(move || {
-                                            let _ = tx.send(Ev::LlmReady(llm::start_ready(m, "taunus-voice")));
+                                            let _ = tx.send(Ev::LlmReady(llm::start_ready(
+                                                m,
+                                                "taunus-voice",
+                                            )));
                                         });
                                     }
                                 }
@@ -232,7 +249,10 @@ fn main() {
                         Err(e) => eprintln!("taunus-voice: wake word: {e}"),
                     }
                     if debug && last_log.elapsed() > Duration::from_secs(2) {
-                        eprintln!("taunus-voice: level {db:.0} dB, floor {:.0} dB, best score {best:.3}", floor.0);
+                        eprintln!(
+                            "taunus-voice: level {db:.0} dB, floor {:.0} dB, best score {best:.3}",
+                            floor.0
+                        );
                         best = 0.0;
                         last_log = Instant::now();
                     }
@@ -279,7 +299,9 @@ fn main() {
                 }
                 if let Some(f) = v["feed"].as_str() {
                     match std::fs::read(f) {
-                        Ok(b) => feed.extend(b.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]))),
+                        Ok(b) => {
+                            feed.extend(b.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])))
+                        }
                         Err(e) => eprintln!("taunus-voice: feed {f}: {e}"),
                     }
                 }
@@ -326,8 +348,15 @@ fn main() {
                         eprintln!("taunus-voice: heard {text:?} ({lang})");
                         turn.lang = lang;
                         send(&mut clients, serde_json::json!({ "heard": text }));
-                        if !turn.online && server.is_none() && llm_loading.is_none() && llm::installed().is_none() {
-                            send(&mut clients, serde_json::json!({ "error": taunus_i18n::t!("voice.no-model") }));
+                        if !turn.online
+                            && server.is_none()
+                            && llm_loading.is_none()
+                            && llm::installed().is_none()
+                        {
+                            send(
+                                &mut clients,
+                                serde_json::json!({ "error": taunus_i18n::t!("voice.no-model") }),
+                            );
                             set_state!("idle");
                         } else {
                             turn.question = Some(text);
@@ -352,7 +381,10 @@ fn main() {
                     Err(e) => {
                         eprintln!("taunus-voice: language model: {e}");
                         if turn.question.is_some() {
-                            send(&mut clients, serde_json::json!({ "error": taunus_i18n::t!("voice.model-not-started", e) }));
+                            send(
+                                &mut clients,
+                                serde_json::json!({ "error": taunus_i18n::t!("voice.model-not-started", e) }),
+                            );
                             turn.question = None;
                             set_state!("idle");
                         }
@@ -378,7 +410,8 @@ fn main() {
                                 llm_loading = Some(turn.n);
                                 let tx = tx.clone();
                                 std::thread::spawn(move || {
-                                    let _ = tx.send(Ev::LlmReady(llm::start_ready(m, "taunus-voice")));
+                                    let _ =
+                                        tx.send(Ev::LlmReady(llm::start_ready(m, "taunus-voice")));
                                 });
                             }
                         }
@@ -444,7 +477,10 @@ fn main() {
             });
         }
         // nothing left to answer: unload our model
-        let busy = turn.recording.is_some() || turn.transcribing || turn.question.is_some() || turn.answering;
+        let busy = turn.recording.is_some()
+            || turn.transcribing
+            || turn.question.is_some()
+            || turn.answering;
         if !busy && server.is_some() {
             eprintln!("taunus-voice: unloading the language model");
             server = None;
@@ -456,7 +492,10 @@ fn main() {
         let want = turn.recording.is_some() || turn.transcribing || !llm_in_memory;
         if want != stt_wanted {
             stt_wanted = want;
-            eprintln!("taunus-voice: {} speech recognition", if want { "loading" } else { "unloading" });
+            eprintln!(
+                "taunus-voice: {} speech recognition",
+                if want { "loading" } else { "unloading" }
+            );
             let _ = stt.send(if want { SttCmd::Load } else { SttCmd::Unload });
         }
     }

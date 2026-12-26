@@ -8,7 +8,8 @@ pub const STEPS: [u32; 10] = [1, 2, 5, 10, 15, 20, 30, 40, 50, 60];
 
 /// The choices for this device, its limits included.
 pub fn choices(r: &Refresh) -> Vec<u32> {
-    let mut v: Vec<u32> = STEPS.into_iter().filter(|hz| (r.min..=r.max).contains(hz)).chain([r.min, r.max]).collect();
+    let mut v: Vec<u32> =
+        STEPS.into_iter().filter(|hz| (r.min..=r.max).contains(hz)).chain([r.min, r.max]).collect();
     v.sort_unstable();
     v.dedup();
     v
@@ -32,7 +33,8 @@ pub fn set(r: Option<&Refresh>, hz: u32) -> Result<(), String> {
     }
     // no create: a kernel without the attribute is an error
     let file = std::fs::OpenOptions::new().write(true).truncate(true).open(&r.control);
-    file.and_then(|mut f| std::io::Write::write_all(&mut f, hz.to_string().as_bytes())).map_err(|e| format!("{}: {e}", r.control))
+    file.and_then(|mut f| std::io::Write::write_all(&mut f, hz.to_string().as_bytes()))
+        .map_err(|e| format!("{}: {e}", r.control))
 }
 
 #[cfg(test)]

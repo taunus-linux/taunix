@@ -12,7 +12,8 @@ pub fn is_skill_tool(name: &str) -> bool {
 
 fn request(req: Value, wait: Duration) -> Result<Value, String> {
     let path = taunus_core::paths::runtime_dir().join("taunus-skillsd.sock");
-    let mut s = UnixStream::connect(path).map_err(|_| "the skills service is not running".to_string())?;
+    let mut s =
+        UnixStream::connect(path).map_err(|_| "the skills service is not running".to_string())?;
     s.set_read_timeout(Some(wait)).ok();
     let mut req = req;
     req["rid"] = json!(1);
@@ -33,7 +34,10 @@ fn request(req: Value, wait: Duration) -> Result<Value, String> {
 
 /// The tools of all loaded skills: `{name, description, input_schema, effect}`. None running: none.
 pub fn tools() -> Vec<Value> {
-    request(json!({"tools": true}), Duration::from_secs(5)).ok().and_then(|v| v["tools"].as_array().cloned()).unwrap_or_default()
+    request(json!({"tools": true}), Duration::from_secs(5))
+        .ok()
+        .and_then(|v| v["tools"].as_array().cloned())
+        .unwrap_or_default()
 }
 
 /// Runs a skill tool; the result is text for the model (JSON as text). Errors are for the model too.
@@ -62,7 +66,10 @@ mod tests {
     #[test]
     fn forms() {
         let t = json!({"name": "weather__forecast", "description": "d", "input_schema": {"type": "object"}, "effect": "read"});
-        assert_eq!(anthropic(&t), json!({"name": "weather__forecast", "description": "d", "input_schema": {"type": "object"}}));
+        assert_eq!(
+            anthropic(&t),
+            json!({"name": "weather__forecast", "description": "d", "input_schema": {"type": "object"}})
+        );
         assert_eq!(openai(&t)["function"]["parameters"], json!({"type": "object"}));
         assert!(is_skill_tool("weather__forecast") && !is_skill_tool("set_timer"));
     }

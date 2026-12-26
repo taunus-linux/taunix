@@ -57,11 +57,18 @@ impl Auto {
             return None;
         }
         if !pb(a, "Powered") {
-            log("bt power (remote)", set_bool(conn, BLUEZ, path, "org.bluez.Adapter1", "Powered", true));
+            log(
+                "bt power (remote)",
+                set_bool(conn, BLUEZ, path, "org.bluez.Adapter1", "Powered", true),
+            );
             return None;
         }
         if !pb(a, "Discovering") {
-            self.scanning = log("bt discovery (remote)", call(conn, BLUEZ, path, "org.bluez.Adapter1", "StartDiscovery", &())).is_some();
+            self.scanning = log(
+                "bt discovery (remote)",
+                call(conn, BLUEZ, path, "org.bluez.Adapter1", "StartDiscovery", &()),
+            )
+            .is_some();
         }
         if busy {
             return None;
@@ -79,7 +86,10 @@ mod tests {
     use super::*;
 
     fn dev(o: &mut Objects, path: &str, ps: &[(&str, Prop)]) {
-        o.entry(path.into()).or_default().insert("org.bluez.Device1".into(), ps.iter().map(|(k, v)| (k.to_string(), v.clone())).collect());
+        o.entry(path.into()).or_default().insert(
+            "org.bluez.Device1".into(),
+            ps.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(),
+        );
     }
 
     #[test]
@@ -89,7 +99,15 @@ mod tests {
         dev(&mut o, "/r", &remote);
         dev(&mut o, "/phone", &[("Icon", Prop::Str("phone".into())), ("RSSI", Prop::Int(-40))]);
         dev(&mut o, "/cached", &[("Icon", Prop::Str("input-keyboard".into()))]); // not advertising
-        dev(&mut o, "/paired", &[("Appearance", Prop::Int(0x0180)), ("RSSI", Prop::Int(-30)), ("Paired", Prop::Bool(true))]);
+        dev(
+            &mut o,
+            "/paired",
+            &[
+                ("Appearance", Prop::Int(0x0180)),
+                ("RSSI", Prop::Int(-30)),
+                ("Paired", Prop::Bool(true)),
+            ],
+        );
         let now = Instant::now();
         let mut tried = HashMap::new();
         assert_eq!(candidate(&o, &tried, now).as_deref(), Some("/r"));
