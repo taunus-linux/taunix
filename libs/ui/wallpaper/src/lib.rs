@@ -16,10 +16,12 @@ mod par;
 mod planes;
 mod render;
 mod rng;
+mod text_dim;
 pub use colour::*;
 pub use planes::gauss;
 pub use render::{blurred, render, Image};
 pub use rng::Rng;
+pub use text_dim::{text_dim, TEXT_DIM};
 
 #[cfg(feature = "device")]
 mod cache;

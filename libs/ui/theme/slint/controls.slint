@@ -16,6 +16,28 @@ export component Scroller inherits Flickable {
     interactive: !Gesture.held && !Focus.hold;
 }
 
+// Over a Scroller (same place and size): its content fades into the background at an edge where
+// more follows, instead of being cut off.
+export component ScrollFades inherits Rectangle {
+    // the Scroller's
+    in property <length> content-y;
+    in property <length> content-height;
+    property <length> size: 24px;
+    property <color> clear: Theme.background.with-alpha(0);
+    Rectangle {
+        y: 0;
+        height: root.size;
+        opacity: clamp(-root.content-y / root.size, 0, 1);
+        background: @linear-gradient(180deg, Theme.background 0%, root.clear 100%);
+    }
+    Rectangle {
+        y: root.height - self.height;
+        height: root.size;
+        opacity: clamp((root.content-height + root.content-y - root.height) / root.size, 0, 1);
+        background: @linear-gradient(0deg, Theme.background 0%, root.clear 100%);
+    }
+}
+
 // Spinning arc (busy).
 export component Spinner {
     in property <color> color: Theme.accent;

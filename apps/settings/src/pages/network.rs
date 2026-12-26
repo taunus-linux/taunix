@@ -137,6 +137,7 @@ fn handle(ui: &SettingsWindow, ev: Event) {
             b.set_bt_available(bt.available);
             b.set_bt_on(bt.powered);
             b.set_bt_status(bt_status(&bt).into());
+            b.set_bt_searching(bt.powered && bt.discovering);
             b.set_bt_visible(bt.visible);
             b.set_bt_rows(ModelRc::new(VecModel::from(bt_rows(&bt))));
         }

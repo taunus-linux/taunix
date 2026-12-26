@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 mod keys;
 mod pictures;
+mod questions;
 mod touch;
 
 struct P(Rc<MinimalSoftwareWindow>);
@@ -137,7 +138,7 @@ impl Rig {
     }
     /// The window as a PNG (for looking at).
     pub fn png(&self, path: &str) {
-        self.settle();
+        self.wait(300); // popups fade in
         let rgb: Vec<u8> = self.draw().iter().flat_map(|p| [p.r, p.g, p.b]).collect();
         let (w, h) = (self.size.0 as usize, self.size.1 as usize);
         std::fs::create_dir_all(std::path::Path::new(path).parent().unwrap()).unwrap();

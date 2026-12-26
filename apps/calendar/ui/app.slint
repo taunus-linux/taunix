@@ -29,14 +29,14 @@ export component CalendarWindow inherits Window {
                 ListRow {
                     divider: false;
                     title: Cal.next != "" ? Cal.next : @tr("calendar.no-upcoming");
-                    subtitle: Cal.status;
                     icon: Icon.event;
                     icon-color: #ff7a8a;
-                    trailing: Cal.has-accounts ? Trailing.chevron : Trailing.none;
-                    clicked => { Cal.sync(); }
+                    clicked => { Cal.open-next(); }
                 }
                 ListRow {
                     title: @tr("calendar.accounts");
+                    subtitle: Cal.status;
+                    subtitle-color: Cal.problem ? Theme.danger : Theme.text-dim;
                     icon: Icon.account-circle;
                     icon-color: #e8a27c;
                     trailing: Trailing.chevron;

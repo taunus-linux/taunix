@@ -192,6 +192,7 @@ export global Backend {
     in property <bool> bt-available: true;
     in property <bool> bt-on;
     in property <string> bt-status;
+    in property <bool> bt-searching;
     in property <[NetRow]> bt-rows;
     callback set-bt(bool);
     callback bt-tap(string);
@@ -269,6 +270,7 @@ export global Backend {
     in-out property <bool> dev-ldac;     // LDAC from phones (taunus-castd)
     callback set-dev-ldac(bool);
     callback remove-key(string);
+    in-out property <KeyRow> dev-key-ask;   // the computer to remove, while the question is up
     in property <bool> dev-refresh-supported;    // the device profile has [display.refresh]
     in property <[string]> dev-refresh-names;    // experimental refresh rates
     in-out property <int> dev-refresh-step;
@@ -298,9 +300,11 @@ export global Backend {
     callback acc-submit(string, string, string, string); // name, url, user, secret
     callback acc-open(int);
     callback acc-remove(int);
+    in-out property <bool> acc-removing;    // Remove account asks first
     callback acc-cal(int, string, bool);
     callback acc-sync();
     callback acc-back();
+    callback acc-leave();                   // another page was chosen
     // the assistant asks Claude (settings.json assistant_backend), shown on the Claude account the
     // kind of account the assistant uses ("" = the model on the device), as taunus-accountsd says
     in-out property <string> acc-assistant;

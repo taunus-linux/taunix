@@ -1,6 +1,6 @@
 // The Accounts page: the signed-in accounts, the kinds to add, and one account.
 import {
-    Theme, Icon, ListGroup, ListRow, Trailing, Button, ButtonKind, Focus, Page,
+    Theme, Icon, ListGroup, ListRow, Trailing, Focus, Page,
 } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 import { Kinds } from "account_kinds.slint";
@@ -10,7 +10,8 @@ import { AccountDetail } from "account_detail.slint";
 component AccountList inherits VerticalLayout {
     spacing: 24px;
     ListGroup {
-        title: @tr("settings.accounts");
+        footer: Backend.acc-online ? "" : @tr("accounts.service-down");
+        footer-color: Theme.danger;
         for a[i] in Backend.acc-rows: ListRow {
             divider: i > 0;
             title: a.title;
@@ -28,19 +29,6 @@ component AccountList inherits VerticalLayout {
             clicked => { Backend.acc-view = "add"; }
         }
     }
-    if !Backend.acc-online: Text {
-        text: @tr("accounts.service-down");
-        color: Theme.danger;
-        font-size: Theme.caption;
-        wrap: word-wrap;
-    }
-}
-
-component BackButton inherits HorizontalLayout {
-    in property <string> text: @tr("settings.accounts");
-    callback clicked;
-    alignment: start;
-    Button { text: "‹  " + root.text;kind: ButtonKind.text; clicked => { root.clicked(); } }
 }
 
 // Every kind of account, in one list.
@@ -50,7 +38,7 @@ component KindRow inherits ListRow {
     title: Kinds.title(root.kind);
     subtitle: root.hint;
     icon: Kinds.icon(root.kind);
-    icon-color: root.enabled ? Kinds.tint(root.kind) : Theme.text-faint;
+    icon-color: Kinds.tint(root.kind);
     trailing: root.enabled ? Trailing.chevron : Trailing.none;
     clicked => { Backend.acc-choose(root.kind); }
 }
@@ -58,6 +46,9 @@ component KindRow inherits ListRow {
 component ChooseKind inherits VerticalLayout {
     spacing: 24px;
     ListGroup {
+        // also seen when another app opened this list
+        footer: Backend.acc-online ? "" : @tr("accounts.service-down");
+        footer-color: Theme.danger;
         KindRow {
             divider: false;
             kind: "google";
@@ -65,7 +56,11 @@ component ChooseKind inherits VerticalLayout {
             enabled: Backend.acc-google;
             hint: Backend.acc-google ? "" : @tr("accounts.hint-unavailable");
         }
-        KindRow { kind: "microsoft"; }
+        KindRow {
+            kind: "microsoft";
+            enabled: Backend.acc-ms-ready;
+            hint: Backend.acc-ms-ready ? "" : @tr("accounts.hint-unavailable");
+        }
         KindRow { kind: "icloud"; }
         KindRow { kind: "caldav"; }
         KindRow { kind: "ics"; }
@@ -82,9 +77,8 @@ export component AccountsPage inherits Page {
          : @tr("accounts.add");
     subtitle: Backend.acc-view == "" && Backend.acc-syncing ? @tr("accounts.syncing")
             : Backend.acc-view == "detail" ? Kinds.title(Backend.acc-detail.kind) : "";
-    back-key: Backend.acc-view != "";
+    back: Backend.acc-view != "";
     go-back => { Backend.acc-back(); }
-    if Backend.acc-view != "" && !Theme.tv: BackButton { clicked => { Backend.acc-back(); } }
     if Backend.acc-view == "": AccountList { }
     // the popups and the sign-in page are put over the whole window (app.slint); the list stays
     // behind them

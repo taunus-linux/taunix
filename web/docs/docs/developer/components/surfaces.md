@@ -10,6 +10,7 @@ sidebar_class_name: lang-item lang-rust lang-ruby
 ## Popup
 
 A sheet over the window for a short task (a password, a choice). It traps the focus; Back cancels.
+It ends above the on-screen keyboard: when it is too tall, the note scrolls, then the whole card.
 
 ```slint
 if Backend.asking: Popup {
@@ -31,8 +32,13 @@ A centred card for a question: `title`, `text`, `icon`, `card-width`; `dismissed
 
 ## ConfirmDialog
 
-The question before something is removed: a `Dialog` with `confirm-text` and `cancel-text` buttons; `confirmed()`
-(the only place that removes anything) and `dismissed()`.
+The question before something is removed or cannot be undone: a `Dialog` with `confirm-text` (red, unless
+`danger: false`) and `cancel-text` buttons; `confirmed()` (the only place that does anything) and `dismissed()`.
+
+## DialogCard
+
+Only the card of a `Dialog` (`title`, `text`, `icon`, `progress`, `progress-text`, buttons as children), for a window
+that is itself the dialog (shell).
 
 ## Menu and MenuItem
 
@@ -46,8 +52,8 @@ it. Used by the shell; apps normally use `Theme.background` and `Theme.surface`.
 
 ## Toast and Hud
 
-`Toast { text; icon; }`: a short message at the bottom. `Hud { icon; level; label; }`: the volume/brightness
-banner (shell).
+`Toast { text; icon; }`: a short message at the bottom. `Hud { icon; title; sub; level; }`: the info
+banner from the top (shell); with `level` (0..1) it has a bar.
 
 ## AppIcon
 

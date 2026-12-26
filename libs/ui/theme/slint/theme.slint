@@ -1,7 +1,7 @@
 // Taunus design tokens. Colours come from the wallpaper (taunus-wallpaper's Scheme) and are set
 // from Rust; everything else derives from them. Sizes follow an 8 px grid; text follows the
-// text-size step (Settings > Display) the same way the Python UI did: small text scales fully,
-// large text half.
+// text-size step (Settings > Display): small text scales fully, titles three quarters, big numbers
+// half.
 import "fonts/InterVariable.ttf";
 import "fonts/Poppins-Light.ttf";
 import "fonts/Poppins-Regular.ttf";
@@ -65,7 +65,9 @@ export global Theme {
     out property <color> accent-soft: accent.with-alpha(0.18);
     out property <color> danger: dark ? #ff8f87 : #c42b1f;
     out property <color> on-danger: dark ? #3b0907 : #ffffff;
+    // behind modals; the light one behind menus and the voice panel
     out property <color> scrim: #000000.with-alpha(0.48);
+    out property <color> scrim-light: #000000.with-alpha(0.24);
     out property <color> glass-tint: surface.with-alpha(0.50);
     out property <color> glass-edge: #ffffff.with-alpha(0.12);
     out property <color> wallpaper-dim: #000000.with-alpha(0.30);
@@ -77,6 +79,8 @@ export global Theme {
     in-out property <image> wallpaper-old;
     in-out property <image> wallpaper-blur-old;
     in-out property <float> wallpaper-fade: 1.0;
+    // how much the sharp wallpaper is darkened for white text (taunus_wallpaper::text_dim)
+    in-out property <float> wallpaper-text-dim: 0.22;
     in-out property <length> screen-width: 1280px;
     in-out property <length> screen-height: 800px;
 
@@ -95,7 +99,7 @@ export global Theme {
     out property <length> caption: 12px * text-scale;
     out property <length> body: 15px * text-scale;
     out property <length> headline: 18px * text-scale;
-    out property <length> title: 24px * (1 + (text-scale - 1) * 0.5);
+    out property <length> title: 24px * (1 + (text-scale - 1) * 0.75);
     out property <length> display: 64px * (1 + (text-scale - 1) * 0.5);
 
     // ---- shape and space

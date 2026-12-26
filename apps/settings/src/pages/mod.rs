@@ -27,6 +27,8 @@ mod sysinfo;
 mod update;
 pub mod wallpaper;
 
+pub use accounts_actions::open as open_accounts;
+
 pub fn connect(ui: &SettingsWindow) {
     display::connect(ui);
     sound::connect(ui);

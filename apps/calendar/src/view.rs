@@ -66,14 +66,28 @@ fn item(e: &Ev, d: NaiveDate, now: i64) -> Item {
     }
 }
 
-/// The next event that has not ended, for the sidebar.
-fn next_text(events: &[Ev], now: i64) -> String {
-    // all-day events only once their day has not begun (today's would always be "now")
-    let Some(e) = events
+/// The next event that has not ended. All-day events only once their day has not begun (today's
+/// would always be "now").
+fn next_event(events: &[Ev], now: i64) -> Option<&Ev> {
+    events
         .iter()
         .filter(|e| e.end_ms > now && (!e.all_day || e.start_ms > now))
         .min_by_key(|e| e.start_ms)
-    else {
+}
+
+/// The day of the next event; today when it began before.
+pub fn next_day() -> Option<NaiveDate> {
+    ST.with(|st| next_day_of(&st.borrow().events, now_ms()))
+}
+
+fn next_day_of(events: &[Ev], now: i64) -> Option<NaiveDate> {
+    let e = next_event(events, now)?;
+    Some(Local.timestamp_millis_opt(e.start_ms.max(now)).single()?.date_naive())
+}
+
+/// The next event for the sidebar.
+fn next_text(events: &[Ev], now: i64) -> String {
+    let Some(e) = next_event(events, now) else {
         return String::new();
     };
     if e.start_ms <= now {
@@ -127,9 +141,13 @@ fn show_day_header(c: &Cal<'_>, st: &State, t: NaiveDate) {
         k if k > 1 => t!("calendar.in-days", k),
         k => t!("calendar.days-ago", -k),
     };
+    c.set_showing_today(sel == t);
+    if !st.has_accounts {
+        c.set_day_sub(rel.into());
+        return;
+    }
     let count = if n == 0 { t!("calendar.no-events") } else { tn!("calendar.events", n) };
     c.set_day_sub(format!("{rel} · {count}").into());
-    c.set_showing_today(sel == t);
 }
 
 /// The events from the chosen day on, each day but the first under its heading.
@@ -171,7 +189,14 @@ pub fn render(ui: &CalendarWindow) {
         c.set_agenda(ModelRc::new(VecModel::from(agenda_items(&st, now))));
         c.set_next(next_text(&st.events, now).into());
         c.set_has_accounts(st.has_accounts);
-        c.set_status(st.status.clone().into());
+        c.set_online(st.online);
+        c.set_syncing(st.syncing);
+        c.set_problem(!st.online || st.problem);
+        c.set_status(if st.online {
+            st.status.clone().into()
+        } else {
+            t!("calendar.offline").into()
+        });
     });
 }
 
@@ -179,4 +204,23 @@ pub fn render(ui: &CalendarWindow) {
 pub fn select(ui: &CalendarWindow, d: NaiveDate) {
     crate::state::choose(d);
     render(ui);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_next_events_day() {
+        let at = |d: NaiveDate, h: i64| midnight(d) + h * 3_600_000;
+        let day = NaiveDate::from_ymd_opt(2026, 6, 10).unwrap();
+        let ev = |start_ms, end_ms| Ev { start_ms, end_ms, ..Default::default() };
+        let now = at(day, 12);
+        let later = day + Days::days(3);
+        let events = [ev(at(later, 9), at(later, 10)), ev(at(day, 8), at(day, 9))];
+        assert_eq!(next_day_of(&events, now), Some(later), "past ones do not count");
+        let running = [ev(at(day - Days::days(2), 9), at(later, 10))];
+        assert_eq!(next_day_of(&running, now), Some(day), "a running one: today");
+        assert_eq!(next_day_of(&[], now), None);
+    }
 }

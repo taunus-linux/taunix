@@ -1,5 +1,6 @@
 //! What each question says: title, text, buttons with the answer each gives, and how long it waits.
 use super::{Ask, RootInfo};
+use crate::power::Power;
 use crate::quickshare::Phase;
 use crate::{DialogButton, Shell};
 use taunus_core::rootdebug;
@@ -96,13 +97,32 @@ impl Shell {
                 (t!("dialog.erasing-title"), t!("dialog.erasing-body"), vec![], vec![], None)
             }
             // unanswered is no
-            Ask::Power { restart } => (
-                if *restart { t!("dialog.restart-title") } else { t!("dialog.poweroff-title") },
-                t!("dialog.power-body"),
-                vec![btn(&t!("dialog.no"), 0), btn(&t!("dialog.yes"), 1)],
-                vec![None, Some(true)],
-                Some(60),
-            ),
+            Ask::Power { what, assistant } => {
+                let (title, body, yes) = match what {
+                    Power::Restart => (
+                        t!("dialog.restart-title"),
+                        t!("dialog.restart-body"),
+                        btn(&t!("shell.restart"), 1),
+                    ),
+                    Power::Recovery => (
+                        t!("dialog.recovery-title"),
+                        t!("dialog.restart-body"),
+                        btn(&t!("shell.restart"), 1),
+                    ),
+                    Power::Off => (
+                        t!("dialog.poweroff-title"),
+                        t!("dialog.poweroff-body"),
+                        btn(&t!("shell.power-off"), 2),
+                    ),
+                };
+                (
+                    title,
+                    if *assistant { t!("dialog.power-body") } else { body },
+                    vec![btn(&t!("common.cancel"), 0), yes],
+                    vec![None, Some(true)],
+                    Some(60),
+                )
+            }
             Ask::PairPhone { name, .. } => (
                 t!("phone.pair-title", name),
                 t!("phone.pair-body"),

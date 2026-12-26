@@ -1,5 +1,5 @@
 //! The pill as shell.slint draws it, and the area that takes its touches.
-use super::{Backdrop, BAR, DOT, GAP, PAD, ROW_H, W0};
+use super::{Backdrop, Privacy, BAR, DOT, GAP, PAD, W0};
 use crate::{clamp01, Mark, Shell};
 use slint::{Color, ComponentHandle, VecModel};
 use std::rc::Rc;
@@ -24,24 +24,17 @@ impl Shell {
     }
 
     pub fn privacy_apply_input(&self) {
-        let s = 6.0;
         let mut rects = Vec::new();
-        let (x, y, w, h) = self.privacy.rect();
-        if w >= 1.0 && h >= 1.0 {
-            rects.push((
-                (x - s) as i32,
-                (y - s) as i32,
-                (w + 2.0 * s) as i32,
-                (h + 2.0 * s) as i32,
-            ));
+        let mut add = |r| {
+            let (x, y, w, h) = Privacy::touch_area(r);
+            rects.push((x as i32, y as i32, w as i32, h as i32));
+        };
+        let pill = self.privacy.rect();
+        if pill.2 >= 1.0 && pill.3 >= 1.0 {
+            add(pill);
         }
-        if let Some((hx, hy, hw, hh)) = self.privacy.home_rect() {
-            rects.push((
-                (hx - s) as i32,
-                (hy - s) as i32,
-                (hw + 2.0 * s) as i32,
-                (hh + 2.0 * s) as i32,
-            ));
+        if let Some(home) = self.privacy.home_rect() {
+            add(home);
         }
         crate::input(self.w.privacy.window(), Some(&rects));
     }
@@ -81,7 +74,7 @@ impl Shell {
         ui.set_a_dots(a_dots);
         ui.set_a_rows(a_rows);
         let surface = self.surface_color;
-        let col = |c: u32, on: bool| mix(rgb(c), surface, if on { 0.0 } else { 0.80 });
+        let col = |c: u32, on: bool| mix(rgb(c), surface, if on { 0.0 } else { 0.55 });
         let text = Color::from_rgb_u8(0xf3, 0xf2, 0xf5);
         let dots: Vec<Mark> = pr
             .shown()
@@ -111,7 +104,7 @@ impl Shell {
                 let on = pr.on(k);
                 Mark {
                     x: 30.0,
-                    y: 8.0 + i as f32 * ROW_H + ROW_H / 2.0,
+                    y: 8.0 + (i as f32 + 0.5) * pr.row_h,
                     color: col(*c, on),
                     on,
                     dev: *k == "dev",

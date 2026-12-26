@@ -1,101 +1,46 @@
 import {
-    Icon, ListGroup, ListRow, Trailing, Theme, ControlRow, TextField, Button, ButtonKind, Glass,
+    Icon, ListGroup, ListRow, Trailing, TextField, Button, ButtonKind, Page, Popup,
 } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
-import { Page } from "@taunus/index.slint";
 import { NetListRow } from "rows.slint";
-import { Popup } from "@taunus/index.slint";
 
 // A Wi-Fi passphrase (WPA) is 8 to 63 characters; Connect waits until it is.
 export global WifiRule {
     public pure function ok(n: int) -> bool { return n >= 8 && n <= 63; }
 }
 
-// The list of networks. `inline-password`: the password is asked on this page (Settings); without
-// it the page stays as it is and the caller shows a PasswordPopup (Setup).
+// The list of networks. The caller shows a PasswordPopup when one asks for its password.
 export component WifiPage inherits Page {
-    in property <bool> inline-password: true;
-    property <bool> asking: Backend.ask-password != "" && root.inline-password;
-    title: root.asking ? "" : @tr("settings.wifi");
-    subtitle: root.asking ? "" : Backend.wifi-status;
-
-    if !root.asking: VerticalLayout {
-        spacing: 24px;
-        ListGroup {
-            ListRow {
-                divider: false;
-                title: @tr("settings.wifi");
-                icon: Backend.wifi-on ? Icon.wifi : Icon.wifi-off;
-                trailing: Trailing.switch;
-                checked: Backend.wifi-on;
-                enabled: Backend.wifi-available;
-                toggled(on) => { Backend.set-wifi(on); }
-            }
-        }
-        if Backend.wifi-on && Backend.wifi-rows.length > 0: ListGroup {
-            title: @tr("wifi.networks");
-            for n[i] in Backend.wifi-rows: NetListRow {
-                divider: i > 0;
-                entry: n;
-                clicked => { Backend.wifi-tap(n.id); }
-            }
+    title: @tr("settings.wifi");
+    subtitle: Backend.wifi-status;
+    ListGroup {
+        ListRow {
+            divider: false;
+            title: @tr("settings.wifi");
+            icon: Backend.wifi-on ? Icon.wifi : Icon.wifi-off;
+            trailing: Trailing.switch;
+            checked: Backend.wifi-on;
+            enabled: Backend.wifi-available;
+            toggled(on) => { Backend.set-wifi(on); }
         }
     }
-    if root.asking: FocusScope {
-        focus-on-click: false;
-        focus-on-tab-navigation: false;
-        key-pressed(e) => {
-            if e.text == Key.Escape {
-                Backend.answer-password("", false);
-                return accept;
-            }
-            reject
-        }
-        VerticalLayout {
-            spacing: 20px;
-            padding-top: 48px;
-            Text {
-                text: @tr("wifi.password-for", Backend.ask-password);
-                color: Theme.text;
-                font-size: Theme.headline;
-                wrap: word-wrap;
-            }
-            pw := TextField {
-                placeholder: @tr("wifi.password");
-                password: true;
-                // from the sofa the field is typed into at once
-                init => { if Theme.tv { self.grab-focus(); } }
-                accepted(t) => {
-                    if WifiRule.ok(t.character-count) {
-                        Backend.answer-password(t, true);
-                        self.text = "";
-                    }
-                }
-            }
-            HorizontalLayout {
-                alignment: end;
-                spacing: 12px;
-                Button {
-                    text: @tr("common.cancel");
-                    kind: ButtonKind.text;
-                    clicked => { Backend.answer-password("", false); pw.text = ""; }
-                }
-                Button {
-                    text: @tr("wifi.connect");
-                    enabled: WifiRule.ok(pw.text.character-count);
-                    clicked => { Backend.answer-password(pw.text, true); pw.text = ""; }
-                }
-            }
+    if Backend.wifi-on && Backend.wifi-rows.length > 0: ListGroup {
+        title: @tr("wifi.networks");
+        for n[i] in Backend.wifi-rows: NetListRow {
+            divider: i > 0;
+            entry: n;
+            clicked => { Backend.wifi-tap(n.id); }
         }
     }
 }
 
-// The password asked in a popup over whatever is shown (Setup). Skip leaves Wi-Fi out altogether.
+// The password asked in a popup over whatever is shown. `skippable` (Setup): Skip instead of
+// Cancel, which leaves Wi-Fi out altogether.
 export component PasswordPopup inherits Popup {
+    in property <bool> skippable;
     callback skip();
     heading: @tr("wifi.password-for", Backend.ask-password);
     note: @tr("wifi.length-note");
-    // Back: not now (Skip leaves Wi-Fi out altogether)
     cancelled => { field.text = ""; Backend.answer-password("", false); }
     function connect() {
         if WifiRule.ok(field.text.character-count) {
@@ -112,12 +57,18 @@ export component PasswordPopup inherits Popup {
     }
     HorizontalLayout {
         alignment: end;
-        spacing: 10px;
-        padding-top: 8px;
+        spacing: 12px;
         Button {
-            text: @tr("common.skip");
+            text: root.skippable ? @tr("common.skip") : @tr("common.cancel");
             kind: ButtonKind.text;
-            clicked => { field.text = ""; root.skip(); }
+            clicked => {
+                if root.skippable {
+                    field.text = "";
+                    root.skip();
+                } else {
+                    root.cancelled();
+                }
+            }
         }
         Button {
             text: @tr("wifi.connect");

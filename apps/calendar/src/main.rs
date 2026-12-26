@@ -74,15 +74,19 @@ fn bind(ui: &CalendarWindow) {
         }
     });
     c.on_add_account(|| {
-        let child = std::process::Command::new("taunus-settings")
-            .arg("accounts")
-            .stdin(std::process::Stdio::null())
-            .spawn();
-        match child {
-            Ok(mut ch) => {
-                std::thread::spawn(move || ch.wait());
-            }
-            Err(e) => eprintln!("calendar: starting taunus-settings: {e}"),
+        // through the shell: Back in Settings, and an added account, return here
+        let add = !ST.with(|st| st.borrow().has_accounts);
+        let page = if add { "settings accounts add" } else { "settings accounts" };
+        if !taunus_core::control::send(page) {
+            eprintln!("calendar: the shell did not open Settings");
+        }
+    });
+    let weak = ui.as_weak();
+    c.on_open_next(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        if let Some(d) = view::next_day() {
+            select(&ui, d);
+            save();
         }
     });
     c.on_sync(|| service::send(serde_json::json!({"sync": true})));

@@ -18,15 +18,26 @@ export component GoogleSheet inherits FocusTrap {
         }
         reject
     }
+    // the page has been drawn once: from then on the widget shows what it does itself
+    property <bool> drawn;
+    property <bool> ready: (WebPage.frame.width > 0 && !WebPage.loading)
+        || WebPage.error != "";
+    changed ready => { if self.ready { self.drawn = true; } }
+    property <bool> web: Backend.acc-login-stage == "browser"
+        || Backend.acc-login-stage == "finishing";
     Rectangle { background: Theme.background; }
     VerticalLayout {
+        y: 0;
+        // the page ends above the keyboard, and clear of the navigation pill
+        height: Theme.keyboard-h > 0 ? min(Theme.keyboard-y, root.height) : root.height;
         padding: 16px;
+        padding-bottom: Theme.keyboard-h > 0 ? 8px : 24px;
         spacing: 12px;
         HorizontalLayout {
             spacing: 12px;
             height: 56px;
             Button {
-                text: "‹  " + @tr("common.cancel");
+                text: @tr("common.cancel");
                 kind: ButtonKind.text;
                 clicked => { Backend.acc-back(); }
             }
@@ -39,7 +50,7 @@ export component GoogleSheet inherits FocusTrap {
                 horizontal-stretch: 1;
             }
             // left of the arrows: they stay put while pages load
-            if WebPage.loading || Backend.acc-login-stage == "starting"
+            if (root.drawn && WebPage.loading)
                 || Backend.acc-login-stage == "finishing": Spinner {
                 width: 28px;
                 height: 28px;
@@ -84,13 +95,28 @@ export component GoogleSheet inherits FocusTrap {
             vertical-stretch: 1;
             border-radius: Theme.radius-group;
             clip: true;
-            background: Backend.acc-login-stage == "browser"
-                || Backend.acc-login-stage == "finishing" ? #ffffff : Theme.surface;
-            if Backend.acc-login-stage == "browser"
-                || Backend.acc-login-stage == "finishing": WebView {
-            }
+            background: Theme.surface;
+            if root.web: WebView { }
             if Backend.acc-login-stage == "finishing": Rectangle {
                 background: Theme.background.with-alpha(0.7);
+            }
+            // over the page (it loads below): never a blank area
+            if !root.drawn: Rectangle {
+                background: Theme.surface;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 16px;
+                    HorizontalLayout {
+                        alignment: center;
+                        Spinner { width: 40px; height: 40px; }
+                    }
+                    Text {
+                        text: @tr("accounts.opening-google");
+                        color: Theme.text-dim;
+                        font-size: Theme.body;
+                        horizontal-alignment: center;
+                    }
+                }
             }
         }
     }

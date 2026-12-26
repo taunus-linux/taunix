@@ -161,6 +161,7 @@ fn apply_state(ui: &SettingsWindow, st: Value) {
                 stop_web(ui);
                 send(json!({"login":"cancel"}));
                 b.set_acc_view("".into());
+                accounts_actions::return_to_asker();
             }
             _ => {}
         }
@@ -186,6 +187,10 @@ pub(super) fn message(ui: &SettingsWindow, v: Value) {
             b.set_acc_error(e.into());
         } else if let Some(id) = v["added"].as_i64() {
             b.set_acc_error("".into());
+            if accounts_actions::return_to_asker() {
+                b.set_acc_view("".into());
+                return;
+            }
             DETAIL.set(id);
             b.set_acc_view("detail".into());
             show_detail(ui);

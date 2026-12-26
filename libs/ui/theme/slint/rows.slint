@@ -42,7 +42,7 @@ export component ListRow inherits FocusScope {
     // a long press fires `held` instead of `clicked` (options of the row)
     in property <bool> holdable;
     callback held;
-    min-height: Theme.row;
+    min-height: max(Theme.row, content.min-height);
     focus-on-click: false;
     accessible-role: list-item;
     accessible-label: root.title;
@@ -59,6 +59,9 @@ export component ListRow inherits FocusScope {
         || (Focus.preview-all && root.enabled);
     // TV: content in the inverse colour
     property <bool> inv: root.tv && root.focused;
+    // a row that only waits (busy) is not greyed out
+    property <bool> greyed: !root.enabled && root.trailing != Trailing.busy;
+    property <color> chip: root.danger ? Theme.danger : root.icon-color;
     property <bool> armed;
     property <bool> held-now;
     function activate() {
@@ -159,24 +162,25 @@ export component ListRow inherits FocusScope {
         height: 1px;
         background: Theme.outline;
     }
-    HorizontalLayout {
+    content := HorizontalLayout {
         padding-left: 20px;
         padding-right: 16px;
         padding-top: 8px;
         padding-bottom: 8px;
         spacing: 16px;
+        opacity: root.greyed ? 0.38 : 1;
         if icon.width > 0: Rectangle {
             width: 36px;
             height: 36px;
             y: (parent.height - self.height) / 2;
             border-radius: 18px;
             opacity: root.icon-opacity;
-            background: (root.inv ? Theme.focus-on-ink : root.icon-color).with-alpha(0.20);
+            background: (root.inv ? Theme.focus-on-ink : root.chip).with-alpha(0.20);
             Image {
                 source: root.icon;
                 width: 22px;
                 height: 22px;
-                colorize: root.inv ? Theme.focus-on-ink : root.icon-color;
+                colorize: root.inv ? Theme.focus-on-ink : root.chip;
             }
         }
         VerticalLayout {
@@ -186,7 +190,6 @@ export component ListRow inherits FocusScope {
             Text {
                 text: root.title;
                 color: root.inv ? Theme.focus-on-ink
-                    : !root.enabled ? Theme.text-faint
                     : root.danger ? Theme.danger : Theme.text;
                 font-size: Theme.body;
                 overflow: elide;
@@ -245,6 +248,7 @@ export component ListRow inherits FocusScope {
             y: (parent.height - self.height) / 2;
             checked <=> root.checked;
             enabled: root.enabled;
+            greyed: false;   // the whole row is
             focusable: false;
             form-factor: root.form-factor;
             toggled(v) => { root.toggled(v); }

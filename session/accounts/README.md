@@ -33,6 +33,9 @@ of `src/main.rs`.
 Google sign-in needs an OAuth client in `build.conf` at build time (see `build.conf.example`).
 Without it, Google is greyed out in Settings.
 
+Microsoft sign-in needs an app registration (an Azure app ID with public client flows): add it as
+`microsoft_client_id` to `~/.config/taunus/accounts.json`. Without it, Microsoft is greyed out.
+
 Source (`src/`):
 
 - the library: `lib.rs` · `model.rs` (accounts, events) · `store.rs` (accounts.json) · `fetch.rs`

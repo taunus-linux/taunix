@@ -13,6 +13,7 @@ pub const ALTERNATES: &[(char, &str)] = &[
     ('z', "æ"),
     ('4', "£"),
     ('5', "€"),
+    ('.', "/:-_"), // web addresses
 ];
 
 /// A shifted number key types its symbol.

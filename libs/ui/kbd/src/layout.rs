@@ -46,7 +46,8 @@ pub struct Layer {
 const BOTTOM_ABC: &[Key] = &[
     k(Kind::Mode, "sym", "?123", 1.5),
     c(","),
-    k(Kind::Space, " ", "", 5.0),
+    c("@"),
+    k(Kind::Space, " ", "", 4.0),
     c("."),
     k(Kind::Enter, "", "↵", 1.5),
 ];
@@ -185,7 +186,7 @@ pub fn layer(name: &str) -> &'static Layer {
 
 /// Numpad on the right of the docked keyboard: rows of 4 grid columns.
 pub const NUMPAD: [&[Key]; 4] = [
-    &[c("7"), c("8"), c("9"), k(Kind::Back, "", "⌫", 1.0)],
+    &[c("7"), c("8"), c("9"), c("/")],
     &[c("4"), c("5"), c("6"), k(Kind::Char, "-", "−", 1.0)],
     &[c("1"), c("2"), c("3"), c("+")],
     &[k(Kind::Char, "0", "0", 2.0), c("."), c(",")],

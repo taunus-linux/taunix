@@ -11,6 +11,8 @@ import { IconButton } from "buttons.slint";
 export component TextField inherits FocusScope {
     in-out property <string> text;
     in property <string> placeholder;
+    // what the field is for, when it is written above it (FormField)
+    in property <string> label;
     in property <bool> password: false;
     /// a long value (a token) wraps over as many lines as it needs, so all of it can be seen
     in property <bool> multiline: false;
@@ -21,7 +23,7 @@ export component TextField inherits FocusScope {
     callback edited(string);
     focus-on-click: false;
     accessible-role: text-input;
-    accessible-label: root.placeholder;
+    accessible-label: root.label != "" ? root.label : root.placeholder;
     accessible-value: root.password ? "" : root.text;
     property <bool> tv: Theme.is-tv(root.form-factor);
     property <bool> selected: (root.has-focus && Focus.visible)
@@ -67,7 +69,7 @@ export component TextField inherits FocusScope {
     property <length> lift: root.covered
         ? min(root.bottom - Theme.keyboard-y + 16px, max(root.absolute-position.y - 8px, 0px))
         : 0px;
-    animate lift { duration: 260ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    animate lift { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
 
     Rectangle {
         y: -root.lift;
@@ -139,5 +141,39 @@ export component TextField inherits FocusScope {
                 clicked => { root.reveal = !root.reveal; }
             }
         }
+    }
+}
+
+// A TextField with its label above it, for forms: the placeholder is gone after the first key, so
+// it is only an example.
+export component FormField inherits VerticalLayout {
+    in property <string> label;
+    in property <string> placeholder;
+    in property <bool> password;
+    in property <bool> multiline;
+    in-out property <string> text;
+    callback accepted(string);
+    public function grab-focus() { field.grab-focus(); }
+    spacing: 4px;
+    // side by side they are equally wide, whatever their labels
+    preferred-width: 160px;
+    horizontal-stretch: 1;
+    HorizontalLayout {
+        padding-left: 4px;
+        Text {
+            text: root.label;
+            color: Theme.text-dim;
+            font-size: Theme.caption;
+            font-weight: 600;
+            overflow: elide;
+        }
+    }
+    field := TextField {
+        label: root.label;
+        placeholder: root.placeholder;
+        password: root.password;
+        multiline: root.multiline;
+        text <=> root.text;
+        accepted(t) => { root.accepted(t); }
     }
 }

@@ -1,39 +1,55 @@
-// A scrolling page with the standard title; the content goes in as children. With `back`, Back (the
-// remote's, or Esc) calls `go-back`, like the header arrow (which TV does not show).
+// A page with the standard title, which stays, and the content (the children) scrolling below it.
+// With `back`, Back (the remote's, or Esc) calls `go-back`, like the header arrow (which TV does
+// not show).
 import { PageHeader } from "lists.slint";
-import { Scroller } from "controls.slint";
+import { Scroller, ScrollFades } from "controls.slint";
 
 export component Page inherits FocusScope {
     in property <string> title;
     in property <string> subtitle;
     in property <bool> back;
-    // Back calls `go-back` also without the arrow (a page with its own back button)
-    in property <bool> back-key: root.back;
     callback go-back;
     focus-on-click: false;
     focus-on-tab-navigation: false;
     key-pressed(e) => {
-        if e.text == Key.Escape && root.back-key {
+        if e.text == Key.Escape && root.back {
             root.go-back();
             return accept;
         }
         reject
     }
-    Scroller {
+    header := PageHeader {
+        x: 0;
+        y: 0;
+        width: root.width - 8px;
+        height: self.preferred-height;
+        title: root.title;
+        subtitle: root.subtitle;
+        back: root.back;
+        go-back => { root.go-back(); }
+    }
+    area := Scroller {
+        x: 0;
+        y: header.height;
+        width: root.width;
+        height: root.height - self.y;
         content-height: box.preferred-height;
         box := VerticalLayout {
             width: parent.width;
             spacing: 24px;
             alignment: start;
+            padding-top: 24px;
             padding-right: 8px;
             padding-bottom: 24px;
-            PageHeader {
-                title: root.title;
-                subtitle: root.subtitle;
-                back: root.back;
-                go-back => { root.go-back(); }
-            }
             @children
         }
+    }
+    ScrollFades {
+        x: 0;
+        y: area.y;
+        width: area.width;
+        height: area.height;
+        content-y: area.content-y;
+        content-height: area.content-height;
     }
 }

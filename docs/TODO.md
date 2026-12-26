@@ -111,48 +111,14 @@ Open:
   the stock kernel), per device in the profile/kernel fragment; until then TWRP only by the button combination.
   Also check the Tab S6 Lite.
 
-## 5. UX (from DESIGN.md Audit; keep its ranking)
+## 5. UX
 
-Source: the Audit at the end of `docs/DESIGN.md` (item numbers are its own). Developer and Security pages and the lock screen are still in flux.
+The audit in `docs/DESIGN.md` is worked off; what was done for each item is in `docs/UX-FIXES.md`. Open:
 
-- [ ] **#1 Popup under the keyboard**: Accounts popups run to y 490, keyboard starts at 470; Cancel/Add end up under the keys → cap the card at `Theme.keyboard-y - 16px - y` while the keyboard is up; scroll or collapse the note (`apps/settings/ui/popup.slint:17-20`)
-- [ ] **#2 One tap removes an allowed computer**: the row shows a chevron and deletes at once → tap opens a `Dialog` with a `danger` Remove; no chevron (`apps/settings/ui/pages/developer.slint:76-83`, `apps/settings/src/pages/developer.rs:88-94`)
-- [ ] **#3 Google sheet**: 8 s blank white panel; Next hidden by the keyboard; panel runs under the nav pill → height capped by keyboard; `Theme.surface` + centred Spinner + "Opening Google…" until loaded; 24 px bottom padding (`apps/settings/ui/pages/accounts.slint:206-240`)
-- [ ] **#4 Three ways back in Settings**: arrow scrolls away, text "‹ Accounts", "‹ Cancel" → fixed `PageHeader` above the `Scroller`; remove `BackButton`; set `back` on the page (`apps/settings/ui/pages/page.slint:16`, `accounts.slint:63-68,285`)
-- [ ] **#5 Four confirmation styles; home menu "Power off" has none**: → one `Dialog` everywhere; send "off" and "reboot" to a `DialogWindow` (`session/shell/src/main.rs:1484-1494`, `power.slint:18-37`, `accounts.slint:268-274`)
-- [ ] **#6 Title barely bigger than headline at Larger/Largest** → scale `title` more (`24px * (1 + (text-scale - 1) * 0.75)`); check the sidebar still fits (`libs/ui/theme/slint/theme.slint:51`)
-- [ ] **#7 Faint text at 3.2:1** (footers, Accounts note, calendar weekdays) → use `Theme.text-dim` (`libs/ui/theme/slint/lists.slint:36`, `accounts.slint:57`, `apps/calendar/ui/app.slint:92`)
-- [ ] **#8 Microsoft row is a dead end** with developer jargon and only "Cancel" → `enabled: Backend.acc-ms-ready`, hint "Not available on this device"; move the text to docs (`apps/settings/ui/pages/accounts.slint:91,170`)
-- [ ] **#9 Settings sidebar overflows at Larger**: About and Developer hidden, no scroll hint → fixed row height 56 or tighter groups; keep the header outside the `Scroller`; bottom fade (`apps/settings/ui/app.slint:34-61`)
-- [ ] **#10 Connected Wi-Fi has no check mark** → add `checked: entry.connected;` (`apps/settings/ui/pages/rows.slint:13`)
-- [ ] **#11 Bluetooth search looks frozen** → `trailing: busy` while discovering; a row "No devices found yet — put your device in pairing mode" (`apps/settings/ui/pages/bluetooth.slint:10-28`)
-- [ ] **#12 Placeholders are the only labels in popups** → caption label above each field; keep the example as placeholder (`apps/settings/ui/pages/accounts.slint:111-137`)
-- [ ] **#13 Disabled "Try it" row looks tappable** → `opacity: root.enabled ? 1 : 0.38` on the content (`libs/ui/theme/slint/lists.slint:106-136`)
-- [ ] **#14 Red titles with teal chips** (Power off, Factory reset) → chip colour `root.danger ? Theme.danger : root.icon-color` (`libs/ui/theme/slint/lists.slint:98,103`)
-- [ ] **#15 Calendar "Next up" starts a sync, with a chevron** → tap selects the event's day; sync gets a refresh `IconButton` with Spinner (`apps/calendar/ui/app.slint:237-245`)
-- [ ] **#16 Calendar → Add account lands on the overview** → open `taunus-settings accounts add`; return to the caller afterwards (`apps/calendar/src/main.rs:381-383`)
-- [ ] **#17 Icons repeat or mislead** (power for screen-off, `grid-view` for three things) → `Icon.dark-mode` for screen off, `Icon.apps` for Launcher apps, a picture icon for Pictures (`apps/settings/ui/pages/display.slint:87-89`, `power.slint:11-12`, `developer.slint:34`, `setup.slint:56`)
-- [ ] **#18 Calendar agenda: no space under the header** → 24 px bottom padding on the header (`apps/calendar/ui/app.slint:184-194`)
-- [ ] **#19 Accounts: duplicate title, misaligned note** → drop the group title; make the note a `ListGroup` footer (`apps/settings/ui/pages/accounts.slint:36,54-60`)
-- [ ] **#20 Security: "Change passcode…" has no icon** → `icon: Icon.pin` (`apps/settings/ui/pages/security.slint:57-60`)
-- [ ] **#21 Privacy indicator**: 46x28 hit area, covers gear and power when open, fixed 15 px labels, dim off rows, stray mark → 48 px hit box; theme text sizes; text-dim for off rows; right padding 16+; find the stray element (`session/shell/ui/shell.slint:609-705`)
-- [ ] **#22 Volume and brightness sliders show no value; icon stays "volume up" at 0** → show "NN %"; `Icon.volume-off` below 0.01 (`apps/settings/ui/pages/sound.slint:9-16`, `display.slint:28-36`)
-- [ ] **#23 Popups appear instantly; six different scrims** → fade and scale with `Theme.normal`; one `Theme.scrim` (`popup.slint:14`, `setup.slint:249`, `shell.slint:185`)
-- [ ] **#24 Keyboard has no `@` on e-mail fields; two backspace keys** → pass an input purpose from `TextField` to the keyboard; show `@` and `.` for e-mail/URL; one backspace (`session/shell/src/osk.rs`, `kbd` crate)
-- [ ] **#25 Scrolling pages cut hard at top and bottom** → 24 px gradient fades inside the `Scroller` (`apps/settings/ui/pages/page.slint`)
-- [ ] **#26 Home: double-tap to sleep works only below the clock** → `DoubleTap` full size (`session/shell/ui/shell.slint:59`)
-- [ ] **#27 Home labels may be unreadable on light wallpapers** → dim from wallpaper luminance, or a soft text shadow (`session/shell/ui/shell.slint:54-57`)
-- [ ] **#28 Recents: "Clear all" has no pressed state; flick-to-close not discoverable** → pressed tint like `shot-pressed`; maybe a first-use hint (`session/shell/ui/shell.slint:316-325`)
-  Once a tap on the centre card opened a different app; not reproduced (unconfirmed).
-- [ ] **#29 Shell and apps draw their own dialogs, chips and popups** → shell windows wrap the theme components; `Chip` for "Now"; `Popup` in Setup (`apps/calendar/ui/app.slint:149-158`, `apps/settings/ui/setup.slint:247-287`)
-- [ ] **#30 Wi-Fi password replaces the page inline** → use `PasswordPopup` with "Cancel" (`apps/settings/ui/pages/wifi.slint:17-18,42-57`)
-- [ ] **#31 Calendar hides "service down"** (`Cal.online` never shown) → "Can't reach the accounts service" in `Theme.danger` (`apps/calendar/ui/app.slint:32`)
-- [ ] **#32 Calendar header copy contradicts itself** → "Today" only without accounts; shorter empty text (`apps/calendar/src/main.rs:212`, `app.slint:197`)
-- [ ] **#33 Settings copy**: long footers → one-sentence footers (`security.slint` ~65-67, `developer.slint` ~52); "Echo Show" in `power.slint` is fixed
-- [ ] **#34 One-button popups say "Cancel"** → "Close", or disable the row (see #8)
-- [ ] **#35 Home power menu radii off-token (24/16)** → 28/20; `tint: 1.4` on the menu `Glass`
-- [ ] **#36 "Turn screen off" in both Display and Power** → remove it from Display (`apps/settings/ui/pages/display.slint:86-91`)
-- [ ] **#37 Text-field lift uses a one-off 260 ms animation** → `Theme.normal`; scroll the field into view first (`libs/ui/theme/slint/controls.slint:317`)
+- [ ] **Look at it on the device**: home and Recents, power menu and its questions, privacy indicator, keyboard, Google sign-in, Calendar → Add account and back
+- [ ] **#21 Stray mark under the open privacy indicator**: not found in the code, needs a screenshot
+- [ ] **#28 A tap on the centre card in Recents once opened a different app**: not reproduced
+- [ ] **#24 Keyboard by kind of field** (e-mail, address): winit only passes on "password"; needs a change there or a side channel. Until then `@` is always on the letters
 
 ## 6. Performance and cleanup
 

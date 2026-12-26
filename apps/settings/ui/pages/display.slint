@@ -24,10 +24,12 @@ component DisplayMain inherits Page {
     out property <length> aod-icon-y: aod-row.icon-y;
     title: @tr("settings.display");
     if Backend.has-backlight: ListGroup {
-        title: @tr("display.brightness");
         ControlRow {
             divider: false;
-            Slider {
+            title: @tr("display.brightness");
+            value: round(level.value * 100) + " %";
+            level := Slider {
+                label: @tr("display.brightness");
                 value: Backend.brightness;
                 minimum: 0.03;
                 icon: Icon.light-mode;

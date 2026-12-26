@@ -99,10 +99,14 @@ export component HomeWindow inherits Window {
 
     Wallpaper {
         blurred: root.in-app && !root.setup-ending;
-        dim: root.in-app && !root.setup-ending ? 0.5 : 0.22;
+        dim: root.in-app && !root.setup-ending ? 0.5 : Theme.wallpaper-text-dim;
     }
 
-    DoubleTap { double-tapped => { root.sleep(); } }
+    DoubleTap {
+        width: root.width;
+        height: root.height;
+        double-tapped => { root.sleep(); }
+    }
 
     Rectangle {
         opacity: root.in-app ? 0 : 1;
@@ -229,7 +233,7 @@ export component HomeWindow inherits Window {
     // power menu: grows out of the power button (and back into it); tapping outside closes it
     if (root.power-open || root.power-t > 0.001) && !root.in-app: TouchArea {
         clicked => { root.power-open = false; }
-        Rectangle { background: #000000.with-alpha(0.30 * root.power-t); }
+        Rectangle { background: Theme.scrim-light; opacity: root.power-t; }
         Glass {
             property <length> w: 300px;
             property <length> h: items.preferred-height;
@@ -238,7 +242,8 @@ export component HomeWindow inherits Window {
             y: power.y;
             width: power.width + (self.w - power.width) * root.power-t;
             height: power.height + (self.h - power.height) * root.power-t;
-            radius: 28px + (Theme.radius-group - 28px) * root.power-t;
+            radius: Theme.radius-card;
+            tint: 1 + 0.4 * root.power-t;
             // a tap on the menu itself stays in it
             TouchArea {}
             // the button's face while it is small
@@ -328,7 +333,7 @@ export component HomeWindow inherits Window {
     // voice assistant: over the home screen; tapping it (or outside it) dismisses
     if root.voice-shown && !root.in-app: TouchArea {
         clicked => { root.voice-dismiss(); }
-        Rectangle { background: #000000.with-alpha(0.35); }
+        Rectangle { background: Theme.scrim-light; }
         // nothing behind it is reachable by keys; Back dismisses
         FocusTrap {
             init => { self.focus(); }

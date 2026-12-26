@@ -30,7 +30,7 @@ export component BluetoothPage inherits Page {
             toggled(on) => { Backend.set-bt-visible(on); }
         }
     }
-    if Backend.bt-on && Backend.bt-rows.length > 0: ListGroup {
+    if Backend.bt-on: ListGroup {
         title: @tr("bluetooth.devices");
         for d[i] in Backend.bt-rows: BtDeviceRow {
             divider: i > 0;
@@ -46,6 +46,12 @@ export component BluetoothPage inherits Page {
                     Backend.bt-action(d.id, what);
                 }
             }
+        }
+        if Backend.bt-searching || Backend.bt-rows.length == 0: ListRow {
+            divider: Backend.bt-rows.length > 0;
+            title: Backend.bt-searching ? @tr("bluetooth.searching") : @tr("bluetooth.none-found");
+            subtitle: @tr("bluetooth.pairing-mode");
+            trailing: Backend.bt-searching ? Trailing.busy : Trailing.none;
         }
     }
 }

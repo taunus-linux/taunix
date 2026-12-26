@@ -9,7 +9,7 @@ sidebar_class_name: lang-item lang-rust lang-ruby
 
 ## Page
 
-A scrolling page with a header. Sub-pages set `back: true` and get a back arrow (hidden on TV, where Back does it).
+A page with a header that stays and content that scrolls below it. Sub-pages set `back: true` and get a back arrow (hidden on TV, where Back does it).
 
 ```slint
 Page {
@@ -20,11 +20,11 @@ Page {
 }
 ```
 
-`title`, `subtitle`, `back`, `back-key` (Back/Esc goes back even without the arrow); `go-back()`.
+`title`, `subtitle`, `back` (arrow, and Back/Esc); `go-back()`.
 
 ## ListGroup
 
-A rounded group of rows with an optional `title` above and `footer` text below.
+A rounded group of rows with an optional `title` above and `footer` text below (`footer-color`).
 
 ## ListRow
 
@@ -48,7 +48,7 @@ ListRow {
 | `value` | the text for `trailing: value` |
 | `checked` | for `switch`, `check`, `radio` |
 | `selected` | highlighted (the current sidebar entry) |
-| `danger` | red title |
+| `danger` | red title and icon |
 | `divider` | line below (default true; the last row of a group sets false) |
 | `preview-on-focus` | a sidebar: fires `previewed()` when the focus rests on the row |
 | `clicked()`, `toggled(bool)`, `previewed()` | |

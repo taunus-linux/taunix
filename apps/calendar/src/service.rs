@@ -1,7 +1,7 @@
 //! The link to taunus-accountsd: start it, ask for events, take in what it sends.
 use crate::state::{parse_events, ST};
 use crate::view::{now_ms, render};
-use crate::{Cal, CalendarWindow};
+use crate::CalendarWindow;
 use slint::ComponentHandle;
 use std::cell::RefCell;
 use std::io::{BufRead, BufReader, Write};
@@ -81,7 +81,9 @@ pub fn message(ui: &CalendarWindow, v: serde_json::Value) {
         ST.with(|st| {
             let mut st = st.borrow_mut();
             st.has_accounts = !cal.is_empty();
-            st.status = if v["syncing"] == true {
+            st.syncing = v["syncing"] == true;
+            st.problem = !st.syncing && problem.is_some();
+            st.status = if st.syncing {
                 t!("calendar.syncing")
             } else {
                 problem.unwrap_or_else(|| ago(synced))
@@ -102,6 +104,12 @@ pub fn message(ui: &CalendarWindow, v: serde_json::Value) {
     }
 }
 
+fn set_online(ui: &CalendarWindow, on: bool) {
+    if ST.with(|st| std::mem::replace(&mut st.borrow_mut().online, on)) != on {
+        render(ui);
+    }
+}
+
 fn request_events() {
     send(serde_json::json!({"events": {"from": 0, "to": i64::MAX}, "rid": 1}));
 }
@@ -114,7 +122,7 @@ pub fn connect(ui: &CalendarWindow) {
             if let Ok(w) = s.try_clone() {
                 let _ = weak.upgrade_in_event_loop(move |ui| {
                     CONN.with(|c| *c.borrow_mut() = Some(w));
-                    ui.global::<Cal>().set_online(true);
+                    set_online(&ui, true);
                     request_events();
                 });
             }
@@ -132,7 +140,7 @@ pub fn connect(ui: &CalendarWindow) {
         }
         let _ = weak.upgrade_in_event_loop(|ui| {
             CONN.with(|c| *c.borrow_mut() = None);
-            ui.global::<Cal>().set_online(false);
+            set_online(&ui, false);
         });
         std::thread::sleep(Duration::from_secs(2));
     });

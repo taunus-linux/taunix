@@ -1,7 +1,7 @@
 import { SetupDisplay, SetupSecurity } from "setup_steps.slint";
 import {
-    Theme, Icon, Button, ButtonKind, Glass, Wallpaper, ListRow, ControlRow, StepSlider, Trailing, 
-    Focus, FocusTrap,
+    Theme, Icon, Button, ButtonKind, Wallpaper, ListRow, ControlRow, StepSlider, Trailing,
+    Focus, FocusTrap, Popup,
 } from "@taunus/index.slint";
 import { Backend } from "backend.slint";
 import { WifiPage, PasswordPopup } from "pages/wifi.slint";
@@ -43,7 +43,7 @@ export component SetupFlow inherits FocusTrap {
     }
 
     // what the home screen will show (it takes over from here)
-    Wallpaper { dim: 0.22; opacity: root.leave; }
+    Wallpaper { dim: Theme.wallpaper-text-dim; opacity: root.leave; }
 
     VerticalLayout {
         opacity: 1 - root.leave;
@@ -106,7 +106,6 @@ export component SetupFlow inherits FocusTrap {
             Rectangle {
                 vertical-stretch: 1;
                 if Backend.setup-page == 0: WifiPage {
-                    inline-password: false;
                     width: parent.width;
                     height: parent.height;
                 }
@@ -163,6 +162,7 @@ export component SetupFlow inherits FocusTrap {
     if Backend.ask-password != "" && Backend.setup-page == 0: PasswordPopup {
         width: parent.width;
         height: parent.height;
+        skippable: true;
         skip => { Backend.answer-password("", false); Backend.setup-next(); }
     }
 
@@ -196,61 +196,36 @@ export component SetupFlow inherits FocusTrap {
     }
 
     // accessibility, from the welcome page
-    if Backend.setup-a11y: FocusTrap {
-        init => { Focus.settle(); }
-        key-pressed(e) => {
-            if e.text == Key.Escape {
-                Backend.setup-a11y = false;
-                return accept;
+    if Backend.setup-a11y: Popup {
+        width: parent.width;
+        height: parent.height;
+        heading: @tr("setup.accessibility");
+        cancelled => { Backend.setup-a11y = false; }
+        ControlRow {
+            title: @tr("display.text-size");
+            value: Backend.text-step-names[Backend.text-step];
+            divider: false;
+            StepSlider {
+                steps: 5;
+                step: Backend.text-step;
+                preview(s) => { Backend.preview-text-step(s); }
+                changed(s) => { Backend.text-step = s; Backend.set-text-step(s); }
             }
-            reject
         }
-        TouchArea { clicked => { Backend.setup-a11y = false; } }
-        Rectangle { background: #000000.with-alpha(0.55); }
-        Glass {
-            opaque: true;
-            width: min(620px, parent.width - 64px);
-            height: a11y-col.preferred-height;
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            TouchArea { }
-            a11y-col := VerticalLayout {
-                padding: 28px;
-                spacing: 8px;
-                Text {
-                    text: @tr("setup.accessibility");
-                    color: Theme.text;
-                    font-size: Theme.headline;
-                    font-weight: 700;
-                }
-                ControlRow {
-                    title: @tr("display.text-size");
-                    value: Backend.text-step-names[Backend.text-step];
-                    divider: false;
-                    StepSlider {
-                        steps: 5;
-                        step: Backend.text-step;
-                        preview(s) => { Backend.preview-text-step(s); }
-                        changed(s) => { Backend.text-step = s; Backend.set-text-step(s); }
-                    }
-                }
-                ListRow {
-                    title: @tr("setup.high-contrast");
-                    subtitle: @tr("setup.high-contrast-sub");
-                    divider: false;
-                    trailing: Trailing.switch;
-                    checked: Backend.high-contrast;
-                    toggled(on) => {
-                        Backend.high-contrast = on;
-                        Backend.set-setting("high_contrast", on ? 1 : 0);
-                    }
-                }
-                HorizontalLayout {
-                    alignment: end;
-                    padding-top: 12px;
-                    Button { text: @tr("common.done");clicked => { Backend.setup-a11y = false; } }
-                }
+        ListRow {
+            title: @tr("setup.high-contrast");
+            subtitle: @tr("setup.high-contrast-sub");
+            divider: false;
+            trailing: Trailing.switch;
+            checked: Backend.high-contrast;
+            toggled(on) => {
+                Backend.high-contrast = on;
+                Backend.set-setting("high_contrast", on ? 1 : 0);
             }
+        }
+        HorizontalLayout {
+            alignment: end;
+            Button { text: @tr("common.done"); clicked => { Backend.setup-a11y = false; } }
         }
     }
 }

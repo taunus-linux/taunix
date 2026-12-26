@@ -1,7 +1,7 @@
 // Banner, privacy indicator / system bar and its dismiss catcher.
 import {
     Theme, Icon, Wallpaper, WallpaperImage, Glass, IconButton, AppIcon, FpsOverlay, PasscodePrompt,
-    Button, ButtonKind, DoubleTap, Motion,
+    Button, ButtonKind, DoubleTap, Motion, Hud,
 } from "@taunus/index.slint";
 
 // ------------------------------------------------------------------ info banner (top edge)
@@ -15,73 +15,14 @@ export component HudWindow inherits Window {
     background: transparent;
     default-font-family: Theme.font;
 
-    property <length> bw: min(root.width - 40px, max(330px, lay.preferred-width));
-    card := Rectangle {
-        width: root.bw;
+    Hud {
         x: (root.width - self.width) / 2;
-        height: max(88px, lay.preferred-height);
         y: -(self.height + 10px) + root.p * (self.height + 28px + Theme.safe-y);
-        border-radius: min(30px, self.height / 2);
-        background: Theme.surface.with-alpha(0.97);
-        border-width: 1px;
-        border-color: #ffffff.with-alpha(0.08);
-        drop-shadow-blur: 14px;
-        drop-shadow-offset-y: 4px;
-        drop-shadow-color: #000000.with-alpha(0.35);
-        lay := HorizontalLayout {
-            padding-left: 26px;
-            padding-right: 28px;
-            padding-top: 20px;
-            padding-bottom: 20px;
-            spacing: 20px;
-            Image {
-                source: root.hicon;
-                width: 32px;
-                height: 32px;
-                y: (parent.height - self.height) / 2;
-                colorize: Theme.accent;
-            }
-            VerticalLayout {
-                alignment: center;
-                spacing: 8px;
-                HorizontalLayout {
-                    spacing: 18px;
-                    Text {
-                        text: root.htitle;
-                        color: Theme.text;
-                        font-size: Theme.body * 1.1;
-                        font-weight: 600;
-                        wrap: word-wrap;
-                        horizontal-stretch: 1;
-                    }
-                    if root.level >= 0: Text {
-                        text: root.sub;
-                        color: Theme.text-dim;
-                        font-size: Theme.body * 1.1;
-                        horizontal-stretch: 0;
-                    }
-                }
-                if root.level < 0 && root.sub != "": Text {
-                    text: root.sub;
-                    color: Theme.text-dim;
-                    font-size: Theme.body;
-                    wrap: word-wrap;
-                }
-                if root.level >= 0: Rectangle {
-                    height: 9px;
-                    min-width: 260px;
-                    border-radius: 4.5px;
-                    background: Theme.surface-high;
-                    Rectangle {
-                        x: 0;
-                        width: max(9px, parent.width * clamp(root.level, 0, 1));
-                        border-radius: 4.5px;
-                        background: Theme.accent;
-                        animate width { duration: Theme.fast; }
-                    }
-                }
-            }
-        }
+        widest: root.width - 40px;
+        icon: root.hicon;
+        title: root.htitle;
+        sub: root.sub;
+        level: root.level;
     }
 }
 
@@ -116,14 +57,17 @@ export component PrivacyWindow inherits Window {
     in property <float> a-rows;
     in property <[Mark]> dots;
     in property <[Mark]> rows;
-    out property <length> label-w:
-        max(m1.preferred-width, max(m2.preferred-width, m3.preferred-width));
+    out property <length> label-w: max(m1.preferred-width, m2.preferred-width,
+        m3.preferred-width, m4.preferred-width, m5.preferred-width);
+    out property <length> row-h: max(40px, Theme.body * 2);
     background: transparent;
     default-font-family: Theme.font;
 
-    m1 := Text { visible: false; text: @tr("shell.privacy-microphone"); font-size: 15px; }
-    m2 := Text { visible: false; text: @tr("shell.developer-mode"); font-size: 15px; }
-    m3 := Text { visible: false; text: @tr("shell.privacy-location"); font-size: 15px; }
+    m1 := Text { visible: false; text: @tr("shell.privacy-microphone"); font-size: Theme.body; }
+    m2 := Text { visible: false; text: @tr("shell.developer-mode"); font-size: Theme.body; }
+    m3 := Text { visible: false; text: @tr("shell.privacy-location"); font-size: Theme.body; }
+    m4 := Text { visible: false; text: @tr("shell.privacy-camera"); font-size: Theme.body; }
+    m5 := Text { visible: false; text: @tr("phone.connected"); font-size: Theme.body; }
 
     if root.strip == 1: Rectangle {
         x: root.strip-x;
@@ -204,7 +148,7 @@ export component PrivacyWindow inherits Window {
                 x: 33px;
                 text: r.label;
                 color: r.label-color;
-                font-size: 15px;
+                font-size: Theme.body;
                 vertical-alignment: center;
             }
         }

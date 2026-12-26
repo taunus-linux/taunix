@@ -2,6 +2,7 @@
 // passcode.
 import {
     Theme, Icon, Wallpaper, Glass, PasscodePrompt, Button, ButtonKind, Tappable,
+    DialogCard,
 } from "@taunus/index.slint";
 import { ShareCard, ShareInfo } from "share.slint";
 
@@ -99,7 +100,7 @@ export component DialogWindow inherits Window {
     background: transparent;
     default-font-family: Theme.font;
 
-    Rectangle { background: #000000.with-alpha(0.62); }
+    Rectangle { background: Theme.scrim; }
     if root.sharing: ShareCard {
         width: min(820px, root.width - 64px);
         x: (root.width - self.width) / 2;
@@ -107,52 +108,20 @@ export component DialogWindow inherits Window {
         info: root.share;
         answer(i) => { root.answer(i); }
     }
-    if !root.sharing: Glass {
+    if !root.sharing: DialogCard {
         opaque: true;
         width: min(560px, root.width - 64px);
-        height: col.preferred-height;
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
-        col := VerticalLayout {
-            padding: 28px;
-            spacing: 14px;
-            Text {
-                text: root.dtitle;
-                color: Theme.text;
-                font-size: Theme.headline;
-                font-weight: 700;
-                wrap: word-wrap;
-            }
-            Text { text: root.body; color: Theme.text-dim; font-size: Theme.body; wrap: word-wrap; }
-            if root.progress >= 0: VerticalLayout {
-                spacing: 8px;
-                padding-top: 6px;
-                Rectangle {
-                    height: 6px;
-                    border-radius: 3px;
-                    background: Theme.text.with-alpha(0.13);
-                    Rectangle {
-                        x: 0;
-                        width: parent.width * clamp(root.progress, 0, 1);
-                        height: parent.height;
-                        border-radius: 3px;
-                        background: Theme.accent;
-                        animate width { duration: 400ms; easing: ease-out; }
-                    }
-                }
-                Text { text: root.progress-text; color: Theme.text-dim; font-size: Theme.caption; }
-            }
-            HorizontalLayout {
-                alignment: end;
-                spacing: 10px;
-                padding-top: 10px;
-                for b[i] in root.buttons: Button {
-                    text: b.text;
-                    kind: b.kind == 1 ? ButtonKind.filled : b.kind == 2 ? ButtonKind.danger
-                        : ButtonKind.text;
-                    clicked => { root.answer(i); }
-                }
-            }
+        title: root.dtitle;
+        text: root.body;
+        progress: root.progress;
+        progress-text: root.progress-text;
+        for b[i] in root.buttons: Button {
+            text: b.text;
+            kind: b.kind == 1 ? ButtonKind.filled : b.kind == 2 ? ButtonKind.danger
+                : ButtonKind.text;
+            clicked => { root.answer(i); }
         }
     }
 }

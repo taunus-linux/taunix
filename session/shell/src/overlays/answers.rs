@@ -64,9 +64,9 @@ impl Shell {
                 None => {}
             },
             Ask::RootInfo(_) => {}
-            Ask::Power { restart } => {
+            Ask::Power { what, .. } => {
                 if v == Some(true) {
-                    crate::power::run(if restart { "reboot" } else { "poweroff" }, None);
+                    what.run();
                 }
             }
             Ask::Update { .. } | Ask::Erasing => {}

@@ -18,6 +18,7 @@ export component SecurityPage inherits Page {
             }
             if Backend.pc-enabled: ListRow {
                 title: @tr("security.change-passcode");
+                icon: Icon.pin;
                 trailing: Trailing.chevron;
                 clicked => { Backend.pc-start("change"); }
             }

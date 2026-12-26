@@ -48,6 +48,7 @@ macro_rules! apply {
         t.set_animations(look.animations);
         t.set_font(look.font.into());
         if let Some((sharp, blur)) = look.images() {
+            t.set_wallpaper_text_dim(look.text_dim);
             t.set_wallpaper(sharp);
             t.set_wallpaper_blur(blur);
         }

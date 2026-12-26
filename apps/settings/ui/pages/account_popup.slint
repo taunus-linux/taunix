@@ -1,10 +1,11 @@
 // Adding an account: the popup asking for what the kind needs.
-import { Theme, TextField, Button, ButtonKind, Spinner, Popup } from "@taunus/index.slint";
+import { Theme, FormField, Button, ButtonKind, Spinner, Popup } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
 import { Kinds } from "account_kinds.slint";
 
-// The fields of one kind of account. Each field is there only for the kinds that need it; the first
-// one takes typing at once, Enter moves on, and Enter in the last one adds the account.
+// The fields of one kind of account. Each field is there only for the kinds that need it; the
+// first one takes typing at once, Enter moves on, and Enter in the last one adds the account.
+// The examples are the same in every language.
 component FormFields inherits VerticalLayout {
     in property <string> kind;
     in-out property <string> name;
@@ -12,18 +13,20 @@ component FormFields inherits VerticalLayout {
     in-out property <string> user;
     in-out property <string> secret;
     callback submit();
-    spacing: 14px;
 
-    if root.kind == "icloud": VerticalLayout {
-        spacing: 14px;
-        TextField {
-            placeholder: @tr("accounts.apple-id");
+    // side by side: a form has to fit above the keyboard, at every text size
+    if root.kind == "icloud": HorizontalLayout {
+        spacing: 12px;
+        FormField {
+            label: @tr("accounts.apple-id");
+            placeholder: "name@icloud.com";
             text <=> root.user;
             init => { self.grab-focus(); }
             accepted => { icloud-pw.grab-focus(); }
         }
-        icloud-pw := TextField {
-            placeholder: @tr("accounts.app-password");
+        icloud-pw := FormField {
+            label: @tr("accounts.app-password");
+            placeholder: "xxxx-xxxx-xxxx-xxxx";
             password: true;
             text <=> root.secret;
             accepted => { root.submit(); }
@@ -31,63 +34,70 @@ component FormFields inherits VerticalLayout {
     }
     if root.kind == "caldav": VerticalLayout {
         spacing: 14px;
-        TextField {
-            placeholder: @tr("accounts.server-address");
+        FormField {
+            label: @tr("accounts.server-address");
+            placeholder: "calendar.example.org";
             text <=> root.url;
             init => { self.grab-focus(); }
             accepted => { caldav-user.grab-focus(); }
         }
-        caldav-user := TextField {
-            placeholder: @tr("accounts.user-name");
-            text <=> root.user;
-            accepted => { caldav-pw.grab-focus(); }
-        }
-        caldav-pw := TextField {
-            placeholder: @tr("wifi.password");
-            password: true;
-            text <=> root.secret;
-            accepted => { root.submit(); }
+        HorizontalLayout {
+            spacing: 12px;
+            caldav-user := FormField {
+                label: @tr("accounts.user-name");
+                text <=> root.user;
+                accepted => { caldav-pw.grab-focus(); }
+            }
+            caldav-pw := FormField {
+                label: @tr("wifi.password");
+                password: true;
+                text <=> root.secret;
+                accepted => { root.submit(); }
+            }
         }
     }
     if root.kind == "ics": VerticalLayout {
         spacing: 14px;
-        TextField {
-            placeholder: @tr("accounts.ics-link");
+        FormField {
+            label: @tr("accounts.calendar-link");
+            placeholder: "https://…, webcal://…";
             text <=> root.url;
             init => { self.grab-focus(); }
             accepted => { ics-name.grab-focus(); }
         }
-        ics-name := TextField {
-            placeholder: @tr("accounts.name-optional");
+        ics-name := FormField {
+            label: @tr("accounts.name-optional");
             text <=> root.name;
             accepted => { root.submit(); }
         }
     }
     if root.kind == "homeassistant": VerticalLayout {
         spacing: 14px;
-        TextField {
-            placeholder: @tr("accounts.ha-address");
+        FormField {
+            label: @tr("accounts.server-address");
+            placeholder: "http://homeassistant.local:8123";
             text <=> root.url;
             init => { self.grab-focus(); }
             accepted => { ha-token.grab-focus(); }
         }
-        ha-token := TextField {
-            placeholder: @tr("accounts.ha-token");
+        ha-token := FormField {
+            label: @tr("accounts.ha-token");
             password: true;
             multiline: true;
             text <=> root.secret;
             accepted => { root.submit(); }
         }
     }
-    if root.kind == "ollama": TextField {
-        placeholder: Backend.acc-debug ? @tr("accounts.ollama-address-debug")
-            : @tr("accounts.ollama-address");
+    if root.kind == "ollama": FormField {
+        label: @tr("accounts.server-address");
+        placeholder: Backend.acc-debug ? @tr("accounts.ollama-address-debug") : "192.168.1.20";
         text <=> root.url;
         init => { self.grab-focus(); }
         accepted => { root.submit(); }
     }
-    if root.kind == "claude": TextField {
-        placeholder: @tr("accounts.api-key");
+    if root.kind == "claude": FormField {
+        label: @tr("accounts.api-key");
+        placeholder: "sk-ant-…";
         password: true;
         text <=> root.secret;
         init => { self.grab-focus(); }
@@ -129,11 +139,7 @@ export component AccountPopup inherits Popup {
     }
 
     // Microsoft: a code to enter on the phone
-    if root.code && !Backend.acc-ms-ready: Text {
-        text: @tr("accounts.ms-needs-registration");
-        color: Theme.text-dim; font-size: Theme.body; wrap: word-wrap;
-    }
-    if root.code && Backend.acc-ms-ready && Backend.acc-login-stage == "code": VerticalLayout {
+    if root.code && Backend.acc-login-stage == "code": VerticalLayout {
         spacing: 12px;
         Text { text: @tr("accounts.ms-open"); color: Theme.text-dim; font-size: Theme.body; }
         Text { text: Backend.acc-ms-url; color: Theme.text; font-size: Theme.headline; }
@@ -151,7 +157,7 @@ export component AccountPopup inherits Popup {
             }
         }
     }
-    if root.code && Backend.acc-ms-ready && Backend.acc-login-stage != "error"
+    if root.code && Backend.acc-login-stage != "error"
         && Backend.acc-login-stage != "": HorizontalLayout {
         spacing: 12px;
         Spinner { width: 24px; height: 24px; }
@@ -173,7 +179,6 @@ export component AccountPopup inherits Popup {
     HorizontalLayout {
         alignment: end;
         spacing: 12px;
-        padding-top: 6px;
         if Backend.acc-busy: Spinner {
             width: 28px;
             height: 28px;

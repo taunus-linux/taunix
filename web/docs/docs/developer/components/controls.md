@@ -87,6 +87,8 @@ TextField {
 | `accepted()`, `edited(text)` | |
 | `grab-focus()` | start editing (a popup with one field calls it in `init`) |
 
+In a form use `FormField`: the same with a `label` above it; the placeholder is then only an example.
+
 With keys, a text field is first *selected* (a ring); OK or typing starts editing, Back stops it. When the
 on-screen keyboard comes up, the field moves above it by itself.
 

@@ -14,6 +14,8 @@ pub struct Look {
     pub font: &'static str,
     /// sharp and blurred wallpaper, when they were rendered
     pub wallpaper: Option<(wp::Image, wp::Image)>,
+    /// how much the sharp one is darkened under white text
+    pub text_dim: f32,
 }
 
 impl Look {
@@ -27,6 +29,7 @@ impl Look {
             text_scale: s.text_scale(),
             animations: s.animations(),
             font: s.font(),
+            text_dim: wp::text_dim(&blur),
             wallpaper: Some((sharp, blur)),
         })
     }
@@ -39,6 +42,7 @@ impl Look {
             text_scale: s.text_scale(),
             animations: s.animations(),
             font: s.font(),
+            text_dim: wp::TEXT_DIM,
             wallpaper: None,
         }
     }

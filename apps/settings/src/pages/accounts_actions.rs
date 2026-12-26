@@ -7,6 +7,32 @@ use crate::report::save_setting;
 use crate::{Backend, SettingsWindow};
 use serde_json::json;
 use slint::{ComponentHandle, Model, SharedString};
+use std::cell::Cell;
+
+thread_local! {
+    /// another app opened the list of kinds: it comes back when that is done
+    static ASKED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The Accounts page was opened from outside: on the accounts, or (`add`) on the kinds to add.
+pub fn open(ui: &SettingsWindow, add: bool) {
+    ASKED.set(false);
+    let b = ui.global::<Backend>();
+    if b.get_acc_view() != "" {
+        b.invoke_acc_back(); // a sign-in under way ends
+    }
+    ASKED.set(add);
+    b.set_acc_view(if add { "add".into() } else { "".into() });
+}
+
+/// Back to the app that asked for an account. False: none did.
+pub(super) fn return_to_asker() -> bool {
+    let asked = ASKED.take();
+    if asked {
+        taunus_theme::shell_back();
+    }
+    asked
+}
 
 pub fn connect(ui: &SettingsWindow) {
     connect_add(ui);
@@ -19,17 +45,16 @@ fn connect_add(ui: &SettingsWindow) {
     let b = ui.global::<Backend>();
     b.set_acc_google(!cfg!(feature = "no-google"));
     let weak = ui.as_weak();
+    b.on_acc_leave(|| ASKED.set(false));
     b.on_acc_choose(move |kind| {
         let Some(ui) = weak.upgrade() else { return };
         let b = ui.global::<Backend>();
         b.set_acc_kind(kind.clone());
         b.set_acc_error("".into());
         if kind == "microsoft" {
-            b.set_acc_login_stage(if b.get_acc_ms_ready() { "starting".into() } else { "".into() });
+            b.set_acc_login_stage("starting".into());
             b.set_acc_view("microsoft".into());
-            if b.get_acc_ms_ready() {
-                send(json!({"login": "microsoft"}));
-            }
+            send(json!({"login": "microsoft"}));
         } else if kind == "google" {
             stop_web(&ui);
             b.set_acc_login_stage("starting".into());
@@ -134,6 +159,9 @@ fn connect_back(ui: &SettingsWindow) {
         b.set_acc_busy(false);
         b.set_acc_error("".into());
         b.set_acc_login_stage("".into());
+        if view == "add" {
+            return_to_asker();
+        }
         b.set_acc_view(if view == "form" || view == "microsoft" || view == "google" {
             "add".into()
         } else {

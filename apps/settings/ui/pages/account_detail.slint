@@ -4,7 +4,6 @@ import { Backend } from "../backend.slint";
 import { Kinds } from "account_kinds.slint";
 
 export component AccountDetail inherits VerticalLayout {
-    property <bool> confirm-remove;
     spacing: 24px;
     if Backend.acc-detail-info != "": Text {
         text: Backend.acc-detail-info;
@@ -15,9 +14,11 @@ export component AccountDetail inherits VerticalLayout {
     if Backend.acc-detail.kind == "claude" || Backend.acc-detail.kind == "ollama": VerticalLayout {
         property <string> k: Backend.acc-detail.kind;
         property <bool> on: Backend.acc-assistant == k;
-        spacing: 8px;
         ListGroup {
+            footer: !on ? @tr("accounts.use-claude-off") : k == "claude"
+                ? @tr("accounts.use-claude-on") : @tr("accounts.use-ollama-on");
             ListRow {
+                divider: false;
                 title: k == "claude" ? @tr("accounts.use-claude") : @tr("accounts.use-ollama");
                 icon: Kinds.icon(k);
                 icon-color: Kinds.tint(k);
@@ -26,18 +27,12 @@ export component AccountDetail inherits VerticalLayout {
                 toggled(v) => { Backend.acc-set-assistant(v ? k : "local"); }
             }
         }
-        Text {
-            text: !on ? @tr("accounts.use-claude-off") : k == "claude"
-                ? @tr("accounts.use-claude-on") : @tr("accounts.use-ollama-on");
-            color: Theme.text-faint;
-            font-size: Theme.caption;
-            wrap: word-wrap;
-        }
     }
     if Backend.acc-detail.kind == "ollama": VerticalLayout {
-        spacing: 8px;
         ListGroup {
             title: @tr("accounts.ollama-model");
+            footer: Backend.acc-models-error;
+            footer-color: Theme.danger;
             for m[i] in Backend.acc-models: ListRow {
                 divider: i > 0;
                 title: m.name;
@@ -54,12 +49,6 @@ export component AccountDetail inherits VerticalLayout {
                 trailing: Trailing.busy;
                 enabled: false;
             }
-        }
-        if Backend.acc-models-error != "": Text {
-            text: Backend.acc-models-error;
-            color: Theme.danger;
-            font-size: Theme.caption;
-            wrap: word-wrap;
         }
     }
     if Backend.acc-cals.length > 0: ListGroup {
@@ -85,15 +74,9 @@ export component AccountDetail inherits VerticalLayout {
             clicked => { Backend.acc-sync(); }
         }
         Button {
-            text: !root.confirm-remove ? @tr("accounts.remove") : Theme.tv
-                ? @tr("accounts.tap-again-remove.tv") : @tr("accounts.tap-again-remove");
+            text: @tr("accounts.remove-row");
             kind: ButtonKind.danger;
-            clicked => {
-                if root.confirm-remove {
-                    Backend.acc-remove(Backend.acc-detail.id);
-                    } else { root.confirm-remove = true;
-                }
-            }
+            clicked => { Backend.acc-removing = true; }
         }
     }
 }

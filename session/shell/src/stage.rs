@@ -132,6 +132,7 @@ impl Stage {
 impl Shell {
     pub fn setup_stage(&mut self) {
         self.w.stage.set_cards(self.stage.model.clone().into());
+        self.w.stage.set_swipe_hint(!taunus_core::settings::Settings::load().bool(touch::SWIPED));
         if let Some(l) = crate::layer_of(self.w.stage.window()) {
             l.set_touch_handler(|t| {
                 with(|sh| sh.stage_touch(t));

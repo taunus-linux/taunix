@@ -22,7 +22,7 @@ Never write colours, font sizes, radii or durations as literals: use these. The 
 | `outline` | dividers, field borders |
 | `pressed` | the pressed overlay |
 | `danger`, `on-danger` | destructive actions |
-| `scrim` | behind popups and dialogs |
+| `scrim`, `scrim-light` | behind popups and dialogs; behind menus |
 | `glass-tint`, `glass-edge`, `wallpaper-dim` | over the wallpaper |
 | `dark` | whether the scheme is dark |
 
@@ -35,7 +35,7 @@ Never write colours, font sizes, radii or durations as literals: use these. The 
 | `caption` | 12 | footers, small labels |
 | `body` | 15 | rows, text |
 | `headline` | 18 | group titles |
-| `title` | 24 | page titles (scales half as fast) |
+| `title` | 24 | page titles (scales three quarters as fast) |
 | `display` | 64 | the clock (scales half as fast) |
 
 ## Shape and spacing

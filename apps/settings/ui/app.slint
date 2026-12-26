@@ -21,6 +21,7 @@ import { CastingPage } from "pages/casting.slint";
 import { LocationPage, LocationMapSheet } from "pages/location.slint";
 import { AccountsPage } from "pages/accounts.slint";
 import { AccountPopup } from "pages/account_popup.slint";
+import { PasswordPopup } from "pages/wifi.slint";
 import { GoogleSheet, WebPage } from "pages/google_sheet.slint";
 
 export {
@@ -64,6 +65,7 @@ export component SettingsWindow inherits Window {
         Backend.loc-full = false;
         Backend.confirm = "";
         Backend.acc-view = "";
+        Backend.acc-leave();
         Backend.display-view = "";
         Backend.dev-view = "";
         Backend.page = p;
@@ -142,6 +144,48 @@ export component SettingsWindow inherits Window {
         confirm-text: @tr("phones.remove");
         dismissed => { Backend.phone-ask = ""; }
         confirmed => { Backend.phone-remove(Backend.phone-ask); Backend.phone-ask = ""; }
+    }
+    if !Backend.setup && Backend.confirm != "": ConfirmDialog {
+        property <bool> restart: Backend.confirm == "reboot";
+        width: parent.width;
+        height: parent.height;
+        title: self.restart ? @tr("power.confirm-restart") : @tr("power.confirm-poweroff");
+        text: self.restart ? @tr("power.restart-text") : @tr("power.poweroff-text");
+        cancel-text: @tr("common.cancel");
+        confirm-text: self.restart ? @tr("power.restart") : @tr("power.poweroff");
+        danger: !self.restart;
+        dismissed => { Backend.confirm = ""; }
+        confirmed => { Backend.run-power(Backend.confirm); Backend.confirm = ""; }
+    }
+    if !Backend.setup && Backend.acc-removing: ConfirmDialog {
+        width: parent.width;
+        height: parent.height;
+        title: @tr("accounts.remove-title", Backend.acc-detail.title);
+        text: @tr("accounts.remove-text");
+        cancel-text: @tr("common.cancel");
+        confirm-text: @tr("accounts.remove");
+        dismissed => { Backend.acc-removing = false; }
+        confirmed => {
+            Backend.acc-removing = false;
+            Backend.acc-remove(Backend.acc-detail.id);
+        }
+    }
+    if !Backend.setup && Backend.dev-key-ask.id != "": ConfirmDialog {
+        width: parent.width;
+        height: parent.height;
+        title: @tr("developer.remove-title", Backend.dev-key-ask.name);
+        text: @tr("developer.remove-text", Backend.dev-key-ask.fingerprint);
+        cancel-text: @tr("common.cancel");
+        confirm-text: @tr("developer.remove");
+        dismissed => { Backend.dev-key-ask = { id: "", name: "", fingerprint: "" }; }
+        confirmed => {
+            Backend.remove-key(Backend.dev-key-ask.id);
+            Backend.dev-key-ask = { id: "", name: "", fingerprint: "" };
+        }
+    }
+    if !Backend.setup && Backend.ask-password != "": PasswordPopup {
+        width: parent.width;
+        height: parent.height;
     }
     if !Backend.setup && Backend.pair-name != "": PairPopup {
         width: parent.width;

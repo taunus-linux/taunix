@@ -1,16 +1,14 @@
-import { Theme, Icon, ListGroup, ListRow, Button, ButtonKind } from "@taunus/index.slint";
+import { Icon, ListGroup, ListRow, Page } from "@taunus/index.slint";
 import { Backend } from "../backend.slint";
-import { Page } from "@taunus/index.slint";
-import { Tint } from "../tints.slint";
 
+// Restart and Power off ask first (the dialog is in app.slint, over the whole window).
 export component PowerPage inherits Page {
-    title: Backend.confirm == "" ? @tr("settings.power") : "";
-    if Backend.confirm == "": ListGroup {
+    title: @tr("settings.power");
+    ListGroup {
         ListRow {
             divider: false;
             title: @tr("power.screen-off");
-            icon: Icon.power-settings-new;
-            icon-color: Tint.green;
+            icon: Icon.dark-mode;
             clicked => { Backend.screen-off(); }
         }
         ListRow {
@@ -23,45 +21,6 @@ export component PowerPage inherits Page {
             icon: Icon.power-settings-new;
             danger: true;
             clicked => { Backend.confirm = "poweroff"; }
-        }
-    }
-    if Backend.confirm != "": FocusScope {
-        focus-on-click: false;
-        focus-on-tab-navigation: false;
-        key-pressed(e) => {
-            if e.text == Key.Escape {
-                Backend.confirm = "";
-                return accept;
-            }
-            reject
-        }
-        VerticalLayout {
-            spacing: 24px;
-            padding-top: 80px;
-            Text {
-                horizontal-alignment: center;
-                text: Backend.confirm == "reboot" ? @tr("power.confirm-restart")
-                    : @tr("power.confirm-poweroff");
-                color: Theme.text;
-                font-size: Theme.title;
-            }
-            HorizontalLayout {
-                alignment: center;
-                spacing: 16px;
-                // the safe choice has the focus
-                Button {
-                    text: @tr("common.cancel");
-                    kind: ButtonKind.text;
-                    init => { self.focus(); }
-                    clicked => { Backend.confirm = ""; }
-                }
-                Button {
-                    text: Backend.confirm == "reboot" ? @tr("power.restart")
-                        : @tr("power.poweroff");
-                    kind: Backend.confirm == "reboot" ? ButtonKind.filled : ButtonKind.danger;
-                    clicked => { Backend.run-power(Backend.confirm); }
-                }
-            }
         }
     }
 }

@@ -42,15 +42,16 @@ pub fn shots(
         ["home", "settings", "lock", "controls", "overlays", "camera", "map"].iter().enumerate()
     {
         ui.set_page(i as i32);
+        let mut buf = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
+        // drawn each time: what a page shows only starts to animate once it was there
         for _ in 0..12 {
             slint::platform::update_timers_and_animations();
+            win.request_redraw();
+            win.draw_if_needed(|r| {
+                r.render(&mut buf, w as usize);
+            });
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
-        win.request_redraw();
-        let mut buf = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
-        win.draw_if_needed(|r| {
-            r.render(&mut buf, w as usize);
-        });
         let rgb: Vec<u8> = buf.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
         wp::write_png(
             &wp::Image { w: w as usize, h: h as usize, rgb },

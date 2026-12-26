@@ -27,5 +27,6 @@ export component NetListRow inherits ListRow {
                : entry.kind == "printer" ? Icon.print
                : entry.connected ? Icon.bluetooth-connected : Icon.bluetooth;
     icon-color: entry.connected ? Theme.accent : Theme.text-dim;
+    checked: entry.connected;
     trailing: entry.busy ? Trailing.busy : entry.connected ? Trailing.check : Trailing.none;
 }

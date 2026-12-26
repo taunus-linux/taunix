@@ -23,7 +23,11 @@ pub struct State {
     pub month: NaiveDate, // first of the shown month
     pub events: Vec<Ev>,
     pub has_accounts: bool,
+    pub online: bool,
+    pub syncing: bool,
     pub status: String,
+    /// the status is one that needs the user
+    pub problem: bool,
 }
 
 thread_local! {
@@ -32,6 +36,9 @@ thread_local! {
         month: first(today()),
         events: vec![],
         has_accounts: true,
+        online: true,
+        syncing: false,
+        problem: false,
         status: String::new(),
     });
 }

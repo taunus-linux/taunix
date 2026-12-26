@@ -27,11 +27,14 @@ export global Cal {
     in property <string> next;           // sidebar: the next event
     in property <bool> has-accounts: true;
     in property <bool> online: true;
+    in property <bool> syncing;
     in property <string> status;         // "Syncing…" | "Synced 5 min ago" | a problem
+    in property <bool> problem;          // the status is one
     callback prev-month();
     callback next-month();
     callback select(int);
     callback today();
+    callback open-next();                // the next event's day
     callback add-account();
     callback sync();
 }

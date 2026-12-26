@@ -3,7 +3,9 @@
 //! the look and talk to the system through the `Backend` global, which `pages/*.rs` implement.
 //!
 //!   taunus-settings [page]    open Settings (on a page: wifi bt display sound keyboard security
-//!                             power about developer accounts casting location assistant phones)
+//!                             power about developer accounts casting location assistant phones);
+//!                             `accounts add`: choosing the kind of account to add, and back to the
+//!                             app that asked when it is done
 //!   taunus-setup --if-needed  only the Setup steps this user has not seen yet; exits at once if
 //!                             there are none
 //!   taunus-setup --all        every step again (Settings > About > Set up again)
@@ -40,7 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if as_setup {
         run_setup(&args)
     } else {
-        run_settings(args.get(1).map(String::as_str).unwrap_or(""))
+        run_settings(&args[1..].join(" "))
     }
 }
 
@@ -169,10 +171,14 @@ fn run_setup(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 
 /// Select a page by name (empty or unknown = leave as it is).
 fn open_page(ui: &SettingsWindow, name: &str) {
-    if let Some(p) = instance::page_number(name.trim()) {
+    let (page, view) = name.trim().split_once(' ').unwrap_or((name.trim(), ""));
+    if let Some(p) = instance::page_number(page) {
         let b = ui.global::<Backend>();
         b.set_page(p);
         b.invoke_page_opened(p);
+        if page == "accounts" {
+            pages::open_accounts(ui, view == "add");
+        }
     }
     let _ = ui.show(); // raise (the shell activates the window)
 }

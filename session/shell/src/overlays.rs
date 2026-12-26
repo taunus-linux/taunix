@@ -47,9 +47,10 @@ pub enum Ask {
     FactoryReset,
     /// the reset has been started; no buttons, it ends with the restart
     Erasing,
-    /// the assistant wants to restart or turn off the device (power.rs)
+    /// restart or turn off the device: from the home menu, or the assistant wants to (power.rs)
     Power {
-        restart: bool,
+        what: crate::power::Power,
+        assistant: bool,
     },
     /// a phone wants to become a companion (companion/): yes, then the passcode
     PairPhone {

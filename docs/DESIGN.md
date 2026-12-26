@@ -61,13 +61,13 @@ as a token. Suggestion: add `Theme.inset: 20px`.
 ## 3. Type scale
 
 Font: `Theme.font`, Poppins by default or Inter (Settings > Display > Font; never name a family in a screen). Sizes scale with Settings > Display > Text size (`Theme.text-scale`: Small 1.0,
-Default 1.2, Large 1.4, Larger 1.65, Largest 1.9). Small text scales fully. `title` and `display` scale
-half as much.
+Default 1.2, Large 1.4, Larger 1.65, Largest 1.9). Small text scales fully, `title` three quarters
+and `display` half as much.
 
 | Token | Base | Default | Larger | Weight | Use for |
 |---|---|---|---|---|---|
 | `Theme.display` | 64 | 70 | 85 | 300 | Big numbers only: home clock (× 1.5), lock clock (× 1.3), always-on clock, alarm (× 2.2), Microsoft code. |
-| `Theme.title` | 24 | 26 | 32 | 700 | Page title (`PageHeader`), app name in the sidebar, the question on a full-page step. One per pane. |
+| `Theme.title` | 24 | 28 | 36 | 700 | Page title (`PageHeader`), app name in the sidebar, the question on a full-page step. One per pane. |
 | `Theme.headline` | 18 | 22 | 30 | 600–700 | Dialog/popup heading, month name, empty-state heading, home date, HUD title. |
 | `Theme.body` | 15 | 18 | 25 | 400 (600 in buttons) | Row titles, values, body text, button labels, field text. The default. |
 | `Theme.caption` | 12 | 14 | 20 | 400 (600 for group titles) | Row subtitles, group titles, footers, weekday names, chips. Never the only place a state is shown. |
@@ -75,12 +75,12 @@ half as much.
 Rules:
 
 - Make text bigger by moving up a step. Don't multiply a token. Existing exceptions: `Theme.body * 1.1` in
-  `HudWindow` and `Theme.display * 0.6` in Setup.
+  `Hud` and `Theme.display * 0.6` in Setup.
 - No hard-coded pixel sizes for text. Exceptions: the keypad digits (`keypad.slint`, 32 px) and the
-  on-screen keyboard. Today the privacy panel deviates (see Audit).
+  on-screen keyboard.
 - Weights: 300 for display numbers, 400 for body text, 500 for secondary emphasis (home date, HUD), 600 for
   labels and buttons, 700 for titles and headings.
-- **Decision D11:** `title` must stay clearly larger than `headline` at every step (see Audit #6).
+- **Decision D11:** `title` must stay clearly larger than `headline` at every step.
 
 ## 4. Colour and surfaces
 
@@ -211,20 +211,20 @@ Rules:
 
 | Kind | Component | When | Position | Dismiss |
 |---|---|---|---|---|
-| **Dialog** | `Dialog` (theme), `DialogWindow` (shell, in flux) | A question or confirmation: title, one or two sentences, 2–3 buttons | centred, card 520–560 px, `radius-card` 28 | Cancel button. A tap outside = Cancel, except for system security questions (shell). |
-| **Popup** | `Popup` (`settings/ui/popup.slint`) | A short form of 1–3 fields, or a short task over a list (add account, Wi-Fi password) | **top-anchored** (y = 56), 640 px wide, opaque glass | Buttons only, so typing is never lost by a stray tap. |
+| **Dialog** | `Dialog` (theme), `DialogWindow` (shell); both draw a `DialogCard` | A question or confirmation: title, one or two sentences, 2–3 buttons | centred, card 520–560 px, `radius-card` 28 | Cancel button. A tap outside = Cancel, except for system security questions (shell). |
+| **Popup** | `Popup` (theme) | A short form of 1–3 fields, or a short task over a list (add account, Wi-Fi password) | **top-anchored** (y = 56), 640 px wide, opaque glass | Buttons and Back only, so typing is never lost by a stray tap. |
 | **Sheet** | `GoogleSheet` (`accounts.slint`) | Full-window content from somewhere else (web sign-in) or a multi-step flow | whole window, 56 px header | Header "Cancel" (text button, no arrow) on the left |
 | **Menu** | home power menu | 2–5 related actions anchored to a button | under its button, glass, rows 64 px, radius 28 | A tap outside closes it. Irreversible items open a Dialog. |
-| **HUD / Toast** | `HudWindow`, `Toast` | Transient status (volume, mute, "Saved") | HUD at the top centre, Toast at the bottom centre | Goes away by itself and takes no input |
+| **HUD / Toast** | `Hud` (in the shell's `HudWindow`), `Toast` | Transient status (volume, mute, "Saved") | HUD at the top centre, Toast at the bottom centre | Goes away by itself and takes no input |
 
 Common rules:
 
 - Heading in `headline` 700 and note in `body` text-dim. 28 px padding, 14 px between items.
-- Scrim: `Theme.scrim` for dialogs, popups and sheets. Half of that (≈ 0.25) for menus and the voice panel.
-- Popups and dialogs fade and scale in (`Theme.normal`, 0.96 → 1). Today they appear without motion.
+- Scrim: `Theme.scrim` for dialogs, popups and sheets. `Theme.scrim-light` (half) for menus and the voice panel.
+- Popups and dialogs fade and scale in (`Theme.normal`, 0.96 → 1) and go at once.
 - **Popup and keyboard (Decision D3):** while the keyboard is up, the popup's bottom must stay at or above
-  `Theme.keyboard-y − 16`. If the content is taller, shorten or scroll the **note**. Never move the fields or
-  buttons under the keys.
+  `Theme.keyboard-y − 16`. `Popup` sees to it: it moves up, then the **note** scrolls, then the whole card. A form
+  should not get that far: put short fields side by side.
 - **Sheet:** the content area ends at `min(Theme.keyboard-y, 776)`. Until the content has drawn, show
   `Theme.surface` with a centred `Spinner` and one line ("Opening Google…"), not a blank white panel.
 - Every popup and sheet has Cancel. A popup that can only explain (e.g. "not available") has one button,
@@ -234,7 +234,7 @@ Common rules:
 
 - `TextField`: 56 px high, `radius-input` 14, `surface-high`, 1 px outline. When focused, a 2 px accent border.
   Password fields get the reveal button (eye, 48 px).
-- **Labels:** a form with two or more fields shows a label above each field (caption 600, text-dim, inset 4).
+- **Labels:** a form shows a label above each field: use `FormField` (caption 600, text-dim, inset 4).
   The placeholder is only an example ("e.g. http://homeassistant.local:8123"), because it disappears on the first
   key. A single obvious field (search, "Password for 'X'") may use only the placeholder.
 - The first field takes focus when a popup opens (`init => { self.grab-focus(); }`). Enter moves to the next
@@ -244,8 +244,8 @@ Common rules:
   - Popups sit at the top (D3). Their buttons must also stay above the keyboard.
   - Sheets and pages shrink or scroll so that the focused field **and** its submit button are visible.
   - Validation and errors show under the field, above the keyboard.
-- Fields for e-mail, URLs and numbers should ask for the matching keyboard layer (`@`, `.`, `/`, `:`). See
-  Audit.
+- The keyboard has `@` on the letters, and `/ : - _` when `.` is held. It cannot know that a field wants an
+  e-mail address or a URL (winit only passes on "password").
 - Never auto-submit while typing. Keep a disabled primary button until the input is valid.
 - **With keys** a `TextField` has two states. **Selected**: a focus stop with the focus look. **Editing**: caret,
   input method and on-screen keyboard. Touch goes straight to editing.
@@ -347,34 +347,34 @@ One curve everywhere: `cubic-bezier(0.2, 0, 0, 1)`.
 ## 16. Component checklist (what to use)
 
 `Page` (Settings) → `PageHeader` + `Scroller` + `ListGroup` / `ListRow` / `ControlRow`; controls `Button`,
-`IconButton`, `Switch`, `Slider`, `StepSlider`, `Segmented`, `TimeStepper`, `TimePicker`, `TextField`, `Spinner`, `Chip`;
-modal `Dialog`, `Popup`; feedback `Toast`, `Hud`; shell `Glass`, `Wallpaper`, `AppIcon`, `NavPill`;
-navigation `PushStack`, `PushPage`, `Hero`, `Page` (header + scroller + Back); modal `Popup` (top-anchored form),
+`IconButton`, `Switch`, `Slider`, `StepSlider`, `Segmented`, `TimeStepper`, `TimePicker`, `TextField`, `FormField`, `Spinner`, `Chip`;
+modal `Dialog`, `ConfirmDialog`, `Popup` (`DialogCard` for a window of its own); feedback `Toast`, `Hud`; shell `Glass`, `Wallpaper`, `AppIcon`, `NavPill`;
+navigation `PushStack`, `PushPage`, `Hero`, `Page` (still header, scroller, Back), `ScrollFades` (over a
+`Scroller` of your own); modal `Popup` (top-anchored form),
 `Menu` / `MenuItem`; focus `Tappable` (any custom tap target: makes it a focus stop), `FocusRing`, `FocusTrap`,
 `FocusGroup`, `FocusPane`. A raw `TouchArea` cannot be reached with keys: wrap it in `Tappable`. If an app needs something new, add it to `@taunus` first, then use
-it. Today `Dialog`, `Hud`, `Toast`, `Segmented` and `Chip` exist in the theme but the apps redraw their own
-versions (Audit #29).
+it.
 
-## 17. Decisions where the apps disagree
+## 17. Decisions where the apps disagreed
 
-| # | Topic | Decision | Why | Places that deviate |
-|---|---|---|---|---|
-| D1 | Back on sub-pages | `PageHeader { back: true }` arrow left of the title, in a header that does not scroll away | One spot to look for back. There is no system back gesture. A text button below the title wastes a row and looks like content. | `settings/ui/pages/accounts.slint:63-68,285` (text "‹ Accounts" button); `settings/ui/pages/page.slint:16` (header scrolls with the page); `accounts.slint:214` ("‹ Cancel": drop the ‹) |
-| D2 | Confirming destructive or irreversible actions | Always a `Dialog`: question title, Cancel (`text`) + verb (`danger` or `filled`) | One pattern people learn. Easy to reach. Works the same in every app. A centred card focuses attention. | `settings/ui/pages/power.slint:18-37` (whole page swapped); `accounts.slint:268-274` ("Tap again to remove"); `developer.slint:76-83` (no confirm, in flux); `shell/ui/shell.slint:143-175` with `shell/src/main.rs:1484-1494` (Power off from the menu, no confirm) |
-| D3 | Popup position | Forms: top-anchored `Popup`, height capped above the keyboard. Questions: centred `Dialog`. | The keyboard comes up from the bottom. A centred form would be covered. | `popup.slint:17-20` (no cap); `settings/ui/setup.slint:247-287` (own centred popup copy: use `Popup` or `Dialog`) |
-| D4 | Scrim | `Theme.scrim` for modals, half for menus | One depth language. | `popup.slint:14` (0.55); `setup.slint:249` (0.55); `shell.slint:185` (0.35); `shell.slint:801` (0.62, in flux); `shell.slint:274` (0.28 Recents, fine as a backdrop) |
-| D5 | Wi-Fi password | `PasswordPopup` in both Settings and Setup | Keeps the list and title in view, is keyboard-safe and is one implementation. | `settings/ui/pages/wifi.slint:42-57` (inline page that blanks the title) |
-| D6 | Notes and explanations | Inside `ListGroup { footer }`, inset 20, `text-dim` | They line up with group titles and are readable at a distance. | `accounts.slint:54-60` (loose text at x 0, faint); `theme/slint/lists.slint:36` (footer uses `text-faint`) |
-| D7 | Adding items vs page actions | "Add …" = last row of the list. View actions ("Today") = `tonal` button right of the header. | A full-width row is a big target where you look for it. View actions belong to the whole page. | None in the three apps (Clock "New alarm" sits in the header, which is acceptable as a view-level action) |
-| D8 | Icons in a group | All rows or none | Titles line up. | `settings/ui/pages/security.slint:57-60` ("Change passcode…" without an icon, in flux) |
-| D9 | Destructive rows | Title and icon chip in `Theme.danger` | The colour must reach the eye before the words. | `theme/slint/lists.slint:98-103` (chip uses `icon-color`, not danger); seen at `power.slint:16`, `about.slint:23` |
-| D10 | Screen-off icon | `Icon.dark-mode` | The power symbol means power off. Using it for both invites mistakes. | `settings/ui/pages/display.slint:87-89`; `power.slint:11-12` |
-| D11 | Title size at large text | `title` scales at least 0.75 × the text-size step (today 0.5) | At Larger and Largest, title, headline and body nearly match, so pages lose their structure. | `theme/slint/theme.slint:51` |
-| D12 | Disabled rows | Whole row at 38 % | A half-dimmed row looks tappable. | `theme/slint/lists.slint:112-136` |
-| D13 | Radii | 28 cards, dialogs and menus · 20 groups · 14 fields and keys · pill = height / 2 | Fewer shapes look calmer. These are the README values. | `shell.slint:139` (menu 24), `shell.slint:149` (menu row 16); app icon tiles (24) are an allowed exception |
-| D14 | Button spacing | 12 px | It was 8, 10, 12 and 16 in different places. 12 keeps adjacent pills clearly separate. | `theme/slint/surfaces.slint` `Dialog` (8), `wifi.slint:77` (10), `shell.slint` `DialogWindow` (10, in flux), `power.slint:29` (16) |
-| D15 | Where "Turn screen off" lives | Power page, home power menu and double-tap. Not in Display. | Put an action where people expect it, once in Settings. | `display.slint:86-91` |
-| D16 | Home screen code | `shell/ui/shell.slint` `HomeWindow` is the reference | `home/` is the old launcher for the Python shell. It already differs (no power button, header width). | `home/ui/home.slint:46,52-64` |
+| # | Topic | Decision | Why |
+|---|---|---|---|
+| D1 | Back on sub-pages | `PageHeader { back: true }` arrow left of the title, in a header that does not scroll away | One spot to look for back. There is no system back gesture. A text button below the title wastes a row and looks like content. |
+| D2 | Confirming destructive or irreversible actions | Always a `Dialog`: question title, Cancel (`text`) + verb (`danger` or `filled`) | One pattern people learn. Easy to reach. Works the same in every app. A centred card focuses attention. |
+| D3 | Popup position | Forms: top-anchored `Popup`, height capped above the keyboard. Questions: centred `Dialog`. | The keyboard comes up from the bottom. A centred form would be covered. |
+| D4 | Scrim | `Theme.scrim` for modals, half for menus | One depth language. |
+| D5 | Wi-Fi password | `PasswordPopup` in both Settings and Setup | Keeps the list and title in view, is keyboard-safe and is one implementation. |
+| D6 | Notes and explanations | Inside `ListGroup { footer }`, inset 20, `text-dim` | They line up with group titles and are readable at a distance. |
+| D7 | Adding items vs page actions | "Add …" = last row of the list. View actions ("Today") = `tonal` button right of the header. | A full-width row is a big target where you look for it. View actions belong to the whole page. |
+| D8 | Icons in a group | All rows or none | Titles line up. |
+| D9 | Destructive rows | Title and icon chip in `Theme.danger` | The colour must reach the eye before the words. |
+| D10 | Screen-off icon | `Icon.dark-mode` | The power symbol means power off. Using it for both invites mistakes. |
+| D11 | Title size at large text | `title` scales at least 0.75 × the text-size step | At Larger and Largest, title, headline and body nearly match, so pages lose their structure. |
+| D12 | Disabled rows | Whole row at 38 % | A half-dimmed row looks tappable. |
+| D13 | Radii | 28 cards, dialogs and menus · 20 groups · 14 fields and keys · pill = height / 2 | Fewer shapes look calmer. These are the README values. |
+| D14 | Button spacing | 12 px | It was 8, 10, 12 and 16 in different places. 12 keeps adjacent pills clearly separate. |
+| D15 | Where "Turn screen off" lives | Power page, home power menu and double-tap. Not in Display. | Put an action where people expect it, once in Settings. |
+| D16 | Home screen code | `shell/ui/shell.slint` `HomeWindow` is the reference | `home/` is the old launcher for the Python shell. It already differs (no power button, header width). |
 
 ## 18. Form factors, remote and keyboard
 
@@ -525,6 +525,9 @@ chip, Down the bottom row (Clear all, Screenshot), OK selects, Back closes.
 ---
 
 # Audit
+
+**Worked off on 2026-12-26**: [UX-FIXES.md](UX-FIXES.md) says how each item was solved, `TODO.md` §5 what is
+open. The table is what was seen before that; its file names and lines are of that time.
 
 Seen on the device at text size **Larger** (the current setting) and in code. Screenshots are in
 `/tmp/claude-1000/-home-oc-Projects-taunus/116d8f12-792c-4762-9001-779ae0a4e486/scratchpad/design/` (temporary).

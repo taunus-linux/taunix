@@ -111,7 +111,7 @@ pub fn create_windows(boot: Option<BootWindow>) -> Wins {
     let privacy = make(
         // placed for its mode (corner pill / experimental system bar) in setup_privacy
         LayerSpec {
-            size: (privacy::window_width(130.0), privacy::corner_height()),
+            size: (privacy::window_width(130.0), privacy::corner_height(40.0)),
             exclusive: 0,
             ..layer_spec(LayerKind::Overlay, Anchor::TOP | Anchor::RIGHT, "taunus-privacy")
         },

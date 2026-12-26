@@ -10,6 +10,7 @@ export component Switch inherits FocusScope {
     in property <bool> focusable: true;
     // drawn focused by its owner (a ListRow), besides its own focus
     in property <bool> show-focus;
+    in property <bool> greyed: !root.enabled;
     in property <FormFactor> form-factor: FormFactor.auto;
     callback toggled(bool);
     width: 56px;
@@ -51,7 +52,7 @@ export component Switch inherits FocusScope {
         background: root.checked ? Theme.accent : Theme.surface-high;
         border-width: root.checked ? 0 : 2px;
         border-color: Theme.text-faint;
-        opacity: root.enabled ? 1 : 0.4;
+        opacity: root.greyed ? 0.38 : 1;
         animate background { duration: Theme.normal; easing: cubic-bezier(0.2, 0, 0, 1); }
         knob := Rectangle {
             property <length> d: (root.checked || touch.pressed ? 26px : 18px)

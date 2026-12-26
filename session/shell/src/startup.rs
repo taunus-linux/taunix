@@ -103,15 +103,9 @@ impl Shell {
             later(move |sh| match what.as_str() {
                 "screenoff" => sh.screen_off(),
                 other => {
-                    // the menu tap was the confirmation
-                    let (cmd, arg) = match other {
-                        "reboot" => ("reboot", None),
-                        // only offered in debug builds; a release shell never acts on it
-                        "recovery" if taunus_core::DEBUG_BUILD => ("reboot", Some("recovery")),
-                        "recovery" => return,
-                        _ => ("poweroff", None),
-                    };
-                    power::run(cmd, arg);
+                    if let Some(p) = power::Power::from_menu(other) {
+                        sh.power_question(p, false);
+                    }
                 }
             })
         });

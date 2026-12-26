@@ -31,13 +31,16 @@ const TOPM: f32 = 10.0;
 const SHADOW: f32 = 12.0;
 pub const BAR: f32 = 36.0;
 const OPEN_FOR: Duration = Duration::from_secs(6);
-const ROW_H: f32 = 38.0;
+/// what a finger needs to hit
+const TOUCH: f32 = 48.0;
+/// around an entry's label: the dot before it, the margin after it
+const ROW_PAD: f32 = 76.0;
 /// over apps, the pill shows this long after a sensor (or developer mode) turned on
 const FLASH_FOR: Duration = Duration::from_secs(5);
 
-/// Height of the corner window: room for the expanded list (four rows) and its shadow.
-pub fn corner_height() -> u32 {
-    (TOPM + 16.0 + ROW_H * 5.0 + SHADOW).ceil() as u32
+/// Height of the corner window: room for the expanded list (five rows) and its shadow.
+pub fn corner_height(row_h: f32) -> u32 {
+    (TOPM + 16.0 + row_h * 5.0 + SHADOW).ceil() as u32
 }
 
 const ASPECTS: [(&str, u32); 3] = [("mic", 0xff9f0a), ("camera", 0x30d158), ("location", 0x4da8ff)];
@@ -56,7 +59,7 @@ fn label(key: &str) -> String {
 }
 
 pub fn window_width(label_w: f32) -> u32 {
-    (EDGE + 70.0 + label_w + SHADOW).ceil() as u32
+    (EDGE + ROW_PAD + label_w + SHADOW).ceil() as u32
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -88,6 +91,7 @@ pub struct Privacy {
     flash_until: Option<Instant>,
     p: Spring,
     label_w: f32,
+    row_h: f32,
     /// the mute switch is on: microphones (and camera) are cut off in hardware
     pub muted: bool,
     /// the voice assistant records a question (its wake word listening does not count)
@@ -114,6 +118,7 @@ impl Privacy {
             flash_until: None,
             p: Spring::new(0.0, 0.30, 0.9, 0.002),
             label_w: 120.0,
+            row_h: 40.0,
             muted: false,
             voice_mic: false,
         }
@@ -153,7 +158,7 @@ impl Privacy {
     }
 
     fn ew(&self) -> f32 {
-        70.0 + self.label_w
+        ROW_PAD + self.label_w
     }
 
     fn win_w(&self) -> f32 {
@@ -177,6 +182,12 @@ impl Privacy {
         }
     }
 
+    /// Where a touch counts as on `r`: a little around it, and at least a finger's size.
+    fn touch_area((x, y, w, h): (f32, f32, f32, f32)) -> (f32, f32, f32, f32) {
+        let (px, py) = (((TOUCH - w) / 2.0).max(6.0), ((TOUCH - h) / 2.0).max(6.0));
+        (x - px, y - py, w + 2.0 * px, h + 2.0 * py)
+    }
+
     /// The pill's rectangle in the window.
     fn rect(&self) -> (f32, f32, f32, f32) {
         let sh = self.shown();
@@ -188,7 +199,7 @@ impl Privacy {
             (false, true) => (long, W0),
             (false, false) => (W0, long),
         };
-        let eh = 16.0 + ROW_H * self.entries().len() as f32;
+        let eh = 16.0 + self.row_h * self.entries().len() as f32;
         let p = self.p.value;
         let w = cw + (self.ew() - cw) * p;
         let h = ch + (eh - ch) * p;
@@ -203,5 +214,18 @@ impl Privacy {
             (x, y)
         };
         (x, y, w, h)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Privacy;
+
+    #[test]
+    fn small_things_get_a_finger_sized_touch_area() {
+        let (x, y, w, h) = Privacy::touch_area((100.0, 10.0, 46.0, 28.0));
+        assert!(w >= 48.0 && h >= 48.0, "{w} x {h}");
+        assert_eq!((x + w / 2.0, y + h / 2.0), (123.0, 24.0), "centred on it");
+        assert_eq!(Privacy::touch_area((0.0, 0.0, 200.0, 90.0)), (-6.0, -6.0, 212.0, 102.0));
     }
 }

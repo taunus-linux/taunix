@@ -8,6 +8,7 @@ import { FormFactor } from "theme.slint";
 export component ListGroup {
     in property <string> title;
     in property <string> footer;
+    in property <color> footer-color: Theme.text-dim;
     VerticalLayout {
         spacing: 8px;
         if root.title != "": HorizontalLayout {
@@ -32,7 +33,7 @@ export component ListGroup {
             padding-right: 20px;
             Text {
                 text: root.footer;
-                color: Theme.text-faint;
+                color: root.footer-color;
                 font-size: Theme.caption;
                 wrap: word-wrap;
             }
@@ -68,6 +69,7 @@ export component PageHeader {
                 color: Theme.text;
                 font-size: Theme.title;
                 font-weight: 700;
+                overflow: elide;
             }
             if root.subtitle != "": Text {
                 text: root.subtitle;

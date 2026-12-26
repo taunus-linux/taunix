@@ -9,6 +9,8 @@ impl Shell {
             eprintln!("taunus-shell: text size files: {e}");
         }
         each_theme!(self.w, |t| taunus_theme::apply_text_scale!(t, scale));
+        self.privacy_measure();
+        self.privacy_render();
     }
 
     /// The font chosen in settings.json (Settings > Display), here and in the GTK/foot files.
@@ -20,6 +22,8 @@ impl Shell {
             taunus_core::settings::write_text_files(s.text_step()),
         );
         each_theme!(self.w, |t| taunus_theme::apply_font!(t, font));
+        self.privacy_measure();
+        self.privacy_render();
     }
 
     pub(super) fn apply_animations(&mut self, on: bool) {
@@ -39,6 +43,7 @@ impl Shell {
             taunus_theme::apply_animations!(t, anims);
             taunus_theme::apply_font!(t, font);
         });
+        self.privacy_measure();
         taunus_theme::fade::fade_scheme(look.scheme.clone(), |s| {
             let s = s.clone();
             with(move |sh| {
@@ -56,6 +61,7 @@ impl Shell {
                 t.set_wallpaper_blur_old(t.get_wallpaper_blur());
                 t.set_wallpaper_fade(0.0);
             }
+            t.set_wallpaper_text_dim(look.text_dim);
             t.set_wallpaper(sharp.clone());
             t.set_wallpaper_blur(blur.clone());
         });

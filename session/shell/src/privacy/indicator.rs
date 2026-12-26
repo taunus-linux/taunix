@@ -1,5 +1,5 @@
 //! The pill's surface: where it sits, taps on it, folding it out.
-use super::{window_width, Backdrop, BAR, OPEN_FOR};
+use super::{window_width, Backdrop, Privacy, BAR, OPEN_FOR};
 use crate::{privacy::corner_height, with, Shell};
 use slint::ComponentHandle;
 use std::time::Duration;
@@ -7,11 +7,7 @@ use taunus_wl::{Anchor, Touch};
 
 impl Shell {
     pub fn setup_privacy(&mut self) {
-        let lw = self.w.privacy.get_label_w();
-        if lw > 10.0 {
-            self.privacy.label_w = lw;
-        }
-        self.privacy_place();
+        self.privacy_measure();
         if let Some(l) = crate::layer_of(self.w.privacy.window()) {
             l.set_touch_handler(|t| {
                 if let Touch::Down { x, y, .. } = t {
@@ -34,6 +30,16 @@ impl Shell {
         self.privacy_render();
     }
 
+    /// The labels' size (it follows the text size and the font), and the window for it.
+    pub fn privacy_measure(&mut self) {
+        let (label_w, row_h) = (self.w.privacy.get_label_w(), self.w.privacy.get_row_h());
+        if label_w > 10.0 {
+            self.privacy.label_w = label_w;
+        }
+        self.privacy.row_h = row_h;
+        self.privacy_place();
+    }
+
     /// Size, edge and reserved strip of the layer surface for the current mode.
     pub(super) fn privacy_place(&self) {
         let pr = &self.privacy;
@@ -52,7 +58,7 @@ impl Shell {
                         | if left { Anchor::LEFT } else { Anchor::RIGHT };
                     s.exclusive = BAR as i32;
                 } else {
-                    s.size = (width, corner_height());
+                    s.size = (width, corner_height(pr.row_h));
                     s.anchor = Anchor::TOP | Anchor::RIGHT;
                     s.exclusive = 0;
                 }
@@ -77,20 +83,21 @@ impl Shell {
     }
 
     pub(super) fn privacy_press(&mut self, x: f32, y: f32) {
-        if let Some((hx, hy, hw, hh)) = self.privacy.home_rect() {
-            if hx - 6.0 <= x && x <= hx + hw + 6.0 && hy - 6.0 <= y && y <= hy + hh + 6.0 {
-                if self.privacy.open {
-                    self.privacy_fold();
-                }
-                if !self.in_setup() {
-                    self.go_home(false);
-                }
-                return;
+        let hit = |r| {
+            let (rx, ry, rw, rh) = Privacy::touch_area(r);
+            rx <= x && x <= rx + rw && ry <= y && y <= ry + rh
+        };
+        if self.privacy.home_rect().is_some_and(hit) {
+            if self.privacy.open {
+                self.privacy_fold();
             }
+            if !self.in_setup() {
+                self.go_home(false);
+            }
+            return;
         }
-        let (rx, ry, rw, rh) = self.privacy.rect();
-        if rw < 1.0 || !(rx - 6.0 <= x && x <= rx + rw + 6.0 && ry - 6.0 <= y && y <= ry + rh + 6.0)
-        {
+        let pill = self.privacy.rect();
+        if pill.2 < 1.0 || !hit(pill) {
             return;
         }
         let open = !self.privacy.open;

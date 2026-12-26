@@ -7,9 +7,12 @@ export component SoundPage inherits Page {
     ListGroup {
         ControlRow {
             divider: false;
-            Slider {
+            title: @tr("sound.volume");
+            value: round(level.value * 100) + " %";
+            level := Slider {
+                label: @tr("sound.volume");
                 value: Backend.volume;
-                icon: Icon.volume-up;
+                icon: self.value < 0.01 ? Icon.volume-off : Icon.volume-up;
                 moved(v) => { Backend.set-volume(v); }
             }
         }

@@ -71,3 +71,18 @@ fn typeable_count() {
     // catches an entry lost from (or doubled in) the level tables
     assert_eq!(typeable(), 141);
 }
+
+#[test]
+fn addresses_need_no_other_layer() {
+    let letters: Vec<Key> = layer("abc").rows.iter().flat_map(|r| r.keys.iter().copied()).collect();
+    assert!(letters.iter().any(|k| k.value == "@") && letters.iter().any(|k| k.value == "."));
+    assert!(alternates('.').contains('/') && alternates('.').contains(':'));
+}
+
+#[test]
+fn one_backspace_at_a_time() {
+    for l in &LAYERS {
+        let all = l.rows.iter().flat_map(|r| r.keys).chain(NUMPAD.iter().copied().flatten());
+        assert_eq!(all.filter(|k| k.kind == Kind::Back).count(), 1, "{}", l.name);
+    }
+}

@@ -36,7 +36,7 @@ component DeveloperMain inherits Page {
         ListRow {
             divider: false;
             title: @tr("developer.launcher-apps");
-            icon: Icon.grid-view;
+            icon: Icon.apps;
             trailing: Trailing.chevron;
             clicked => { Backend.dev-view = "launcher"; }
         }
@@ -131,8 +131,7 @@ component DeveloperMain inherits Page {
             title: k.name;
             subtitle: Theme.tv ? @tr("developer.tap-remove.tv", k.fingerprint)
                 : @tr("developer.tap-remove", k.fingerprint);
-            trailing: Trailing.chevron;
-            clicked => { Backend.remove-key(k.id); }
+            clicked => { Backend.dev-key-ask = k; }
         }
     }
 }

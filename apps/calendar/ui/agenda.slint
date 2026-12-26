@@ -1,4 +1,6 @@
-import { Theme, Icon, PageHeader, Button, ButtonKind, Scroller } from "@taunus/index.slint";
+import {
+    Theme, Icon, PageHeader, Button, ButtonKind, IconButton, Spinner, Chip, Scroller, ScrollFades,
+} from "@taunus/index.slint";
 import { Item, Cal } from "model.slint";
 
 // One event as a row of a day's group (the group's rounded surface is drawn row by row: first and
@@ -61,18 +63,7 @@ component EventRow inherits Rectangle {
         }
         if it.now: VerticalLayout {
             alignment: center;
-            Rectangle {
-                height: 28px;
-                width: now-label.preferred-width + 20px;
-                border-radius: 14px;
-                background: it.color.with-alpha(0.25);
-                now-label := Text {
-                    text: @tr("calendar.now");
-                    color: Theme.text;
-                    font-size: Theme.caption;
-                    font-weight: 600;
-                }
-            }
+            Chip { text: @tr("calendar.now"); color: it.color; }
         }
     }
 }
@@ -119,49 +110,82 @@ component Empty inherits Rectangle {
     }
 }
 
-export component Agenda inherits Scroller {
-    content-height: box.preferred-height;
-    box := VerticalLayout {
+// The chosen day's title stays; its events and those of the next weeks scroll below it.
+export component Agenda inherits Rectangle {
+    header := HorizontalLayout {
+        x: 0;
+        y: 0;
+        width: root.width - 8px;
+        height: self.preferred-height;
+        spacing: 12px;
+        PageHeader { title: Cal.day-title; subtitle: Cal.day-sub; horizontal-stretch: 1; }
+        if !Cal.showing-today: VerticalLayout {
+            alignment: center;
+            Button {
+                text: @tr("calendar.today");
+                kind: ButtonKind.tonal;
+                clicked => { Cal.today(); }
+            }
+        }
+        if Cal.has-accounts && Cal.online: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: Theme.touch;
+                height: Theme.touch;
+                if Cal.syncing: Spinner { }
+                if !Cal.syncing: IconButton {
+                    icon: Icon.refresh;
+                    label: @tr("calendar.refresh");
+                    clicked => { Cal.sync(); }
+                }
+            }
+        }
+    }
+    area := Scroller {
+        x: 0;
+        y: header.height;
         width: root.width;
-        spacing: 0px;
-        alignment: start;
-        padding-right: 8px;
-        padding-bottom: 24px;
-        HorizontalLayout {
-            PageHeader { title: Cal.day-title; subtitle: Cal.day-sub; horizontal-stretch: 1; }
-            if !Cal.showing-today: VerticalLayout {
-                alignment: center;
-                Button {
-                    text: @tr("calendar.today");
-                    kind: ButtonKind.tonal;
-                    clicked => { Cal.today(); }
+        height: root.height - self.y;
+        content-height: box.preferred-height;
+        box := VerticalLayout {
+            width: parent.width;
+            alignment: start;
+            padding-top: 24px;
+            padding-right: 8px;
+            padding-bottom: 24px;
+            if !Cal.has-accounts: Empty {
+                heading: @tr("calendar.connect-heading");
+                text: @tr("calendar.connect-text");
+                action: @tr("calendar.add-account");
+                act => { Cal.add-account(); }
+            }
+            if Cal.has-accounts && Cal.agenda.length == 0: Empty {
+                heading: @tr("calendar.nothing-planned");
+                text: @tr("calendar.nothing-text");
+            }
+            for it in Cal.agenda: VerticalLayout {
+                // a day's heading is a group title (like Settings), with room above it
+                if it.header: HorizontalLayout {
+                    padding-left: 20px;
+                    padding-top: 24px;
+                    padding-bottom: 8px;
+                    Text {
+                        text: it.day;
+                        color: Theme.text-dim;
+                        font-size: Theme.caption;
+                        font-weight: 600;
+                    }
                 }
+                if !it.header: EventRow { it: it; }
             }
         }
-        if !Cal.has-accounts: Empty {
-            heading: @tr("calendar.connect-heading");
-            text: @tr("calendar.connect-text");
-            action: @tr("calendar.add-account");
-            act => { Cal.add-account(); }
-        }
-        if Cal.has-accounts && Cal.agenda.length == 0: Empty {
-            heading: @tr("calendar.nothing-planned");
-            text: @tr("calendar.nothing-text");
-        }
-        for it in Cal.agenda: VerticalLayout {
-            // a day's heading is a group title (like Settings), with room above it
-            if it.header: HorizontalLayout {
-                padding-left: 20px;
-                padding-top: 24px;
-                padding-bottom: 8px;
-                Text {
-                    text: it.day;
-                    color: Theme.text-dim;
-                    font-size: Theme.caption;
-                    font-weight: 600;
-                }
-            }
-            if !it.header: EventRow { it: it; }
-        }
+    }
+    ScrollFades {
+        x: 0;
+        y: area.y;
+        width: area.width;
+        height: area.height;
+        content-y: area.content-y;
+        content-height: area.content-height;
     }
 }

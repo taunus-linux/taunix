@@ -158,11 +158,11 @@ fn google_is_greyed_out_in_a_build_without_it() {
     if let Some(d) = shots() {
         r.png(&format!("{d}/accounts-add-no-google.png"));
     }
-    r.tap(840.0, 213.0);
+    r.tap(840.0, 183.0);
     assert!(chosen.borrow().is_empty(), "a greyed row does nothing");
     b.set_acc_google(true);
     r.settle();
-    r.tap(840.0, 213.0);
+    r.tap(840.0, 183.0);
     assert_eq!(chosen.borrow().as_slice(), &["google".to_string()]);
 }
 

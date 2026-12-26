@@ -10,9 +10,12 @@ export component SetupDisplay inherits Page {
     title: @tr("settings.display");
     subtitle: @tr("setup.display-sub");
     if Backend.has-backlight: ListGroup {
-        title: @tr("display.brightness");
         ControlRow {
-            Slider {
+            divider: false;
+            title: @tr("display.brightness");
+            value: round(level.value * 100) + " %";
+            level := Slider {
+                label: @tr("display.brightness");
                 value: Backend.brightness;
                 minimum: 0.03;
                 icon: Icon.light-mode;
@@ -20,7 +23,6 @@ export component SetupDisplay inherits Page {
             }
         }
         ListRow {
-            divider: false;
             title: @tr("display.adaptive");
             subtitle: @tr("display.adaptive-sub");
             trailing: Trailing.switch;
