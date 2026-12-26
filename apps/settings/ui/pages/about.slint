@@ -12,7 +12,7 @@ export component AboutPage inherits Page {
             value: r.value;
             trailing: Trailing.value;
             // five taps on the device name offer developer mode
-            clicked => { if r.label == "Name" { Backend.about-name-tap(); } }
+            clicked => { if r.is-device-name { Backend.about-name-tap(); } }
         }
     }
     ListGroup {

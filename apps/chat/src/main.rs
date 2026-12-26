@@ -89,7 +89,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let _ = slint::invoke_from_event_loop(|| {
             with(|s| save(s));
             SAVE_UI.with(|f| f.borrow().as_ref().map(|f| f()));
-            SERVER.lock().unwrap().take();
+            end_server();
             taunus_core::lifecycle::exit();
         });
     });
@@ -191,9 +191,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     taunus_devtools::register("main", &ui);
     taunus_devtools::serve("taunus-chat");
     ui.run()?;
-    // the server goes with us (PR_SET_PDEATHSIG too, but be tidy)
-    SERVER.lock().unwrap().take();
+    end_server();
     Ok(())
+}
+
+/// Ends the model server, unless it is answering: the window must not wait for that, and the
+/// server goes with us anyway (PR_SET_PDEATHSIG).
+fn end_server() {
+    if let Ok(mut server) = SERVER.try_lock() {
+        server.take();
+    }
 }
 
 fn load_look(ui: &ChatWindow) {

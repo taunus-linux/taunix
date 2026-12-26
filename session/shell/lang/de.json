@@ -48,6 +48,7 @@
   "dialog.update-wipe": " All data on the user partition is erased and Setup starts again.",
   "dialog.use-computer": "Use this computer",
   "dialog.yes": "Ja",
+  "lock.wrong-passcode": "Falscher Code",
   "overlays.check-failed": "Could not check the passcode. Try again.",
   "overlays.cover-closed": "Camera cover closed",
   "overlays.cover-open": "Camera cover open",
@@ -125,6 +126,7 @@
   "shell.syncing": "Gerät wird aktualisiert",
   "shell.time-up": "Time is up",
   "voice.listening": "Listening…",
+  "voice.sorry": "Entschuldigung",
   "voice.speaking": "Spricht",
   "voice.stop-speaking": "Vorlesen beenden",
   "voice.thinking": "Thinking…"

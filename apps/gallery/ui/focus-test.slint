@@ -106,9 +106,14 @@ export component FocusRows inherits Window {
     width: 1280px;
     height: 800px;
     in property <[string]> rows;
-    VerticalLayout {
-        alignment: start;
-        for r in root.rows: Stop { name: r; height: 60px; }
+    // how far the list is scrolled
+    in property <length> scrolled;
+    Rectangle {
+        y: -root.scrolled;
+        VerticalLayout {
+            alignment: start;
+            for r in root.rows: Stop { name: r; height: 60px; }
+        }
     }
 }
 

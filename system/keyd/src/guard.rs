@@ -154,32 +154,41 @@ impl Guard {
     }
 
     /// Older systems: take over the passcode the user's config dir had, once (later that copy never
-    /// counts).
+    /// counts). Not marked as done while it fails: the next start tries again.
     pub fn import(&self, user_dir: &Path) {
         let done = self.dir.join("imported");
         if done.exists() {
             return;
         }
         if !self.has_passcode() {
-            let mut b = Vec::new();
-            let read = std::fs::OpenOptions::new()
-                .read(true)
-                .custom_flags(libc::O_NOFOLLOW)
-                .open(passcode::file(user_dir))
-                .and_then(|mut f| {
-                    use std::io::Read;
-                    std::io::Read::by_ref(&mut f).take(4096).read_to_end(&mut b)
-                });
-            if read.is_ok() && passcode::valid(&b) {
-                match write_atomic(&passcode::file(&self.dir), &b, Some(0o600)) {
-                    Ok(()) => eprintln!("taunus-authd: took over the passcode of older systems"),
-                    Err(e) => eprintln!("taunus-authd: passcode: {e}"),
-                }
+            if let Err(e) = self.take_over(user_dir) {
+                eprintln!("taunus-authd: passcode of older systems: {e}");
+                return;
             }
         }
         if let Err(e) = write_atomic(&done, b"", Some(0o600)) {
             eprintln!("taunus-authd: {}: {e}", done.display());
         }
+    }
+
+    /// Copy the user's passcode record, when there is a usable one.
+    fn take_over(&self, user_dir: &Path) -> std::io::Result<()> {
+        use std::io::Read;
+        let mut b = Vec::new();
+        let opened = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW)
+            .open(passcode::file(user_dir));
+        match opened {
+            Ok(f) => f.take(4096).read_to_end(&mut b)?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e),
+        };
+        if passcode::valid(&b) {
+            write_atomic(&passcode::file(&self.dir), &b, Some(0o600))?;
+            eprintln!("taunus-authd: took over the passcode of older systems");
+        }
+        Ok(())
     }
 
     pub fn has_passcode(&self) -> bool {

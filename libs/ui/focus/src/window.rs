@@ -8,6 +8,9 @@ use std::time::Duration;
 /// After a push or pop animation (`Motion.page` + a little).
 const LATE: Duration = Duration::from_millis(420);
 const WATCHDOG: Duration = Duration::from_millis(200);
+/// The watchdog acts on the third tick in a row (400 ms or more): during a page slide the old
+/// focus is out of reach before the new page can be reached.
+const LOST_TICKS: u8 = 3;
 
 /// Register a window. `keys_first`: start with focus shown (TV). `on_visible` shows or hides focus
 /// in the window; `back` runs when nothing in the window handled Back.
@@ -27,7 +30,8 @@ pub fn register(
         hold: None,
         history: Default::default(),
         last: Default::default(),
-        last_rect: None,
+        last_place: None,
+        lost: 0,
         last_trap: Default::default(),
         anchor: Default::default(),
         soon: Default::default(),
@@ -71,9 +75,13 @@ fn watchdog(key: usize) {
         return;
     }
     with_window(key, |w| {
-        if WindowInner::from_pub(w).active()
-            && nav::focused(w).is_none_or(|f| !tree::reachable(w, &f))
-        {
+        let out = WindowInner::from_pub(w).active()
+            && nav::focused(w).is_none_or(|f| !tree::reachable(w, &f));
+        let due = state::with(w, |s| {
+            s.lost = if out { s.lost.saturating_add(1) } else { 0 };
+            s.lost >= LOST_TICKS
+        });
+        if due == Some(true) {
             nav::settle(w);
         }
     });

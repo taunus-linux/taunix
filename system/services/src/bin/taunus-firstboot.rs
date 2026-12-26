@@ -58,7 +58,7 @@ fn main() {
     prog(98);
     // 4. services
     services::enable();
-    services::authorize_debug_keys(user, &home);
+    services::authorize_debug_keys(&home);
     services::step_clock_on_start();
 
     // the update that brought this image (cargo xtask deploy) is not needed any more

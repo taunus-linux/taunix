@@ -143,9 +143,15 @@ fn sign(pem: &Path, message: &[u8]) -> Result<String> {
     Ok(base64(&out.stdout))
 }
 
+/// A new private folder: one that is already there (someone else's, or a link) is not used.
 fn tempfile_dir() -> Result<PathBuf> {
-    let d = std::env::temp_dir().join(format!("xtask-skill-{}", std::process::id()));
-    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    use std::os::unix::fs::DirBuilderExt;
+    let nanos = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_nanos());
+    let d = std::env::temp_dir().join(format!("xtask-skill-{}-{nanos}", std::process::id()));
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&d)
+        .map_err(|e| format!("{}: {e}", d.display()))?;
     Ok(d)
 }
 
@@ -175,6 +181,16 @@ mod tests {
         std::fs::remove_file(&dir).unwrap();
         std::fs::create_dir(&dir).unwrap();
         assert_eq!(super::remove_tree(&dir), Ok(true));
+    }
+
+    #[test]
+    fn the_signing_folder_is_new_and_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let (a, b) = (super::tempfile_dir().unwrap(), super::tempfile_dir().unwrap());
+        assert_ne!(a, b);
+        assert_eq!(std::fs::metadata(&a).unwrap().permissions().mode() & 0o777, 0o700);
+        std::fs::remove_dir(a).unwrap();
+        std::fs::remove_dir(b).unwrap();
     }
 
     #[test]

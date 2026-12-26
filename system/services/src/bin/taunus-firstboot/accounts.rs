@@ -1,10 +1,8 @@
 //! root, the session user and the users of the services that run as their own.
 use std::path::Path;
-use taunus_system::run;
-
-fn install_file(mode: &str, user: &str, src: &str, dst: &str) {
-    run(&["install", "-m", mode, "-o", user, "-g", user, src, dst]);
-}
+use taunus_core::paths::write_atomic;
+use taunus_system::owner::as_owner;
+use taunus_system::{log_failure, run};
 
 /// A system user without a home or shell, in its own group.
 fn add_service_user(name: &str) {
@@ -36,6 +34,13 @@ pub fn set_up(user: &str, home: &str) {
     add_service_user("taunus-pin");
     // taunus-linkd (the companion app's link) runs as its own user
     add_service_user("taunus-link");
-    run(&["install", "-d", "-o", user, "-g", user, &format!("{home}/.config")]);
-    install_file("644", user, "/usr/local/share/taunus/profile", &format!("{home}/.profile"));
+    let written = as_owner(Path::new(home), || write_profile(Path::new(home))).and_then(|r| r);
+    log_failure("taunus-firstboot", home, written);
+}
+
+/// The login profile and the config folder. A kept home can hold links: see `as_owner`.
+fn write_profile(home: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(home.join(".config"))?;
+    let profile = std::fs::read("/usr/local/share/taunus/profile")?;
+    write_atomic(&home.join(".profile"), &profile, Some(0o644))
 }

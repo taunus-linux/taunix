@@ -1,6 +1,6 @@
 //! Turns the state into what the window's `Cal` global shows.
 use crate::state::{grid_start, midnight, on_day, today, Ev, State, ST};
-use crate::{Cal, CalendarWindow, Day, Item};
+use crate::{words, Cal, CalendarWindow, Day, Item};
 use chrono::{Datelike, Duration as Days, Local, NaiveDate, TimeZone};
 use slint::{Color, ComponentHandle, ModelRc, VecModel};
 use taunus_i18n::{t, tn};
@@ -34,8 +34,8 @@ fn day_name(d: NaiveDate) -> String {
         0 => t!("calendar.today"),
         1 => t!("calendar.tomorrow"),
         -1 => t!("calendar.yesterday"),
-        _ if d.year() == t.year() => d.format("%A, %-d %B").to_string(),
-        _ => d.format("%A, %-d %B %Y").to_string(),
+        _ if d.year() == t.year() => words::date(d),
+        _ => words::date_with_year(d),
     }
 }
 
@@ -85,14 +85,14 @@ fn next_text(events: &[Ev], now: i64) -> String {
     let when = match (d - today()).num_days() {
         0 => t!("calendar.today-at", at),
         1 => t!("calendar.tomorrow-at", at),
-        2..=6 => format!("{}{at}", d.format("%A")),
-        _ => d.format("%-d %b").to_string(),
+        2..=6 => format!("{}{at}", words::weekday(d)),
+        _ => words::short_date(d),
     };
     t!("calendar.title-when", e.title, when)
 }
 
 fn show_month(c: &Cal<'_>, st: &State, t: NaiveDate) {
-    c.set_month_title(st.month.format("%B %Y").to_string().into());
+    c.set_month_title(words::month_and_year(st.month).into());
     let start = grid_start(st.month);
     let days: Vec<Day> = (0..42)
         .map(|i| {
@@ -118,11 +118,7 @@ fn show_month(c: &Cal<'_>, st: &State, t: NaiveDate) {
 
 fn show_day_header(c: &Cal<'_>, st: &State, t: NaiveDate) {
     let sel = st.selected;
-    c.set_day_title(if sel == t {
-        sel.format("%A, %-d %B").to_string().into()
-    } else {
-        day_name(sel).into()
-    });
+    c.set_day_title(if sel == t { words::date(sel).into() } else { day_name(sel).into() });
     let n = st.events.iter().filter(|e| on_day(e, sel)).count();
     let rel = match (sel - t).num_days() {
         0 => t!("calendar.today"),

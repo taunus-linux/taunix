@@ -19,6 +19,9 @@ pub const DEFAULT_MODEL: &str = "claude-haiku-5-5";
 /// Skill calls per question: a skill's answer cannot make the model run in circles.
 pub(crate) const MAX_SKILL_CALLS: usize = 6;
 
+/// The answer to a question nobody waits for any more.
+pub(crate) const CANCELLED: &str = "Cancelled.";
+
 /// What an assistant is doing while it answers, for showing it (Chat).
 pub enum Step<'a> {
     /// a piece of the answer

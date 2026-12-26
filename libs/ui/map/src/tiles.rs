@@ -8,14 +8,33 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
 use std::sync::{Condvar, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 const WORKERS: usize = 2;
 /// tiles kept in memory beyond those in view
 const KEEP: usize = 150;
+/// How long a tile that could not be fetched is left alone (the tile servers are shared).
+const RETRY_AFTER: Duration = Duration::from_secs(30);
+
+/// Tiles that failed, and when.
+#[derive(Default)]
+struct Failures(HashMap<Key, Instant>);
+
+impl Failures {
+    fn add(&mut self, key: Key, now: Instant) {
+        self.0.retain(|_, at| now.duration_since(*at) < RETRY_AFTER);
+        self.0.insert(key, now);
+    }
+
+    fn blocks(&self, key: Key, now: Instant) -> bool {
+        self.0.get(&key).is_some_and(|at| now.duration_since(*at) < RETRY_AFTER)
+    }
+}
 
 struct Inner {
     mem: HashMap<Key, Image>,
     pending: HashSet<Key>,
+    failed: Failures,
     error: String,
     on_change: Rc<dyn Fn()>,
 }
@@ -58,6 +77,7 @@ impl Tiles {
         let inner = Rc::new(RefCell::new(Inner {
             mem: HashMap::new(),
             pending: HashSet::new(),
+            failed: Failures::default(),
             error: String::new(),
             on_change: Rc::new(on_change),
         }));
@@ -71,7 +91,7 @@ impl Tiles {
         if let Some(img) = i.mem.get(&key) {
             return Some(img.clone());
         }
-        if i.pending.insert(key) {
+        if !i.failed.blocks(key, Instant::now()) && i.pending.insert(key) {
             let q = queue();
             q.jobs.lock().unwrap().push(Job { owner: self.id, key });
             q.ready.notify_one();
@@ -143,9 +163,27 @@ fn arrived(owner: u64, key: Key, r: Result<SharedPixelBuffer<Rgba8Pixel>, String
                 i.mem.insert(key, Image::from_rgba8(px));
                 i.error.clear();
             }
-            Err(e) => i.error = e,
+            Err(e) => {
+                i.failed.add(key, Instant::now());
+                i.error = e;
+            }
         }
         i.on_change.clone()
     };
     on_change();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_tile_waits_before_the_next_try() {
+        let (key, now) = (Key { z: 1, x: 0, y: 0 }, Instant::now());
+        let mut f = Failures::default();
+        assert!(!f.blocks(key, now));
+        f.add(key, now);
+        assert!(f.blocks(key, now + RETRY_AFTER / 2));
+        assert!(!f.blocks(key, now + RETRY_AFTER));
+    }
 }

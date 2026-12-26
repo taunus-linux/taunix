@@ -29,8 +29,19 @@ component EventRow inherits Rectangle {
         VerticalLayout {
             width: 92px;
             alignment: center;
-            Text { text: it.time; color: Theme.text; font-size: Theme.body; font-weight: 600; }
-            if it.end != "": Text { text: it.end; color: Theme.text-dim; font-size: Theme.caption; }
+            Text {
+                text: it.time;
+                color: Theme.text;
+                font-size: Theme.body;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            if it.end != "": Text {
+                text: it.end;
+                color: Theme.text-dim;
+                font-size: Theme.caption;
+                wrap: word-wrap;
+            }
         }
         VerticalLayout {
             alignment: center;

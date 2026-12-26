@@ -4,6 +4,10 @@ use serde_json::{json, Value};
 
 /// What the assistant can do on the device; implemented by the daemon.
 pub trait Tools {
+    /// The one who asked is gone: nothing more is to be done for the question.
+    fn cancelled(&self) -> bool {
+        false
+    }
     fn events(&mut self, from_ms: i64, to_ms: i64) -> Vec<crate::Event>;
     /// sends one request line to taunus-clockd
     fn clock(&mut self, req: Value) -> Result<(), String>;

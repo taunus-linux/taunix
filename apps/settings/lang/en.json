@@ -5,6 +5,7 @@
   "about.device": "Device",
   "about.factory-reset": "Factory reset",
   "about.ip": "IP address",
+  "about.name": "Name",
   "about.release-build": "Release build",
   "about.reset-footer": "All data on the device will be deleted.",
   "about.setup-again": "Set up again",

@@ -47,6 +47,10 @@ pub fn ask(
     let mut with_tools = true;
     let mut said = String::new();
     for _ in 0..8 {
+        if t.cancelled() {
+            history.pop();
+            return Err(assist::CANCELLED.into());
+        }
         let mut msgs = vec![json!({"role": "system", "content": assist::system_prompt(home)})];
         msgs.extend(history.iter().cloned());
         // models that can reason do so unless told not to
@@ -75,7 +79,8 @@ pub fn ask(
                 format!("Ollama: {msg}")
             });
         }
-        let (text, calls) = read_stream(r.body_mut().as_reader(), &mut |step| {
+        let cancelled = || t.cancelled();
+        let (text, calls) = read_stream(r.body_mut().as_reader(), &cancelled, &mut |step| {
             if let Step::Text(piece) = step {
                 said.push_str(piece);
             }
@@ -116,7 +121,9 @@ fn run_calls(
             .map_or_else(|| args.clone(), |s| serde_json::from_str(s).unwrap_or(json!({})));
         let skill = taunus_skills_api::client::is_skill_tool(&name);
         *skill_calls += skill as usize;
-        let res = if skill && *skill_calls > assist::MAX_SKILL_CALLS {
+        let res = if t.cancelled() {
+            Err(assist::CANCELLED.into())
+        } else if skill && *skill_calls > assist::MAX_SKILL_CALLS {
             Err("Too many skill calls for one question: answer with what you have.".into())
         } else {
             on_step(Step::Tool(&name, &input));
@@ -132,15 +139,19 @@ fn run_calls(
 }
 
 /// Ollama's stream: one JSON object per line, `message.thinking` and `message.content` pieces, tool
-/// calls whole, `done` at the end.
+/// calls whole, `done` at the end. `cancelled` gives up between pieces (which stops the model).
 fn read_stream(
     r: impl std::io::Read,
+    cancelled: &dyn Fn() -> bool,
     on_step: &mut dyn FnMut(Step),
 ) -> Result<(String, Vec<Value>), String> {
     use std::io::BufRead;
     let (mut text, mut calls) = (String::new(), Vec::new());
     for line in std::io::BufReader::new(r).lines() {
         let line = line.map_err(|e| format!("Ollama: {e}"))?;
+        if cancelled() {
+            return Err(assist::CANCELLED.into());
+        }
         let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
         if let Some(e) = v["error"].as_str() {
             return Err(format!("Ollama: {e}"));
@@ -186,14 +197,17 @@ mod tests {
             "\n",
         );
         let mut pieces = vec![];
-        let (text, calls) = read_stream(s.as_bytes(), &mut |p| {
+        let (text, calls) = read_stream(s.as_bytes(), &|| false, &mut |p| {
             if let Step::Text(p) = p {
                 pieces.push(p.to_string())
             }
         })
         .unwrap();
         assert_eq!((text.as_str(), pieces.len(), calls.len()), ("Hello", 2, 1));
-        assert!(read_stream(r#"{"error":"model not found"}"#.as_bytes(), &mut |_| {}).is_err());
+        let error = r#"{"error":"model not found"}"#.as_bytes();
+        assert!(read_stream(error, &|| false, &mut |_| {}).is_err());
+        let gone = read_stream(s.as_bytes(), &|| true, &mut |_| panic!("read on"));
+        assert_eq!(gone, Err(assist::CANCELLED.to_string()));
     }
 
     struct NoTools;

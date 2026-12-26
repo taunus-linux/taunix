@@ -21,6 +21,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use taunus_keyd::secret;
 use taunus_keyd::verify::{self, verify};
 
 const SOCKET: &str = "/run/taunus-keyd.sock";
@@ -136,28 +137,7 @@ fn key(dir: &Path, uid: u32, name: &str) -> std::io::Result<[u8; 32]> {
     let d = dir.join(uid.to_string());
     std::fs::create_dir_all(&d)?;
     std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700))?;
-    let p = d.join(name);
-    if let Ok(b) = std::fs::read(&p) {
-        if let Ok(k) = <[u8; 32]>::try_from(b.as_slice()) {
-            return Ok(k);
-        }
-    }
-    let mut k = [0u8; 32];
-    std::fs::File::open("/dev/urandom")?.read_exact(&mut k)?;
-    let tmp = d.join(format!(".{name}.tmp"));
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(&tmp)?;
-        f.write_all(&k)?;
-        f.sync_all()?;
-    }
-    std::fs::rename(&tmp, &p)?;
-    Ok(k)
+    secret::load_or_create(&d.join(name))
 }
 
 #[cfg(test)]

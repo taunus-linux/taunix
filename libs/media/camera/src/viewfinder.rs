@@ -2,8 +2,7 @@
 use crate::switches::{self, Shared};
 use crate::worker::{Sink, Worker};
 use slint::Image;
-use std::os::unix::net::UnixStream;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 /// What the viewfinder shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,7 +37,7 @@ macro_rules! view_state {
 /// A running camera; stops (and releases the sensor) when dropped.
 pub struct Viewfinder {
     shared: Arc<Shared>,
-    hwd: Arc<Mutex<Option<UnixStream>>>,
+    hwd: switches::Link,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
@@ -47,7 +46,7 @@ impl Viewfinder {
     /// pictures).
     pub fn start(sink: impl Fn(State, Option<Image>) + Send + Sync + 'static) -> Viewfinder {
         let shared: Arc<Shared> = Arc::default();
-        let hwd = Arc::new(Mutex::new(None));
+        let hwd = switches::Link::default();
         let capture = match taunus_device::get() {
             Ok(p) => p.camera.capture.clone(),
             Err(e) => {
@@ -62,7 +61,7 @@ impl Viewfinder {
             let Some(c) = capture else {
                 return Worker::new(worker_sink).send(State::Missing, None);
             };
-            *h.lock().unwrap() = switches::follow(&sh);
+            switches::follow(&sh, &h);
             Worker::new(worker_sink).run(&sh, &c);
         });
         let thread = thread

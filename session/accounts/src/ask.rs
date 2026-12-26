@@ -3,17 +3,24 @@
 use crate::{send, Daemon, Ev, CONVERSATION_MS};
 use serde_json::{json, Value};
 use std::os::unix::net::UnixStream;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
+use std::sync::Arc;
 use std::time::Duration;
 use taunus_accounts::*;
 use taunus_skills_api::honest;
 
 struct Snapshot {
+    /// set when the client that asked has left
+    gone: Arc<AtomicBool>,
     events: Vec<Event>,
     home: Option<(String, String)>,
 }
 
 impl assist::Tools for Snapshot {
+    fn cancelled(&self) -> bool {
+        self.gone.load(Ordering::Relaxed)
+    }
     fn events(&mut self, from: i64, to: i64) -> Vec<Event> {
         self.events.iter().filter(|e| e.start_ms < to && e.end_ms > from).cloned().collect()
     }
@@ -67,6 +74,9 @@ impl Question {
         on_step: &mut dyn FnMut(assist::Step),
     ) -> Result<String, String> {
         let q = &self.text;
+        if assist::Tools::cancelled(snap) {
+            return Err("Cancelled.".into());
+        }
         match (self.kind, &self.claude, &self.ollama, &self.home) {
             ("claude", Some(c), _, _) => {
                 assist::ask(&c.secret, &c.model, q, history, snap, on_step)
@@ -199,7 +209,8 @@ impl Daemon {
             }
         };
         let question = Question { cid, req, text: q, kind, claude, ollama, home };
-        let snap = Snapshot { events: self.events.clone(), home: question.home.clone() };
+        let gone = self.asking.entry(cid).or_default().clone();
+        let snap = Snapshot { gone, events: self.events.clone(), home: question.home.clone() };
         let tx = self.tx.clone();
         std::thread::spawn(move || question.answer(snap, history, tx));
     }

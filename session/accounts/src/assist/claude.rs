@@ -1,6 +1,6 @@
 //! Claude (Messages API, raw HTTP: there is no official Rust SDK).
 use super::toolbox::{all_tools, run_tool};
-use super::{system_prompt, Step, Tools, DEFAULT_MODEL, MAX_SKILL_CALLS};
+use super::{system_prompt, Step, Tools, CANCELLED, DEFAULT_MODEL, MAX_SKILL_CALLS};
 use serde_json::{json, Value};
 
 const API: &str = "https://api.anthropic.com/v1/messages";
@@ -23,6 +23,9 @@ pub fn ask(
     let skills = taunus_skills_api::client::tools();
     let mut skill_calls = 0;
     for _ in 0..8 {
+        if t.cancelled() {
+            return Err(CANCELLED.into());
+        }
         let body = json!({
             "model": model,
             "max_tokens": 16000,
@@ -111,7 +114,9 @@ fn run_calls(
         let name = b["name"].as_str().unwrap_or("");
         let skill = taunus_skills_api::client::is_skill_tool(name);
         *skill_calls += skill as usize;
-        let res = if skill && *skill_calls > MAX_SKILL_CALLS {
+        let res = if t.cancelled() {
+            Err(CANCELLED.into())
+        } else if skill && *skill_calls > MAX_SKILL_CALLS {
             Err("Too many skill calls for one question: answer with what you have.".into())
         } else {
             on_step(Step::Tool(name, &b["input"]));
@@ -158,5 +163,35 @@ pub fn claude_check(key: &str) -> Result<(), String> {
         200 => Ok(()),
         401 | 403 => Err("The API key was refused.".into()),
         c => Err(crate::status_text(c)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Gone;
+    impl Tools for Gone {
+        fn cancelled(&self) -> bool {
+            true
+        }
+        fn events(&mut self, _: i64, _: i64) -> Vec<crate::Event> {
+            vec![]
+        }
+        fn clock(&mut self, _: Value) -> Result<(), String> {
+            panic!("a tool ran")
+        }
+        fn home(&self) -> Option<(String, String)> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_cancelled_question_asks_nothing_and_runs_no_tool() {
+        let r = ask("no key", "", "hi", &mut vec![], &mut Gone, &mut |_| {});
+        assert_eq!(r, Err(CANCELLED.to_string()));
+        let call = json!([{"type": "tool_use", "id": "1", "name": "set_timer", "input": {}}]);
+        let results = run_calls(&crate::agent(), &mut Gone, &call, &mut 0, &mut |_| {});
+        assert_eq!(results[0]["content"], CANCELLED);
     }
 }

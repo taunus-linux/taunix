@@ -102,7 +102,8 @@ impl Shell {
                 "done" if self.voice.shown => self.voice_linger(),
                 "idle" if self.voice.shown => {
                     // nothing was said, or cancelled
-                    if home.get_voice_heard().is_empty() && home.get_voice_status() != "Sorry" {
+                    let failed = home.get_voice_status() == t!("voice.sorry");
+                    if home.get_voice_heard().is_empty() && !failed {
                         self.voice_show(false);
                     } else {
                         self.voice_linger();
@@ -121,7 +122,7 @@ impl Shell {
             home.set_voice_answer(t.into());
         }
         if let Some(e) = v["error"].as_str() {
-            home.set_voice_status("Sorry".into());
+            home.set_voice_status(t!("voice.sorry").into());
             home.set_voice_answer(e.into());
         }
     }

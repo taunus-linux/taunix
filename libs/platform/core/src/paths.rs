@@ -126,6 +126,21 @@ pub fn write_atomic(path: &std::path::Path, data: &[u8], mode: Option<u32>) -> s
     std::fs::rename(&tmp, path)
 }
 
+/// Move a file that cannot be read out of the way, to `<path>.broken` (or `.broken1`, ...), so
+/// that the next save does not overwrite what may still be recovered from it.
+pub fn set_aside(path: &std::path::Path) -> std::io::Result<PathBuf> {
+    for n in 0.. {
+        let mut to = path.as_os_str().to_owned();
+        to.push(if n == 0 { ".broken".to_string() } else { format!(".broken{n}") });
+        let to = PathBuf::from(to);
+        if to.symlink_metadata().is_err() {
+            std::fs::rename(path, &to)?;
+            return Ok(to);
+        }
+    }
+    unreachable!("there is a free name")
+}
+
 /// One copy per session: a lock on `<runtime dir>/<name>.lock`, held while the returned file is
 /// open. None when another copy holds it (also when two start at the same time, which a connect
 /// check alone misses).
@@ -133,20 +148,43 @@ pub fn only_instance(name: &str) -> std::io::Result<Option<std::fs::File>> {
     only_instance_in(&runtime_dir(), name)
 }
 
-fn only_instance_in(dir: &std::path::Path, name: &str) -> std::io::Result<Option<std::fs::File>> {
-    use std::os::fd::AsRawFd;
+/// Hold `<runtime dir>/<name>.lock` while the returned file is open, waiting for whoever has it:
+/// one change at a time across programs.
+pub fn lock(name: &str) -> std::io::Result<std::fs::File> {
+    lock_in(&runtime_dir(), name)
+}
+
+fn lock_in(dir: &std::path::Path, name: &str) -> std::io::Result<std::fs::File> {
+    let f = lock_file(dir, name)?;
+    flock(&f, libc::LOCK_EX)?;
+    Ok(f)
+}
+
+fn lock_file(dir: &std::path::Path, name: &str) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
-    let f = std::fs::OpenOptions::new()
+    std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
         .mode(0o600)
-        .open(dir.join(format!("{name}.lock")))?;
-    if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-        let e = std::io::Error::last_os_error();
-        return if e.kind() == std::io::ErrorKind::WouldBlock { Ok(None) } else { Err(e) };
+        .open(dir.join(format!("{name}.lock")))
+}
+
+fn flock(f: &std::fs::File, how: libc::c_int) -> std::io::Result<()> {
+    use std::os::fd::AsRawFd;
+    match unsafe { libc::flock(f.as_raw_fd(), how) } {
+        0 => Ok(()),
+        _ => Err(std::io::Error::last_os_error()),
     }
-    Ok(Some(f))
+}
+
+fn only_instance_in(dir: &std::path::Path, name: &str) -> std::io::Result<Option<std::fs::File>> {
+    let f = lock_file(dir, name)?;
+    match flock(&f, libc::LOCK_EX | libc::LOCK_NB) {
+        Ok(()) => Ok(Some(f)),
+        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 #[cfg(test)]
@@ -165,6 +203,32 @@ mod tests {
         assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
         assert_eq!(std::fs::read(&p).unwrap(), b"new");
         assert!(!tmp.exists());
+    }
+
+    #[test]
+    fn set_aside_keeps_every_copy() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("a.json");
+        for (content, name) in [("one", "a.json.broken"), ("two", "a.json.broken1")] {
+            std::fs::write(&p, content).unwrap();
+            assert_eq!(set_aside(&p).unwrap(), d.path().join(name));
+            assert!(!p.exists());
+        }
+        assert_eq!(std::fs::read(d.path().join("a.json.broken")).unwrap(), b"one");
+        assert!(set_aside(&p).is_err());
+    }
+
+    #[test]
+    fn a_lock_waits_for_its_holder() {
+        let d = tempfile::tempdir().unwrap();
+        let held = lock_in(d.path(), "x").unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let dir = d.path().to_path_buf();
+        let other = std::thread::spawn(move || tx.send(lock_in(&dir, "x").map(drop).is_ok()));
+        assert!(rx.recv_timeout(std::time::Duration::from_millis(100)).is_err());
+        drop(held);
+        assert!(rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap());
+        other.join().unwrap().unwrap();
     }
 
     #[test]

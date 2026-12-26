@@ -186,3 +186,18 @@ fn debug_confirm_only_any_computers_keep_after_restart() {
     g.set_passcode(Some("1234"), None, 100).unwrap();
     assert_eq!(g.status(100), "on");
 }
+
+#[test]
+fn a_failed_import_is_tried_again() {
+    let (d, g) = guard(false);
+    let user = d.path().join("user");
+    std::fs::create_dir_all(&user).unwrap();
+    // there, but not readable as a file
+    std::fs::create_dir(passcode::file(&user)).unwrap();
+    g.import(&user);
+    assert!(!g.dir.join("imported").exists());
+    std::fs::remove_dir(passcode::file(&user)).unwrap();
+    passcode::set_in(&user, Some("2580")).unwrap();
+    g.import(&user);
+    assert!(g.check("2580", 0).is_ok());
+}

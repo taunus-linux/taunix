@@ -63,7 +63,11 @@ export component Month inherits Rectangle {
         }
         HorizontalLayout {
             padding-bottom: 6px;
-            for w in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]: Text {
+            for w in [
+                @tr("calendar.mon"), @tr("calendar.tue"), @tr("calendar.wed"),
+                @tr("calendar.thu"), @tr("calendar.fri"), @tr("calendar.sat"),
+                @tr("calendar.sun"),
+            ]: Text {
                 horizontal-stretch: 1;
                 text: w;
                 color: Theme.text-faint;

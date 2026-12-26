@@ -13,17 +13,16 @@ const TAPS: u32 = 5;
 const WINDOW: Duration = Duration::from_secs(2);
 
 pub fn row(label: &str, value: &str) -> InfoRow {
-    InfoRow { label: label.into(), value: value.into() }
+    InfoRow { label: label.into(), value: value.into(), ..Default::default() }
 }
 
 fn rows(i: &sysinfo::Info) -> Vec<InfoRow> {
     // BUILD_TYPE of cargo xtask, compiled in
     let build =
         if taunus_core::DEBUG_BUILD { t!("about.debug-build") } else { t!("about.release-build") };
-    // "Name" stays English: about.slint compares the label with it
     vec![
         row(&t!("about.device"), &i.device),
-        row("Name", &i.name),
+        InfoRow { is_device_name: true, ..row(&t!("about.name"), &i.name) },
         row(&t!("about.storage"), &i.storage),
         row(&t!("about.ip"), &i.ip),
         row(&t!("about.build"), &build),

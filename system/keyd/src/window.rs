@@ -9,7 +9,7 @@ mod input;
 use input::{devices, take};
 pub use input::{has_key, pick, Dev};
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::os::fd::{AsRawFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
@@ -21,6 +21,8 @@ use std::time::{Duration, Instant};
 const MAX_LINE: u64 = 4096;
 /// How long the window may stay open.
 const LIFETIME: Duration = Duration::from_secs(300);
+/// How long the window has to finish a line it started.
+const LINE_TIME: Duration = Duration::from_secs(2);
 pub struct Conf {
     pub program: PathBuf,
     /// the user the window runs as
@@ -168,14 +170,25 @@ impl Window {
         LIFETIME.saturating_sub(self.since.elapsed())
     }
 
-    /// The next request line; None when the window has closed the line or sent one that is too
-    /// long.
+    /// The next request line; None when the window has closed the line, sent one that is too
+    /// long, or not finished it in time (authd waits here: a slow window must not stall it).
     pub fn line(&mut self) -> Option<String> {
-        self.sock.get_ref().set_read_timeout(Some(Duration::from_secs(2))).ok();
-        let mut l = String::new();
-        match (&mut self.sock).take(MAX_LINE + 1).read_line(&mut l) {
-            Ok(n) if n > 0 && n as u64 <= MAX_LINE => Some(l.trim().to_string()),
-            _ => None,
+        let deadline = Instant::now() + LINE_TIME;
+        let mut line = Vec::new();
+        loop {
+            let left = deadline.checked_duration_since(Instant::now()).filter(|d| !d.is_zero())?;
+            self.sock.get_ref().set_read_timeout(Some(left)).ok()?;
+            let buf = self.sock.fill_buf().ok().filter(|b| !b.is_empty())?;
+            let end = buf.iter().position(|&b| b == b'\n');
+            let n = end.map_or(buf.len(), |i| i + 1);
+            line.extend_from_slice(&buf[..n]);
+            self.sock.consume(n);
+            if line.len() as u64 > MAX_LINE {
+                return None;
+            }
+            if end.is_some() {
+                return String::from_utf8(line).ok().map(|l| l.trim().to_string());
+            }
         }
     }
 
@@ -214,5 +227,20 @@ mod tests {
         theirs.write_all(b"\n").unwrap();
         assert_eq!(w.line(), None);
         w.close();
+    }
+
+    #[test]
+    fn a_dripping_line_runs_out_of_time() {
+        let (mut w, mut theirs) = window();
+        let drip = std::thread::spawn(move || {
+            while theirs.write_all(b"x").is_ok() {
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        });
+        let start = Instant::now();
+        assert_eq!(w.line(), None);
+        assert!(start.elapsed() < LINE_TIME * 2);
+        w.close();
+        drip.join().unwrap();
     }
 }

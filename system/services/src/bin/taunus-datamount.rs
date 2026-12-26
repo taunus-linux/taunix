@@ -119,8 +119,10 @@ fn migrate_old_names() {
         .map(|e| e.path())
         .chain([Path::new("/root").to_path_buf()]);
     for home in homes {
-        for line in taunus_system::rename::migrate_home(&home) {
-            log(TAG, &line);
+        let migrate = || taunus_system::rename::migrate_home(&home);
+        match taunus_system::owner::as_owner(&home, migrate) {
+            Ok(done) => done.iter().for_each(|line| log(TAG, line)),
+            Err(e) => log(TAG, &format!("{}: {e}", home.display())),
         }
     }
 }

@@ -1,5 +1,6 @@
 //! Moving focus: spatial steps, default focus and restore, Tab order, panes, scrolling.
 use crate::pick::{self, Rect};
+use crate::place::Place;
 use crate::scroll::{flickable_of, scroll, scroll_from};
 use crate::tree::{self, Scan};
 use crate::{state, Dir};
@@ -7,6 +8,7 @@ use i_slint_core::item_tree::{ItemRc, ItemWeak};
 use i_slint_core::items::{FocusReason, ScrollBehavior};
 use i_slint_core::window::WindowInner;
 use std::collections::VecDeque;
+use std::rc::Rc;
 
 pub fn focused(w: &slint::Window) -> Option<ItemRc> {
     WindowInner::from_pub(w).focus_item.borrow().upgrade()
@@ -26,7 +28,7 @@ pub fn observe(w: &slint::Window, scan: &Scan) {
             s.last = stop.as_ref().unwrap_or(&f).downgrade();
         }
         if let Some(st) = &stop {
-            s.last_rect = Some(tree::rect(st));
+            s.last_place = Some(Rc::new(Place::of(st)));
         }
     });
 }
@@ -44,9 +46,10 @@ pub fn focus(w: &slint::Window, item: &ItemRc, instant: bool) {
             }
         }
         s.last = item.downgrade();
-        s.last_rect = Some(tree::rect(item));
     });
     reveal(item, instant);
+    // where it is after scrolling: its neighbour is taken from here should the item go away
+    state::with(w, |s| s.last_place = Some(Rc::new(Place::of(item))));
 }
 
 /// Scroll the stop's `focus-reveal` element (the stop with a margin) into view, else the stop.
@@ -131,12 +134,12 @@ pub fn settle(w: &slint::Window) {
     if scope.is_empty() {
         return;
     }
-    let (destroyed, last_rect, history) =
-        state::with(w, |s| (s.last.upgrade().is_none(), s.last_rect, s.history.clone()))
+    let (destroyed, last_place, history) =
+        state::with(w, |s| (s.last.upgrade().is_none(), s.last_place.clone(), s.history.clone()))
             .unwrap_or_default();
     // the focused row went away (a list changed): its neighbour
     if destroyed && !trap_changed {
-        if let Some(r) = last_rect {
+        if let Some(r) = last_place.map(|p| p.now()) {
             let rects: Vec<Rect> = scope.iter().map(|&i| scan.stops[i].rect).collect();
             if let Some(j) = pick::nearest(r, &rects) {
                 return focus(w, &scan.stops[scope[j]].item.clone(), true);

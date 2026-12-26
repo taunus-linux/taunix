@@ -48,6 +48,7 @@
   "dialog.update-wipe": "dialog.update-wipe",
   "dialog.use-computer": "dialog.use-computer",
   "dialog.yes": "dialog.yes",
+  "lock.wrong-passcode": "lock.wrong-passcode",
   "overlays.check-failed": "overlays.check-failed",
   "overlays.cover-closed": "overlays.cover-closed",
   "overlays.cover-open": "overlays.cover-open",
@@ -125,6 +126,7 @@
   "shell.syncing": "shell.syncing",
   "shell.time-up": "shell.time-up",
   "voice.listening": "voice.listening",
+  "voice.sorry": "voice.sorry",
   "voice.speaking": "voice.speaking",
   "voice.stop-speaking": "voice.stop-speaking",
   "voice.thinking": "voice.thinking"

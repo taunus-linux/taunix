@@ -26,10 +26,14 @@ impl Settings {
         dir.join("settings.json")
     }
 
-    /// Read settings from `dir` (missing or broken file = empty; a broken one is logged).
+    /// Read settings from `dir` (missing or broken file = empty; a broken one is logged and set
+    /// aside, so the next save does not overwrite it).
     pub fn load_from(dir: &Path) -> Settings {
         let map = read_map(&Self::file(dir)).unwrap_or_else(|e| {
             eprintln!("taunus: settings: {e}");
+            if let Err(e) = crate::paths::set_aside(&Self::file(dir)) {
+                eprintln!("taunus: settings: not set aside: {e}");
+            }
             Map::new()
         });
         Settings { dir: dir.to_path_buf(), map }
@@ -238,6 +242,14 @@ mod tests {
             std::fs::write(&p, broken).unwrap();
             assert!(read_map(&p).is_err());
         }
+    }
+
+    #[test]
+    fn saving_over_a_broken_file_keeps_it() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(Settings::file(d.path()), "{half").unwrap();
+        Settings::save_in(d.path(), [("developer".into(), Value::Bool(true))]).unwrap();
+        assert_eq!(std::fs::read(d.path().join("settings.json.broken")).unwrap(), b"{half");
     }
 
     #[test]

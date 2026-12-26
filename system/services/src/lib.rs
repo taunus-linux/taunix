@@ -6,6 +6,7 @@ pub mod block;
 pub mod datamount;
 pub mod flash;
 pub mod hwd;
+pub mod owner;
 pub mod power;
 pub mod quiesce;
 pub mod refresh;

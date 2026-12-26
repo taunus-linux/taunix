@@ -139,7 +139,8 @@ fn read_head(r: &mut impl BufRead) -> Result<(u16, bool), String> {
     }
 }
 
-/// The server-sent events of the answer, until `[DONE]`, the end of the body or `stop`.
+/// The server-sent events of the answer, until `[DONE]` or `stop`. A body that ends before the
+/// answer was said to be finished is an error.
 fn read_stream(
     body: &mut dyn BufRead,
     stop: &AtomicBool,
@@ -147,10 +148,12 @@ fn read_stream(
 ) -> Result<Turn, String> {
     let mut turn = Turn::default();
     let mut line = String::new();
+    let mut finished = false;
     loop {
         line.clear();
         match body.read_line(&mut line) {
-            Ok(0) => break,
+            Ok(0) if finished || stop.load(Ordering::Relaxed) => break,
+            Ok(0) => return Err("model server: the answer was cut off".into()),
             Ok(_) => {}
             // stopped
             Err(e)
@@ -172,6 +175,7 @@ fn read_stream(
                 continue;
             }
         };
+        finished |= v.pointer("/choices/0/finish_reason").is_some_and(Value::is_string);
         take_event(&mut turn, &v, on_text)?;
     }
     Ok(turn)
@@ -224,6 +228,16 @@ mod tests {
         let stop = AtomicBool::new(false);
         let turn = read_stream(&mut body, &stop, &mut |t| said.push_str(t)).unwrap();
         assert_eq!((turn.text.as_str(), said.as_str()), ("ab", "ab"));
+    }
+
+    #[test]
+    fn a_cut_stream_is_no_answer() {
+        let part = "data: {\"choices\":[{\"delta\":{\"content\":\"a\"}}]}\n";
+        let done = "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n";
+        let stop = AtomicBool::new(false);
+        let read = |s: &str| read_stream(&mut s.as_bytes(), &stop, &mut |_| {});
+        assert!(read(part).is_err());
+        assert_eq!(read(&format!("{part}{done}")).unwrap().text, "a");
     }
 
     #[test]

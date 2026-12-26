@@ -20,13 +20,13 @@
 //! `{"set_model":{"account":id,"model":".."}}`.
 //! `{"ask":"question"}` → `{"answer":".."}` | `{"error":..}`, `{"forget":true}` (new conversation);
 //! with `"conversation":[{role,content}]` (Chat) the question continues that one instead of the
-//! shared recent one.
+//! shared recent one. Disconnecting cancels the questions still open (no further tools run).
 taunus_i18n::load!();
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::Write;
 use std::os::unix::net::UnixStream;
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::time::Duration;
@@ -79,6 +79,8 @@ struct Daemon {
     asked_ms: i64,
     /// the id of the client that connected last
     last_cid: u64,
+    /// clients that asked something: set when they leave, which cancels their questions
+    asking: HashMap<u64, Arc<AtomicBool>>,
 }
 
 fn send(s: &mut UnixStream, v: &Value) -> bool {
@@ -103,6 +105,7 @@ impl Daemon {
             history_kind: String::new(),
             asked_ms: 0,
             last_cid: 0,
+            asking: HashMap::new(),
         }
     }
 

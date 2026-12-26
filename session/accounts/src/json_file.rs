@@ -17,12 +17,16 @@ pub fn try_read<T: DeserializeOwned>(path: &Path) -> Result<Option<T>, String> {
     })
 }
 
-/// The file's content; the default when it is missing or (logged) unreadable.
+/// The file's content; the default when it is missing or (logged) unreadable. An unreadable one
+/// is set aside, so the next save does not overwrite it.
 pub fn read<T: DeserializeOwned + Default>(path: &Path) -> T {
     match try_read(path) {
         Ok(v) => v.unwrap_or_default(),
         Err(e) => {
             eprintln!("taunus-accountsd: {e}");
+            if let Err(e) = taunus_core::paths::set_aside(path) {
+                eprintln!("taunus-accountsd: {}: not set aside: {e}", path.display());
+            }
             T::default()
         }
     }
@@ -64,7 +68,9 @@ mod tests {
         assert!(e.contains("broken at line 1"), "{e}");
         assert!(!e.contains("sk-very-secret"), "{e}");
         assert!(read::<Store>(&p).accounts.is_empty());
-        std::fs::remove_file(&p).unwrap();
+        let aside = scratch("broken.json.broken");
+        assert!(std::fs::read_to_string(&aside).unwrap().contains("sk-very-secret"));
+        std::fs::remove_file(&aside).unwrap();
         assert!(try_read::<Store>(&p).unwrap().is_none(), "no file is no error");
     }
 

@@ -11,6 +11,9 @@ fn file() -> PathBuf {
 pub fn load() -> Clock {
     let mut c = read(&file()).unwrap_or_else(|e| {
         eprintln!("taunus-clockd: {}: {e}; starting empty", file().display());
+        if let Err(e) = taunus_core::paths::set_aside(&file()) {
+            eprintln!("taunus-clockd: {}: not set aside: {e}", file().display());
+        }
         Clock::default()
     });
     // a ring cut off by a restart is over

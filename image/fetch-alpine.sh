@@ -23,11 +23,20 @@ fetch() { # url file sha256|-
 fetch "$MIRROR/$ALPINE_BRANCH/releases/aarch64/alpine-minirootfs-$ALPINE_VER-aarch64.tar.gz" \
 	minirootfs.tar.gz "$MINIROOTFS_SHA256"
 
-# x86_64 apk.static, from the current apk-tools-static package of the same branch
+# x86_64 apk.static, from the current apk-tools-static package of the same branch. The package's
+# version moves, so no checksum can be pinned: the program carries Alpine's signature, checked
+# with the key from the (pinned) minirootfs before it is ever run.
 if [ ! -x apk.static ]; then
 	idx=$(curl -fsSL "$MIRROR/$ALPINE_BRANCH/main/x86_64/APKINDEX.tar.gz" | tar -xzO APKINDEX)
 	ver=$(printf '%s\n' "$idx" | awk -v RS= '/\nP:apk-tools-static\n/' | sed -n 's/^V://p')
+	rm -f apk-tools-static.apk
 	fetch "$MIRROR/$ALPINE_BRANCH/main/x86_64/apk-tools-static-$ver.apk" apk-tools-static.apk -
-	tar -xzf apk-tools-static.apk sbin/apk.static 2>/dev/null
-	mv sbin/apk.static apk.static && rmdir sbin
+	rm -rf verify && mkdir verify
+	tar -xzf apk-tools-static.apk -C verify sbin 2>/dev/null
+	tar -xzf minirootfs.tar.gz -C verify ./usr/share/apk/keys
+	signed=(verify/sbin/apk.static.SIGN.RSA.sha256.*.rsa.pub)
+	key=verify/usr/share/apk/keys/x86_64/${signed[0]##*.SIGN.RSA.sha256.}
+	openssl dgst -sha256 -verify "$key" -signature "${signed[0]}" verify/sbin/apk.static >/dev/null ||
+		{ echo "fetch-alpine: apk.static: bad or missing signature" >&2; exit 1; }
+	mv verify/sbin/apk.static apk.static && rm -rf verify
 fi

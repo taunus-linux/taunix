@@ -59,8 +59,10 @@ fn same(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
+/// Is a passcode set? A record that is there but cannot be read counts: it locks, no code opens
+/// it.
 pub fn enabled_in(dir: &Path) -> bool {
-    record(dir).is_some()
+    !matches!(file(dir).symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
 }
 /// Number of digits, when known (then the lock screen submits by itself).
 pub fn length_in(dir: &Path) -> Option<usize> {
@@ -69,7 +71,7 @@ pub fn length_in(dir: &Path) -> Option<usize> {
 /// True if `code` is right, or no passcode is set.
 pub fn check_in(dir: &Path, code: &str) -> bool {
     match record(dir) {
-        None => true,
+        None => !enabled_in(dir),
         Some(r) => same(&derive(code, &r.salt, r.rounds), &r.hash),
     }
 }
@@ -147,6 +149,14 @@ mod tests {
         set_in(d.path(), None).unwrap();
         set_in(d.path(), None).unwrap();
         assert!(!enabled_in(d.path()));
+    }
+
+    #[test]
+    fn a_corrupt_record_stays_locked() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(file(d.path()), "{half").unwrap();
+        assert!(enabled_in(d.path()));
+        assert!(!check_in(d.path(), "1234") && !check_in(d.path(), ""));
     }
 
     #[test]

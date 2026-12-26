@@ -56,7 +56,7 @@ use effects::{close_window, open_window, root_service, serve_window};
 #[cfg(test)]
 use requests::sign_for;
 use requests::{handle, Act, Peer};
-use std::io::{Read, Write};
+use std::io::Write;
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -111,27 +111,7 @@ fn fail(e: &str) -> ! {
 fn signing_key(dir: &Path) -> std::io::Result<SigningKey> {
     std::fs::create_dir_all(dir)?;
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
-    let p = dir.join("seed");
-    if let Ok(b) = std::fs::read(&p) {
-        if let Ok(s) = <[u8; 32]>::try_from(b.as_slice()) {
-            return Ok(SigningKey::from_bytes(&s));
-        }
-    }
-    let mut seed = [0u8; 32];
-    std::fs::File::open("/dev/urandom")?.read_exact(&mut seed)?;
-    let tmp = dir.join(".seed.tmp");
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(&tmp)?;
-        f.write_all(&seed)?;
-        f.sync_all()?;
-    }
-    std::fs::rename(&tmp, &p)?;
+    let seed = taunus_keyd::secret::load_or_create(&dir.join("seed"))?;
     Ok(SigningKey::from_bytes(&seed))
 }
 

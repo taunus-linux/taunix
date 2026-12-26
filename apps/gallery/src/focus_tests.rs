@@ -184,6 +184,27 @@ fn removed_row_gives_way_to_its_neighbour() {
 }
 
 #[test]
+fn removed_row_in_a_scrolled_list_gives_way_to_its_neighbour() {
+    let ui = show(|| FocusRows::new().unwrap(), true);
+    let rows = Rc::new(slint::VecModel::from(
+        (0..5).map(|i| slint::SharedString::from(format!("r{i}"))).collect::<Vec<_>>(),
+    ));
+    ui.set_rows(rows.clone().into());
+    let w = ui.window();
+    tick(w);
+    taunus_focus::settle(w);
+    keys(w, &[Key::DownArrow, Key::DownArrow]);
+    assert_eq!(at(w), "r2");
+    // scrolled without the engine looking
+    ui.set_scrolled(120.0);
+    draw(w);
+    rows.remove(2);
+    tick(w);
+    taunus_focus::settle(w);
+    assert_eq!(at(w), "r3");
+}
+
+#[test]
 fn text_input_keeps_its_caret_and_lets_go_at_the_ends() {
     let ui = show(|| FocusText::new().unwrap(), true);
     let w = ui.window();

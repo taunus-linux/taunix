@@ -10,6 +10,9 @@ use taunus_skills_api::{client, honest};
 
 /// Tool calls per question.
 const MAX_CALLS: usize = 6;
+/// Requests per question: a model that goes on calling tools after being told to answer is given
+/// up on.
+const MAX_ROUNDS: usize = MAX_CALLS + 2;
 /// Highest number of calls taken from one answer's stream.
 const MAX_STREAMED: usize = 32;
 /// Of one result, for the model (~500 tokens).
@@ -114,7 +117,7 @@ pub(crate) fn run(
 ) -> Result<Option<f64>, String> {
     let mut calls = 0;
     let (mut said, mut acted) = (String::new(), false);
-    loop {
+    for _ in 0..MAX_ROUNDS {
         let turn = s.chat_until(msgs, extra, stop, None, &mut |piece| {
             said.push_str(piece);
             on_text(piece);
@@ -139,6 +142,7 @@ pub(crate) fn run(
             msgs.push(json!({"role": "tool", "tool_call_id": a["id"], "content": cut(text)}));
         }
     }
+    Err("The model kept calling tools and gave no answer.".to_string())
 }
 
 /// The calls as the assistant message lists them; a call without an id gets one.

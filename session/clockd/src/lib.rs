@@ -151,20 +151,26 @@ impl Alarm {
 
     /// "Once", "Every day", "Weekdays", "Weekends", "Mon, Wed, Fri"
     pub fn days_text(&self) -> String {
-        const N: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
         match self.days {
             [false, false, false, false, false, false, false] => taunus_i18n::t!("clock.once"),
             [true, true, true, true, true, true, true] => taunus_i18n::t!("clock.every-day"),
             [true, true, true, true, true, false, false] => taunus_i18n::t!("clock.weekdays"),
             [false, false, false, false, false, true, true] => taunus_i18n::t!("clock.weekends"),
-            d => N
-                .iter()
-                .zip(d)
-                .filter(|(_, on)| *on)
-                .map(|(n, _)| *n)
-                .collect::<Vec<_>>()
-                .join(", "),
+            d => (0..7).filter(|&i| d[i]).map(day_short).collect::<Vec<_>>().join(", "),
         }
+    }
+}
+
+/// "Mon" … "Sun" (0: Monday).
+pub fn day_short(day: usize) -> String {
+    match day {
+        0 => taunus_i18n::t!("clock.mon"),
+        1 => taunus_i18n::t!("clock.tue"),
+        2 => taunus_i18n::t!("clock.wed"),
+        3 => taunus_i18n::t!("clock.thu"),
+        4 => taunus_i18n::t!("clock.fri"),
+        5 => taunus_i18n::t!("clock.sat"),
+        _ => taunus_i18n::t!("clock.sun"),
     }
 }
 

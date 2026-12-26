@@ -101,14 +101,15 @@ impl Service {
         self.child.as_ref().map(|(c, _)| c.id())
     }
 
-    /// SIGTERM to its process group, SIGKILL if it is still there after a moment.
+    /// SIGTERM to its process group, SIGKILL if any of it is still there after a moment.
     pub fn stop(mut self) {
         let Some((mut c, _)) = self.child.take() else { return };
         let pg = c.id() as i32;
         unsafe { libc::kill(-pg, libc::SIGTERM) };
         let until = Instant::now() + STOP_GRACE;
         while Instant::now() < until {
-            if let Ok(Some(_)) = c.try_wait() {
+            // the leader reaped, and signal 0 finds nobody else in the group
+            if matches!(c.try_wait(), Ok(Some(_))) && unsafe { libc::kill(-pg, 0) } != 0 {
                 eprintln!("taunus-servicesd: {} stopped", self.manifest.id);
                 return;
             }
@@ -170,6 +171,30 @@ mod tests {
         s.stop();
         assert!(t0.elapsed() < STOP_GRACE);
         assert_ne!(unsafe { libc::kill(pid, 0) }, 0, "gone");
+    }
+
+    #[test]
+    fn stop_kills_members_that_ignore_sigterm() {
+        let t = tempfile::tempdir().unwrap();
+        let script = "(trap '' TERM; exec sleep 30) &\necho $! > child\nwait\n";
+        let mut s = service(t.path(), script, false);
+        s.tick();
+        let child = t.path().join("com.example.T/child");
+        let read = || std::fs::read_to_string(&child).ok()?.trim().parse::<i32>().ok();
+        let until = Instant::now() + Duration::from_secs(5);
+        while read().is_none() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let pid = read().unwrap();
+        s.stop();
+        // gone, or a zombie its new parent has not collected yet (SIGKILL takes a moment)
+        let stat = || std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+        let dead = || stat().is_empty() || stat().contains(") Z ");
+        let until = Instant::now() + Duration::from_secs(2);
+        while !dead() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(dead(), "still running: {}", stat());
     }
 
     #[test]

@@ -1,5 +1,5 @@
 //! Per-process and per-window navigation state (one UI thread: thread-local).
-use crate::pick::Rect;
+use crate::place::Place;
 use i_slint_core::item_tree::{ItemRc, ItemWeak};
 use i_slint_core::window::{WindowAdapter, WindowInner};
 use std::cell::RefCell;
@@ -19,7 +19,9 @@ pub struct Win {
     pub history: VecDeque<ItemWeak>,
     /// the focus the engine saw last, and where it was
     pub last: ItemWeak,
-    pub last_rect: Option<Rect>,
+    pub last_place: Option<std::rc::Rc<Place>>,
+    /// watchdog ticks in a row that found the focus out of reach
+    pub lost: u8,
     pub last_trap: ItemWeak,
     /// the stop under the last pointer press
     pub anchor: ItemWeak,

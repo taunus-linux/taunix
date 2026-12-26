@@ -17,6 +17,7 @@ mod hook;
 pub mod keys;
 mod nav;
 pub mod pick;
+mod place;
 mod pre_key;
 mod scroll;
 mod state;

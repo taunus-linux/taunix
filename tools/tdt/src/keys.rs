@@ -119,11 +119,20 @@ pub fn known_hosts() -> PathBuf {
     config_dir("tdt").join("known_hosts")
 }
 
+/// The known_hosts text; empty when there is no file yet.
+fn read_known(file: &std::path::Path) -> io::Result<String> {
+    match fs::read_to_string(file) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        r => r,
+    }
+}
+
 /// Compare the device key of `host` (role `u`/`r`) with the remembered one; remember it the first
 /// time. Err: it changed (another device, a reset device, or someone in between).
 pub fn pin(file: &std::path::Path, host: &str, role: u8, key: &[u8; 32]) -> Result<Pin, String> {
     let role = (role as char).to_string();
-    let text = fs::read_to_string(file).unwrap_or_default();
+    // an unreadable list is not an empty one: the key would be taken for a new one
+    let text = read_known(file).map_err(|e| format!("{}: {e}", file.display()))?;
     for l in text.lines() {
         let f: Vec<&str> = l.split_whitespace().collect();
         if let [h, r, k] = f[..] {
@@ -154,7 +163,7 @@ pub fn pin(file: &std::path::Path, host: &str, role: u8, key: &[u8; 32]) -> Resu
 
 /// Forget the device keys of `host`; true if there were any.
 pub fn forget(file: &std::path::Path, host: &str) -> io::Result<bool> {
-    let text = fs::read_to_string(file).unwrap_or_default();
+    let text = read_known(file)?;
     let keep: Vec<&str> =
         text.lines().filter(|l| l.split_whitespace().next() != Some(host)).collect();
     let gone = keep.len() != text.lines().count();
@@ -182,6 +191,16 @@ mod tests {
         assert!(!verify(&public, &client_message(b'u', &dev, &n2, &n2), &sig));
         // the daemon's own answer is no client signature
         assert_ne!(client_message(b'u', &dev, &n1, &n2), device_message(b'u', &dev, &n1, &n2));
+    }
+
+    #[test]
+    fn unreadable_known_hosts_pins_nothing() {
+        let f = std::env::temp_dir().join(format!("tdt-unreadable-{}", std::process::id()));
+        fs::write(&f, [0xff, 0xfe]).unwrap();
+        assert!(pin(&f, "h", b'u', &[1; 32]).is_err());
+        assert!(forget(&f, "h").is_err());
+        assert_eq!(fs::read(&f).unwrap(), [0xff, 0xfe]);
+        fs::remove_file(&f).unwrap();
     }
 
     #[test]

@@ -40,6 +40,9 @@ fn try_read(path: &Path) -> Result<Option<Value>, String> {
 fn read(path: &Path) -> Option<Value> {
     try_read(path).unwrap_or_else(|e| {
         eprintln!("taunus-chat: {e}");
+        if let Err(e) = taunus_core::paths::set_aside(path) {
+            eprintln!("taunus-chat: {}: not set aside: {e}", path.display());
+        }
         None
     })
 }
@@ -170,6 +173,16 @@ mod tests {
         c.ask("unanswered".into());
         c.pop();
         assert_eq!((c.titles(), c.current), (vec!["second".to_string()], None));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_broken_file_is_not_overwritten() {
+        let dir = std::env::temp_dir().join(format!("taunus-chats-keep-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("chats.json"), "{broken").unwrap();
+        Chats::load(&dir).save(&dir).unwrap();
+        assert_eq!(std::fs::read(dir.join("chats.json.broken")).unwrap(), b"{broken");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

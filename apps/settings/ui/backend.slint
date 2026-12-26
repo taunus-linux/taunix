@@ -21,7 +21,7 @@ export struct NetRow {
     error: bool,
 }
 
-export struct InfoRow { label: string, value: string }
+export struct InfoRow { label: string, value: string, is-device-name: bool }
 
 export struct PhoneRow { id: string, name: string, line: string }
 
@@ -181,6 +181,7 @@ export global Backend {
     in property <bool> wifi-available: true;
     in property <bool> wifi-on;
     in property <string> wifi-status;
+    in property <bool> wifi-connected;
     in property <[NetRow]> wifi-rows;
     callback set-wifi(bool);
     callback wifi-tap(string);

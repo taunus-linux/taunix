@@ -80,7 +80,9 @@ fn answer(reply: &Reply, convo: &[(String, String)], stop: &Arc<AtomicBool>) -> 
     let extra = llm::installed().map(|m| m.extra).unwrap_or("");
     let guard = SERVER.lock().unwrap();
     if ONLINE.load(Ordering::Relaxed) {
-        return answer_online(reply, convo);
+        // nobody else is to wait for an online answer
+        drop(guard);
+        return answer_online(reply, convo, stop);
     }
     let Some(server) = guard.as_ref() else { return Err(t!("chat.not-running")) };
     server.chat(
@@ -101,8 +103,8 @@ fn answer(reply: &Reply, convo: &[(String, String)], stop: &Arc<AtomicBool>) -> 
     )
 }
 
-fn answer_online(reply: &Reply, convo: &[(String, String)]) -> Outcome {
-    let r = online::ask(convo, &mut |ev| {
+fn answer_online(reply: &Reply, convo: &[(String, String)], stop: &Arc<AtomicBool>) -> Outcome {
+    let r = online::ask(convo, stop, &mut |ev| {
         match ev {
             online::Event::Text(piece) => reply.piece(piece),
             online::Event::Thinking(piece) => reply.work.lock().unwrap().thinking(piece),
@@ -113,6 +115,10 @@ fn answer_online(reply: &Reply, convo: &[(String, String)]) -> Outcome {
         }
         reply.show();
     });
+    // stopped: what came so far stays
+    if stop.load(Ordering::Relaxed) {
+        return Ok(None);
+    }
     // the final answer is the one to keep (Claude's comes only there)
     r.map(|text| {
         *reply.text.lock().unwrap() = text;

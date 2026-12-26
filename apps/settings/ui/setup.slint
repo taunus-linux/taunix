@@ -19,7 +19,7 @@ export component SetupFlow inherits FocusTrap {
     property <float> leave: root.finishing ? 1 : 0;
     animate leave { duration: 700ms; easing: cubic-bezier(0.2, 0, 0, 1); }
     // steps that may be skipped say so until they are done
-    property <string> next-label: Backend.setup-page == 0 && Backend.wifi-status != "Connected"
+    property <string> next-label: Backend.setup-page == 0 && !Backend.wifi-connected
         ? @tr("common.skip") : @tr("common.next");
     property <bool> can-next: !root.busy && (Backend.setup-page != 5 || Backend.pc-enabled);
     // Back (the remote's, Esc): one step back

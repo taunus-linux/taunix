@@ -1,6 +1,8 @@
 //! Which services start, and the settings they need before their first start.
 use crate::TAG;
 use std::path::Path;
+use taunus_core::paths::write_atomic;
+use taunus_system::owner::as_owner;
 use taunus_system::{log_failure, run};
 
 /// Add the OpenRC services to their runlevels.
@@ -82,21 +84,26 @@ fn add_keys(current: &str, seed: &str) -> Option<String> {
 }
 
 /// Debug images carry the build PC's tdt key.
-pub fn authorize_debug_keys(user: &str, home: &str) {
+pub fn authorize_debug_keys(home: &str) {
     let Ok(seed) = std::fs::read_to_string("/usr/local/share/taunus/tdt-debug-authorized") else {
         return;
     };
-    let cfg = format!("{home}/.config/taunus");
-    run(&["install", "-d", "-m", "700", "-o", user, "-g", user, &cfg]);
-    let auth = format!("{cfg}/tdt-authorized");
-    let current = std::fs::read_to_string(&auth).unwrap_or_default();
-    let Some(keys) = add_keys(&current, &seed) else { return };
-    match std::fs::write(&auth, keys) {
-        Ok(()) => {
-            run(&["chown", &format!("{user}:{user}"), &auth]);
-            run(&["chmod", "600", &auth]);
-        }
-        Err(e) => log_failure::<()>(TAG, &auth, Err(e)),
+    let dir = Path::new(home).join(".config/taunus");
+    let written = as_owner(Path::new(home), || write_keys(&dir, &seed)).and_then(|r| r);
+    log_failure(TAG, &dir.join("tdt-authorized").to_string_lossy(), written);
+}
+
+fn write_keys(dir: &Path, seed: &str) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+    let auth = dir.join("tdt-authorized");
+    let current = match std::fs::read_to_string(&auth) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        r => r?,
+    };
+    match add_keys(&current, seed) {
+        Some(keys) => write_atomic(&auth, keys.as_bytes(), Some(0o600)),
+        None => Ok(()),
     }
 }
 
@@ -115,6 +122,19 @@ pub fn step_clock_on_start() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_planted_link_is_replaced_not_followed() {
+        let d = tempfile::tempdir().unwrap();
+        let target = d.path().join("target");
+        std::fs::write(&target, "old pc\n").unwrap();
+        let dir = d.path().join("config");
+        std::fs::create_dir(&dir).unwrap();
+        std::os::unix::fs::symlink(&target, dir.join("tdt-authorized")).unwrap();
+        write_keys(&dir, "k1 pc\n").unwrap();
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "old pc\n");
+        assert!(!dir.join("tdt-authorized").is_symlink());
+    }
 
     #[test]
     fn keys_are_added_once() {

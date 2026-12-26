@@ -8,6 +8,7 @@ mod service;
 mod shot;
 mod state;
 mod view;
+mod words;
 
 use chrono::{Duration as Days, NaiveDate};
 use slint::ComponentHandle;

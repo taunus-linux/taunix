@@ -95,7 +95,7 @@ impl Shell {
         l.code.push_str(d);
         let ui = &self.w.lock;
         ui.set_wrong(false);
-        if ui.get_message() == "Wrong passcode" {
+        if ui.get_message() == t!("lock.wrong-passcode") {
             ui.set_message("".into());
         }
         ui.set_filled(l.code.len() as i32);
@@ -119,7 +119,7 @@ impl Shell {
         let msg = match v {
             Verdict::Right(_) => return self.unlock(),
             Verdict::Refused(r) if r == "nopasscode" => return self.unlock(),
-            Verdict::Wrong => "Wrong passcode".to_string(),
+            Verdict::Wrong => t!("lock.wrong-passcode"),
             Verdict::Wait(secs) => {
                 self.lock.until = Some(Instant::now() + Duration::from_secs(secs));
                 String::new()

@@ -11,6 +11,9 @@ impl Daemon {
             Ev::Msg(cid, v) => self.handle(cid, v),
             Ev::Gone(cid) => {
                 self.clients.remove(&cid);
+                if let Some(gone) = self.asking.remove(&cid) {
+                    gone.store(true, Ordering::Relaxed);
+                }
             }
             Ev::Synced(out) => self.synced(out),
             Ev::Checked(cid, req, r) => self.checked(cid, req, r),

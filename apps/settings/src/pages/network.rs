@@ -94,7 +94,6 @@ fn bt_rows(b: &net::Bluetooth) -> Vec<NetRow> {
         .collect()
 }
 
-// "Connected" stays English: setup.slint compares the Wi-Fi status with it.
 fn wifi_status(w: &net::Wifi) -> String {
     if !w.available {
         t!("network.no-wifi")
@@ -105,7 +104,7 @@ fn wifi_status(w: &net::Wifi) -> String {
     } else if w.connecting {
         t!("network.connecting")
     } else if w.connected.is_some() {
-        "Connected".into()
+        t!("network.connected")
     } else {
         t!("network.not-connected")
     }
@@ -129,7 +128,9 @@ fn handle(ui: &SettingsWindow, ev: Event) {
         Event::Wifi(w) => {
             b.set_wifi_available(w.available);
             b.set_wifi_on(w.powered);
-            b.set_wifi_status(wifi_status(&w).into());
+            let status = wifi_status(&w);
+            b.set_wifi_connected(status == t!("network.connected"));
+            b.set_wifi_status(status.into());
             b.set_wifi_rows(ModelRc::new(VecModel::from(wifi_rows(&w))));
         }
         Event::Bluetooth(bt) => {
@@ -179,6 +180,7 @@ pub fn connect(ui: &SettingsWindow) -> net::Net {
             let b = ui.global::<Backend>();
             b.set_ask_password("".into());
             if ok {
+                b.set_wifi_connected(false);
                 b.set_wifi_status(t!("network.connecting").into());
             }
         }

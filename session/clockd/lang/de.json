@@ -1,12 +1,19 @@
 {
   "clock.every-day": "Every day",
+  "clock.fri": "Fr",
+  "clock.mon": "Mo",
   "clock.once": "Once",
+  "clock.sat": "Sa",
+  "clock.sun": "So",
+  "clock.thu": "Do",
   "clock.timer": "Timer",
+  "clock.tue": "Di",
   "clock.until-d-h": "in {} d {} h",
   "clock.until-h": "in {} h",
   "clock.until-h-min": "in {} h {} min",
   "clock.until-min": "in {} min",
   "clock.until-minute": "in less than a minute",
+  "clock.wed": "Mi",
   "clock.weekdays": "Weekdays",
   "clock.weekends": "Weekends"
 }

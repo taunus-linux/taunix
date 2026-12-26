@@ -147,7 +147,11 @@ export component EditPage inherits ClockPage {
             padding: 16px;
             spacing: 8px;
             alignment: space-between;
-            for d[i] in ["M", "T", "W", "T", "F", "S", "S"]: DayToggle {
+            for d[i] in [
+                @tr("alarm.letter-mon"), @tr("alarm.letter-tue"), @tr("alarm.letter-wed"),
+                @tr("alarm.letter-thu"), @tr("alarm.letter-fri"), @tr("alarm.letter-sat"),
+                @tr("alarm.letter-sun"),
+            ]: DayToggle {
                 letter: d;
                 on: Clock.edit-days[i];
                 clicked => { Clock.toggle-day(i); }

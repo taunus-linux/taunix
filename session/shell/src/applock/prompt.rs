@@ -145,7 +145,7 @@ impl Shell {
         a.code.push_str(d);
         let ui = &self.w.auth;
         ui.set_wrong(false);
-        if ui.get_message() == "Wrong passcode" {
+        if ui.get_message() == t!("lock.wrong-passcode") {
             ui.set_message("".into());
         }
         ui.set_filled(a.code.len() as i32);
@@ -184,7 +184,8 @@ impl Shell {
                 let ui = &self.w.auth;
                 ui.set_filled(0);
                 ui.set_wrong(true);
-                ui.set_message(if wait { "" } else { "Wrong passcode" }.into());
+                let message = if wait { String::new() } else { t!("lock.wrong-passcode") };
+                ui.set_message(message.into());
                 self.auth_tick();
                 return;
             }

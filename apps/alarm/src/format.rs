@@ -2,7 +2,17 @@
 use taunus_clockd::Clock as Model_;
 use taunus_i18n::t;
 
-const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+fn day(weekday: usize) -> String {
+    match weekday {
+        0 => t!("alarm.mon"),
+        1 => t!("alarm.tue"),
+        2 => t!("alarm.wed"),
+        3 => t!("alarm.thu"),
+        4 => t!("alarm.fri"),
+        5 => t!("alarm.sat"),
+        _ => t!("alarm.sun"),
+    }
+}
 
 pub fn hhmm(h: u32, m: u32) -> String {
     format!("{h:02}:{m:02}")
@@ -36,7 +46,7 @@ pub fn next_text(c: &Model_, now: i64) -> String {
             let day = if t - now < 24 * 3_600_000 && wd == taunus_clockd::weekday(now) {
                 String::new()
             } else {
-                format!("{} ", DAYS[wd])
+                format!("{} ", day(wd))
             };
             t!("alarm.next", day, hhmm(h, m), taunus_clockd::until_text(t - now))
         }

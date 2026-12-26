@@ -65,6 +65,7 @@ pub fn state() -> zbus::Result<State> {
 /// Saves "always" or not, then tells `ldropd`. Fails with a message when either does; if only
 /// `ldropd` failed, the setting stays saved and [`keep`] applies it later.
 pub fn set(choice: Choice) -> Result<(), String> {
+    let _held = turn().map_err(|e| e.to_string())?;
     Settings::save([(ALWAYS.to_string(), (choice == Choice::Always).into())])
         .map_err(|e| e.to_string())?;
     match choice {
@@ -75,15 +76,30 @@ pub fn set(choice: Choice) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
+/// Changing what `ldropd` shows: one program at a time, so that a renewal of "always" cannot
+/// arrive after an "off" given meanwhile.
+fn turn() -> std::io::Result<std::fs::File> {
+    taunus_core::paths::lock("taunus-quickshare")
+}
+
+/// Tell `ldropd` again, when "always" is (still) asked for.
+fn renew() -> Option<String> {
+    let _held = match turn() {
+        Ok(f) => f,
+        Err(e) => return Some(e.to_string()),
+    };
+    Settings::load().bool(ALWAYS).then(|| {
+        // not running yet or restarting: the next round has it
+        tell("everyone", FOREVER).map_or_else(|e| e.to_string(), |()| "visible".to_string())
+    })
+}
+
 /// Holds "always" up, on a thread of its own. Asking again changes nothing when all is well.
 pub fn keep() {
     std::thread::spawn(|| {
         let mut said = String::new();
         loop {
-            if Settings::load().bool(ALWAYS) {
-                // not running yet or restarting: the next round has it
-                let result = tell("everyone", FOREVER)
-                    .map_or_else(|e| e.to_string(), |()| "visible".to_string());
+            if let Some(result) = renew() {
                 if result != said {
                     eprintln!("quick share, always: {result}");
                     said = result;
