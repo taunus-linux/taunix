@@ -1,3 +1,0 @@
-# Samsung's sm5713 fuel gauge fires power_supply uevents every 10s, which otherwise keeps
-# udev-settle waiting 120s.
-udev_settle_timeout=5

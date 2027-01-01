@@ -2,3 +2,263 @@
 	path = third_party/ldrop
 	url = https://github.com/Hinterhaeltiger/ldrop
 	branch = m5
+[submodule "apps/alarm"]
+	path = apps/alarm
+	url = https://github.com/taunus-linux/taunus-alarm
+	branch = main
+[submodule "apps/browser"]
+	path = apps/browser
+	url = https://github.com/taunus-linux/taunus-browser
+	branch = main
+[submodule "apps/calendar"]
+	path = apps/calendar
+	url = https://github.com/taunus-linux/taunus-calendar
+	branch = main
+[submodule "apps/chat"]
+	path = apps/chat
+	url = https://github.com/taunus-linux/taunus-chat
+	branch = main
+[submodule "apps/files"]
+	path = apps/files
+	url = https://github.com/taunus-linux/taunus-files
+	branch = main
+[submodule "apps/gallery"]
+	path = apps/gallery
+	url = https://github.com/taunus-linux/taunus-gallery
+	branch = main
+[submodule "apps/hello"]
+	path = apps/hello
+	url = https://github.com/taunus-linux/taunus-hello
+	branch = main
+[submodule "apps/settings"]
+	path = apps/settings
+	url = https://github.com/taunus-linux/taunus-settings
+	branch = main
+[submodule "devices/athena"]
+	path = devices/athena
+	url = https://github.com/taunus-linux/taunus-device-athena
+	branch = main
+[submodule "devices/rpi4"]
+	path = devices/rpi4
+	url = https://github.com/taunus-linux/taunus-device-rpi4
+	branch = main
+[submodule "devices/rpi4-touch"]
+	path = devices/rpi4-touch
+	url = https://github.com/taunus-linux/taunus-device-rpi4-touch
+	branch = main
+[submodule "devices/tabs6lite"]
+	path = devices/tabs6lite
+	url = https://github.com/taunus-linux/taunus-device-tabs6lite
+	branch = main
+[submodule "libs/framework/app-build"]
+	path = libs/framework/app-build
+	url = https://github.com/taunus-linux/taunus-app-build
+	branch = main
+[submodule "libs/framework/app"]
+	path = libs/framework/app
+	url = https://github.com/taunus-linux/taunus-app
+	branch = main
+[submodule "libs/framework/ui"]
+	path = libs/framework/ui
+	url = https://github.com/taunus-linux/taunus-ui
+	branch = main
+[submodule "libs/mali"]
+	path = libs/mali
+	url = https://github.com/taunus-linux/taunus-mali
+	branch = main
+[submodule "libs/media/camera"]
+	path = libs/media/camera
+	url = https://github.com/taunus-linux/taunus-camera
+	branch = main
+[submodule "libs/media/llm"]
+	path = libs/media/llm
+	url = https://github.com/taunus-linux/taunus-llm
+	branch = main
+[submodule "libs/media/player"]
+	path = libs/media/player
+	url = https://github.com/taunus-linux/taunus-player
+	branch = main
+[submodule "libs/media/ringtones"]
+	path = libs/media/ringtones
+	url = https://github.com/taunus-linux/taunus-ringtones
+	branch = main
+[submodule "libs/media/speech"]
+	path = libs/media/speech
+	url = https://github.com/taunus-linux/taunus-speech
+	branch = main
+[submodule "libs/platform/companion-ipc"]
+	path = libs/platform/companion-ipc
+	url = https://github.com/taunus-linux/taunus-companion-ipc
+	branch = main
+[submodule "libs/platform/companion-proto"]
+	path = libs/platform/companion-proto
+	url = https://github.com/taunus-linux/taunus-companion-proto
+	branch = main
+[submodule "libs/platform/core"]
+	path = libs/platform/core
+	url = https://github.com/taunus-linux/taunus-core
+	branch = main
+[submodule "libs/platform/device"]
+	path = libs/platform/device
+	url = https://github.com/taunus-linux/taunus-device
+	branch = main
+[submodule "libs/platform/devtools"]
+	path = libs/platform/devtools
+	url = https://github.com/taunus-linux/taunus-devtools
+	branch = main
+[submodule "libs/platform/fb"]
+	path = libs/platform/fb
+	url = https://github.com/taunus-linux/taunus-fb
+	branch = main
+[submodule "libs/platform/fs"]
+	path = libs/platform/fs
+	url = https://github.com/taunus-linux/taunus-fs
+	branch = main
+[submodule "libs/platform/net"]
+	path = libs/platform/net
+	url = https://github.com/taunus-linux/taunus-net
+	branch = main
+[submodule "libs/platform/perf"]
+	path = libs/platform/perf
+	url = https://github.com/taunus-linux/taunus-perf
+	branch = main
+[submodule "libs/platform/privacy"]
+	path = libs/platform/privacy
+	url = https://github.com/taunus-linux/taunus-privacy
+	branch = main
+[submodule "libs/platform/quickshare"]
+	path = libs/platform/quickshare
+	url = https://github.com/taunus-linux/taunus-quickshare
+	branch = main
+[submodule "libs/platform/settings-api"]
+	path = libs/platform/settings-api
+	url = https://github.com/taunus-linux/taunus-settings-api
+	branch = main
+[submodule "libs/platform/skills"]
+	path = libs/platform/skills
+	url = https://github.com/taunus-linux/taunus-skills-api
+	branch = main
+[submodule "libs/platform/wl"]
+	path = libs/platform/wl
+	url = https://github.com/taunus-linux/taunus-wl
+	branch = main
+[submodule "libs/ui/focus"]
+	path = libs/ui/focus
+	url = https://github.com/taunus-linux/taunus-focus
+	branch = main
+[submodule "libs/ui/i18n"]
+	path = libs/ui/i18n
+	url = https://github.com/taunus-linux/taunus-i18n
+	branch = main
+[submodule "libs/ui/kbd"]
+	path = libs/ui/kbd
+	url = https://github.com/taunus-linux/taunus-kbd
+	branch = main
+[submodule "libs/ui/map"]
+	path = libs/ui/map
+	url = https://github.com/taunus-linux/taunus-map
+	branch = main
+[submodule "libs/ui/nav"]
+	path = libs/ui/nav
+	url = https://github.com/taunus-linux/taunus-nav
+	branch = main
+[submodule "libs/ui/theme"]
+	path = libs/ui/theme
+	url = https://github.com/taunus-linux/taunus-theme
+	branch = main
+[submodule "libs/ui/wallpaper"]
+	path = libs/ui/wallpaper
+	url = https://github.com/taunus-linux/taunus-wallpaper
+	branch = main
+[submodule "sdk"]
+	path = sdk
+	url = https://github.com/taunus-linux/sdk
+	branch = main
+[submodule "session/accounts"]
+	path = session/accounts
+	url = https://github.com/taunus-linux/taunus-accounts
+	branch = main
+[submodule "session/cast"]
+	path = session/cast
+	url = https://github.com/taunus-linux/taunus-cast
+	branch = main
+[submodule "session/clockd"]
+	path = session/clockd
+	url = https://github.com/taunus-linux/taunus-clockd
+	branch = main
+[submodule "session/companion"]
+	path = session/companion
+	url = https://github.com/taunus-linux/taunus-companion
+	branch = main
+[submodule "session/services"]
+	path = session/services
+	url = https://github.com/taunus-linux/taunus-services
+	branch = main
+[submodule "session/shell"]
+	path = session/shell
+	url = https://github.com/taunus-linux/taunus-shell
+	branch = main
+[submodule "session/skills"]
+	path = session/skills
+	url = https://github.com/taunus-linux/taunus-skills
+	branch = main
+[submodule "session/voice"]
+	path = session/voice
+	url = https://github.com/taunus-linux/taunus-voice
+	branch = main
+[submodule "skills/org.taunus.power"]
+	path = skills/org.taunus.power
+	url = https://github.com/taunus-linux/taunus-skill-power
+	branch = main
+[submodule "skills/org.taunus.settings"]
+	path = skills/org.taunus.settings
+	url = https://github.com/taunus-linux/taunus-skill-settings
+	branch = main
+[submodule "skills/org.taunus.weather"]
+	path = skills/org.taunus.weather
+	url = https://github.com/taunus-linux/taunus-skill-weather
+	branch = main
+[submodule "system/keyd"]
+	path = system/keyd
+	url = https://github.com/taunus-linux/taunus-keyd
+	branch = main
+[submodule "system/link"]
+	path = system/link
+	url = https://github.com/taunus-linux/taunus-link
+	branch = main
+[submodule "system/pinpad"]
+	path = system/pinpad
+	url = https://github.com/taunus-linux/taunus-pinpad
+	branch = main
+[submodule "system/services"]
+	path = system/services
+	url = https://github.com/taunus-linux/taunus-system
+	branch = main
+[submodule "system/splash"]
+	path = system/splash
+	url = https://github.com/taunus-linux/taunus-splash
+	branch = main
+[submodule "tools/apigen"]
+	path = tools/apigen
+	url = https://github.com/taunus-linux/apigen
+	branch = main
+[submodule "tools/cargo-taunus"]
+	path = tools/cargo-taunus
+	url = https://github.com/taunus-linux/cargo-taunus
+	branch = main
+[submodule "tools/ota-mirror"]
+	path = tools/ota-mirror
+	url = https://github.com/taunus-linux/taunus-ota-mirror
+	branch = main
+[submodule "tools/tdt"]
+	path = tools/tdt
+	url = https://github.com/taunus-linux/tdt
+	branch = main
+[submodule "tools/wallpaper-web"]
+	path = tools/wallpaper-web
+	url = https://github.com/taunus-linux/taunus-wallpaper-web
+	branch = main
+[submodule "web"]
+	path = web
+	url = https://github.com/taunus-linux/web
+	branch = main

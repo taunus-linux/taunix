@@ -22,8 +22,8 @@ How to install on each: [Devices](https://docs.taunus-linux.org/devices).
 ## Building
 
 You need a Linux PC with Rust and the `aarch64-unknown-linux-musl` target, and about 30 GB of disk for build output,
-kept outside the repository behind the link `work`. You also need `protoc`. Clone with
-`git clone --recurse-submodules` to get `third_party/ldrop` (Quick Share); `cargo xtask` fetches it if it is missing.
+kept outside the repository behind the link `work`. You also need `protoc`. Every app, service and library is a repository of its own, mounted here as a submodule:
+clone with `git clone --recurse-submodules`, then run `tools/dev-setup.sh`.
 
     ln -sfn /path/to/big/disk work        # where builds go
     cp build.conf.example build.conf      # choose DEVICE and BUILD_TYPE (release or debug)
@@ -55,6 +55,20 @@ kept outside the repository behind the link `work`. You also need `protoc`. Clon
 Each program has its own README. The [developer guide](https://docs.taunus-linux.org/developer) covers the
 architecture, writing apps, the design system and porting to a new device. Open work is in
 [docs/TODO.md](docs/TODO.md), UI rules in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Repositories
+
+Each app, service, library, skill and device under [github.com/taunus-linux](https://github.com/taunus-linux) is
+named like its crate and sits here at the path it is built from (`.gitmodules` lists them). This repository pins
+the commits that belong together; the image, the build tool and `docs/` live here. None of the parts builds alone.
+
+To change something:
+
+    tools/dev-setup.sh                  # once, and after pulls: every submodule on main
+    cd apps/settings                    # edit, commit, push
+    cd ../.. && git add apps/settings   # then commit and push the new pointer here
+
+A change across several parts is one commit in each, then one commit here that moves all their pointers.
 
 ## Contributing
 

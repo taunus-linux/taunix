@@ -1,3 +1,0 @@
-# DRAFT (docs/ports/tabs6lite.md): the Himax touch panel. No calibration matrix yet: the tablet's
-# orientation is TBD.
-ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="sec_touchscreen", ENV{ID_INPUT_TOUCHSCREEN}="1"

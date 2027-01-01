@@ -1,1 +1,0 @@
-root=PARTUUID=@PARTUUID@-02 rootfstype=ext4 rootwait rw init=/init console=tty1 console=serial0,115200 loglevel=4

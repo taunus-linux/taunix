@@ -1,3 +1,0 @@
-# taunus-fb-bridge (user pad) opens the touchscreen via evdev directly: the
-# headless labwc session has no seatd input path. pad is in the render group.
-SUBSYSTEM=="input", ATTRS{name}=="sec_touchscreen", GROUP="render", MODE="0660"

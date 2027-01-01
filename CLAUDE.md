@@ -97,6 +97,13 @@ one computer + USB only, no SSH/su/serial login; debug: confirm tap, SSH, serial
 (`tools/tdt/src/keys.rs`); new computers are confirmed on the device. Each daemon has its own key, which the PC pins in
 `~/.config/tdt/known_hosts` (`tdt forget HOST` after a factory reset). The root daemon refuses screenshot/input.
 
+## Repositories
+
+Every app, service, library, skill, device and most tools are git submodules (`.gitmodules`), repositories of the
+same organization named like their crate. Edit in place, on the submodule's `main` (`tools/dev-setup.sh`); commit
+inside the submodule, push it, then commit the moved pointer here. `git grep` from the root needs
+`--recurse-submodules`.
+
 ## Conventions
 
 - Short comments, no essays; match neighbouring style. UI copy says "the device", never "the Show".

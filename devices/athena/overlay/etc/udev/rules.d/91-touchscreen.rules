@@ -1,5 +1,0 @@
-# The ft5x06 already reports landscape screen coordinates, but the compositor
-# (labwc/wlroots, weston too) applies the output's rotate-270 to touch input as
-# well. Pre-rotate to cancel it (libinput normalized coords: u = 1 - y, v = x).
-# Measured with a test window: without this, top-left lands bottom-left.
-SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="generic ft5x06 (3e)", ENV{LIBINPUT_CALIBRATION_MATRIX}="0 -1 1 1 0 0"

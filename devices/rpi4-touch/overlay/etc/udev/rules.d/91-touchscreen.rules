@@ -1,5 +1,0 @@
-# The touch controller of the official 7 inch display reports the panel's own coordinates, which is
-# what the compositor expects: no calibration needed (the identity matrix). If the display is
-# mounted upside down, set rotation = 180 in the profile and turn the matrix to "-1 0 1 0 -1 1"
-# (measure it with a test window).
-SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="generic ft5x06 (79)", ENV{LIBINPUT_CALIBRATION_MATRIX}="1 0 0 0 1 0"

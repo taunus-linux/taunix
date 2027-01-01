@@ -1,7 +1,0 @@
-auto lo
-iface lo inet loopback
-
-# the Ethernet port (a Pi has no USB network to the computer: debug builds are reached over this,
-# with ssh)
-auto eth0
-iface eth0 inet dhcp

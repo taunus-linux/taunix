@@ -76,21 +76,15 @@ pub fn stage(c: &Config) -> Result<bool> {
     ids.sort();
     let mut changed = false;
     for id in &ids {
-        let from = src.join(id);
-        let message =
-            taunus_skills_api::bundle::message(&from).map_err(|e| format!("{id}: {e}"))?;
+        let to = to.join(id);
+        changed |= copy(&src.join(id), &to)?;
+        // signed is what was staged: the skill without its repository's files
+        let message = taunus_skills_api::bundle::message(&to).map_err(|e| format!("{id}: {e}"))?;
         let sig = sign(&pem, &message)?;
-        changed |= copy(&from, &to.join(id))?;
-        let sig_file = to.join(id).join(taunus_skills_api::SIG_FILE);
+        let sig_file = to.join(taunus_skills_api::SIG_FILE);
         if std::fs::read_to_string(&sig_file).ok().as_deref() != Some(sig.as_str()) {
             std::fs::write(&sig_file, &sig).map_err(|e| e.to_string())?;
             changed = true;
-        }
-        // what was staged is what was signed (nothing left over from an older version)
-        if taunus_skills_api::bundle::message(&to.join(id)).map_err(|e| format!("{id}: {e}"))?
-            != message
-        {
-            return Err(format!("{id}: the staged files differ from skills/{id}"));
         }
     }
     for e in std::fs::read_dir(&to).into_iter().flatten().flatten() {
@@ -102,10 +96,20 @@ pub fn stage(c: &Config) -> Result<bool> {
     Ok(changed)
 }
 
-/// `from` into `to` exactly: files that are no longer there are removed.
+/// What a skill has as a repository of its own, which is no part of the skill.
+const REPOSITORY_FILES: [&str; 4] = [".git", ".gitignore", "LICENSE", "README.md"];
+
+fn is_of_repository(name: &std::ffi::OsStr) -> bool {
+    REPOSITORY_FILES.iter().any(|f| name == *f)
+}
+
+/// `from` into `to` exactly, without the repository's files: what is not there (any more) is removed.
 fn copy(from: &Path, to: &Path) -> Result<bool> {
     let mut changed = false;
     for e in std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))?.flatten() {
+        if is_of_repository(&e.file_name()) {
+            continue;
+        }
         let p = e.path();
         if p.is_dir() {
             changed |= copy(&p, &to.join(e.file_name()))?;
@@ -115,7 +119,8 @@ fn copy(from: &Path, to: &Path) -> Result<bool> {
     }
     for e in std::fs::read_dir(to).into_iter().flatten().flatten() {
         let name = e.file_name();
-        if name != taunus_skills_api::SIG_FILE && !from.join(&name).exists() {
+        if name != taunus_skills_api::SIG_FILE
+            && (is_of_repository(&name) || !from.join(&name).exists()) {
             let p = e.path();
             let _ = if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
             changed = true;
@@ -191,6 +196,22 @@ mod tests {
         assert_eq!(std::fs::metadata(&a).unwrap().permissions().mode() & 0o777, 0o700);
         std::fs::remove_dir(a).unwrap();
         std::fs::remove_dir(b).unwrap();
+    }
+
+    #[test]
+    fn repository_files_are_not_staged() {
+        let d = tempfile::tempdir().unwrap();
+        let (from, to) = (d.path().join("from"), d.path().join("to"));
+        std::fs::create_dir_all(&from).unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        for name in ["main.rb", ".git", ".gitignore", "LICENSE", "README.md"] {
+            std::fs::write(from.join(name), name).unwrap();
+        }
+        std::fs::write(to.join("README.md"), "staged by an earlier build").unwrap();
+        super::copy(&from, &to).unwrap();
+        let staged: Vec<_> =
+            std::fs::read_dir(&to).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(staged, ["main.rb"]);
     }
 
     #[test]
