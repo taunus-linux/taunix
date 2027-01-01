@@ -56,7 +56,7 @@ canonical form to agree on). The private key is the GitHub secret `OTA_SIGNING_K
 The public key (raw 32 bytes, base64) is `image/rootfs/usr/share/taunus/update-key.pub`; it is in every image.
 Nothing but CI holds the private key: **the mirror and the CDN never sign anything**, they only copy bytes.
 
-## 2. The mirror (Cloudflare, `tools/ota-mirror/`)
+## 2. The mirror (Cloudflare, `web/ota-mirror/`)
 
 A scheduled Cloudflare Worker copies the newest GitHub release (`github.com/…/releases/latest`: published, not draft,
 not prerelease; never GitHub's API, which rate limits the addresses Workers share) for **every device** into an R2 bucket served at `https://updates.taunus-linux.org`. Layout:

@@ -200,12 +200,13 @@ fn workspace(c: &Config, force: bool) -> Result<()> {
     Ok(())
 }
 
-/// A tool in tools/ (a workspace of its own) and the files outside it that its tests read.
+/// A tool with a workspace of its own and the files outside it that its tests read.
 const TOOLS: &[(&str, &[&str])] =
-    &[("tdt", &[]), ("apigen", &["session", "sdk"]), ("cargo-taunus", &[])];
+    &[("tools/tdt", &[]), ("sdk/apigen", &["session", "sdk"]), ("sdk/cargo-taunus", &[])];
 
-fn tool(c: &Config, force: bool, name: &str, extra: &[&str]) -> Result<()> {
-    let dir = c.root.join("tools").join(name);
+fn tool(c: &Config, force: bool, path: &str, extra: &[&str]) -> Result<()> {
+    let dir = c.root.join(path);
+    let name = path.rsplit('/').next().unwrap_or(path);
     let mut h = Hash::default();
     h.text(&run::output(Command::new("rustc").arg("-V").current_dir(&dir))?).path(&dir)?;
     for e in extra {
@@ -236,7 +237,7 @@ fn tool(c: &Config, force: bool, name: &str, extra: &[&str]) -> Result<()> {
 pub fn all(c: &Config, force: bool) -> Result<()> {
     crate::sdk::generate(c, force)?;
     workspace(c, force)?;
-    TOOLS.iter().try_for_each(|(name, extra)| tool(c, force, name, extra))
+    TOOLS.iter().try_for_each(|(path, extra)| tool(c, force, path, extra))
 }
 
 #[cfg(test)]

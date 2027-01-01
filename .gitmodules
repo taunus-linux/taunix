@@ -2,3 +2,31 @@
 	path = third_party/ldrop
 	url = https://github.com/Hinterhaeltiger/ldrop
 	branch = m5
+[submodule "libs"]
+	path = libs
+	url = https://github.com/taunus-linux/libs
+	branch = main
+[submodule "system"]
+	path = system
+	url = https://github.com/taunus-linux/system
+	branch = main
+[submodule "session"]
+	path = session
+	url = https://github.com/taunus-linux/session
+	branch = main
+[submodule "apps"]
+	path = apps
+	url = https://github.com/taunus-linux/apps
+	branch = main
+[submodule "tools/tdt"]
+	path = tools/tdt
+	url = https://github.com/taunus-linux/tdt
+	branch = main
+[submodule "sdk"]
+	path = sdk
+	url = https://github.com/taunus-linux/sdk
+	branch = main
+[submodule "web"]
+	path = web
+	url = https://github.com/taunus-linux/web
+	branch = main

@@ -6,14 +6,14 @@ Line numbers are from the review and may have moved. "(unconfirmed)" means the r
 
 ## 1. Done, not yet tested on the device
 
-- [x] **`pad` leaves the `input` group**: hardware keys and power go through the root service `taunus-hwd` (`system/services`); doas is gone.
+- [x] **`pad` leaves the `input` group**: hardware keys and power go through the root service `taunus-hwd` (`libs/system`); doas is gone.
 - [x] **Factory reset behind the passcode**: `factory-reset CODE` in `taunus-authd`.
 - [x] **Macropad, Flatpak, portals removed; app IDs `org.taunus.*`, D-Bus agent paths `/org/taunus/*`**.
 - [x] **Experimental refresh rate** setting (Settings › Developer › Experimental features): enabled by `[display.refresh]` (control file, min, max) in `device.toml`, else greyed out; `taunus-hwd` `refresh <Hz>` writes the file. athena has no variable refresh rate (greyed out); the enabled path has not run on any device.
-- [x] **Device profile** (`devices/<id>/`, crate `libs/platform/device`), **sbin scripts in Rust** (`system/services`: usb, datamount, firstboot, flash (static), resolvconf, hwd, poweroff/reboot), **audio via ALSA UCM**.
+- [x] **Device profile** (`devices/<id>/`, crate `libs/platform/device`), **sbin scripts in Rust** (`libs/system`: usb, datamount, firstboot, flash (static), resolvconf, hwd, poweroff/reboot), **audio via ALSA UCM**.
 - [x] **Debug-only packages** (`@debug`: libinput-tools, evtest, wayland-utils, fastfetch, wlr-randr, firefox).
 - [x] **Release tdtd refuses everything but `info` while locked** (user daemon). Root daemon: see P1.
-- [x] **`taunus-flash` "verify failed" on the system partition**: processes still ran from the old root during the write (init logged `pad` in again), and ext4 stamped its errors into the new superblock. Now init is paused and every process stopped first (`system/services/src/quiesce.rs`). Verified on athena 2026-12-07 (`ok=1`, no ext4 errors, filesystem grown); not yet through an over-the-air update.
+- [x] **`taunus-flash` "verify failed" on the system partition**: processes still ran from the old root during the write (init logged `pad` in again), and ext4 stamped its errors into the new superblock. Now init is paused and every process stopped first (`libs/system/src/quiesce.rs`). Verified on athena 2026-12-07 (`ok=1`, no ext4 errors, filesystem grown); not yet through an over-the-air update.
 
 Follow-ups from that work:
 

@@ -1,5 +1,5 @@
 //! The C# and Ruby bindings in sdk/ are generated from the api.toml files listed in sdk/apis.txt
-//! (tools/apigen). Run before the tests and the image, so a new build never ships bindings that
+//! (sdk/apigen). Run before the tests and the image, so a new build never ships bindings that
 //! differ from the services.
 use crate::config::Config;
 use crate::run::{self, say, Result};
@@ -10,7 +10,7 @@ pub fn generate(c: &Config, force: bool) -> Result<()> {
     let list = c.root.join("sdk/apis.txt");
     let text = std::fs::read_to_string(&list).map_err(|e| format!("{}: {e}", list.display()))?;
     let mut h = Hash::default();
-    h.path(&c.root.join("tools/apigen"))?.path(&list)?;
+    h.path(&c.root.join("sdk/apigen"))?.path(&list)?;
     for api in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
         h.path(&c.root.join(api))?;
     }
@@ -21,7 +21,7 @@ pub fn generate(c: &Config, force: bool) -> Result<()> {
         return Ok(());
     }
     say("sdk bindings (C#, Ruby) from the api.toml files");
-    let manifest = c.root.join("tools/apigen/Cargo.toml");
+    let manifest = c.root.join("sdk/apigen/Cargo.toml");
     for (lang, out) in [("csharp", "sdk/csharp/src"), ("ruby", "sdk/ruby/lib")] {
         run::run(
             run::cargo(&c.root)
@@ -33,7 +33,7 @@ pub fn generate(c: &Config, force: bool) -> Result<()> {
     }
     // generating changes the generated files: stamp what is there now
     let mut after = Hash::default();
-    after.path(&c.root.join("tools/apigen"))?.path(&list)?;
+    after.path(&c.root.join("sdk/apigen"))?.path(&list)?;
     for api in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
         after.path(&c.root.join(api))?;
     }

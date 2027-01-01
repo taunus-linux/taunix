@@ -42,7 +42,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ${{ runner.temp }}/work/cargo-target
-          key: release-${{ matrix.device }}-${{ hashFiles('Cargo.lock', 'tools/*/Cargo.lock') }}
+          key: release-${{ matrix.device }}-${{ hashFiles('Cargo.lock', 'tools/*/Cargo.lock', 'sdk/*/Cargo.lock') }}
           restore-keys: release-${{ matrix.device }}-
       - name: Tools
         run: |

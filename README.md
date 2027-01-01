@@ -22,8 +22,8 @@ How to install on each: [Devices](https://docs.taunus-linux.org/devices).
 ## Building
 
 You need a Linux PC with Rust and the `aarch64-unknown-linux-musl` target, and about 30 GB of disk for build output,
-kept outside the repository behind the link `work`. You also need `protoc`. Clone with
-`git clone --recurse-submodules` to get `third_party/ldrop` (Quick Share); `cargo xtask` fetches it if it is missing.
+kept outside the repository behind the link `work`. You also need `protoc`. The parts are separate repositories, mounted here as submodules:
+clone with `git clone --recurse-submodules`, and after a pull run `git submodule update --init`.
 
     ln -sfn /path/to/big/disk work        # where builds go
     cp build.conf.example build.conf      # choose DEVICE and BUILD_TYPE (release or debug)
@@ -43,18 +43,24 @@ kept outside the repository behind the link `work`. You also need `protoc`. Clon
 | `apps/` | apps: settings, chat, calendar, alarm, browser, files (and the file chooser, docs/FILES.md) |
 | `session/` | the shell and the services of the logged-in user (`services`: `taunus-servicesd` runs the services of apps; `skills`: `taunus-skillsd` runs the assistant's skills, [docs/SKILLS.md](docs/SKILLS.md)) |
 | `skills/` | the assistant's skills (Ruby, signed into the image) |
-| `system/` | services that run as root |
+| `system/` | services that run as root (the hardware and update services are the crate `libs/system`) |
 | `libs/` | shared crates, in groups: `platform`, `ui`, `media`, `framework` |
 | `devices/<id>/` | one device: profile, overlay, kernel |
 | `image/` | the root filesystem: packages, files, build scripts |
 | `third_party/ldrop` | git submodule: receiving files over Quick Share, [docs/QUICKSHARE.md](docs/QUICKSHARE.md) |
-| `tools/` | `xtask` (build), `tdt` (debug tool), `apigen`, `cargo-taunus` and `wallpaper-web` |
-| `sdk/` | generated bindings (C#, Ruby) for the platform's services; Ruby windows (`Taunus::UI`) on `libtaunus_ui` |
+| `tools/` | `xtask` (build) and `tdt` (debug tool) |
+| `sdk/` | `apigen`, `cargo-taunus`, and generated bindings (C#, Ruby) for the platform's services; Ruby windows (`Taunus::UI`) on `libtaunus_ui` |
 | `docs/`, `web/` | design rules and open work; the website and documentation site |
 
 Each program has its own README. The [developer guide](https://docs.taunus-linux.org/developer) covers the
 architecture, writing apps, the design system and porting to a new device. Open work is in
 [docs/TODO.md](docs/TODO.md), UI rules in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Repositories
+
+`libs/`, `system/`, `session/`, `apps/`, `tools/tdt/`, `sdk/` and `web/` are each a repository of the same name under
+[github.com/taunus-linux](https://github.com/taunus-linux). This one pins the commit of each that belongs together.
+To change a part: commit and push inside its directory, then commit the new submodule pointer here.
 
 ## Contributing
 

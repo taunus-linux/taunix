@@ -41,7 +41,7 @@ const PROGRAMS: &[(&str, &str, &str, u32)] = &[
     ("taunus-companion", "taunus-companiond", "bin", 0o755),
     ("taunus-splash", "taunus-splash", "sbin", 0o755),
     ("taunus-fb", "taunus-fb-bridge", "sbin", 0o755),
-    // system services (system/services), root: hardware keys and power, USB gadget, /data, first
+    // system services (libs/system), root: hardware keys and power, USB gadget, /data, first
     // boot, resolvconf for iwd
     ("taunus-system", "taunus-hwd", "sbin", 0o755),
     ("taunus-system", "taunus-updated", "sbin", 0o755),

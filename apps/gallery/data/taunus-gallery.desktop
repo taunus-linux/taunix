@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Gallery
-Comment=Every widget and label of the design system (debug builds)
-Exec=taunus-gallery
-Icon=taunus-gallery
-Terminal=false
-StartupWMClass=org.taunus.Gallery
-Categories=Development;

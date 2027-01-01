@@ -8,7 +8,7 @@
 # the image are right, and uses the x86_64 apk.static with --arch aarch64.
 # Package install scripts can't run here (no binfmt), so they are deferred:
 # the .apk files stay in /var/cache/apk and the first boot (taunus-firstboot,
-# system/services) runs the scripts natively, then `apk fix` to
+# libs/system) runs the scripts natively, then `apk fix` to
 # correct owners of files belonging to the system groups they create.
 #
 # Usage: BUILD_TYPE=release|debug DEVICE=<id>

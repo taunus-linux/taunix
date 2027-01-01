@@ -34,7 +34,7 @@ this version wins. Points the owner left to the app agent are listed in section 
 |---|---|---|
 | Network API | none. Services listen on Unix sockets (`session/*/api.toml`); `tdtd` is a debug tool on USB (`tools/tdt/src/bin/tdtd/`) | listener, pairing, encryption |
 | Pairing keys | ed25519 identities, pinning, on-device confirm (`tools/tdt/src/keys.rs`) | `tdt` authenticates but does **not encrypt** (`tools/tdt/src/proto.rs`): reuse the ideas, not the wire protocol |
-| Discovery | avahi in the image (`image/packages.txt`), started at boot (`system/services/src/bin/taunus-firstboot/services.rs`) | a `_taunus._tcp` service |
+| Discovery | avahi in the image (`image/packages.txt`), started at boot (`libs/system/src/bin/taunus-firstboot/services.rs`) | a `_taunus._tcp` service |
 | Settings | one `~/.config/taunus/settings.json` (`libs/platform/core/src/settings.rs`), D-Bus radios, service sockets; a checked subset for skills (`session/skills/src/settings.rs`) | one typed API over all of them; change notifications (`docs/TODO.md` 7b) |
 | Files, phone to device | Quick Share, encrypted, asks every time (`docs/QUICKSHARE.md`) | device to phone UI, browsing, trusted transfers |
 | Files, safe access | `taunus-fs`: home only, dot files invisible (`libs/platform/fs/src/root.rs`, `docs/FILES.md`) | a remote front end |
@@ -391,7 +391,7 @@ rolls back, and the app warns before turning off the link it is using.
 | Refresh rate | `taunus-hwd`; not stored | same socket; only if the profile has it | D |
 
 Not settings today, so not "modifiable" yet: time zone (fixed to Europe/Berlin at first boot,
-`system/services/src/bin/taunus-firstboot/services.rs`; changing it needs a new root request) and the device name (hostname
+`libs/system/src/bin/taunus-firstboot/services.rs`; changing it needs a new root request) and the device name (hostname
 and `machine-info`; needs the same). Both are listed as F16.
 
 ## 3. Feature list

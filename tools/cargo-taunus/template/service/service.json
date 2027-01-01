@@ -1,5 +1,0 @@
-{
-  "id": "{app_id}",
-  "exec": {exec_json},
-  "restart": true
-}

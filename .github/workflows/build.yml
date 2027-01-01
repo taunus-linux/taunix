@@ -23,7 +23,7 @@ jobs:
         id: cache
         with:
           path: ${{ runner.temp }}/cache
-          key: ci-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'tools/*/Cargo.lock', 'tools/ci/check.sh') }}
+          key: ci-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'tools/*/Cargo.lock', 'sdk/*/Cargo.lock', 'tools/ci/check.sh') }}
           restore-keys: ci-
       - name: Build and test in Alpine, warnings are errors
         run: |

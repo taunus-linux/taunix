@@ -1,6 +1,0 @@
-# The api.toml files the SDKs are generated from (paths from the repository root).
-session/clockd/api.toml
-session/accounts/api.toml
-session/voice/api.toml
-session/shell/api.toml
-session/shell/auth.api.toml

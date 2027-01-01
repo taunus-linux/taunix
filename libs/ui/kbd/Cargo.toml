@@ -1,6 +1,0 @@
-[package]
-name = "taunus-kbd"
-version = "0.1.0"
-edition = "2021"
-description = "On-screen keyboard data: layers, numpad, long-press accents, US altgr-intl key codes"
-license = "GPL-3.0-or-later"
